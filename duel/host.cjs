@@ -1,0 +1,225 @@
+const http = require("node:http");
+const fs = require("node:fs");
+const path = require("node:path");
+const os = require("node:os");
+const { WebSocketServer } = require("ws");
+const {
+  snapshot,
+  roomCode,
+  makePlayer,
+  action,
+  tick,
+  killOwned,
+} = require("./combat.cjs");
+const rooms = new Map(),
+  grace = 30000;
+const assets = new Set([
+  "index.html",
+  "client.js",
+  "motion.js",
+  "style.css",
+  ...["common", "soldier", "tesla", "projectiles", "index"].map(
+    (n) => "renderers/" + n + ".js",
+  ),
+]);
+const server = http.createServer((req, res) => {
+  const name = req.url.split("?")[0].slice(1) || "index.html";
+  if (name === "healthz") {
+    res.writeHead(200, { "Content-Type": "text/plain" });
+    return res.end("ready");
+  }
+  if (!assets.has(name)) {
+    res.writeHead(404);
+    return res.end();
+  }
+  res.writeHead(200, {
+    "Content-Type": name.endsWith(".js")
+      ? "text/javascript"
+      : name.endsWith(".css")
+        ? "text/css"
+        : "text/html",
+    "Cache-Control": "no-cache",
+  });
+  fs.createReadStream(path.join(__dirname, name)).pipe(res);
+});
+const sockets = new WebSocketServer({
+  server,
+  path: "/play",
+  maxPayload: 4096,
+  perMessageDeflate: false,
+});
+const send = (ws, m) => {
+  if (ws?.readyState === 1) ws.send(JSON.stringify(m));
+};
+function detach(room, player) {
+  room.players.delete(player.id);
+  killOwned(room, player.id);
+  room.started = false;
+  if (!room.players.size) rooms.delete(room.code);
+  for (const p of room.players.values()) {
+    p.queue.length = 0;
+    send(p.ws, {
+      type: "waiting",
+      detail: "Seat open. Share the room link to play again.",
+    });
+  }
+}
+sockets.on("connection", (ws) => {
+  let room, player;
+  ws.alive = true;
+  ws.on("error", () => {});
+  ws.on("pong", () => {
+    ws.alive = true;
+  });
+  ws.on("message", (raw) => {
+    let m;
+    try {
+      m = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    if (!m || typeof m !== "object") return;
+    const error = (detail) => send(ws, { type: "error", detail });
+    if (m.type === "ping") return send(ws, { type: "pong", sent: m.sent });
+    if (!player) {
+      if (!["create", "join", "resume"].includes(m.type)) return;
+      if (m.type === "create") {
+        let code;
+        do {
+          code = roomCode();
+        } while (rooms.has(code));
+        room = {
+          code,
+          players: new Map(),
+          started: false,
+          bullets: [],
+          missiles: [],
+          grenades: [],
+          fields: [],
+          snapshotSeq: 0,
+        };
+        rooms.set(code, room);
+      } else room = rooms.get(String(m.code).toUpperCase());
+      if (!room)
+        return error("Room not found. Create a new room or check the code.");
+      if (m.type === "resume") {
+        player = [...room.players.values()].find((p) => p.token === m.token);
+        if (!player) return error("Your seat expired. Join the room again.");
+        const previous = player.ws;
+        player.ws = ws;
+        if (previous && previous !== ws) previous.close();
+      } else {
+        if (room.players.size >= 2) return error("Both seats are taken.");
+        const slot = [...room.players.values()].some((p) => p.spawnX < 2500)
+          ? 1
+          : 0;
+        player = makePlayer(
+          ws,
+          m.classId === "tesla" ? "tesla" : "soldier",
+          slot,
+        );
+        room.players.set(player.id, player);
+      }
+      player.queue.length = 0;
+      player.expires = 0;
+      send(ws, {
+        type: "joined",
+        id: player.id,
+        code: room.code,
+        token: player.token,
+      });
+      room.started =
+        room.players.size === 2 &&
+        [...room.players.values()].every((p) => p.ws?.readyState === 1);
+      snapshot(room);
+      return;
+    }
+    if (player.ws !== ws) return;
+    if (m.type === "leave") {
+      detach(room, player);
+      player = null;
+      room = null;
+      return;
+    }
+    if (!room.started || m.life !== player.life || !player.alive) return;
+    if (m.type === "inputs") {
+      if (!Array.isArray(m.samples) || m.samples.length > 8) return;
+      for (const i of m.samples) {
+        if (
+          !i ||
+          !Number.isSafeInteger(i.seq) ||
+          i.seq <= (player.queue.at(-1)?.seq ?? player.lastProcessedInput) ||
+          !Number.isFinite(i.angle) ||
+          ![-1, 0, 1].includes(i.x) ||
+          ![-1, 0, 1].includes(i.y)
+        )
+          continue;
+        if (player.queue.length >= 12) player.queue.shift();
+        player.queue.push({
+          seq: i.seq,
+          x: i.x,
+          y: i.y,
+          angle: i.angle,
+          fire: i.fire === true,
+        });
+      }
+    } else if (m.type !== "shoot") action(room, player, m);
+  });
+  ws.on("close", () => {
+    if (!player || player.ws !== ws) return;
+    player.ws = null;
+    player.expires = Date.now() + grace;
+    room.started = false;
+    for (const p of room.players.values()) {
+      p.queue.length = 0;
+      send(p.ws, {
+        type: "waiting",
+        detail: "Opponent disconnected. Holding their seat for 30 seconds.",
+      });
+    }
+  });
+});
+let then = performance.now(),
+  debt = 0,
+  frame = 0;
+setInterval(() => {
+  const now = performance.now(),
+    wall = Date.now();
+  debt += Math.min(100, now - then);
+  then = now;
+  while (debt >= 1000 / 60) {
+    debt -= 1000 / 60;
+    frame++;
+    for (const room of rooms.values()) {
+      for (const p of room.players.values())
+        if (!p.ws && p.expires <= wall) detach(room, p);
+      if (room.started) tick(room, wall);
+      if (frame % (room.started ? 3 : 60) === 0) snapshot(room);
+    }
+  }
+}, 8);
+setInterval(() => {
+  for (const socket of sockets.clients) {
+    if (!socket.alive) {
+      socket.terminate();
+      continue;
+    }
+    socket.alive = false;
+    socket.ping();
+  }
+}, 10000).unref();
+server.listen(
+  Number(process.env.PORT || 3000),
+  process.env.HOST || "0.0.0.0",
+  () => {
+    const port = server.address().port;
+    console.log("Treadline duel: http://localhost:" + port);
+    for (const net of Object.values(os.networkInterfaces()).flat())
+      if (
+        process.env.HOST !== "127.0.0.1" &&
+        net?.family === "IPv4" &&
+        !net.internal
+      )
+        console.log("LAN: http://" + net.address + ":" + port);
+  },
+);

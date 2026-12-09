@@ -1,0 +1,15 @@
+{
+  "name": "treadline-armored-arena",
+  "version": "0.2.0",
+  "private": true,
+  "scripts": {
+    "start": "node duel/host.cjs",
+    "test": "node --test duel/network.test.cjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "ws": "8.23.1"
+  }
+}
