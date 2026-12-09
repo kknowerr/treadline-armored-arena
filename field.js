@@ -177,6 +177,13 @@ function drawArena(w,id){
   for(const t of Object.values(w.tanks)){
     if(t.dead||!visible(t.x,t.y))continue;
     art.drawTank(t,t.id===id,w.time);
+    if(t.bot&&Arena.botTiers[t.tier]){
+      ctx.save();ctx.font='bold 12px Arial';ctx.textAlign='center';ctx.lineWidth=3;
+      ctx.strokeStyle='#fff';ctx.fillStyle='#433e3e';
+      const label=Arena.botTiers[t.tier].label;
+      ctx.strokeText(label,t.x-camera.x,t.y-camera.y-54);
+      ctx.fillText(label,t.x-camera.x,t.y-camera.y-54);ctx.restore();
+    }
     if(t.type==='vanguard'){
       art.drawAegis(t,w.time,t.id===id);
       if(t.eEnd>w.time)art.drawCut(t,w.time);
@@ -185,6 +192,14 @@ function drawArena(w,id){
   drawMissilesAndImpacts(w);
   drawBarrelSmoke(w);
   for(const b of w.bullets)if(visible(b.x,b.y))drawGoldBullet(b);
+  if(!me.dead){
+    // Anchor the sight to the actual player position, including at map edges.
+    ctx.save();ctx.translate(me.x-camera.x,me.y-camera.y);ctx.rotate(Math.atan2(aimY,aimX));
+    ctx.beginPath();ctx.arc(0,0,3,0,2*Math.PI);
+    ctx.moveTo(65,-4);ctx.lineTo(70,0);ctx.lineTo(65,4);
+    ctx.lineWidth=3;ctx.strokeStyle='white';ctx.stroke();
+    ctx.lineWidth=1.4;ctx.strokeStyle='#164f68';ctx.stroke();ctx.restore();
+  }
   drawRadar(w,me);
 }
 function drawRadar(w,me){
@@ -213,9 +228,12 @@ function drawMissilesAndImpacts(w){
   }
   for(const e of w.effects){
     const life=e.type==='shield'?220:e.type==='explosion'?430:700,q=(w.time-e.born)/life;
-    if(q<0||q>=1)continue;
+    if(q<0||q>=1||(e.type==='bounty'&&e.owner!==myId))continue;
     ctx.save();ctx.translate(e.x-camera.x,e.y-camera.y);ctx.globalAlpha=1-q;
-    if(e.type==='damage'){
+    if(e.type==='bounty'){
+      ctx.font='bold 14px Arial';ctx.textAlign='center';ctx.fillStyle='#10546b';
+      ctx.fillText('+'+e.salvage+' salvage · +'+e.xp+' XP',0,-55-24*q);
+    }else if(e.type==='damage'){
       ctx.font='bold 18px Arial';ctx.fillStyle='#7a4d10';ctx.fillText('−'+e.amount,0,-40*q);
     }else{
       const shield=e.type==='shield',r=(shield?4:10)+(shield?16:58)*(1-(1-q)**3);

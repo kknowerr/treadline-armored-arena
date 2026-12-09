@@ -11,13 +11,14 @@
     <h1>Treadline</h1><span id="mode">SOLO ARENA</span>
     <canvas id="model" width="260" height="125" aria-label="Blue tank with missile canister"></canvas>
     <button id="deploy" class="primary">Enter arena</button>
-    <p>WASD to move · Mouse to aim · Left-click to fire</p>
+    <p>WASD to move · Swipe to aim · Left-click to fire</p>
     <p>Right-click to launch a missile · Y to toggle guidance</p>
+    <p>Esc releases the pointer · Click the arena to recapture</p>
     <p>E to slash · R to shield · Double-tap movement to boost</p>
   </section>
 </main>
 <div id="hud" hidden><div class="location"><i></i><span id="sector"></span></div><div id="notice" role="status"></div>
-  <div class="pilot hud-panel"><div class="pilot-top"><span id="pilotName"></span><span id="hull"></span></div><div class="meter"><i id="hpBar"></i></div><div class="pilot-bottom"><span id="wallet"></span><span id="kills"></span></div></div>
+  <div class="pilot hud-panel"><div class="pilot-top"><span id="pilotName"></span><span id="hull"></span></div><div class="meter"><i id="hpBar"></i></div><div class="pilot-bottom"><span id="wallet"></span><span id="kills"></span><span id="experience"></span></div></div>
   <div class="duel-health"><div><b id="yourHp"></b><progress id="yourBar"></progress></div><div><b id="enemyHp"></b><progress id="enemyBar"></progress></div></div>
   <div class="skills hud-panel" id="skillHud"></div><div class="radar hud-panel"><canvas id="radar" width="144" height="144"></canvas></div>
   <div class="hud-buttons"><button id="shopBtn"><kbd>B</kbd> Supply depot</button><button id="leaveBtn" title="Return to lobby">Lobby ↗</button></div>
@@ -25,6 +26,6 @@
 <dialog id="shop"><div class="shop-shell"><div class="shop-head"><div><div class="section-id"><i></i> FIELD REQUISITIONS</div><h2>Supply depot<span>.</span></h2></div><button class="close" id="closeShop" aria-label="Close shop">×</button></div>
   <div class="shop-info"><b id="shopWallet"></b><span id="slots"></span></div><p id="shopStatus" role="status"></p><div class="filters" id="filters"></div><div id="catalog"></div>
 </div></dialog>
-<dialog id="leave"><div class="shop-shell"><h2>Return to lobby?</h2><p>Your current loadout and salvage will be cleared.</p><div class="leave-actions"><button id="cancelLeave">Stay in arena</button><button class="primary" id="confirmLeave">Return to lobby</button></div></div></dialog>
+<dialog id="leave"><div class="shop-shell"><h2>Return to lobby?</h2><p>Your current loadout, XP and salvage will be cleared.</p><div class="leave-actions"><button id="cancelLeave">Stay in arena</button><button class="primary" id="confirmLeave">Return to lobby</button></div></div></dialog>
 <script src="arena.js"></script><script src="models.js"></script><script src="field.js"></script><script src="app.js"></script>
 </body></html>

@@ -14,6 +14,12 @@ const Arena = (() => {
       desc:'A heavy gun platform with a close-range salvo and reinforced armor.',e:'Canister Salvo',r:'Fortify',ec:5000,rc:8500,
       eHelp:'Fire a fan of seven canister rounds.',rHelp:'Reduce incoming damage by 65% for 3 seconds.'}
   };
+  const botTiers = {
+    superEasy: {label:'Super Easy', hp:60, speed:64, damage:3, rate:1800, reaction:900, range:260, spread:.85, salvage:45, xp:20},
+    easy: {label:'Easy', hp:125, speed:98, damage:7, rate:950, reaction:550, range:360, spread:.46, salvage:90, xp:40},
+    medium: {label:'Medium', hp:240, speed:150, damage:12, rate:540, reaction:260, range:480, spread:.20, salvage:160, xp:80}
+  };
+  const XP_PER_LEVEL=100;
   const items = [
     {id:'ap',name:'Piercing Core',category:'Weapon',price:220,icon:'ammo',desc:'+18% shell damage per rank.'},
     {id:'feed',name:'Rapid Loader',category:'Weapon',price:260,icon:'loader',desc:'Shorten the firing interval by 10% per rank.'},
@@ -30,21 +36,25 @@ const Arena = (() => {
   const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   const nearestDepot=t=>depots.some(([x,y])=>Math.hypot(t.x-x,t.y-y)<185);
   const rank=(t,id)=>t.items[id]||0;
-  const maxHP=t=>classes[t.type].hp+rank(t,'plate')*45;
+  const maxHP=t=>(botTiers[t.tier]?.hp??classes[t.type].hp)+rank(t,'plate')*45;
   const price=(item,level)=>item.price*(level+1);
   const emptyInput=()=>({x:0,y:0,angle:0,fire:false});
   function makeTank(id,type,bot){
     const [cx,cy]=depots[bot?1+Math.floor(Math.random()*4):0];
     const a=Math.random()*TAU,d=bot?320+Math.random()*560:Math.random()*80;
     return {id,type,bot,x:cx+Math.cos(a)*d,y:cy+Math.sin(a)*d,angle:a,base:a,phase:0,carry:0,items:{},hp:classes[type].hp,
-      credits:400,kills:0,dead:0,e:0,r:0,boost:0,shot:0,dashEnd:0,dashAngle:0,eEnd:0,rEnd:0,cutHit:false,cutAngle:0,
+      credits:400,xp:0,kills:0,dead:0,e:0,r:0,boost:0,shot:0,dashEnd:0,dashAngle:0,eEnd:0,rEnd:0,cutHit:false,cutAngle:0,
       guided:false,lastMissile:-1100,lastHit:-10000,input:emptyInput(),waypoint:null,nextThink:0,shotAt:-5000};
   }
   function create(){
     const w={time:0,tanks:{},bullets:[],missiles:[],effects:[],marks:[],boxes:[],seq:0,bulletId:0};
     for(let i=0;i<12;i++){
       const t=add(w,'bot'+i,'vanguard',true);
-      if(i<4){const a=i*Math.PI/2+.3;t.x=2500+Math.cos(a)*550;t.y=2500+Math.sin(a)*550;}
+      const tier=['superEasy','easy','medium'][i%3];
+      const angle=i*Math.PI/6+.12,radius={superEasy:380,easy:670,medium:985}[tier];
+      t.tier=tier;t.hp=maxHP(t);
+      t.homeX=t.x=2500+Math.cos(angle)*radius;
+      t.homeY=t.y=2500+Math.sin(angle)*radius;
     }
     for(let i=0;i<90;i++){
       const a=i*2.39996, d=220+(i%7)*61;
@@ -52,7 +62,11 @@ const Arena = (() => {
     }
     return w;
   }
-  function add(w,id,type,bot=false){const t=makeTank(id,classes[type]?type:'vanguard',bot);w.tanks[id]=t;return t;}
+  function add(w,id,type,bot=false){
+    const t=makeTank(id,classes[type]?type:'vanguard',bot);
+    if(bot){t.tier='superEasy';t.homeX=t.x;t.homeY=t.y;t.hp=maxHP(t);}
+    w.tanks[id]=t;return t;
+  }
   function buy(t,id){
     const item=items.find(it=>it.id===id);
     if(!item||t.dead||!nearestDepot(t))return 'Return to a supply depot.';
@@ -98,7 +112,16 @@ const Arena = (() => {
     damage*=1-.07*rank(t,'liner');const dealt=Math.min(t.hp,damage);
     w.effects.push({type:'damage',x:t.x,y:t.y,born:w.time,amount:Math.round(dealt)});
     t.lastHit=w.time;t.hp=Math.max(0,t.hp-damage);
-    if(!t.hp){t.dead=w.time+3200;t.input=emptyInput();if(attacker){attacker.credits+=160;attacker.kills++;}}
+    if(!t.hp){
+      t.dead=w.time+3200;t.input=emptyInput();
+      if(attacker){
+        const bounty=botTiers[t.tier];
+        attacker.credits+=bounty?.salvage??160;
+        attacker.xp+=bounty?.xp??0;
+        attacker.kills++;
+        if(bounty&&!attacker.bot)w.effects.push({type:'bounty',owner:attacker.id,x:t.x,y:t.y,born:w.time,salvage:bounty.salvage,xp:bounty.xp});
+      }
+    }
     return dealt;
   }
   function breakBox(w,b,t,damage){
@@ -106,24 +129,27 @@ const Arena = (() => {
   }
   function ai(w,t){
     if(w.time<t.nextThink)return;
-    t.nextThink=w.time+250;
-    let enemy=null,range=600;
+    const profile=botTiers[t.tier];
+    t.nextThink=w.time+profile.reaction;
+    let enemy=null,range=profile.range;
     for(const other of Object.values(w.tanks)){
-      if(other===t||other.dead||nearestDepot(other))continue;
+      if(other.bot||other.dead||nearestDepot(other)||Math.hypot(other.x-t.homeX,other.y-t.homeY)>profile.range+150)continue;
       const d=distance(t,other);if(d<range){enemy=other;range=d;}
     }
     if(!t.waypoint||distance(t,t.waypoint)<60||Math.random()<.013){
-      t.waypoint={x:clamp(t.x+(Math.random()-.5)*1600,120,4880),y:clamp(t.y+(Math.random()-.5)*1600,120,4880)};
+      t.waypoint={x:t.homeX+(Math.random()-.5)*180,y:t.homeY+(Math.random()-.5)*180};
     }
     const goal=enemy||t.waypoint,a=Math.atan2(goal.y-t.y,goal.x-t.x);
-    const dir=enemy&&range<350?a+Math.PI*.52:a;
-    t.input={x:Math.cos(dir),y:Math.sin(dir),angle:a+(enemy?(Math.random()-.5)*.16:0),fire:!!enemy};
-    if(enemy&&range<125)ability(w,t,'e');
-    if(enemy&&t.hp<maxHP(t)*.45)ability(w,t,'r');
+    let dir=a;
+    if(enemy&&range<200&&t.tier==='superEasy')dir=a+Math.PI;
+    if(enemy&&range<280&&t.tier==='medium')dir=a+Math.PI*.5;
+    t.input={x:Math.cos(dir),y:Math.sin(dir),angle:a+(enemy?(Math.random()-.5)*profile.spread:0),fire:!!enemy};
+    if(t.tier==='medium'&&enemy&&range<125)ability(w,t,'e');
+    if(t.tier==='medium'&&enemy&&t.hp<maxHP(t)*.45)ability(w,t,'r');
   }
   function move(w,t,dt){
     const oldX=t.x,oldY=t.y,oldBase=t.base;
-    const inp=t.input,c=classes[t.type],dashing=t.dashEnd>w.time;
+    const inp=t.input,c=botTiers[t.tier]??classes[t.type],dashing=t.dashEnd>w.time;
     const a=dashing?t.dashAngle:Math.atan2(inp.y,inp.x);
     if(dashing||inp.x||inp.y){
       const f=clamp((t.dashEnd-w.time)/500,0,1);
@@ -145,7 +171,7 @@ const Arena = (() => {
     if(cutting&&!t.cutHit&&t.eEnd-w.time<=284){
       t.cutHit=true;
       const inArc=p=>distance(t,p)<136&&Math.abs(angleDiff(t.cutAngle,Math.atan2(p.y-t.y,p.x-t.x)))<1.65;
-      for(const other of Object.values(w.tanks))if(other!==t&&!other.dead&&inArc(other))hit(w,other,t,68,t.cutAngle+Math.PI);
+      for(const other of Object.values(w.tanks))if(other!==t&&!(t.bot&&other.bot)&&!other.dead&&inArc(other))hit(w,other,t,68,t.cutAngle+Math.PI);
       for(const b of w.boxes)if(!b.dead&&inArc(b))breakBox(w,b,t,68);
     }
     if(inp.fire&&t.rEnd<=w.time&&!cutting&&t.shot<=w.time){
@@ -183,7 +209,9 @@ const Arena = (() => {
       if(t.dead){
         if(t.dead>w.time)continue;
         const next=makeTank(t.id,t.type,t.bot);
-        Object.assign(t,next,{items:t.items,credits:t.credits,kills:t.kills});t.hp=maxHP(t);
+        Object.assign(t,next,{items:t.items,credits:t.credits,xp:t.xp,kills:t.kills});
+        if(t.bot){t.x=t.homeX;t.y=t.homeY;}
+        t.hp=maxHP(t);
       }
       if(t.bot)ai(w,t);
       t.hp=Math.min(maxHP(t),t.hp+dt*((w.time-t.lastHit>4500?3:0)+2*rank(t,'seal')));
@@ -195,7 +223,7 @@ const Arena = (() => {
       b.x+=Math.cos(b.angle)*700*dt;b.y+=Math.sin(b.angle)*700*dt;b.life-=dt;
       const owner=w.tanks[b.owner];
       for(const t of Object.values(w.tanks)){
-        if(t.id===b.owner||t.dead)continue;
+        if(t.id===b.owner||t.dead||(owner?.bot&&t.bot))continue;
         if(t.rEnd>w.time&&t.type==='vanguard'){
           const dx=b.x-t.x,dy=b.y-t.y,c=Math.cos(t.angle),s=Math.sin(t.angle);
           const front=dx*c+dy*s,side=dy*c-dx*s;
@@ -215,6 +243,6 @@ const Arena = (() => {
     if(expired)w.marks.splice(0,expired);
     for(const b of w.boxes)if(b.dead&&b.dead<=w.time){b.dead=0;b.hp=55;}
   }
-  return {SIZE,STEP,TRAIL_LIFE,depots,classes,items,create,add,step,buy,ability,maxHP,price,nearestDepot,emptyInput,angleDiff,clamp};
+  return {SIZE,STEP,TRAIL_LIFE,XP_PER_LEVEL,botTiers,depots,classes,items,create,add,step,buy,ability,maxHP,price,nearestDepot,emptyInput,angleDiff,clamp};
 })();
 if(typeof module!=='undefined')module.exports=Arena;

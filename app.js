@@ -17,7 +17,18 @@ function icon(id){return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none
 let selected='vanguard',world=null,myId=null,shared=false,session=null,events=null,seq=0,filter='All',pendingBuy=false;
 let shopFeedback='',uiStamp='',shopStamp='',previous=0,accum=0,lastSend=0,noticeUntil=0,connectLost=false;
 let previousPacket=null,packetAt=0,packetGap=50;
-let aimX=innerWidth*.66,aimY=innerHeight*.5,firing=false;
+// A short, tank-relative aim vector keeps small trackpad swipes responsive.
+const aimRadius=36;
+let aimX=aimRadius,aimY=0,firing=false;
+function captureAim(){
+  if(document.pointerLockElement===field||!field.requestPointerLock)return;
+  try{field.requestPointerLock()?.catch(()=>{});}catch{}
+}
+function releaseAim(){
+  if(document.pointerLockElement===field)document.exitPointerLock();
+}
+document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==field)clearInput();});
+
 const held=new Set(),tapped={};
 function resizeCanvas(canvas,width,height){
   const dpr=Math.min(devicePixelRatio||1,2);
@@ -63,8 +74,9 @@ async function deploy(){
       events.onerror=()=>{connectLost=true;clearInput();notice('Arena connection interrupted. Reconnecting…',5000);};
     }else{world=Arena.create();myId='pilot';Arena.add(world,myId,selected);}
     $('garage').hidden=true;$('hud').hidden=false;field.hidden=false;document.body.classList.add('playing');
+    aimX=aimRadius;aimY=0;captureAim();
     resizeCanvas(field,innerWidth,innerHeight);previous=performance.now();accum=0;uiStamp='';shopStamp='';shopFeedback='';
-    notice('Shoot supply crates for salvage. Press B at a depot to equip items.',4500);
+    notice('Hunt labeled bots for salvage and XP. B opens the depot. Esc frees the pointer.',4200);
   }catch(error){$('mode').textContent=error.message;}
   finally{$('deploy').disabled=false;}
 }
@@ -74,26 +86,26 @@ function releaseSession(){
   if(session){navigator.sendBeacon('/api/leave',JSON.stringify({token:session.token}));session=null;}
 }
 function exitArena(){
-  releaseSession();world=null;previousPacket=null;myId=null;connectLost=false;clearInput();resetFieldEffects();
+  releaseAim();releaseSession();world=null;previousPacket=null;myId=null;connectLost=false;clearInput();resetFieldEffects();
   for(const d of [$('shop'),$('leave')])if(d.open)d.close();
   field.hidden=true;$('garage').hidden=false;$('hud').hidden=true;document.body.classList.remove('playing');drawModel();$('deploy').focus();
 }
 window.addEventListener('pagehide',releaseSession);
 window.addEventListener('pageshow',e=>{if(e.persisted&&myId)exitArena();});
-$('leaveBtn').onclick=()=>{clearInput();$('leave').showModal();};
+$('leaveBtn').onclick=()=>{releaseAim();clearInput();$('leave').showModal();};
 $('cancelLeave').onclick=()=>$('leave').close();$('confirmLeave').onclick=exitArena;
 function me(){return world?.tanks[myId];}
 function clearInput(){held.clear();firing=false;for(const k of Object.keys(tapped))delete tapped[k];}
 function getInput(){
-  const t=me();return {x:Number(held.has('d'))-Number(held.has('a')),y:Number(held.has('s'))-Number(held.has('w')),
-    angle:t?Math.atan2(aimY-(t.y-camera.y),aimX-(t.x-camera.x)):0,fire:firing};
+  return {x:Number(held.has('d'))-Number(held.has('a')),y:Number(held.has('s'))-Number(held.has('w')),
+    angle:Math.atan2(aimY,aimX),fire:firing};
 }
 function use(key,angle){
   const t=me();if(!t||t.dead||connectLost)return;
   if(session)post('control',{token:session.token,action:'ability',key,angle,seq:++seq,input:getInput()}).catch(()=>notice('Ability input interrupted.'));
   else Arena.ability(world,t,key,angle);
 }
-function openShop(){if(!me())return;clearInput();shopFeedback='';shopStamp='';$('shop').showModal();renderShop();}
+function openShop(){if(!me())return;releaseAim();clearInput();shopFeedback='';shopStamp='';$('shop').showModal();renderShop();}
 $('shopBtn').onclick=openShop;$('closeShop').onclick=()=>$('shop').close();
 $('shop').addEventListener('close',()=>{clearInput();});
 addEventListener('keydown',e=>{
@@ -110,10 +122,21 @@ addEventListener('keydown',e=>{
   if(key==='e'||key==='r'){e.preventDefault();use(key,getInput().angle);}
 });
 addEventListener('keyup',e=>held.delete(e.key.toLowerCase()));
-field.addEventListener('pointermove',e=>{aimX=e.clientX;aimY=e.clientY;});
+field.addEventListener('mousemove',e=>{
+  if(!myId||$('shop').open||$('leave').open)return;
+  const x=aimX+e.movementX,y=aimY+e.movementY,length=Math.hypot(x,y);
+  if(length<.01)return;
+  const scale=Math.min(1,aimRadius/length);
+  aimX=x*scale;aimY=y*scale;
+});
 field.addEventListener('contextmenu',e=>e.preventDefault());
-field.addEventListener('pointerdown',e=>{if(e.button===2){aimX=e.clientX;aimY=e.clientY;use('missile',getInput().angle);}if(e.button===0){aimX=e.clientX;aimY=e.clientY;firing=true;}});
-addEventListener('pointerup',()=>{firing=false;});addEventListener('blur',clearInput);
+field.addEventListener('mousedown',e=>{
+  captureAim();
+  if(e.button===2)use('missile',getInput().angle);
+  if(e.button===0)firing=true;
+});
+addEventListener('mouseup',()=>{firing=false;});
+addEventListener('blur',()=>{releaseAim();clearInput();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput();previous=performance.now();});
 window.addEventListener('resize',()=>{if(myId)resizeCanvas(field,innerWidth,innerHeight);});
 function renderShop(){
@@ -144,11 +167,13 @@ function updateHud(t,now){
   const visibleEnemies=Object.values(world.tanks).filter(p=>p.id!==t.id&&!p.dead&&Math.abs(p.x-t.x)<innerWidth/2&&Math.abs(p.y-t.y)<innerHeight/2);
   const target=visibleEnemies.sort((a,b)=>Number(a.bot)-Number(b.bot)||Math.hypot(a.x-t.x,a.y-t.y)-Math.hypot(b.x-t.x,b.y-t.y))[0];
   $('yourHp').textContent='YOU   '+hp+' / '+max;$('yourBar').max=max;$('yourBar').value=hp;
-  $('enemyHp').textContent=target?'OPPONENT   '+Math.ceil(target.hp)+' / '+Arena.maxHP(target):'NO OPPONENT IN VIEW';
+  $('enemyHp').textContent=target?(Arena.botTiers[target.tier]?.label.toUpperCase()??'OPPONENT')+'   '+Math.ceil(target.hp)+' / '+Arena.maxHP(target):'NO OPPONENT IN VIEW';
   $('enemyBar').max=target?Arena.maxHP(target):1;$('enemyBar').value=target?target.hp:0;
-  const stamp=[t.id,t.type,t.guided,hp,max,t.kills,t.credits,near,...['boost','e','r'].map(cooldown)].join('/');
+  const stamp=[t.id,t.type,t.guided,hp,max,t.kills,t.credits,t.xp,near,...['boost','e','r'].map(cooldown)].join('/');
   if(uiStamp!==stamp){
     uiStamp=stamp;$('pilotName').textContent=c.name;$('hull').textContent=hp+' / '+max+' HP';$('hpBar').style.width=100*hp/max+'%';
+    const xp=t.xp??0,step=Arena.XP_PER_LEVEL;
+    $('experience').textContent='LV '+(1+Math.floor(xp/step))+' · '+(xp%step)+' / '+step+' XP';
     $('wallet').textContent=t.credits+' SALVAGE';$('kills').textContent=t.kills+' KOs';$('sector').textContent=near?'SUPPLY DEPOT':'OPEN FIELD';
     $('skillHud').innerHTML=[['boost','2×','Boost'],['e','E',c.e],['r','R',c.r]].map(([k,key,label])=>'<div class="skill"><kbd>'+key+'</kbd><b>'+label+'</b><small>'+(cooldown(k)?cooldown(k)+'s':'READY')+'</small></div>').join('')+'<div class="skill"><kbd>RMB</kbd><b>Missile</b><small>Y · '+(t.guided?'GUIDED':'DIRECT')+'</small></div>';
   }
