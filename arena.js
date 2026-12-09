@@ -4,7 +4,7 @@ const Arena = (() => {
   const TAU = Math.PI * 2;
   const depots = [[2500,2500], [1050,1050], [3950,1050], [1050,3950], [3950,3950]];
   const classes = {
-    vanguard: {name:'Vanguard',role:'Frontline',code:'VG–01',color:'#9ba575',hp:220,speed:221,damage:23,rate:260,
+    vanguard: {name:'Tank',role:'Frontline',code:'VG–01',color:'#9ba575',hp:500,speed:240,damage:18,rate:210,
       desc:'An armored brawler built to close the gap and hold the line.',e:'Devastating Cut',r:'Aegis Shield',ec:3000,rc:5000,
       eHelp:'Sweep a blade across your front arc.',rHelp:'Block incoming fire from the front.'},
     wraith: {name:'Wraith',role:'Skirmisher',code:'WR–02',color:'#819ca4',hp:150,speed:310,damage:13,rate:145,
@@ -38,12 +38,12 @@ const Arena = (() => {
     const a=Math.random()*TAU,d=bot?320+Math.random()*560:Math.random()*80;
     return {id,type,bot,x:cx+Math.cos(a)*d,y:cy+Math.sin(a)*d,angle:a,base:a,phase:0,carry:0,items:{},hp:classes[type].hp,
       credits:400,kills:0,dead:0,e:0,r:0,boost:0,shot:0,dashEnd:0,dashAngle:0,eEnd:0,rEnd:0,cutHit:false,cutAngle:0,
-      lastHit:-10000,input:emptyInput(),waypoint:null,nextThink:0,shotAt:-5000};
+      guided:false,lastMissile:-1100,lastHit:-10000,input:emptyInput(),waypoint:null,nextThink:0,shotAt:-5000};
   }
   function create(){
-    const w={time:0,tanks:{},bullets:[],marks:[],boxes:[],seq:0,bulletId:0};
+    const w={time:0,tanks:{},bullets:[],missiles:[],effects:[],marks:[],boxes:[],seq:0,bulletId:0};
     for(let i=0;i<12;i++){
-      const t=add(w,'bot'+i,Object.keys(classes)[i%3],true);
+      const t=add(w,'bot'+i,'vanguard',true);
       if(i<4){const a=i*Math.PI/2+.3;t.x=2500+Math.cos(a)*550;t.y=2500+Math.sin(a)*550;}
     }
     for(let i=0;i<90;i++){
@@ -68,7 +68,16 @@ const Arena = (() => {
     t.shotAt=w.time;
   }
   function ability(w,t,key,angle=t.angle){
-    if(t.dead||!['boost','e','r'].includes(key)||t[key]>w.time)return;
+    if(t.dead)return;
+    if(key==='guided'){t.guided=!t.guided;return;}
+    if(key==='missile'){
+      if(w.time-t.lastMissile<1100||t.rEnd>w.time)return;
+      t.lastMissile=w.time;
+      w.missiles.push({owner:t.id,x:t.x+8*Math.cos(angle)+40*Math.sin(angle),
+        y:t.y+8*Math.sin(angle)-40*Math.cos(angle),angle,guided:t.guided,born:w.time,travel:0});
+      return;
+    }
+    if(!['boost','e','r'].includes(key)||t[key]>w.time)return;
     const c=classes[t.type],cd=1-.09*rank(t,'relay');
     if(key==='boost'){t.boost=w.time+5000*cd;t.dashEnd=w.time+500;t.dashAngle=angle;return;}
     t[key]=w.time+(key==='e'?c.ec:c.rc)*cd;
@@ -87,6 +96,7 @@ const Arena = (() => {
       if(t.type==='bastion')damage*=.35;
     }
     damage*=1-.07*rank(t,'liner');const dealt=Math.min(t.hp,damage);
+    w.effects.push({type:'damage',x:t.x,y:t.y,born:w.time,amount:Math.round(dealt)});
     t.lastHit=w.time;t.hp=Math.max(0,t.hp-damage);
     if(!t.hp){t.dead=w.time+3200;t.input=emptyInput();if(attacker){attacker.credits+=160;attacker.kills++;}}
     return dealt;
@@ -138,10 +148,34 @@ const Arena = (() => {
       for(const other of Object.values(w.tanks))if(other!==t&&!other.dead&&inArc(other))hit(w,other,t,68,t.cutAngle+Math.PI);
       for(const b of w.boxes)if(!b.dead&&inArc(b))breakBox(w,b,t,68);
     }
-    if(inp.fire&&!cutting&&t.shot<=w.time){
+    if(inp.fire&&t.rEnd<=w.time&&!cutting&&t.shot<=w.time){
       fire(w,t,t.angle,c.damage*(1+.18*rank(t,'ap')));
       t.shot=w.time+c.rate*(1-.1*rank(t,'feed'))*(t.type==='wraith'&&t.eEnd>w.time?.5:1);
     }
+  }
+  function advanceMissiles(w,dt){
+    const targets=Object.values(w.tanks);
+    w.missiles=w.missiles.filter(m=>{
+      const enemies=targets.filter(t=>t.id!==m.owner&&!t.dead);
+      if(m.guided&&enemies.length){
+        const target=enemies.reduce((a,b)=>distance(a,m)<distance(b,m)?a:b);
+        const turn=angleDiff(m.angle,Math.atan2(target.y-m.y,target.x-m.x));
+        m.angle+=clamp(turn,-2.25*dt,2.25*dt);
+      }
+      const age=clamp((w.time-m.born)/(m.guided?850:150),0,1);
+      const start=m.guided?10.5:66,top=m.guided?375:285;
+      const step=(start+(top-start)*(1-(1-age)**3))*dt;
+      m.x+=Math.cos(m.angle)*step;m.y+=Math.sin(m.angle)*step;m.travel+=step;
+      if(m.travel<620&&!enemies.some(t=>distance(m,t)<43)&&!w.boxes.some(b=>!b.dead&&distance(m,b)<24))return true;
+      const owner=w.tanks[m.owner];
+      w.effects.push({type:'explosion',x:m.x,y:m.y,born:w.time});
+      for(const t of enemies){
+        const d=Math.max(0,distance(t,m)-30);
+        if(d<=68)hit(w,t,owner,Math.round(85*(1-.5*Math.log1p(9*d/68)/Math.log(10))),Math.atan2(m.y-t.y,m.x-t.x));
+      }
+      for(const b of w.boxes)if(!b.dead&&distance(b,m)<=75)breakBox(w,b,owner,85);
+      return false;
+    });
   }
   function step(w){
     const dt=STEP/1000;w.time+=STEP;
@@ -155,11 +189,21 @@ const Arena = (() => {
       t.hp=Math.min(maxHP(t),t.hp+dt*((w.time-t.lastHit>4500?3:0)+2*rank(t,'seal')));
       move(w,t,dt);
     }
+    advanceMissiles(w,dt);
+    w.effects=w.effects.filter(e=>w.time-e.born<700);
     for(const b of w.bullets){
       b.x+=Math.cos(b.angle)*700*dt;b.y+=Math.sin(b.angle)*700*dt;b.life-=dt;
       const owner=w.tanks[b.owner];
       for(const t of Object.values(w.tanks)){
-        if(t.id===b.owner||t.dead||distance(t,b)>30)continue;
+        if(t.id===b.owner||t.dead)continue;
+        if(t.rEnd>w.time&&t.type==='vanguard'){
+          const dx=b.x-t.x,dy=b.y-t.y,c=Math.cos(t.angle),s=Math.sin(t.angle);
+          const front=dx*c+dy*s,side=dy*c-dx*s;
+          if(front>=88&&front<=116&&Math.abs(side)<=64){
+            w.effects.push({type:'shield',x:b.x,y:b.y,born:w.time});b.life=0;break;
+          }
+        }
+        if(distance(t,b)>30)continue;
         const damage=hit(w,t,owner,b.damage,b.angle+Math.PI)||0;
         if(owner&&!owner.dead)owner.hp=Math.min(maxHP(owner),owner.hp+damage*.05*rank(owner,'siphon'));
         b.life=0;break;

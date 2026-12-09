@@ -25,20 +25,11 @@ function resizeCanvas(canvas,width,height){
   const c=canvas.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);return c;
 }
 function drawModel(){
-  const m=$('model'),bounds=m.getBoundingClientRect();if(!bounds.width)return;
-  const c=resizeCanvas(m,bounds.width,bounds.height);tankPlate(c,bounds.width,bounds.height,selected,true);
+  const canvas=$('model'),w=260,h=125,c=resizeCanvas(canvas,w,h);
+  const a=tankArtwork(c,{x:0,y:0});
+  a.drawTank({x:w/2,y:h*.60,angle:-.28,base:-.28,phase:0,type:'vanguard',hp:500,items:{},shotAt:-2000,lastMissile:-2000},true,0);
 }
-function select(type){
-  selected=type;const c=Arena.classes[type],idx=Object.keys(Arena.classes).indexOf(type)+1;
-  $('classList').innerHTML=Object.entries(Arena.classes).map(([key,k])=>'<button class="class-button '+(key===type?'active':'')+'" data-class="'+key+'" aria-pressed="'+(key===type)+'"><span class="class-icon">'+icon(key)+'</span><span class="class-text"><b>'+k.name+'</b><span class="role">'+k.role+'</span></span><i class="radio"></i></button>').join('');
-  $('drawingCode').textContent=c.code;$('fig').textContent='0'+idx;$('model').setAttribute('aria-label',c.name+' tank in three-quarter view');
-  $('specNumbers').innerHTML=[['HULL INTEGRITY',c.hp,'HP'],['TOP SPEED',c.speed,'u/s'],['SHELL DAMAGE',c.damage,'DMG']].map(([name,val,unit])=>'<div class="stat"><label>'+name+'</label><strong>'+val+'</strong><small>'+unit+'</small></div>').join('');
-  $('abilities').innerHTML=['e','r'].map(k=>'<div class="ability-row"><kbd>'+k.toUpperCase()+'</kbd><span><b>'+c[k]+'</b> · '+c[k+'Help']+'</span></div>').join('');
-  drawModel();
-}
-$('classList').onclick=e=>{const b=e.target.closest('[data-class]');if(b){select(b.dataset.class);$('classList').querySelector('[aria-pressed="true"]').focus({preventScroll:true});}};
-new ResizeObserver(drawModel).observe($('model'));
-select(selected);
+drawModel();
 const modeProbe=location.protocol.startsWith('http')?fetch('/api/mode',{signal:AbortSignal.timeout(2400)}).then(r=>r.ok?r.json():null).then(data=>{shared=data?.mode==='shared';if(shared)$('mode').textContent='SHARED ARENA';}).catch(()=>{}):Promise.resolve();
 function notice(message,ms=2400){$('notice').textContent=message;noticeUntil=performance.now()+ms;}
 async function post(path,data){const res=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const reply=await res.json();if(!res.ok)throw new Error(reply.error||'Connection failed.');return reply;}
@@ -115,11 +106,13 @@ addEventListener('keydown',e=>{
     const angle={w:-Math.PI/2,s:Math.PI/2,a:Math.PI,d:0}[key];
     if(now-(tapped[key]??-Infinity)<=250){use('boost',angle);delete tapped[key];}else tapped[key]=now;
   }
+  if(key==='y')use('guided',getInput().angle);
   if(key==='e'||key==='r'){e.preventDefault();use(key,getInput().angle);}
 });
 addEventListener('keyup',e=>held.delete(e.key.toLowerCase()));
 field.addEventListener('pointermove',e=>{aimX=e.clientX;aimY=e.clientY;});
-field.addEventListener('pointerdown',e=>{if(e.button===0){aimX=e.clientX;aimY=e.clientY;firing=true;}});
+field.addEventListener('contextmenu',e=>e.preventDefault());
+field.addEventListener('pointerdown',e=>{if(e.button===2){aimX=e.clientX;aimY=e.clientY;use('missile',getInput().angle);}if(e.button===0){aimX=e.clientX;aimY=e.clientY;firing=true;}});
 addEventListener('pointerup',()=>{firing=false;});addEventListener('blur',clearInput);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput();previous=performance.now();});
 window.addEventListener('resize',()=>{if(myId)resizeCanvas(field,innerWidth,innerHeight);});
@@ -148,11 +141,16 @@ $('catalog').onclick=async e=>{
 function updateHud(t,now){
   const c=Arena.classes[t.type],hp=Math.ceil(t.hp),max=Arena.maxHP(t),near=Arena.nearestDepot(t);
   const cooldown=k=>Math.max(0,Math.ceil((t[k]-world.time)/1000));
-  const stamp=[t.id,t.type,hp,max,t.kills,t.credits,near,...['boost','e','r'].map(cooldown)].join('/');
+  const visibleEnemies=Object.values(world.tanks).filter(p=>p.id!==t.id&&!p.dead&&Math.abs(p.x-t.x)<innerWidth/2&&Math.abs(p.y-t.y)<innerHeight/2);
+  const target=visibleEnemies.sort((a,b)=>Number(a.bot)-Number(b.bot)||Math.hypot(a.x-t.x,a.y-t.y)-Math.hypot(b.x-t.x,b.y-t.y))[0];
+  $('yourHp').textContent='YOU   '+hp+' / '+max;$('yourBar').max=max;$('yourBar').value=hp;
+  $('enemyHp').textContent=target?'OPPONENT   '+Math.ceil(target.hp)+' / '+Arena.maxHP(target):'NO OPPONENT IN VIEW';
+  $('enemyBar').max=target?Arena.maxHP(target):1;$('enemyBar').value=target?target.hp:0;
+  const stamp=[t.id,t.type,t.guided,hp,max,t.kills,t.credits,near,...['boost','e','r'].map(cooldown)].join('/');
   if(uiStamp!==stamp){
     uiStamp=stamp;$('pilotName').textContent=c.name;$('hull').textContent=hp+' / '+max+' HP';$('hpBar').style.width=100*hp/max+'%';
     $('wallet').textContent=t.credits+' SALVAGE';$('kills').textContent=t.kills+' KOs';$('sector').textContent=near?'SUPPLY DEPOT':'OPEN FIELD';
-    $('skillHud').innerHTML=[['boost','2×','Boost'],['e','E',c.e],['r','R',c.r]].map(([k,key,label])=>'<div class="skill"><kbd>'+key+'</kbd><b>'+label+'</b><small>'+(cooldown(k)?cooldown(k)+'s':'READY')+'</small></div>').join('');
+    $('skillHud').innerHTML=[['boost','2×','Boost'],['e','E',c.e],['r','R',c.r]].map(([k,key,label])=>'<div class="skill"><kbd>'+key+'</kbd><b>'+label+'</b><small>'+(cooldown(k)?cooldown(k)+'s':'READY')+'</small></div>').join('')+'<div class="skill"><kbd>RMB</kbd><b>Missile</b><small>Y · '+(t.guided?'GUIDED':'DIRECT')+'</small></div>';
   }
   if(t.dead){notice('Hull lost · Respawning in '+Math.ceil((t.dead-world.time)/1000)+'s',100);}
   else if(now>noticeUntil)$('notice').textContent='';

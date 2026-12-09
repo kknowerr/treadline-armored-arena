@@ -14,7 +14,7 @@ function packet(s){
   for(const [id,t] of Object.entries(world.tanks)){
     const {input,waypoint,nextThink,carry,cutHit,lastHit,...publicTank}=t;tanks[id]=publicTank;
   }
-  const data={time:world.time,tanks,boxes:world.boxes,bullets:world.bullets,marks:world.marks.filter(m=>m.id>s.cursor)};
+  const data={time:world.time,tanks,boxes:world.boxes,bullets:world.bullets,missiles:world.missiles,effects:world.effects,marks:world.marks.filter(m=>m.id>s.cursor)};
   s.stream.write('data: '+JSON.stringify(data)+'\n\n');s.cursor=world.seq;
 }
 const server=http.createServer(async(req,res)=>{
