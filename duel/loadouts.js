@@ -32,14 +32,14 @@ const DuelKit = (() => {
     }),
     artillery: chassis(450, 180, 760, 74, 408, ["Siege", "Splash damage", "Traps"], {
       first: ["Proximity Mine", "mine", 4200],
-      second: ["Mini Missile Volley", "volley", 8500],
+      second: ["Mini Missile Volley", "volley", 11000],
       mode: ["Orbital Strike", "siege", 26000],
     }),
     scout: chassis(375, 310, 95, 13, 1900, ["Long range", "Evasive", "Fragile"], {
       first: ["Remote charge", "charge", 8500],
       second: ["Blink", "blink", 6500],
     }),
-    gunner: chassis(580, 155, 125, 14, 1370, ["Sustained fire", "Armored", "Field support"], {
+    gunner: chassis(550, 170, 125, 14, 1370, ["Sustained fire", "Armored", "Field support"], {
       first: ["Incendiary Rounds", "incendiary", 11000],
       second: ["Field station", "station", 15000],
     }),
