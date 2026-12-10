@@ -22,6 +22,105 @@ export function eventFor(events, type, id, time, maxAge = 1000) {
   }
   return null;
 }
+// Every tank shares these colours, so the seven classes read as one set.
+export const OUTLINE = "#344652",
+  STEEL = "#637681",
+  STEEL_LIGHT = "#8fa1aa",
+  STEEL_DARK = "#4c575c",
+  BORE = "#20272b";
+export const teamPaint = (isLocal) =>
+  isLocal
+    ? { body: "#2aa7df", dark: "#146386", light: "#7fd0ef" }
+    : { body: "#da625d", dark: "#983c38", light: "#f0a5a0" };
+function finish(ctx, color) {
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+export function plate(ctx, x, y, w, h, r, color) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+  finish(ctx, color);
+}
+export function shape(ctx, points, color) {
+  ctx.beginPath();
+  ctx.lineJoin = "round";
+  for (const [x, y] of points) ctx.lineTo(x, y);
+  ctx.closePath();
+  finish(ctx, color);
+}
+// A barrel with a lit top edge and a dark bore at the muzzle.
+export function barrel(ctx, x, y, length, width, color = STEEL) {
+  plate(ctx, x, y - width / 2, length, width, 3, color);
+  ctx.fillStyle = "rgba(255,255,255,.22)";
+  ctx.fillRect(x + 2, y - width / 2 + 2, length - 4, Math.max(1.5, width / 6));
+  ctx.fillStyle = BORE;
+  ctx.fillRect(x + length - 2.5, y - width / 4, 2.5, width / 2);
+}
+export function hatch(ctx, x, dark, light) {
+  plate(ctx, x - 10, -9, 20, 18, 5, dark);
+  ctx.strokeStyle = light;
+  ctx.globalAlpha *= 0.6;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(x, 0, 4.5, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.globalAlpha /= 0.6;
+}
+// Kicks back fast and settles slowly, from 1 down to 0.
+export function kick(shot, time, length) {
+  if (!shot) return 0;
+  const t = clamp((time - shot.start) / length, 0, 1);
+  return t < 0.15 ? t / 0.15 : 1 - ease((t - 0.15) / 0.85);
+}
+export function muzzleFlash(ctx, shot, time, x, y, size, color = "#ffb443") {
+  const age = shot ? Math.max(0, time - shot.start) : Infinity;
+  if (age > 75) return;
+  const left = 1 - age / 75;
+  ctx.save();
+  ctx.translate(x, y);
+  for (const [scale, fill, alpha] of [
+    [1, color, 0.75],
+    [0.55, "#fff6d8", 1],
+  ]) {
+    const r = size * scale * (0.6 + 0.4 * left);
+    ctx.globalAlpha = alpha * left;
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    for (const [a, d] of [
+      [-1.5, 0.45],
+      [-0.75, 0.3],
+      [-0.5, 0.85],
+      [-0.2, 0.45],
+      [0, 1.5],
+      [0.2, 0.45],
+      [0.5, 0.85],
+      [0.75, 0.3],
+      [1.5, 0.45],
+    ])
+      ctx.lineTo(Math.cos(a) * d * r, Math.sin(a) * d * r);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+// The area a melee swing has just covered: solid at the blade, faint behind it.
+export function sweep(ctx, from, to, inner, outer, color, alpha) {
+  const parts = 14,
+    step = (to - from) / parts;
+  ctx.save();
+  ctx.fillStyle = color;
+  for (let i = 0; i < parts; i++) {
+    ctx.globalAlpha = alpha * ((i + 1) / parts) ** 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, outer, from + i * step, from + (i + 1) * step);
+    ctx.arc(0, 0, inner, from + (i + 1) * step, from + i * step, true);
+    ctx.fill();
+  }
+  ctx.restore();
+}
 export function drawTreads(
   ctx,
   p,

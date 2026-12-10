@@ -8,12 +8,13 @@ const curves = {
   tesla: [220, 560, 0.53],
   enforcer: [180, 480, 0.66],
   flanker: [140, 360, 0.78],
-  scout: [380, 650, 0.16],
-  gunner: [290, 650, 0.43],
+  scout: [300, 500, 0.4],
+  gunner: [220, 520, 0.6],
 };
 function primaryDamage(base, travel, cls = "soldier", kind = "shell") {
   const [start, span, loss] = curves[cls] || curves.soldier;
-  const range = kind === "fragment" ? 0.32 : kind === "hesh" ? 0.8 : 1;
+  if (kind === "hesh") return base;
+  const range = kind === "fragment" ? 0.32 : 1;
   return Math.round(
     base * (1 - loss * clamp((travel / range - start) / span, 0, 1)),
   );
@@ -31,6 +32,7 @@ function shoot(r, p, now, from = p, turret = false) {
     : c.bulletSpeed * (Kit.has(p, "velocity") ? 1.11 : 1);
   const tracer = !turret && Kit.has(p, "tracer") && !(p.tracerAt > now);
   if (tracer) p.tracerAt = now + 7000;
+  const amp = !turret && p.ampUntil > now ? p.capacitorAmp : 0;
   r.bullets.push({
     id: randomUUID(),
     owner: p.id,
@@ -42,7 +44,7 @@ function shoot(r, p, now, from = p, turret = false) {
     travel: 0,
     vx: cos * speed,
     vy: sin * speed,
-    damage: Kit.damage(p) * (turret ? 0.3 : 1),
+    damage: Kit.damage(p) * (turret ? 0.3 : 1 + amp),
     kind: turret
       ? "turret"
       : rocket
@@ -56,9 +58,30 @@ function shoot(r, p, now, from = p, turret = false) {
     life: 1800,
     tracer,
     seeking: !turret && !rocket && p.seekingUntil > now,
-    capacitor: !turret && p.classId === "tesla" && p.capacitorUntil > now,
+    capacitor: amp > 0,
     breach: !turret && p.breachUntil > now,
-    deadeye: !turret && p.deadeyeUntil > now,
+    incendiary: !turret && p.classId === "gunner" && p.incendiaryUntil > now,
+  });
+}
+// Gunner's Unnecessary Firepower minigun round.
+function minigun(r, p, now) {
+  const a = p.angle + (Math.random() - 0.5) * 0.075;
+  r.bullets.push({
+    id: randomUUID(),
+    owner: p.id,
+    classId: "gunner",
+    x: p.x + Math.cos(p.angle) * 47,
+    y: p.y + Math.sin(p.angle) * 47,
+    muzzle: { x: p.x, y: p.y },
+    angle: a,
+    travel: 0,
+    vx: Math.cos(a) * 912,
+    vy: Math.sin(a) * 912,
+    damage: 2,
+    kind: "minigun",
+    born: now,
+    life: 1300,
+    miniGun: true,
   });
 }
 // Segment versus a circle, returning the first intersection as a fraction of the tick.
@@ -99,10 +122,17 @@ function step(r, now, hit, emit) {
       explosive = rocket || b.kind === "hesh" || b.breach;
     let speed = Math.hypot(b.vx, b.vy);
     if (rocket) speed = Math.min(852, speed + 13.2);
-    if (b.seeking && foe && Math.hypot(foe.x - b.x, foe.y - b.y) < 650) {
+    const { seeking } = Kit.demo;
+    if (
+      b.seeking &&
+      foe &&
+      !arena.hidden(foe, owner) &&
+      Math.hypot(foe.x - b.x, foe.y - b.y) < seeking.range
+    ) {
       const da = Math.atan2(foe.y - b.y, foe.x - b.x) - b.angle;
       const delta = Math.atan2(Math.sin(da), Math.cos(da));
-      if (Math.abs(delta) < 0.24) b.angle += clamp(delta, -0.048, 0.048);
+      if (Math.abs(delta) < seeking.cone)
+        b.angle += clamp(delta, -seeking.turn, seeking.turn);
     }
     b.vx = Math.cos(b.angle) * speed;
     b.vy = Math.sin(b.angle) * speed;
@@ -143,17 +173,26 @@ function step(r, now, hit, emit) {
     if (ping) owner.ping = { x: target.x, y: target.y, until: now + 2500 };
     function damage(entity, amount, blast = false) {
       if (entity === foe) {
-        const armor = b.deadeye ? 0 : Kit.armor(foe) * (1 - Kit.pen(owner));
         const dealt = hit(
           r,
           foe,
-          amount * (1 - armor),
+          amount,
           b.x,
           b.y,
           blast,
+          { pen: Kit.penetration(owner) },
         );
         if (dealt && owner.frenzyUntil > now)
           owner.hp = Math.min(owner.maxHp, owner.hp + Math.round(dealt * 0.25));
+        if (dealt && b.incendiary) {
+          foe.burnStacks = (foe.burnStacks || 0) + 1;
+          if (foe.burnStacks >= 8) {
+            foe.burnStacks = 0;
+            foe.burnUntil = now + 4000;
+            foe.burnTick = now;
+            emit(r, { type: "ignite", id: foe.id, x: foe.x, y: foe.y });
+          }
+        }
         if (
           dealt &&
           Kit.has(owner, "apt") &&
@@ -175,13 +214,13 @@ function step(r, now, hit, emit) {
             r.fields = r.fields.filter((f) => f !== entity);
           else {
             r.drones = r.drones.filter((d) => d !== entity);
-            owner.credits++;
+            owner.credits += 2;
           }
         }
       }
     }
     const amount = primaryDamage(
-      (b.damage + (b.capacitor ? 4 : 0)) * (b.deadeye ? 1.45 : 1),
+      b.damage,
       b.travel,
       b.classId,
       b.kind,
@@ -229,15 +268,8 @@ function step(r, now, hit, emit) {
     )
       continue;
     if (target) damage(target, amount);
-    if (target === foe && b.capacitor && b.kind === "shell" && !b.banked) {
-      b.vx *= -1;
-      b.vy *= -1;
-      b.angle = Math.atan2(b.vy, b.vx);
-      b.x += b.vx * STEP * 2;
-      b.y += b.vy * STEP * 2;
-      b.banked = true;
-      r.bullets.push(b);
-    } else if (b.kind === "shrapnel") {
+    // Rounds never ricochet: they stop at the first tank or wall they touch.
+    if (b.kind === "shrapnel") {
       const spread = wall && !target ? Math.atan2(wall.ny, wall.nx) : b.angle;
       for (const offset of [-0.44, 0, 0.44]) {
         const angle = spread + offset,
@@ -258,18 +290,9 @@ function step(r, now, hit, emit) {
           born: now,
           tracer: false,
           seeking: false,
-          banked: true,
         });
       }
-    } else if (!target && wall && !b.banked && b.kind === "shell") {
-      if (wall.nx) b.vx *= -1;
-      if (wall.ny) b.vy *= -1;
-      b.angle = Math.atan2(b.vy, b.vx);
-      b.x += wall.nx * 0.15;
-      b.y += wall.ny * 0.15;
-      b.banked = true;
-      r.bullets.push(b);
     }
   }
 }
-module.exports = { shoot, step, intercept, primaryDamage };
+module.exports = { shoot, minigun, step, intercept, primaryDamage };

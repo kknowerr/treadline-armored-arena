@@ -1,3 +1,4 @@
+const { createHash } = require("node:crypto");
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -13,6 +14,7 @@ const {
   shopAction,
   resetRound,
 } = require("./combat.cjs");
+const Training = require("./training.cjs");
 const contacts = require("./contacts.cjs");
 const rooms = new Map(),
   grace = 30000;
@@ -25,14 +27,28 @@ const assets = new Set([
   "loadouts.js",
   "settings.js",
   "armory.js",
+  "training.js",
+  "tank-select.js",
   "social.js",
   "style.css",
-  ...["common", "special", "soldier", "tesla", "projectiles", "index"].map(
+  ...["common", "special", "soldier", "tesla", "projectiles", "effects", "index"].map(
     (n) => "renderers/" + n + ".js",
   ),
 ]);
+// Cloudflare lets browsers keep scripts for hours. The page therefore links to
+// a folder named after the current files, so a normal refresh gets every change.
+function buildId() {
+  const hash = createHash("sha256");
+  for (const name of assets)
+    hash.update(name + fs.statSync(path.join(__dirname, name)).mtimeMs);
+  return hash.digest("hex").slice(0, 12);
+}
 const server = http.createServer((req, res) => {
-  const name = req.url.split("?")[0].slice(1) || "index.html";
+  const name =
+    req.url
+      .split("?")[0]
+      .slice(1)
+      .replace(/^v\/[0-9a-f]{12}\//, "") || "index.html";
   if (name === "healthz") {
     res.writeHead(200, { "Content-Type": "text/plain" });
     return res.end("ready");
@@ -49,6 +65,13 @@ const server = http.createServer((req, res) => {
         : "text/html",
     "Cache-Control": "no-cache",
   });
+  if (name === "index.html") {
+    const page = fs.readFileSync(path.join(__dirname, name), "utf8");
+    const prefix = "v/" + buildId() + "/";
+    return res.end(
+      page.replace(/(src|href)="(?=[\w/]+\.(?:js|css)")/g, `$1="${prefix}`),
+    );
+  }
   fs.createReadStream(path.join(__dirname, name)).pipe(res);
 });
 const sockets = new WebSocketServer({
@@ -64,7 +87,7 @@ function detach(room, player) {
   room.players.delete(player.id);
   killOwned(room, player.id);
   room.started = false;
-  if (!room.players.size) rooms.delete(room.code);
+  if (![...room.players.values()].some((p) => !p.bot)) rooms.delete(room.code);
   for (const p of room.players.values()) {
     p.queue.length = 0;
     send(p.ws, {
@@ -102,7 +125,8 @@ sockets.on("connection", (ws) => {
           code,
           players: new Map(),
           started: false,
-          mode: m.mode === "relay" ? "relay" : "duel",
+          mode: ["relay", "training"].includes(m.mode) ? m.mode : "duel",
+          map: m.mode === "training" ? "range" : "yard",
           round: 1,
           phase: "fight",
           bullets: [],
@@ -134,7 +158,8 @@ sockets.on("connection", (ws) => {
           slot,
         );
         room.players.set(player.id, player);
-        if (room.players.size === 2) resetRound(room, true);
+        if (room.mode === "training") Training.start(room, player);
+        else if (room.players.size === 2) resetRound(room, true);
       }
       player.queue.length = 0;
       player.expires = 0;
@@ -146,7 +171,9 @@ sockets.on("connection", (ws) => {
       });
       room.started =
         room.players.size === 2 &&
-        [...room.players.values()].every((p) => p.ws?.readyState === 1);
+        [...room.players.values()].every(
+          (p) => p.bot || p.ws?.readyState === 1,
+        );
       if (ws.contact) contacts.handle(ws, { type: "friendRefresh" }, room);
       snapshot(room);
       return;
@@ -158,11 +185,15 @@ sockets.on("connection", (ws) => {
       room = null;
       return;
     }
-    if (m.type === "buy" || m.type === "ready") {
+    if (["buy", "ready", "tank"].includes(m.type)) {
       shopAction(room, player, m);
       return;
     }
-    if (room.phase !== "fight") return;
+    if (m.type === "training") {
+      Training.command(room, player, m);
+      return;
+    }
+    if (room.phase !== "fight" || Date.now() < room.startsAt) return;
     if (!room.started || m.life !== player.life || !player.alive) return;
     if (m.type === "inputs") {
       if (!Array.isArray(m.samples) || m.samples.length > 8) return;
@@ -183,6 +214,7 @@ sockets.on("connection", (ws) => {
           y: i.y,
           angle: i.angle,
           fire: i.fire === true,
+          dash: Number.isFinite(i.dash) ? i.dash : undefined,
         });
       }
     } else if (m.type !== "shoot") action(room, player, m);
@@ -216,7 +248,10 @@ setInterval(() => {
     for (const room of rooms.values()) {
       for (const p of room.players.values())
         if (!p.ws && p.expires <= wall) detach(room, p);
-      if (room.started) tick(room, wall);
+      if (room.started) {
+        Training.step(room, wall);
+        tick(room, wall);
+      }
       if (frame % (room.started ? 3 : 60) === 0) snapshot(room);
     }
   }

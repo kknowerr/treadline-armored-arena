@@ -2,23 +2,23 @@ import { drawSpecial } from "./special.js";
 import { drawSoldier } from "./soldier.js";
 import { drawTesla } from "./tesla.js";
 import { drawProjectileSet } from "./projectiles.js";
+export {
+  stepEffects,
+  resetEffects,
+  drawLowEffects,
+  drawHighEffects,
+} from "./effects.js";
 export function drawPlayerTank(ctx, p, s) {
   (p.classId === "tesla"
     ? drawTesla
     : p.classId === "soldier"
       ? drawSoldier
       : drawSpecial)(ctx, p, s);
+  if (s.portrait) return;
   const x = p.x - s.camera.x,
     y = p.y - s.camera.y,
     col = s.isLocal ? "#2aa7df" : "#d95f59";
-  const aura =
-    p.overdriveUntil > s.serverTime
-      ? "#bb8828"
-      : p.breachUntil > s.serverTime
-        ? "#d67039"
-        : p.deadeyeUntil > s.serverTime
-          ? "#be4477"
-          : null;
+  const aura = p.breachUntil > s.serverTime ? "#d67039" : null;
   if (aura) {
     ctx.save();
     ctx.strokeStyle = aura;
@@ -34,8 +34,84 @@ export function drawPlayerTank(ctx, p, s) {
   ctx.fillStyle = col;
   ctx.fillRect(x - 35, y - 51, 70 * Math.max(0, p.hp / p.maxHp), 7);
 }
+const teamColor = (s, id) => (id === s.localId ? "#2aa7df" : "#d95f59");
+// Fading hull afterimages and a launch ring make each dash read at a glance.
+let dashGhosts = [];
+const dashing = new Map();
+export function drawDashes(ctx, s) {
+  for (const p of s.players) {
+    const active = p.alive && p.dashTicks > 0;
+    if (active) {
+      const ghost = { x: p.x, y: p.y, angle: p.dashAngle, at: s.time };
+      ghost.color = teamColor(s, p.id);
+      ghost.launch = !dashing.get(p.id);
+      dashGhosts.push(ghost);
+    }
+    dashing.set(p.id, active);
+  }
+  dashGhosts = dashGhosts.filter((g) => s.time - g.at < 320);
+  for (const g of dashGhosts) {
+    const left = 1 - (s.time - g.at) / 320;
+    ctx.save();
+    ctx.translate(g.x - s.camera.x, g.y - s.camera.y);
+    ctx.strokeStyle = ctx.fillStyle = g.color;
+    if (g.launch) {
+      ctx.globalAlpha = 0.8 * left;
+      ctx.lineWidth = 5 * left;
+      ctx.beginPath();
+      ctx.arc(0, 0, 30 + 45 * (1 - left), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.rotate(g.angle);
+    ctx.globalAlpha = 0.16 * left;
+    ctx.beginPath();
+    ctx.roundRect(-30, -24 * left, 56, 48 * left, 10);
+    ctx.fill();
+    ctx.globalAlpha = 0.5 * left;
+    ctx.lineWidth = 3;
+    for (const y of [-22, 22]) {
+      ctx.beginPath();
+      ctx.moveTo(-34, y);
+      ctx.lineTo(-8, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
 export function drawProjectilesAndFields(ctx, s) {
   drawProjectileSet(ctx, s);
+}
+// Both players see where a Scout left, the path it took and where it landed.
+function drawBlink(ctx, e, t, s) {
+  const x = e.from.x - s.camera.x,
+    y = e.from.y - s.camera.y,
+    endX = e.x - s.camera.x,
+    endY = e.y - s.camera.y,
+    left = 1 - t;
+  ctx.save();
+  ctx.strokeStyle = ctx.fillStyle = teamColor(s, e.id);
+  ctx.globalAlpha = 0.3 * left;
+  ctx.lineWidth = 34 * left;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(endX, endY);
+  ctx.stroke();
+  ctx.globalAlpha = 0.45 * left;
+  ctx.beginPath();
+  ctx.arc(x, y, 30, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = left;
+  ctx.lineWidth = 5;
+  for (const [cx, cy, r] of [
+    [x, y, 46 * left],
+    [endX, endY, 30 + 50 * t],
+  ]) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 export function drawCombatEvents(ctx, events, s) {
   for (const e of events) {
@@ -54,38 +130,65 @@ export function drawCombatEvents(ctx, events, s) {
       ctx.fillText("−" + e.amount, x, y);
       ctx.restore();
     }
-    if (e.type === "ability" && e.name === "hammer" && age < 260) {
+    if (e.type === "dodge" && age < 620) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, (620 - age) / 200);
+      ctx.font = "bold 14px system-ui";
+      ctx.textAlign = "center";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#fff";
+      ctx.fillStyle = "#1f6f4c";
+      const x = e.x - s.camera.x,
+        y = e.y - s.camera.y + 62 + age * 0.04,
+        text = e.full ? "Dodged" : "Half damage";
+      ctx.strokeText(text, x, y);
+      ctx.fillText(text, x, y);
+      ctx.restore();
+    }
+    if (e.type === "ability" && e.name === "blink" && age < 800)
+      drawBlink(ctx, e, age / 800, s);
+    if (e.type === "rail" && age < 380) {
+      const left = 1 - age / 380,
+        spec = DuelKit.demo.rail;
       ctx.save();
       ctx.translate(e.x - s.camera.x, e.y - s.camera.y);
       ctx.rotate(e.angle);
-      ctx.globalAlpha = 1 - age / 260;
-      ctx.strokeStyle = "#bf7422";
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      const halfAngle = DuelKit.demo.hammer.halfAngle;
-      ctx.arc(
-        0,
-        0,
-        (e.empowered ? 345 : 165) + age * 0.1,
-        -halfAngle,
-        halfAngle,
-      );
-      ctx.stroke();
+      for (const [color, width] of [
+        [teamColor(s, e.id), spec.width],
+        ["#fff", spec.width / 3],
+      ]) {
+        ctx.globalAlpha = left;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width * left;
+        ctx.beginPath();
+        ctx.moveTo(40, 0);
+        ctx.lineTo(spec.range, 0);
+        ctx.stroke();
+      }
       ctx.restore();
     }
-    if (e.type === "explosion" && age < 500) {
+    if (e.type === "explosion" && age < 420) {
+      // A flash, then a shockwave that stops at the blast radius.
+      const t = Math.max(0, age) / 420,
+        size = e.radius || 65,
+        reach = size * (1 - (1 - t) ** 3);
       ctx.save();
-      ctx.globalAlpha = 1 - age / 500;
+      ctx.translate(e.x - s.camera.x, e.y - s.camera.y);
+      for (const [radius, color, alpha] of [
+        [size * 0.62 * (1 - t * 0.5), "#f08a35", 0.6],
+        [size * 0.36 * (1 - t), "#fff3c9", 0.95],
+      ]) {
+        ctx.globalAlpha = alpha * (1 - t) ** 1.5;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1 - t;
       ctx.strokeStyle = "#d9a52f";
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 2 + 6 * (1 - t);
       ctx.beginPath();
-      ctx.arc(
-        e.x - s.camera.x,
-        e.y - s.camera.y,
-        10 + (((e.radius || 65) - 10) * age) / 500,
-        0,
-        Math.PI * 2,
-      );
+      ctx.arc(0, 0, reach, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }

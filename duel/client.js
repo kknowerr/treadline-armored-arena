@@ -1,11 +1,18 @@
-import { drawYard, drawRadar } from "./renderers/arena.js";
+import { drawYard, drawGrass, drawRadar, drawStrikeMap } from "./renderers/arena.js";
 import { friends } from "./social.js";
 import { setupSettings, keyName } from "./settings.js";
 import { showArmory } from "./armory.js";
+import { setupTankSelect } from "./tank-select.js";
+import { setupTraining, toggleTraining, updateTraining } from "./training.js";
 import {
   drawPlayerTank,
   drawProjectilesAndFields,
   drawCombatEvents,
+  drawDashes,
+  stepEffects,
+  resetEffects,
+  drawLowEffects,
+  drawHighEffects,
 } from "./renderers/index.js";
 
 const $ = (id) => document.getElementById(id),
@@ -33,7 +40,8 @@ let pending = [],
   aimX = 36,
   aimY = 0,
   fire = false,
-  lastShot = -Infinity;
+  lastShot = -Infinity,
+  dashQueued = null;
 let previous = performance.now(),
   debt = 0,
   smoothX = 0,
@@ -86,9 +94,8 @@ let preview = null,
   aimTrace = null;
 const settings = setupSettings(stopInput);
 const demo = DuelKit.demo;
-const targeted = ["grenade", "charge", "mortar"];
+const targeted = ["grenade", "charge"];
 const castRanges = {
-  missile: [45 + demo.missile.range, demo.missile.radius],
   cut: [demo.cut.reach, 0],
   shield: [0, 50],
   grenade: [demo.grenade.range, 0],
@@ -100,19 +107,17 @@ const castRanges = {
   oil: [-28, 52],
   hop: [0, 140],
   mine: [0, demo.mine.radius],
-  volley: [720, 0],
+  volley: [(demo.miniMissile.speed * demo.miniMissile.life) / 1000, 0],
   siege: [0, 50],
-  mortar: [demo.orbital.range, demo.orbital.radius],
   charge: [390, 150],
   blink: [240, 0],
-  bulwark: [0, 50],
+  incendiary: [0, 50],
+  firepower: [0, 50],
   station: [0, 145],
   rocket: [demo.rocket.range + demo.rocket.muzzle, demo.rocket.radius],
-  dash: [130, 0],
   breach: [0, 80],
   flashover: [0, 175],
-  deadeye: [0, 45],
-  overdrive: [0, 50],
+  railgun: [demo.rail.range, 0],
   seeking: [0, 50],
   gatling: [0, 520],
 };
@@ -126,13 +131,9 @@ function sight(type) {
       ? 0
       : targeted.includes(type)
         ? Math.min(reach, aimRange)
-        : type === "dash"
-          ? DuelKit.hasDemoBoost(predicted)
-            ? (demo.boost.time * demo.boost.speed) / 1000
-            : DuelKit.classes[predicted.classId].dashTime * 0.72
-          : type === "hammer" && predicted.hammerEmpowered
-            ? reach + demo.hammer.reach
-            : reach,
+        : type === "hammer" && predicted.hammerEmpowered
+          ? reach + demo.hammer.reach
+          : reach,
     r:
       type === "grenade"
         ? predicted.grenadeMode === "magnetic"
@@ -145,10 +146,13 @@ function sight(type) {
 function dashAngle() {
   const x = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
   const y = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
-  return DuelKit.hasDemoBoost(predicted) && (x || y) ? Math.atan2(y, x) : aim;
+  return settings.prefs.dash === "move" && (x || y) ? Math.atan2(y, x) : aim;
 }
 function drawSight(local, now) {
-  const type = preview?.type || ((aimTrace?.until || 0) > now && aimTrace.type);
+  const type =
+    preview?.type ||
+    (fire && local.classId === "artillery" && !local.siegeReadyAt && "rocket") ||
+    ((aimTrace?.until || 0) > now && aimTrace.type);
   if (!type) return;
   const { d, r, charge } = sight(type),
     x = local.x - camera.x,
@@ -158,12 +162,10 @@ function drawSight(local, now) {
   ctx.rotate(
     charge
       ? Math.atan2(charge.y - local.y, charge.x - local.x)
-      : type === "dash"
-        ? dashAngle()
-        : aim,
+      : aim,
   );
   let end = charge ? Math.hypot(charge.x - local.x, charge.y - local.y) : d;
-  if (["rocket", "missile"].includes(type)) {
+  if (type === "rocket") {
     const block = DuelMap.hit(
       local.x,
       local.y,
@@ -208,6 +210,7 @@ const social = friends(send);
 function stopInput() {
   for (const key of Object.keys(keys)) delete keys[key];
   fire = false;
+  dashQueued = null;
   preview = null;
   aimTrace = null;
   outbox = [];
@@ -222,7 +225,7 @@ function showGame(active) {
     smoothX = smoothY = 0;
   }
   started = active;
-  if (!active) $("armory").hidden = true;
+  if (!active) $("armory").hidden = $("strike").hidden = $("training").hidden = true;
   field.hidden = $("hud").hidden = !active;
   $("lobby").hidden = active;
   if (!active && document.pointerLockElement === field)
@@ -318,6 +321,13 @@ function connect() {
 function speed(p, serverTime) {
   return DuelKit.speed(p, serverTime);
 }
+// Mirrors how the host applies one input, including dashes.
+function simulate(p, input, other, serverTime) {
+  if (Number.isFinite(input.dash)) startDash(p, input.dash, serverTime);
+  dashStep(p, other, serverTime);
+  const airborne = p.airUntil > serverTime;
+  move(p, input, airborne ? null : other, speed(p, serverTime), airborne);
+}
 function updateState(m, now) {
   const self = m.players.find((p) => p.id === seat.id);
   if (!self) return;
@@ -327,9 +337,11 @@ function updateState(m, now) {
     self.life !== predicted.life ||
     self.alive !== predicted.alive;
   showGame(m.started);
+  DuelMap.use(m.map);
   if (reset) {
     treadPrints = [];
     lastPrint.clear();
+    resetEffects();
     stopInput();
     seq = Math.max(seq, self.lastProcessedInput);
     smoothX = smoothY = 0;
@@ -338,16 +350,10 @@ function updateState(m, now) {
     aimY = 36 * Math.sin(aim);
   }
   pending = pending.filter((i) => i.seq > self.lastProcessedInput);
-  const next = { ...self },
+  const next = { ...self, cooldowns: { ...self.cooldowns } },
     other = m.players.find((p) => p.id !== seat.id);
   for (const i of pending)
-    move(
-      next,
-      i,
-      next.airUntil > m.serverTime ? null : other,
-      speed(next, m.serverTime),
-      next.airUntil > m.serverTime,
-    );
+    simulate(next, i, other, m.serverTime);
   if (!reset) {
     smoothX += predicted.x - next.x;
     smoothY += predicted.y - next.y;
@@ -360,6 +366,10 @@ function updateState(m, now) {
   }
   latest = { ...m, arrival: now };
   showArmory(m, self, send);
+  updateTraining(m, self, other);
+  $("leaveGame").textContent = m.training ? "Leave training" : "Leave duel";
+  $("trainingToggle").textContent =
+    "Training panel · " + keyName(settings.prefs.binds.training);
   frames.push(latest);
   if (frames.length > 10) frames.shift();
   $("meLabel").textContent =
@@ -392,6 +402,11 @@ function enter(type) {
   });
   buttons();
 }
+$("rules").onchange = () => {
+  $("create").textContent =
+    $("rules").value === "training" ? "Start training" : "Create room";
+};
+setupTraining(send);
 $("create").onclick = () => enter("create");
 $("joinForm").onsubmit = (e) => {
   e.preventDefault();
@@ -415,72 +430,10 @@ function leave() {
 }
 $("leaveWait").onclick = $("leaveGame").onclick = leave;
 $("leaveMatch").onclick = leave;
-$("classes").innerHTML = Object.entries(DuelKit.classes)
-  .map(
-    ([id, c]) =>
-      '<button data-class="' +
-      id +
-      '" aria-pressed="' +
-      (id === selected) +
-      '"><canvas width="145" height="110"></canvas><b>' +
-      id[0].toUpperCase() +
-      id.slice(1) +
-      "</b><small>" +
-      c.role +
-      "</small></button>",
-  )
-  .join("");
-function info() {
-  const c = DuelKit.classes[selected];
-  $("classInfo").textContent =
-    c.hp +
-    " HP · " +
-    c.speed +
-    " speed · " +
-    c.dashTime +
-    " ms dash · " +
-    Math.round(100 * c.pen) +
-    "% penetration · " +
-    Math.round(c.armor * 100) +
-    "% armor · " +
-    c.passive +
-    " · " +
-    [...new Set(Object.values(c.abilities))].map((a) => a[0]).join(" / ");
-}
-info();
-for (const button of document.querySelectorAll("[data-class]")) {
-  button.onclick = () => {
-    selected = button.dataset.class;
-    info();
-    for (const b of document.querySelectorAll("[data-class]"))
-      b.setAttribute("aria-pressed", b === button);
-  };
-  const c = button.querySelector("canvas");
-  drawPlayerTank(
-    c.getContext("2d"),
-    {
-      x: 72,
-      y: 64,
-      bodyAngle: -0.2,
-      angle: -0.2,
-      classId: button.dataset.class,
-      hp: 500,
-      maxHp: 500,
-      lastMissile: 0,
-      grenadeMode: "magnetic",
-      grenadeCharges: 2,
-    },
-    {
-      camera: { x: 0, y: 0 },
-      time: 0,
-      serverTime: Date.now(),
-      keys: {},
-      isLocal: true,
-      events: [],
-    },
-  );
-}
+setupTankSelect(selected, (id) => (selected = id));
 const serverNow = (now) => latest.serverTime + now - latest.arrival;
+// Each round opens with a countdown before anyone can move or fire.
+const counting = (now) => serverNow(now) < latest.startsAt;
 function act(type, extra = {}) {
   if (started && predicted?.alive)
     send({ type, life: predicted.life, angle: aim, ...extra });
@@ -500,28 +453,33 @@ function press(code) {
     keys[slot] = true;
     return;
   }
-  if (slot === "fire" && predicted.classId !== "artillery") {
+  if (slot === "autofire") {
+    settings.toggleAutofire();
+    return;
+  }
+  if (slot === "training") {
+    if (latest.training) toggleTraining();
+    return;
+  }
+  if (slot === "dash") {
+    if (counting(performance.now())) return;
+    aimAtMouse();
+    dashQueued = dashAngle();
+    return;
+  }
+  // While deployed, Artillery targets on the map instead.
+  if (slot === "fire" && predicted.siegeReadyAt) return;
+  if (slot === "fire") {
     fire = true;
     return;
   }
   const type =
-    slot === "dash"
-      ? "dash"
-      : slot === "fire"
-        ? predicted.siegeReadyAt
-          ? "mortar"
-          : "rocket"
-        : ["seeking", "gatling"].includes(slot) &&
-            predicted.items.includes(slot)
-          ? slot
-          : DuelKit.classes[predicted.classId].abilities[slot]?.[1];
+    ["seeking", "gatling"].includes(slot) && predicted.items.includes(slot)
+      ? slot
+      : DuelKit.classes[predicted.classId].abilities[slot]?.[1];
   if (!type) return;
   if (settings.prefs.aim === "trackpad" && targeted.includes(type))
     aimRange = 360;
-  if (type === "guided") {
-    act(type, { value: !predicted.guided });
-    return;
-  }
   if (type === "grenadeMode") {
     act(type, {
       value: predicted.grenadeMode === "magnetic" ? "electric" : "magnetic",
@@ -546,8 +504,7 @@ function release(code) {
     return;
   aimAtMouse();
   const d = sight(type).d;
-  act(type === "mortar" ? "rocket" : type, {
-    angle: type === "dash" ? dashAngle() : aim,
+  act(type, {
     range: d,
     x: predicted.x + d * Math.cos(aim),
     y: predicted.y + d * Math.sin(aim),
@@ -606,6 +563,96 @@ addEventListener("blur", stopInput);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) stopInput();
 });
+$("autofire").onmousedown = (e) => e.preventDefault();
+$("autofire").onclick = () => settings.toggleAutofire();
+let strikeCursor = null;
+const strikeMap = $("strikeMap");
+function strikePoint(e) {
+  const box = strikeMap.getBoundingClientRect(),
+    { x, y, w, h } = DuelMap.bounds;
+  return {
+    x: x + ((e.clientX - box.left) / box.width) * w,
+    y: y + ((e.clientY - box.top) / box.height) * h,
+  };
+}
+strikeMap.onmousemove = (e) => (strikeCursor = strikePoint(e));
+strikeMap.onmouseleave = () => (strikeCursor = null);
+strikeMap.onmousedown = (e) => {
+  if (e.button === 0) act("strike", strikePoint(e));
+};
+$("strikeClose").onclick = () => act("siege");
+function updateStrikeMap(local, players, fields, serverTime) {
+  const left = local.siegeRounds;
+  const open =
+    started &&
+    latest.phase === "fight" &&
+    local.alive &&
+    local.siegeReadyAt > 0 &&
+    serverTime < local.siegeEnd;
+  if (open && $("strike").hidden && document.pointerLockElement)
+    document.exitPointerLock();
+  $("strike").hidden = !open;
+  if (!open) return;
+  const wait = local.siegeReadyAt - serverTime;
+  $("strikeInfo").textContent =
+    "Click to place " +
+    left +
+    (left === 1 ? " more shot" : " more shots") +
+    " · " +
+    (wait > 0
+      ? "ready in " + (wait / 1000).toFixed(1) + "s"
+      : Math.ceil((local.siegeEnd - serverTime) / 1000) + "s left") +
+    " · +50% armor class while deployed";
+  drawStrikeMap(
+    strikeMap,
+    local,
+    players,
+    latest.drones || [],
+    fields,
+    strikeCursor,
+    serverTime,
+  );
+}
+function updateCountdown(serverTime) {
+  const wait = latest.startsAt - serverTime,
+    show = latest.phase === "fight" && latest.startsAt > 0 && wait > -700;
+  $("countdown").hidden = !show;
+  if (show)
+    $("countdown").textContent = wait > 0 ? Math.ceil(wait / 1000) : "Fight!";
+}
+// Rebuilds the ability list only when something on it changes.
+let controlsStamp = "";
+function updateControls(summary, rows) {
+  const { autofire, describe, binds } = settings.prefs;
+  const label =
+    "Autofire " + (autofire ? "on" : "off") + " · " + keyName(binds.autofire);
+  if ($("autofire").textContent !== label) {
+    $("autofire").textContent = label;
+    $("autofire").setAttribute("aria-pressed", autofire);
+  }
+  const stamp = JSON.stringify([summary, rows, describe]);
+  if (stamp === controlsStamp) return;
+  controlsStamp = stamp;
+  if (!describe) {
+    $("controls").textContent = [
+      summary,
+      ...rows.map((r) => r.key + " " + r.name + (r.wait ? ` (${r.wait}s)` : "")),
+    ].join(" · ");
+    return;
+  }
+  $("controls").replaceChildren(
+    summary,
+    ...rows.map((r) => {
+      const row = document.createElement("div"),
+        name = document.createElement("b");
+      name.textContent =
+        r.key + " · " + r.name + (r.wait ? ` (${r.wait}s)` : "");
+      row.className = r.wait ? "cooling" : "";
+      row.append(name, r.text ? " — " + r.text : "");
+      return row;
+    }),
+  );
+}
 let wasLocked = false;
 document.addEventListener("pointerlockchange", () => {
   const locked = document.pointerLockElement === field;
@@ -615,6 +662,8 @@ document.addEventListener("pointerlockchange", () => {
     started &&
     latest?.phase === "fight" &&
     document.hasFocus() &&
+    $("strike").hidden &&
+    $("training").hidden &&
     !settings.dialog.open
   )
     settings.open();
@@ -640,25 +689,27 @@ function inputStep(now) {
     !predicted.alive ||
     latest.phase !== "fight" ||
     settings.dialog.open ||
+    counting(now) ||
     pending.length >= 120
   )
     return;
   aimAtMouse();
+  const artillery = predicted.classId === "artillery",
+    firing = fire || settings.prefs.autofire;
   const i = {
     seq: ++seq,
     x: (keys.right ? 1 : 0) - (keys.left ? 1 : 0),
     y: (keys.down ? 1 : 0) - (keys.up ? 1 : 0),
     angle: aim,
-    fire,
+    fire: firing,
   };
-  move(
+  if (dashQueued !== null) i.dash = dashQueued;
+  dashQueued = null;
+  simulate(
     predicted,
     i,
-    predicted.airUntil > serverNow(now)
-      ? null
-      : latest.players.find((p) => p.id !== seat.id),
-    speed(predicted, serverNow(now)),
-    predicted.airUntil > serverNow(now),
+    latest.players.find((p) => p.id !== seat.id),
+    serverNow(now),
   );
   pending.push(i);
   outbox.push(i);
@@ -667,17 +718,24 @@ function inputStep(now) {
     send({ type: "inputs", samples: outbox.slice(-8), life: predicted.life })
   )
     outbox = [];
+  const time = serverNow(now);
+  // Rockets are sent one by one. The margin keeps jitter from wasting a shot.
+  const busy = artillery
+    ? predicted.siegeReadyAt || predicted.volleyEnd > time
+    : predicted.shieldUntil > time;
   if (
-    fire &&
-    now - lastShot >= DuelKit.interval(predicted, serverNow(now)) &&
-    serverNow(now) >= predicted.shieldUntil
+    firing &&
+    !busy &&
+    now - lastShot >= DuelKit.interval(predicted, time) + (artillery ? 40 : 0)
   ) {
     lastShot = now;
+    if (artillery) act("rocket");
     events.push({ type: "shot", id: seat.id, start: now });
   }
 }
 function blended(a, b, q) {
-  if (!a || a.life !== b.life || a.alive !== b.alive) return b;
+  if (!a || a.life !== b.life || a.alive !== b.alive || a.hidden !== b.hidden)
+    return b;
   const result = { ...b, x: a.x + (b.x - a.x) * q, y: a.y + (b.y - a.y) * q };
   if (Number.isFinite(b.trackTravel))
     result.trackTravel = a.trackTravel + (b.trackTravel - a.trackTravel) * q;
@@ -734,7 +792,10 @@ function render(now, elapsed) {
     ctx.lineTo(innerWidth, y);
   }
   ctx.stroke();
-  const players = interp("players").map((p) => (p.id === seat.id ? local : p));
+  // The host sends no position for a tank hidden in grass.
+  const players = interp("players")
+    .filter((p) => !p.hidden)
+    .map((p) => (p.id === seat.id ? local : p));
   drawYard(ctx, camera);
   drawTrail(players, now);
   const scene = {
@@ -744,17 +805,25 @@ function render(now, elapsed) {
     keys,
     events,
     players,
+    localId: seat.id,
   };
+  const bullets = interp("bullets"),
+    missiles = interp("missiles");
+  stepEffects({ ...scene, bullets, missiles });
   drawProjectilesAndFields(ctx, {
     ...scene,
-    bullets: interp("bullets"),
-    missiles: interp("missiles"),
+    bullets,
+    missiles,
     grenades: interp("grenades"),
-    fields: end.fields,
+    fields: end.fields.filter((f) => !(f.born > scene.serverTime)),
   });
+  drawLowEffects(ctx, scene);
+  drawDashes(ctx, scene);
   for (const p of players)
     if (p.alive)
       drawPlayerTank(ctx, p, { ...scene, isLocal: p.id === seat.id });
+  drawHighEffects(ctx, scene);
+  drawGrass(ctx, camera);
   drawCombatEvents(ctx, events, scene);
   events = events.filter((e) => now - e.start < 1500);
   drawSight(local, now);
@@ -763,44 +832,56 @@ function render(now, elapsed) {
   const activeItems = ["seeking", "gatling"]
     .filter((id) => local.items.includes(id))
     .map((id) => [id, [DuelKit.store[id][0], id]]);
-  const binds = [
+  const wait = (type) =>
+    Math.max(0, Math.ceil(((remaining[type] || 0) - scene.serverTime) / 1000));
+  const rows = [
     ...Object.entries(kit.abilities).filter(
       ([slot, spec]) => slot === "ultimate" || spec !== kit.abilities.ultimate,
     ),
     ...activeItems,
-  ].map(
-    ([slot, [name, type]]) =>
-      keyName(settings.prefs.binds[slot]) +
-      (slot === "ultimate" ? " Ult · " : " ") +
-      name +
-      ((remaining[type] || 0) > scene.serverTime
-        ? " (" + Math.ceil((remaining[type] - scene.serverTime) / 1000) + "s)"
-        : ""),
-  );
+  ].map(([slot, [name, type]]) => ({
+    key: keyName(settings.prefs.binds[slot]),
+    name: slot === "ultimate" ? "Ult: " + name : name,
+    wait: wait(type),
+    text: DuelKit.describe[type],
+  }));
   if (local.classId === "artillery")
-    binds.unshift(
-      keyName(settings.prefs.binds.fire) +
-        (local.siegeReadyAt ? " Mortar · " + local.siegeRounds : " Rocket"),
-    );
-  if (local.hammerReadied)
-    binds.push(local.hammerEmpowered ? "Hammer empowered" : "Hammer readied");
-  if (local.stunnedUntil > scene.serverTime) binds.push("Stunned");
+    rows.unshift({
+      key: keyName(settings.prefs.binds.fire),
+      name: "Rocket",
+      wait: 0,
+      text: DuelKit.describe.rocket,
+    });
+  rows.push({
+    key: keyName(settings.prefs.binds.dash),
+    name: "Dash",
+    wait: wait("dash"),
+    text: "Quick burst of speed",
+  });
   const opponent = latest.players.find((p) => p.id !== seat.id);
-  $("controls").textContent =
-    "R" +
-    latest.round +
-    " · " +
-    local.wins +
-    "–" +
-    (opponent?.wins || 0) +
-    " · " +
-    local.credits +
-    " credits · " +
-    binds.join(" · ") +
-    " · " +
-    keyName(settings.prefs.binds.dash) +
-    " Dash";
+  updateControls(
+    [
+      ...(latest.training
+        ? ["Training"]
+        : [
+            "Round " + latest.round,
+            local.wins + "–" + (opponent?.wins || 0),
+            local.credits + " credits",
+          ]),
+      ...(local.hammerReadied
+        ? [local.hammerEmpowered ? "Hammer empowered" : "Hammer readied"]
+        : []),
+      ...(local.stunnedUntil > scene.serverTime ? ["Stunned"] : []),
+      ...(local.ampUntil > scene.serverTime
+        ? ["Shots +" + Math.round(local.capacitorAmp * 100) + "%"]
+        : []),
+      ...(opponent && DuelMap.hidden(local, opponent) ? ["Hidden in grass"] : []),
+    ].join(" · "),
+    rows,
+  );
+  updateCountdown(scene.serverTime);
   $("respawn").hidden = true;
+  updateStrikeMap(local, players, end.fields, scene.serverTime);
   for (const d of latest.drones || []) {
     ctx.save();
     ctx.translate(d.x - camera.x, d.y - camera.y);

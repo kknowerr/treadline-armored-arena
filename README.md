@@ -1,6 +1,6 @@
 # Treadline online duel
 
-Two players share one room. Choose one of seven tanks, create a room, and send the invite link. Your opponent opens it, chooses a tank and clicks **Join room**. A four-character code also works when both players open the same host.
+Two players share one room. Pick one of seven tanks from the carousel with the arrows, a swipe or the arrow keys. Each tank shows three descriptors of how it plays. Then create a room and send the invite link. Your opponent opens it, chooses a tank and clicks **Join room**. A four-character code also works when both players open the same host.
 
 ## Host on a desktop
 
@@ -42,25 +42,61 @@ The build runs as a single Node web service with WebSocket upgrades on `/play`. 
 
 ## Play a match
 
-In **Round duel**, the first player to win five rounds wins the match. Each round pays 3 credits for a win and 1 for a loss. Between rounds, buy an upgrade or save your credits, then select **Ready for next round**. Both players must be ready. A Common upgrade costs 2 credits, Uncommon 5, Rare 8 and Legendary 12. Four wins can fund a Legendary before the deciding round. Items apply for the rest of that match. A rematch resets both inventories and balances.
+In **Round duel**, the first player to win five rounds wins the match. Winning does not change your pay. Both players earn 4 credits for round 1, and each later round pays 1 more than the last. Between rounds, you can switch tanks. Your equipment and credits carry over, and equipment the new tank cannot use is refunded. You can also buy an upgrade or save your credits, then select **Ready for next round**. Both players must be ready. Browse 25 items across Utility, Sustain, Munitions and Ability. Tier 1 costs 2 credits, Tier 2 costs 4–5, and Tier 3 costs 7–12. Bulwark and Advanced Plate Targeting replace their purchased prerequisites. Their listed prices are the additional cost. Shrapnel and HESH occupy the same ammo slot. Items apply for the rest of that match. A rematch resets both inventories and balances.
 
-**Relay hunt** uses the same rounds and shop. Two neutral drones patrol the middle of the arena, chase tanks that approach and deal contact damage. Destroying one earns a credit, so contesting the drones changes what you can afford after the round.
+**Armor class** is the share of damage a tank ignores, so 10% armor class means 10% less damage from weapons and abilities. Armor sources multiply together like resists in Deadlock, so 20% and 10% make 28% and no build becomes immune. **Armor penetration** comes only from items and applies to primary weapons. Its sources combine the same way, and the total is subtracted from the target's armor class. If that goes below zero, the target takes extra damage.
+
+**Relay hunt** uses the same rounds and shop. Two neutral drones patrol the middle of the arena, chase tanks that approach and deal contact damage. Destroying one earns 2 credits, so contesting the drones changes what you can afford after the round.
 
 | Chassis | HP | What to play around |
 | --- | ---: | --- |
-| Soldier | 500 | Direct or guided missiles, a 105° Devastating Cut and Aegis Shield. |
-| Tesla | 500 | Switch grenade fields between magnetic and electric. Capacitor reduces incoming damage and empowers shots. |
+| Soldier | 500 | A steady cannon, a 105° Devastating Cut and Aegis Shield, which blocks rounds and missiles from the front. |
+| Tesla | 500 | Switch grenade fields between magnetic and electric. Capacitor Mode adds 50% armor class for 3s. Each point of damage you would have taken adds 0.25% to your shots, up to 50%, until 2s after it ends. |
 | Enforcer | 620 | Release E once to ready Reckless Hammer and again to swing. Frenzy speeds up fire and heals on hits. Blitzkrieg channels, rushes and empowers the next swing. |
 | Flanker | 430 | Build speed with Oil Rush, leave slowing oil behind, then hop over hazards and deal damage on landing. Primary shots lose damage quickly at range. |
-| Artillery | 450 | Fire accelerating splash rockets, place up to three mines, or launch a four-missile homing volley. Orbital Strike deploys a stationary mortar with four aimed shots on primary fire. |
-| Scout | 290 | Use high-velocity rounds at range. Place a charge and press its ability again to detonate. Blink to reposition. |
-| Gunner | 660 | Fire alternating barrels behind Bulwark. Deploy a field station for healing and faster fire inside its radius. |
+| Artillery | 450 | Fire accelerating splash rockets, place up to three mines, or launch a volley of four slow homing missiles that steady movement can dodge. Dashing up to 0.35s before one hits cancels its damage, and up to 0.7s before halves it. Orbital Strike opens a map where you place up to four shots anywhere in the arena. |
+| Scout | 375 | Use high-velocity rounds at range, where they keep at least 60% of their damage. Place a charge and press its ability again to detonate. Blink up to 240 units, passing through cover when there is open ground behind it. |
+| Gunner | 550 | Fire alternating barrels. Damage drops quickly past short range, down to 40% at long range. Incendiary Rounds slow your fire rate for 5.2s, and every eighth hit sets the target burning for 4s. Its ultimate, Unnecessary Firepower, mounts a minigun for 6.5s that spins up while you hold fire and slows the hull by 15%. Deploy a field station for healing and faster fire inside its radius. |
+
+### Training
+
+Choose **Training** as the game mode to practice alone. It starts right away on its own map, with no rounds, credits or second player. The target is a full tank, so weapons, armor and items behave as they do in a duel. Press **P** or click **Training panel** to:
+
+- switch your tank or the target's tank at any time
+- add or remove any item for free
+- make the target move or fire back
+- turn off your cooldowns
+- reset positions and damage
+
+The readout at the top shows damage dealt and taken, damage per second and how long the target took to destroy. It starts over after three seconds without a hit. Rings on the ground mark the distance from the target's starting spot.
+
+### Arena and ultimates
+
+The duel yard has a clear center lane and mirrored cover on both flanks. Gun rounds stop at the first wall or tank they touch. Explosive rounds detonate on contact, and shrapnel splits into three short-lived fragments. The minimap shows cover, neutral drones, your tank and opponents in direct line of sight. Tracer hits mark the last impact location in cyan for 2.5 seconds.
+
+Tall grass hides a tank from anyone outside the same patch, including on the minimap. Homing missiles, guided rounds and Gatling Turrets cannot track a tank they cannot see. Shots and hits still show, tracer pings still work, and tanks within 100 units of each other are always visible. The HUD says **Hidden in grass** while the opponent cannot see you.
+
+Artillery mines and Scout remote charges stay visible to the opponent for a second, then fade out over the next second. The owner can always see them. Mines have 25 HP and can be shot even after they disappear. Both players see a trail when a Scout blinks. Flanker can hop over cover. If the hop ends inside a wall, the tank returns to its takeoff point.
+
+Hold **F** to preview your ultimate and release to cast. Tesla, Enforcer and Artillery also keep their original ultimate keys. Cooldowns reset at the start of each round.
+
+| Tank | Ultimate | Base cooldown |
+| --- | --- | --- |
+| Soldier | Breach Salvos gives primary fire explosive shells with 30% more damage for 4s. | 26s |
+| Tesla | Dielectric Breakdown runs Capacitor Mode for 5s, speeds up movement and grants three grenade charges. | 24s |
+| Enforcer | Blitzkrieg rushes forward, deals impact damage and empowers the next hammer swing. | 22s |
+| Flanker | Flashover leaves a 3.2s burning area and starts a 2s oil rush. | 23s |
+| Artillery | Orbital Strike roots the tank and opens the arena map. Click to place four shots, which land 0.65s after their warning appears. You gain 50% armor class while the map is open. The map closes after the fourth click, after 8s, or when you press the key again. The tank can then move at once, placed shots still land, and the cooldown starts. | 26s |
+| Scout | Railgun instantly fires a beam through cover for 125 damage, ignoring armor. | 12s |
+| Gunner | Unnecessary Firepower mounts a spin-up minigun for 6.5s. The hull moves 15% slower while it is mounted. | 26s |
+
+The two active shop items use **1** for Guided Round System and **2** for Gatling Turret. Both bindings are customizable. Explosive Reactive Armor halves one blast every 8 seconds. Active Protection intercepts one nearby incoming rocket or missile every 12 seconds.
 
 ### Controls and settings
 
-WASD moves and Space boosts in the held movement direction on the four demo chassis, with aim as a fallback. Flanker, Scout and Gunner dash toward aim. Hold an ability to see its reach and affected area, then release to cast. Artillery primary rockets and Soldier secondary missiles use this control too. Other primary guns fire while held. The HUD lists the current tank's abilities and your bindings.
+WASD moves and Space dashes as soon as you press it. **Settings → Dash direction** picks between your held movement keys (the default, using aim when you stand still) and your aim. Hold an ability to see its reach and affected area, then release to cast. Primary weapons, including Artillery rockets, keep firing while held. Each round starts after a three-second countdown. Press **T** or click **Autofire** to keep your primary weapon firing. The HUD lists the current tank's abilities, what they do and your bindings. You can hide the descriptions in Settings.
 
-Press **Esc** or click **Settings** to remap keyboard and mouse buttons, switch aim mode or enable high-contrast sights and HUD. In trackpad mode, click the arena to capture the pointer and swipe to turn your turret. While aiming a grenade, remote charge or orbital shot, scroll to change placement distance. In mouse mode, point at the target. Settings persist in the same browser.
+Press **Esc** or click **Settings** to remap keyboard and mouse buttons, switch aim mode or enable high-contrast sights and HUD. In trackpad mode, click the arena to capture the pointer and swipe to turn your turret. While aiming a grenade or remote charge, scroll to change placement distance. In mouse mode, point at the target. Settings persist in the same browser.
 
 ### Friends and reconnects
 

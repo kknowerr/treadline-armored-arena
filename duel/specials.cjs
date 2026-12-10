@@ -43,13 +43,16 @@ function use(r, p, m, now, hit, emit) {
     return;
   }
   if (m.type === "hammer" && now < p.hammerReadyAt) return;
-  if (m.type === "orbital") return;
   if (p.blitzEnd > now || p.stunnedUntil > now) return;
   if ((p.siegeReadyAt || p.volleyEnd > now) && p.classId === "artillery")
     return;
   if ((p.cooldowns[m.type] || 0) > now) return;
   p.cooldowns[m.type] =
-    now + (m.type === "blitz" ? Kit.ultCooldown(p, spec[2]) : spec[2]);
+    now +
+    (["blitz", "firepower"].includes(m.type)
+      ? Kit.ultCooldown(p, spec[2])
+      : spec[2]);
+  const from = { x: p.x, y: p.y };
   switch (m.type) {
     case "hammer": {
       const empowered = p.hammerEmpowered;
@@ -68,7 +71,7 @@ function use(r, p, m, now, hit, emit) {
       p.blitzEnd = p.blitzStart + Kit.demo.blitz.time;
       p.blitzAngle = p.angle;
       p.blitzHit = false;
-      p.dashUntil = 0;
+      p.dashTicks = 0;
       break;
     case "oil":
       p.rushUntil = now + 2200;
@@ -94,9 +97,10 @@ function use(r, p, m, now, hit, emit) {
       break;
     case "siege":
       p.siegeReadyAt = now + Kit.demo.orbital.deploy;
+      p.siegeEnd = p.siegeReadyAt + Kit.demo.orbital.window;
       p.siegeRounds = Kit.demo.orbital.rounds;
       p.lastMortar = 0;
-      p.dashUntil = 0;
+      p.dashTicks = 0;
       // The demo starts this cooldown after undeploying.
       p.cooldowns.siege = 0;
       break;
@@ -112,20 +116,27 @@ function use(r, p, m, now, hit, emit) {
       );
       break;
     case "blink": {
-      const x = p.x,
-        y = p.y;
-      for (let d = 16; d <= 240; d += 16) {
-        const nx = Math.max(30, Math.min(4970, x + d * Math.cos(p.angle))),
-          ny = Math.max(30, Math.min(4970, y + d * Math.sin(p.angle)));
-        if (!arena.clear(nx, ny) || Math.hypot(nx - other.x, ny - other.y) < 60)
-          break;
-        p.x = nx;
-        p.y = ny;
+      // Land on the farthest open spot in range, passing through cover.
+      for (let d = 240; d >= 8; d -= 8) {
+        const x = p.x + d * Math.cos(p.angle),
+          y = p.y + d * Math.sin(p.angle);
+        if (!arena.clear(x, y) || Math.hypot(x - other.x, y - other.y) < 60)
+          continue;
+        p.x = x;
+        p.y = y;
+        break;
       }
+      p.dashTicks = 0;
       break;
     }
-    case "bulwark":
-      p.shieldUntil = now + 2600;
+    case "incendiary":
+      p.incendiaryUntil = now + 5200;
+      break;
+    case "firepower":
+      p.firepowerStart = now;
+      p.firepowerUntil = now + 6500;
+      p.miniSpin = 0;
+      p.miniLastShot = now;
       break;
     case "station":
       zone(r, p, "station", 145, 5000, now);
@@ -139,18 +150,49 @@ function use(r, p, m, now, hit, emit) {
     x: p.x,
     y: p.y,
     angle: p.angle,
+    ...(m.type === "blink" && { from }),
   });
 }
-function fireOrbital(r, p, m, now) {
-  const spec = Kit.demo.orbital;
-  if (!p.siegeRounds || now < p.siegeReadyAt || now - p.lastMortar < 650)
+// Artillery picks targets on the arena map. Placed shots land on their own
+// schedule, so the tank is free as soon as the map closes.
+function queueStrike(r, p, m, now) {
+  if (
+    !p.siegeReadyAt ||
+    now >= p.siegeEnd ||
+    !Number.isFinite(m.x) ||
+    !Number.isFinite(m.y)
+  )
     return;
-  const reach = Number.isFinite(m.range)
-    ? Math.max(0, Math.min(spec.range, m.range))
-    : spec.range;
-  zone(r, p, "orbital", spec.radius, 900, now, reach);
-  p.lastMortar = now;
-  if (--p.siegeRounds === 0) p.siegeEnd = now + 900 + 760;
+  const spec = Kit.demo.orbital,
+    { x, y, w, h } = arena.bounds,
+    at = Math.max(now, p.siegeReadyAt, p.lastMortar + spec.spacing);
+  Object.assign(zone(r, p, "orbital", spec.radius, spec.impact, at), {
+    x: Math.max(x, Math.min(x + w, m.x)),
+    y: Math.max(y, Math.min(y + h, m.y)),
+  });
+  p.lastMortar = at;
+  if (--p.siegeRounds === 0) packUp(p, now);
+}
+function packUp(p, now) {
+  p.siegeEnd = p.siegeReadyAt = p.siegeRounds = 0;
+  p.cooldowns.siege = now + Kit.ultCooldown(p, 26000);
+}
+// The beam is instant and ignores cover, armor and falloff.
+function fireRail(r, p, other, hit, emit) {
+  const spec = Kit.demo.rail,
+    dx = other.x - p.x,
+    dy = other.y - p.y,
+    cos = Math.cos(p.angle),
+    sin = Math.sin(p.angle),
+    along = dx * cos + dy * sin;
+  emit(r, { type: "rail", id: p.id, x: p.x, y: p.y, angle: p.angle });
+  if (
+    other.alive &&
+    along > 0 &&
+    along <= spec.range &&
+    Math.abs(dy * cos - dx * sin) <= 30 + spec.width / 2
+  )
+    hit(r, other, spec.damage, other.x, other.y, false, { pierce: true });
 }
 
 function stepPlayer(r, p, now, hit, emit) {
@@ -166,7 +208,7 @@ function stepPlayer(r, p, now, hit, emit) {
     ) {
       hit(r, other, 70);
       other.stunnedUntil = now + (empowered ? 1400 : 800);
-      other.dashUntil = 0;
+      other.dashTicks = 0;
     }
   }
   if (p.blitzEnd) {
@@ -196,22 +238,17 @@ function stepPlayer(r, p, now, hit, emit) {
       id: randomUUID(),
       owner: p.id,
       angle: p.angle,
-      speed: 450,
-      guided: true,
+      speed: Kit.demo.miniMissile.speed,
       mini: true,
       muzzle: { x: p.x, y: p.y },
       x: p.x + Math.cos(p.angle) * 45 - Math.sin(p.angle) * offset,
       y: p.y + Math.sin(p.angle) * 45 + Math.cos(p.angle) * offset,
       born: now,
-      travel: 0,
     });
     p.volleyAt += 105;
     p.volleyRounds--;
   }
-  if (p.siegeEnd && now >= p.siegeEnd) {
-    p.siegeEnd = p.siegeReadyAt = 0;
-    p.cooldowns.siege = now + Kit.ultCooldown(p, 26000);
-  }
+  if (p.siegeReadyAt && now >= p.siegeEnd) packUp(p, now);
   if (p.rushUntil > now && now >= p.oilStamp) {
     zone(r, p, "oil", 52, 2000, now, -28);
     p.oilStamp = now + 160;
@@ -224,9 +261,13 @@ function stepPlayer(r, p, now, hit, emit) {
     emit(r, { type: "explosion", x: p.x, y: p.y, radius: 140 });
   }
 }
-function stepField(r, f, p, o, now, hit) {
+function stepField(r, f, p, o, now, hit, emit) {
   if (f.mode === "gatling") {
-    if (distance(f, o) <= f.radius && !arena.hit(f.x, f.y, o.x, o.y)) {
+    if (
+      distance(f, o) <= f.radius &&
+      !arena.hidden(o, p) &&
+      !arena.hit(f.x, f.y, o.x, o.y)
+    ) {
       f.angle = Math.atan2(o.y - f.y, o.x - f.x);
       if (now - f.lastTick >= 180) {
         Ballistics.shoot(r, p, now, f, true);
@@ -264,8 +305,9 @@ function stepField(r, f, p, o, now, hit) {
       distance(f, o) <= Kit.demo.mine.trigger + 30
     ) {
       hit(r, o, 82, f.x, f.y, true);
+      emit(r, { type: "explosion", x: f.x, y: f.y, radius: f.radius });
       f.end = now;
     }
   }
 }
-module.exports = { zone, use, stepPlayer, stepField, fireOrbital };
+module.exports = { zone, use, stepPlayer, stepField, queueStrike, packUp, fireRail };

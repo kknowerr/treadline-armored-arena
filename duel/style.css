@@ -60,11 +60,6 @@ p {
   line-height: 1.45;
   margin: 5px 0 15px;
 }
-#classes {
-  display: flex;
-  gap: 10px;
-  margin: 20px 0 15px;
-}
 button,
 input {
   font: inherit;
@@ -85,28 +80,6 @@ button:disabled {
 button:focus-visible,
 input:focus-visible {
   outline: 3px solid #ecaf4a;
-}
-#classes button {
-  flex: 1;
-  min-width: 0;
-  background: #edf1f3;
-  text-align: left;
-  padding: 10px;
-}
-#classes button[aria-pressed="true"] {
-  border-color: #187ba7;
-  background: #e2f4fc;
-  box-shadow: inset 0 0 0 1px #187ba7;
-}
-#classes canvas {
-  display: block;
-  width: 100%;
-  max-width: 145px;
-  margin: auto;
-}
-#classes b,
-#classes small {
-  display: block;
 }
 small {
   font-size: 11px;
@@ -164,6 +137,9 @@ input {
 #stats,
 #controls,
 #leaveGame,
+#autofire,
+#meter,
+#trainingToggle,
 #respawn {
   position: absolute;
   padding: 8px 10px;
@@ -216,18 +192,6 @@ progress {
 }
 .card {
   width: min(700px, 100%);
-}
-#classes {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 6px;
-}
-#classes button {
-  padding: 7px;
-}
-#classes canvas {
-  height: 66px;
-  width: 87px;
 }
 #rules {
   margin-bottom: 12px;
@@ -330,9 +294,6 @@ summary {
 #social button {
   font-size: 12px;
 }
-#classInfo {
-  min-height: 36px;
-}
 #result {
   font-size: 28px;
   margin: 4px 0;
@@ -353,4 +314,291 @@ summary {
   overflow: auto;
   align-content: start;
   padding: 2px 6px 3px 2px;
+}
+#tankLabel {
+  margin: 10px 0 6px;
+  font-size: 16px;
+}
+#tanks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 6px;
+}
+#tanks button {
+  font-size: 12px;
+  padding: 8px;
+}
+#tanks button[aria-pressed="true"] {
+  border-color: #187ba7;
+  background: #e2f4fc;
+  box-shadow: inset 0 0 0 1px #187ba7;
+}
+#strike {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  background: #20313b66;
+  display: grid;
+  place-items: center;
+}
+#strike .card {
+  width: auto;
+  padding: 14px 18px;
+}
+#strike h2 {
+  margin: 0;
+}
+#strikeMap {
+  display: block;
+  cursor: crosshair;
+  margin-bottom: 10px;
+}
+#autofire {
+  right: 14px;
+  bottom: 108px;
+  pointer-events: auto;
+}
+#autofire[aria-pressed="true"] {
+  background: #187ba7;
+  border-color: #116489;
+  color: white;
+}
+#countdown {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 120px;
+  font-weight: bold;
+  color: #173c50;
+  -webkit-text-stroke: 8px #fffffff0;
+  paint-order: stroke fill;
+}
+#controls div {
+  margin-top: 2px;
+}
+#controls div.cooling {
+  opacity: 0.6;
+}
+#trainingToggle {
+  right: 14px;
+  bottom: 155px;
+  pointer-events: auto;
+}
+#meter {
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: pre-line;
+  text-align: center;
+  font-weight: bold;
+  line-height: 1.5;
+}
+#training {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 5;
+  width: min(330px, 92vw);
+  overflow: auto;
+  padding: 14px;
+  background: #fafcfd;
+  border-right: 2px solid #99a9b0;
+}
+#training h3 {
+  font-size: 14px;
+  margin: 14px 0 6px;
+}
+#training h4 {
+  grid-column: 1/-1;
+  font-size: 12px;
+  margin: 8px 0 0;
+}
+#training button {
+  font-size: 12px;
+  padding: 7px;
+}
+#training div:not(.top) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+#trainReset,
+#trainClear {
+  width: 100%;
+  margin-top: 6px;
+}
+#trainItems button {
+  text-align: left;
+}
+#trainItems small {
+  display: block;
+  font-weight: normal;
+}
+#training button[aria-pressed="true"] {
+  border-color: #187ba7;
+  background: #d3eefb;
+  box-shadow: inset 0 0 0 1px #187ba7;
+}
+/* Lobby tank picker */
+#tankSelect {
+  --ink: #16211f;
+  --paper: #ece1c6;
+  --brass: #cfa252;
+  position: relative;
+  margin: 18px -25px 20px;
+  padding: 22px 0 18px;
+  overflow: hidden;
+  overflow: clip;
+  color: var(--paper);
+  background: radial-gradient(ellipse at 50% 30%, #3c574e, var(--ink) 72%);
+  border-block: 3px double var(--brass);
+  text-align: center;
+}
+#classes {
+  position: relative;
+  height: 236px;
+  perspective: 900px;
+  touch-action: pan-y;
+  user-select: none;
+}
+#classes button {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 164px;
+  height: 218px;
+  margin-left: -82px;
+  padding: 0;
+  overflow: hidden;
+  color: var(--ink);
+  background: linear-gradient(#f6edd6, #cdbd97);
+  border: 2px solid #85713f;
+  border-radius: 4px;
+  transform: translateX(calc(var(--at) * 122px))
+    rotateY(calc(var(--at) * -16deg)) scale(calc(1 - var(--depth) * 0.13));
+  z-index: calc(5 - var(--depth));
+  opacity: calc(3 - var(--depth));
+  filter: brightness(calc(1 - var(--depth) * 0.22));
+  transition:
+    transform 0.32s cubic-bezier(0.2, 0.8, 0.3, 1),
+    opacity 0.32s,
+    filter 0.32s;
+}
+#classes button[aria-checked="true"] {
+  border-color: var(--brass);
+  box-shadow:
+    0 0 0 3px var(--ink),
+    0 0 0 5px var(--brass),
+    0 12px 26px #0009;
+}
+#classes button:not([aria-checked="true"]):hover {
+  filter: brightness(1);
+}
+#classes button:is([data-at="3"], [data-at="-3"]) {
+  pointer-events: none;
+}
+#classes canvas {
+  display: block;
+  width: 100%;
+  pointer-events: none;
+}
+#classes b {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 5px;
+  font: bold 13px Georgia, serif;
+  color: var(--paper);
+  background: var(--ink);
+  transition: opacity 0.2s;
+}
+#classes button[aria-checked="true"] b {
+  opacity: 0;
+}
+#tankPrev,
+#tankNext {
+  position: absolute;
+  top: 118px;
+  z-index: 6;
+  width: 44px;
+  height: 44px;
+  padding: 0 0 4px;
+  font: 30px/1 Georgia, serif;
+  color: var(--paper);
+  background: var(--ink);
+  border: 1px solid var(--brass);
+  border-radius: 50%;
+}
+#tankPrev:hover,
+#tankNext:hover {
+  color: var(--ink);
+  background: var(--brass);
+}
+#tankPrev {
+  left: 14px;
+}
+#tankNext {
+  right: 14px;
+}
+#tankName {
+  margin: 10px 0 2px;
+  font: bold 40px/1.1 Georgia, serif;
+  letter-spacing: 1px;
+}
+#tankTraits {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 0;
+  padding: 0 16px;
+  list-style: none;
+  font: italic 18px/1.5 Georgia, serif;
+  color: #e6bf78;
+}
+#tankTraits li + li::before {
+  content: "◆";
+  margin: 0 12px;
+  font-size: 9px;
+  font-style: normal;
+  vertical-align: middle;
+}
+#tankStats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 26px;
+  margin: 14px 16px 10px;
+}
+#tankStats dt {
+  font-size: 12px;
+  color: #b5bda9;
+}
+#tankStats dd {
+  margin: 2px 0 0;
+  font-weight: bold;
+}
+#classInfo {
+  min-height: 3em;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 0 20px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #d5d2bd;
+}
+@media (prefers-reduced-motion: reduce) {
+  #classes button,
+  #classes b {
+    transition: none;
+  }
+}
+@media (max-width: 480px) {
+  #tankTraits {
+    padding: 0 6px;
+    font-size: 15px;
+  }
+  #tankTraits li + li::before {
+    margin: 0 7px;
+  }
 }

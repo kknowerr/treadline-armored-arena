@@ -48,14 +48,15 @@ test("collision and movement are shared; shot damage and respawn stay authoritat
   assert.equal(a.lastProcessedInput, 1);
   assert.equal(b.alive, false);
   assert.equal(r.phase, "buy");
-  assert.equal(a.credits, 3);
-  assert.equal(b.credits, 1);
+  // Both players earn the same amount.
+  assert.equal(a.credits, 4);
+  assert.equal(b.credits, 4);
   shopAction(r, b, { type: "buy", item: "fortress", round: 1 });
   assert.equal(b.items.length, 0);
   shopAction(r, a, { type: "buy", item: "sleeve", round: 1 });
-  assert.equal(a.credits, 1);
+  assert.equal(a.credits, 2);
   shopAction(r, a, { type: "buy", item: "sleeve", round: 1 });
-  assert.equal(a.credits, 1);
+  assert.equal(a.credits, 2);
   for (const p of [a, b]) shopAction(r, p, { type: "ready", round: 1 });
   assert.equal(r.round, 2);
   assert.equal(r.phase, "fight");
@@ -165,7 +166,8 @@ test("each new chassis has a working kit and server-owned ability cooldowns", ()
       assert(o.hp < 500);
     }
     if (id === "gunner") {
-      assert(p.shieldUntil > Date.now());
+      assert(p.incendiaryUntil > Date.now());
+      assert(p.firepowerUntil > Date.now());
       assert.equal(r.fields[0].mode, "station");
     }
     if (id === "flanker") {
@@ -188,6 +190,7 @@ test("Relay drones pay once for rocket splash; a rematch resets both builds", ()
     ]),
   };
   resetRound(r, true);
+  r.startsAt = 0;
   assert.equal(r.drones.length, 2);
   for (const d of r.drones) {
     d.x = a.x + 12;
@@ -195,15 +198,16 @@ test("Relay drones pay once for rocket splash; a rematch resets both builds", ()
   }
   action(r, a, { type: "rocket", life: a.life, angle: 0 });
   tick(r, Date.now());
-  assert.equal(a.credits, 2);
+  assert.equal(a.credits, 4);
   assert.equal(r.drones.length, 0);
   tick(r, Date.now());
-  assert.equal(a.credits, 2);
+  assert.equal(a.credits, 4);
   r.phase = "buy";
   a.credits = 12;
   shopAction(r, a, { type: "buy", item: "fortress", round: r.round });
   for (const p of [a, b]) shopAction(r, p, { type: "ready", round: r.round });
   assert.equal(a.hp, 650);
+  r.startsAt = 0;
   assert.equal(a.credits, 0);
   a.wins = 4;
   b.hp = 1;
@@ -230,6 +234,7 @@ test("Enforcer stages the demo hammer and Artillery deploys the four-shot mortar
     ]),
   };
   resetRound(r, true);
+  r.startsAt = 0;
   const now = Date.now();
   const use = (p, type, age, extra = {}) =>
     action(r, p, { type, life: p.life, angle: 0, ...extra }, now + age);
@@ -238,7 +243,8 @@ test("Enforcer stages the demo hammer and Artillery deploys the four-shot mortar
   assert(a.hammerReadied);
   use(a, "hammer", 300);
   tick(r, now + 330);
-  assert.equal(b.hp, b.maxHp - 70);
+  // Artillery's 6% armor class takes 70 down to 66.
+  assert.equal(b.hp, b.maxHp - 66);
   assert(b.stunnedUntil > now + 1000);
   use(a, "frenzy", 500);
   assert.equal(a.frenzyUntil, now + 4500);
@@ -255,17 +261,21 @@ test("Enforcer stages the demo hammer and Artillery deploys the four-shot mortar
   assert.equal(r.missiles.filter((m) => m.mini).length, 4);
 
   use(b, "siege", 3500);
-  use(b, "rocket", 4000, { range: 100 });
-  assert.equal(b.siegeRounds, 4);
-  for (let i = 0; i < 4; i++)
-    use(b, "rocket", 5000 + i * 650, { angle: Math.PI, range: 150 });
-  assert.equal(b.siegeRounds, 0);
+  use(b, "rocket", 4000);
+  // Targets can be queued anywhere on the map while the mortar deploys.
+  for (let i = 0; i < 6; i++) use(b, "strike", 4000, { x: a.x, y: a.y });
   assert.equal(r.fields.filter((f) => f.mode === "orbital").length, 4);
-  tick(r, now + 6100);
-  assert(a.hp < a.maxHp);
-  tick(r, now + 8700);
+  r.fields = r.fields.filter((f) => f.mode === "orbital");
+  // The map closes with the last shot, and the tank is free right away.
   assert.equal(b.siegeReadyAt, 0);
-  assert(b.cooldowns.siege > now + 8700);
+  assert(b.cooldowns.siege > now + 4000);
+  const hp = a.hp;
+  tick(r, now + 5040);
+  assert.equal(a.hp, hp);
+  tick(r, now + 5060);
+  assert.equal(hp - a.hp, 85);
+  tick(r, now + 6500);
+  assert(!r.fields.some((f) => f.mode === "orbital"));
 });
 
 function duel(aClass = "soldier", bClass = "artillery") {
@@ -280,6 +290,7 @@ function duel(aClass = "soldier", bClass = "artillery") {
     ]),
   };
   resetRound(r, true);
+  r.startsAt = 0;
   const start = Date.now();
   const use = (p, type, age = 0, angle = 0) =>
     action(r, p, { type, life: p.life, angle }, start + age);
@@ -289,7 +300,7 @@ function duel(aClass = "soldier", bClass = "artillery") {
   return { r, a, b, start, use, advance };
 }
 
-test("cover blocks movement and a shell reflects only once; hop clears a barrier", () => {
+test("cover blocks movement and stops shells without a ricochet; hop clears a barrier", () => {
   const { a, b, r, use, advance } = duel("flanker");
   a.x = 1980;
   a.y = 2300;
@@ -304,8 +315,7 @@ test("cover blocks movement and a shell reflects only once; hop clears a barrier
   a.y = 2500;
   use(a, "shoot", 1000, -Math.PI / 2);
   advance(1000, 12);
-  assert(r.bullets[0]?.banked);
-  assert(r.bullets[0].vy > 0);
+  assert.equal(r.bullets.length, 0);
   advance(1200, 36);
   assert.equal(r.bullets.length, 0);
   assert.equal(b.hp, b.maxHp);
@@ -327,9 +337,9 @@ test("mine visibility is per seat and a hidden mine can be shot without a tracer
   b.x = a.x + 190;
   use(b, "mine");
   b.y += 280;
-  snapshot(r, start + 999);
+  snapshot(r, start + 1999);
   assert.equal(aw.last.fields.length, 1);
-  snapshot(r, start + 1000);
+  snapshot(r, start + 2001);
   assert.equal(aw.last.fields.length, 0);
   assert.equal(bw.last.fields.length, 1);
   a.items = ["tracer"];
@@ -409,9 +419,8 @@ test("each chassis has an ultimate; the new class effects change actual combat",
       a.cooldowns[type],
       start + Kit.ultCooldown(a, Kit.ultimates[id][2]),
     );
-    if (id === "gunner")
-      assert(Kit.interval(a, start) < Kit.classes[id].fireRate * 0.6);
-    if (id === "soldier" || id === "scout") {
+    if (id === "gunner") assert(a.firepowerUntil > start);
+    if (id === "soldier") {
       use(a, "shoot", 10);
       advance(10, 10);
       assert(b.maxHp - b.hp >= Math.round(Kit.damage(a) * 1.16));
@@ -450,9 +459,606 @@ test("shrapnel splits once, HESH splashes, and both blast defenses have cooldown
   r.drones=[];
   const hp = b.hp;
   b.items = ["aps"];
-  use(a, "missile", 1500);
-  advance(1500, 20);
+  // Active Protection stops one missile of the volley. The other three land.
+  a.classId = "artillery";
+  use(a, "volley", 1500);
+  advance(1500, 200);
   assert.equal(r.missiles.length, 0);
   assert(b.cooldowns.aps > Date.now());
-  assert.equal(b.hp, hp);
+  assert.equal(hp - b.hp, 3 * 22);
+});
+
+test("Soldier has no missile launcher", () => {
+  const Kit = require("./loadouts.js");
+  const { a, r, use } = duel("soldier", "scout");
+  use(a, "missile");
+  use(a, "guided");
+  assert.equal(r.missiles.length, 0);
+  const { secondary, mode } = Kit.classes.soldier.abilities;
+  assert.equal(secondary ?? mode, undefined);
+});
+
+test("Gunner incendiary rounds ignite after eight hits and the minigun spins up", () => {
+  const { a, b, r, use, advance, start } = duel("gunner", "soldier");
+  a.x = 2150;
+  a.y = 2500;
+  b.x = a.x + 170;
+  b.y = a.y;
+  use(a, "incendiary");
+  assert(a.incendiaryUntil > Date.now());
+  for (let i = 0; i < 8; i++) {
+    use(a, "shoot", i * 200);
+    advance(i * 200, 12);
+  }
+  assert(b.burnUntil > Date.now());
+  const hp = b.hp;
+  advance(1700, 70);
+  assert(b.hp <= hp - 6);
+  r.bullets = [];
+  use(a, "firepower", 3000);
+  assert(a.firepowerUntil > Date.now() + 3000);
+  const hold = (from, steps) => {
+    for (let i = 0; i < steps; i++) {
+      const t = start + from + (i * 1000) / 60;
+      a.queue.push({ seq: i, fire: true, angle: 0, x: 0, y: 0 });
+      tick(r, t);
+    }
+  };
+  hold(3000, 70);
+  assert(a.miniSpin > 0.72);
+  assert(a.miniLastShot >= a.firepowerStart + 900);
+  // A stunned or silent Gunner stops shooting even with fire last held.
+  a.stunnedUntil = start + 5000;
+  advance(4200, 10);
+  const last = a.miniLastShot;
+  advance(4400, 20);
+  assert.equal(a.miniLastShot, last);
+});
+
+test("Scout blinks through cover but never lands inside it", () => {
+  const arena = require("./map.js");
+  const { a, use } = duel("scout", "soldier");
+  a.x = 2225;
+  a.y = 2200;
+  use(a, "blink");
+  assert.equal(a.x, 2465);
+  const b = duel("scout", "soldier");
+  b.a.x = 1905;
+  b.a.y = 2235;
+  b.use(b.a, "blink");
+  // This block is too wide to clear, so the tank stays on open ground.
+  assert(b.a.x < 1915 && arena.clear(b.a.x, b.a.y));
+});
+
+test("railgun fires at once along the current aim and pierces cover for 125", () => {
+  for (const [angle, damage] of [
+    [0, 125],
+    [0.5, 0],
+    [Math.PI, 0],
+  ]) {
+    const { a, b, use } = duel("scout", "gunner");
+    a.x = 2200;
+    b.x = 2400;
+    a.y = b.y = 2200;
+    use(a, "railgun", 0, angle);
+    assert.equal(b.maxHp - b.hp, damage);
+    use(a, "railgun", 50, 0);
+    assert.equal(b.maxHp - b.hp, damage);
+  }
+});
+
+test("Aegis Shield stops missiles from the front but not from behind", () => {
+  for (const [facing, blocked] of [
+    [Math.PI, true],
+    [0, false],
+  ]) {
+    const { a, b, r, use, advance } = duel("artillery", "soldier");
+    b.x = a.x + 200;
+    use(a, "volley");
+    advance(0, 64);
+    use(b, "shield", 1070, facing);
+    advance(1070, 100);
+    assert.equal(r.missiles.length, 0);
+    assert.equal(b.maxHp - b.hp, blocked ? 0 : 4 * 25);
+  }
+});
+
+test("steady movement dodges a mini missile volley", () => {
+  const { a, b, r, use, advance, start } = duel("artillery", "soldier");
+  a.x = 2400;
+  b.x = 2600;
+  a.y = b.y = 3100;
+  use(a, "volley");
+  for (let i = 0; i < 220; i++) {
+    b.queue.push({ seq: i + 1, x: 0, y: -1, angle: 0, fire: false });
+    a.angle = Math.atan2(b.y - a.y, b.x - a.x);
+    tick(r, start + (i * 1000) / 60);
+  }
+  assert.equal(r.missiles.length, 0);
+  assert.equal(b.hp, b.maxHp);
+});
+
+test("nobody can act or move until the round countdown ends", () => {
+  const { a, b, r, start, use } = duel("scout", "soldier");
+  resetRound(r);
+  const from = a.x;
+  assert(r.startsAt >= start + 3000);
+  use(a, "railgun", 1000);
+  a.queue.push({ seq: 1, x: -1, y: 0, angle: 0, fire: true });
+  tick(r, start + 1000);
+  assert.equal(b.hp, b.maxHp);
+  assert.equal(a.x, from);
+  tick(r, r.startsAt);
+  assert(a.x < from);
+  action(r, a, { type: "railgun", angle: 0, life: a.life }, r.startsAt);
+  assert.equal(b.maxHp - b.hp, 125);
+});
+
+test("grass hides a tank from the opponent's snapshot and from homing weapons", () => {
+  const { snapshot } = require("./combat.cjs");
+  const arena = require("./map.js");
+  const { a, b, r, use, advance, start } = duel("soldier", "scout");
+  const wire = (p) =>
+    (p.ws = {
+      readyState: 1,
+      bufferedAmount: 0,
+      send(msg) {
+        this.last = JSON.parse(msg);
+      },
+    });
+  const aw = wire(a),
+    bw = wire(b);
+  const seen = (w, p) => {
+    snapshot(r, start);
+    return w.last.players.find((q) => q.id === p.id);
+  };
+  arena.use("yard");
+  for (const [x, y, w, h] of arena.grass)
+    assert(arena.clear(x + w / 2, y + h / 2));
+  assert.equal(seen(aw, b).x, b.x);
+  Object.assign(b, { x: 2500, y: 1970 });
+  Object.assign(a, { x: 2500, y: 2350 });
+  assert.equal(seen(aw, b).hidden, true);
+  assert.equal(seen(aw, b).x, null);
+  assert.equal(seen(bw, b).x, 2500);
+  assert.equal(seen(bw, a).x, 2500);
+  // Guided rounds cannot track a hidden tank.
+  a.items = ["seeking"];
+  use(a, "seeking");
+  use(a, "shoot", 1, -Math.PI / 2 - 0.4);
+  advance(1, 12);
+  assert.equal(r.bullets[0].angle, -Math.PI / 2 - 0.4);
+  // Entering the same patch or almost touching reveals the tank.
+  Object.assign(a, { x: 2400, y: 1900 });
+  assert.equal(seen(aw, b).x, 2500);
+  Object.assign(a, { x: 2500, y: 2060 });
+  assert.equal(seen(aw, b).x, 2500);
+});
+
+test("guided rounds curve onto a target well off the aim line", () => {
+  for (const [items, hits] of [
+    [["seeking"], true],
+    [[], false],
+  ]) {
+    const { a, b, use, advance } = duel("soldier", "scout");
+    b.x = a.x + 500;
+    a.items = items;
+    use(a, "seeking");
+    use(a, "shoot", 1, 0.5);
+    advance(1, 60);
+    assert.equal(b.hp < b.maxHp, hits);
+  }
+});
+
+test("HESH ignores falloff and plate targeting pushes armor below zero", () => {
+  const Kit = require("./loadouts.js");
+  const shot = (items, distance) => {
+    const { a, b, use, advance } = duel("soldier", "scout");
+    a.x = 1850;
+    b.x = a.x + distance;
+    a.items = items;
+    use(a, "shoot");
+    advance(0, 60);
+    return b.maxHp - b.hp;
+  };
+  assert.equal(shot(["hesh"], 900), shot(["hesh"], 150));
+  assert(shot([], 900) < shot([], 150));
+  assert.equal(shot(["apt"], 150), Math.round(18 * 1.13));
+  const { a, b } = duel("soldier", "scout");
+  a.items = ["apt"];
+  assert.equal(Kit.penetration(a).toFixed(4), "0.1300");
+  // No tank has penetration of its own.
+  for (const classId of Object.keys(Kit.classes))
+    assert.equal(Kit.penetration({ classId, items: [] }), 0);
+});
+
+test("armor class sources multiply together and never reach immunity", () => {
+  const Kit = require("./loadouts.js");
+  const { b } = duel("soldier", "gunner");
+  const left = (...shares) => shares.reduce((n, share) => n * (1 - share), 1);
+  const near = (actual, expected) => assert(Math.abs(actual - expected) < 1e-9);
+  b.items = ["fidelity", "weave"];
+  near(Kit.armor(b), 1 - left(0.18, 0.07, 0.14));
+  b.classId = "tesla";
+  b.items = ["bulwarkPlate", "weave", "fortress"];
+  near(Kit.armor(b), 1 - left(0.05, 0.2, 0.14, 0.1));
+  b.capacitorUntil = 10;
+  near(Kit.armor(b, 5), 1 - left(0.05, 0.2, 0.14, 0.1, 0.5));
+  near(Kit.armor(b, 11), 1 - left(0.05, 0.2, 0.14, 0.1));
+});
+
+test("Capacitor Mode turns damage taken into stronger shots, then fades", () => {
+  const { a, b, r, use, advance, start } = duel("soldier", "tesla");
+  b.x = a.x + 200;
+  use(b, "capacitor");
+  assert.equal(b.capacitorUntil, start + 3000);
+  assert.equal(b.ampUntil, start + 5000);
+  const shot = (age) => {
+    use(b, "shoot", age, Math.PI / 2);
+    return r.bullets.at(-1).damage;
+  };
+  const base = shot(1);
+  use(a, "cut", 2);
+  advance(463, 1);
+  // Tesla's own 5% armor leaves 114 of 120. The capacitor halves that.
+  assert.equal(b.maxHp - b.hp, 57);
+  assert.equal(b.capacitorAmp.toFixed(4), (114 * 0.0025).toFixed(4));
+  assert.equal(shot(600).toFixed(4), (base * (1 + 114 * 0.0025)).toFixed(4));
+  assert(shot(4900) > base);
+  assert.equal(shot(5100), base);
+  b.lastBreakdown = 0;
+  use(b, "breakdown", 6000);
+  assert.equal(b.capacitorAmp, 0);
+  assert.equal(b.breakdownUntil, start + 11000);
+  assert.equal(b.capacitorUntil, start + 11000);
+});
+
+test("a well-timed dash cancels or halves mini missile damage", () => {
+  for (const [age, expected] of [
+    [100, 0],
+    [500, 12],
+    [900, 25],
+  ]) {
+    const { a, b, r, advance } = duel("artillery", "soldier");
+    b.x = a.x + 200;
+    const now = Date.now();
+    b.dashAt = now - age;
+    r.missiles.push({
+      id: "m",
+      owner: a.id,
+      angle: 0,
+      speed: 300,
+      mini: true,
+      x: b.x - 40,
+      y: b.y,
+      born: now,
+    });
+    tick(r, now);
+    assert.equal(r.missiles.length, 0);
+    assert.equal(b.maxHp - b.hp, expected);
+  }
+});
+
+test("a triggered mine shows its blast to both players", () => {
+  const { a, b, r, use, advance } = duel("artillery", "soldier");
+  const sent = [];
+  for (const p of [a, b])
+    p.ws = { readyState: 1, bufferedAmount: 0, send: (m) => sent.push([p, JSON.parse(m)]) };
+  b.x = a.x + 400;
+  use(a, "mine");
+  b.x = a.x + 70;
+  advance(700, 2);
+  assert.equal(b.maxHp - b.hp, Math.round(82 * 0.92));
+  const blasts = sent.filter(([, m]) => m.type === "explosion");
+  assert.deepEqual(blasts.map(([p]) => p.id).sort(), [a.id, b.id].sort());
+  assert.equal(blasts[0][1].radius, 118);
+});
+
+test("a remote charge fades for the opponent and blink tells both players its path", () => {
+  const { snapshot } = require("./combat.cjs");
+  const { a, b, r, use, start } = duel("scout", "soldier");
+  const seen = [];
+  b.ws = {
+    readyState: 1,
+    bufferedAmount: 0,
+    send: (msg) => seen.push(JSON.parse(msg)),
+  };
+  use(a, "charge");
+  snapshot(r, start + 1900);
+  assert.equal(seen.at(-1).fields.length, 1);
+  snapshot(r, start + 2100);
+  assert.equal(seen.at(-1).fields.length, 0);
+  assert.equal(r.fields.length, 1);
+  const x = a.x;
+  use(a, "blink");
+  const blink = seen.find((m) => m.name === "blink");
+  assert.equal(blink.from.x, x);
+  assert.equal(blink.x, a.x);
+  assert(a.x > x);
+});
+
+test("every tank has three distinct descriptors for the lobby", () => {
+  const Kit = require("./loadouts.js");
+  for (const [id, c] of Object.entries(Kit.classes))
+    assert.equal(new Set(c.traits).size, 3, id);
+});
+
+test("every ability on the HUD has a description", () => {
+  const Kit = require("./loadouts.js");
+  assert(Kit.classes.gunner.hp < Kit.classes.enforcer.hp);
+  for (const c of Object.values(Kit.classes))
+    for (const [name, type] of Object.values(c.abilities))
+      assert(Kit.describe[type], name);
+});
+
+test("a dash launches fast, covers its distance and matches browser prediction", () => {
+  const Kit = require("./loadouts.js");
+  const { startDash, dashStep } = require("./motion.js");
+  for (const id of Object.keys(Kit.classes)) {
+    const { a, b, r, start } = duel(id, "soldier");
+    b.x = 3300;
+    b.y = 3000;
+    const guess = { ...a, cooldowns: {} },
+      from = a.x;
+    const { distance, ticks } = Kit.classes[id].dash;
+    let firstStep;
+    for (let i = 0; i < ticks + 2; i++) {
+      const at = start + (i * 1000) / 60;
+      const input = { seq: i + 1, x: -1, y: 0, angle: 2, fire: false };
+      if (!i) input.dash = 0;
+      a.queue.push({ ...input });
+      tick(r, at);
+      if (!i) {
+        firstStep = a.x - from;
+        startDash(guess, 0, at);
+      }
+      dashStep(guess, b, at);
+      move(guess, input, b, Kit.speed(guess, at));
+      assert(Math.abs(guess.x - a.x) < 1e-9);
+      if (i === ticks - 2) assert(a.x - from > distance * 0.95);
+    }
+    assert(firstStep > (1.8 * distance) / ticks);
+    assert(a.cooldowns.dash > start + 4000);
+  }
+});
+
+test("Scout keeps full damage up close and 60% at long range", () => {
+  assert.equal(primaryDamage(13, 300, "scout"), 13);
+  assert.equal(primaryDamage(13, 800, "scout"), 8);
+  assert.equal(primaryDamage(13, 1500, "scout"), 8);
+});
+
+test("Gunner damage falls off harder with range than before", () => {
+  assert.equal(primaryDamage(14, 200, "gunner"), 14);
+  assert(primaryDamage(14, 600, "gunner") <= 8);
+  assert.equal(primaryDamage(14, 1200, "gunner"), 6);
+});
+
+test("the page links to files by build so cached scripts cannot go stale", async (t) => {
+  const proc = spawn(process.execPath, [require.resolve("./host.cjs")], {
+    env: { ...process.env, PORT: "0", HOST: "127.0.0.1" },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  t.after(() => proc.kill());
+  const [log] = await once(proc.stdout, "data");
+  const base =
+    "http://127.0.0.1:" + String(log).match(/localhost:(\d+)/)[1] + "/";
+  const page = await (await fetch(base)).text();
+  const links = [...page.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(links.length, 5);
+  for (const link of links) {
+    assert.match(link, /^v\/[0-9a-f]{12}\//);
+    assert.equal((await fetch(base + link)).status, 200);
+  }
+  const nested = links[0].replace(/[^/]+$/, "renderers/index.js");
+  assert.equal((await fetch(base + nested)).status, 200);
+  assert.equal((await fetch(base + links[0].replace(/[^/]+$/, "host.cjs"))).status, 404);
+});
+
+test("a deployed Artillery gains 50% armor class, and packs up by choice or timeout", () => {
+  const { a, b, r, use, start } = duel("artillery", "soldier");
+  b.x = a.x + 200;
+  const shotBy = (age) => {
+    const hp = a.hp;
+    b.lastShot = 0;
+    use(b, "shoot", age, Math.PI);
+    for (let i = 0; i < 12; i++) tick(r, start + age + i * 17);
+    return hp - a.hp;
+  };
+  const normal = shotBy(0);
+  use(a, "siege", 300);
+  // Deploying halves what gets past Artillery's own 6%.
+  assert.equal(normal, Math.round(18 * 0.94));
+  assert.equal(shotBy(400), Math.round(18 * 0.94 * 0.5));
+  const strike = (x, y) =>
+    action(r, a, { type: "strike", life: a.life, x, y }, start + 700);
+  strike(-900, 9000);
+  assert.equal(r.fields.length, 1);
+  assert.deepEqual([r.fields[0].x, r.fields[0].y], [1500, 3150]);
+  strike("2500", 2500);
+  assert.equal(r.fields.length, 1);
+  use(a, "siege", 800);
+  tick(r, start + 820);
+  assert.equal(a.siegeReadyAt, 0);
+  // Shots that were already placed still land.
+  assert.equal(r.fields.length, 1);
+  assert(a.cooldowns.siege > start + 800);
+  a.cooldowns.siege = 0;
+  use(a, "siege", 1000);
+  tick(r, start + 9800);
+  assert(a.siegeReadyAt);
+  tick(r, start + 9900);
+  assert.equal(a.siegeReadyAt, 0);
+});
+
+test("players can switch tanks between rounds and later rounds pay more", () => {
+  const Kit = require("./loadouts.js");
+  const { a, b, r } = duel("soldier", "scout");
+  const tank = (classId) =>
+    shopAction(r, a, { type: "tank", classId, round: r.round });
+  tank("gunner");
+  assert.equal(a.classId, "soldier");
+  r.phase = "buy";
+  a.items = ["hesh", "sleeve"];
+  a.credits = 1;
+  tank("toString");
+  assert.equal(a.classId, "soldier");
+  tank("artillery");
+  assert.equal(a.classId, "artillery");
+  assert.deepEqual(a.items, ["sleeve"]);
+  assert.equal(a.credits, 1 + Kit.store.hesh[2]);
+  for (const p of [a, b]) shopAction(r, p, { type: "ready", round: r.round });
+  assert.equal(r.phase, "fight");
+  assert.equal(a.maxHp, Kit.classes.artillery.hp);
+  assert.equal(b.classId, "scout");
+  assert.deepEqual([1, 2, 3, 8].map(Kit.roundCredits), [4, 5, 6, 11]);
+});
+
+test("training starts alone, repairs tanks, and swaps tanks and items freely", () => {
+  const Training = require("./training.cjs");
+  const Kit = require("./loadouts.js");
+  const arena = require("./map.js");
+  const p = makePlayer(null, "scout", 0);
+  const r = {
+    started: true,
+    mode: "training",
+    map: "range",
+    phase: "fight",
+    round: 1,
+    players: new Map([[p.id, p]]),
+    bullets: [],
+    missiles: [],
+    grenades: [],
+    fields: [],
+  };
+  Training.start(r, p);
+  const { target, view } = r.training;
+  const start = Date.now();
+  const send = (m) => Training.command(r, p, m);
+  const run = (from, steps) => {
+    for (let i = 0; i < steps; i++) {
+      const at = start + from + (i * 1000) / 60;
+      Training.step(r, at);
+      tick(r, at);
+    }
+  };
+  assert(arena.clear(p.x, p.y) && arena.clear(target.x, target.y));
+
+  // Destroying the target counts and repairs it without ending the round.
+  target.hp = 100;
+  action(r, p, { type: "railgun", angle: 0, life: p.life }, start);
+  assert.equal(view.destroyed, 1);
+  assert.equal(target.hp, target.maxHp);
+  assert.equal(r.phase, "fight");
+  assert.equal(p.credits, 0);
+
+  // Cooldowns apply until they are switched off.
+  action(r, p, { type: "railgun", angle: 0, life: p.life }, start + 10);
+  assert.equal(target.hp, target.maxHp);
+  send({ noCooldowns: true });
+  run(20, 1);
+  action(r, p, { type: "railgun", angle: 0, life: p.life }, start + 40);
+  assert.equal(target.maxHp - target.hp, 125);
+
+  send({ item: "plating" });
+  assert.equal(p.hp, Kit.classes.scout.hp + 85);
+  send({ item: "hesh" });
+  send({ item: "shrapnel" });
+  send({ item: "nope" });
+  send({ item: "toString" });
+  assert.deepEqual(p.items, ["plating", "shrapnel"]);
+  send({ tank: "artillery" });
+  assert.equal(p.classId, "artillery");
+  assert.deepEqual(p.items, ["plating"]);
+  send({ item: "plating" });
+  assert.deepEqual(p.items, []);
+
+  send({ target: "enforcer", moves: true });
+  assert.equal(target.maxHp, 620);
+  const ys = [];
+  for (let i = 0; i < 6; i++) {
+    run(100 + i * 1000, 60);
+    ys.push(target.y);
+  }
+  assert(Math.max(...ys) - Math.min(...ys) > 150);
+  send({ moves: false, fires: true });
+  run(7000, 240);
+  assert(view.taken.total > 0);
+  Training.command(r, target, { target: "scout" });
+  assert.equal(target.classId, "enforcer");
+  send({ reset: true });
+  assert.equal(view.taken.total, 0);
+  assert.equal(target.y, 2500);
+  arena.use("yard");
+});
+
+test(
+  "a training room starts with one player and closes when they leave",
+  { timeout: 10000 },
+  async (t) => {
+    const proc = spawn(process.execPath, [require.resolve("./host.cjs")], {
+      env: { ...process.env, PORT: "0", HOST: "127.0.0.1" },
+      stdio: ["ignore", "pipe", "inherit"],
+    });
+    const clients = [];
+    t.after(() => {
+      for (const ws of clients) ws.terminate();
+      proc.kill();
+    });
+    const [log] = await once(proc.stdout, "data"),
+      port = String(log).match(/localhost:(\d+)/)[1];
+    const connect = async () => {
+      const ws = new WebSocket("ws://127.0.0.1:" + port + "/play");
+      clients.push(ws);
+      await once(ws, "open");
+      return ws;
+    };
+    const next = (ws, type) =>
+      new Promise((resolve) => {
+        const handle = (raw) => {
+          const m = JSON.parse(raw);
+          if (m.type !== type) return;
+          ws.off("message", handle);
+          resolve(m);
+        };
+        ws.on("message", handle);
+      });
+    const a = await connect(),
+      b = await connect();
+    const joined = next(a, "joined"),
+      state = next(a, "state");
+    a.send(JSON.stringify({ type: "create", mode: "training" }));
+    const { code } = await joined,
+      first = await state;
+    assert(first.started && first.training);
+    assert.equal(first.map, "range");
+    assert.equal(first.players.length, 2);
+    const join = async () => {
+      const error = next(b, "error");
+      b.send(JSON.stringify({ type: "join", code }));
+      return (await error).detail;
+    };
+    assert.match(await join(), /taken/);
+    a.send(JSON.stringify({ type: "leave" }));
+    const pong = next(a, "pong");
+    a.send(JSON.stringify({ type: "ping", sent: 1 }));
+    await pong;
+    assert.match(await join(), /not found/);
+  },
+);
+
+test("a duel keeps its own walls while a training room is running", () => {
+  const { a, r, start } = duel("soldier", "scout");
+  r.map = "yard";
+  const other = duel("soldier", "scout").r;
+  other.map = "range";
+  a.x = 1600;
+  a.y = 2700;
+  for (let i = 0; i < 60; i++) {
+    tick(other, start + i * 17);
+    a.queue.push({ seq: i + 1, x: -1, y: 0, angle: 0, fire: false });
+    tick(r, start + i * 17);
+  }
+  // The yard ends at x=1500. The training map would allow x=1330.
+  assert(a.x >= 1530 && a.x < 1540);
 });

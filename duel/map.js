@@ -1,12 +1,13 @@
 // Shared arena geometry. Coordinates are world units and the two spawns mirror across x=2500.
 const DuelMap = (() => {
-  const bounds = { x: 1500, y: 1850, w: 2000, h: 1300 };
-  const walls = [
-    [1475, 1825, 2050, 25],
-    [1475, 3150, 2050, 25],
-    [1475, 1850, 25, 1300],
-    [3500, 1850, 25, 1300],
+  const frame = ({ x, y, w, h }) => [
+    [x - 25, y - 25, w + 50, 25],
+    [x - 25, y + h, w + 50, 25],
+    [x - 25, y, 25, h],
+    [x + w, y, 25, h],
   ];
+  const yard = { bounds: { x: 1500, y: 1850, w: 2000, h: 1300 } };
+  yard.walls = frame(yard.bounds);
   for (const [x, y, w, h] of [
     [1940, 2200, 200, 70],
     [2260, 2080, 75, 260],
@@ -14,9 +15,47 @@ const DuelMap = (() => {
   ]) {
     for (const left of new Set([x, 5000 - x - w]))
       for (const top of new Set([y, 5000 - y - h]))
-        walls.push([left, top, w, h]);
+        yard.walls.push([left, top, w, h]);
+  }
+  // Tall grass hides a tank from anyone outside the same patch. The patches
+  // mirror across both axes, like the walls.
+  yard.grass = [];
+  for (const [x, y, w, h] of [
+    [2390, 1890, 220, 160],
+    [1550, 1950, 230, 170],
+  ])
+    for (const left of new Set([x, 5000 - x - w]))
+      for (const top of new Set([y, 5000 - y - h]))
+        yard.grass.push([left, top, w, h]);
+  // Training ground: an open lane around the target, with cover on both sides.
+  const range = {
+    bounds: { x: 1300, y: 1700, w: 2700, h: 1600 },
+    target: { x: 2850, y: 2500 },
+  };
+  range.walls = [
+    ...frame(range.bounds),
+    [2250, 1960, 260, 70],
+    [3050, 1920, 75, 260],
+    [1700, 2100, 90, 160],
+    [2300, 2850, 75, 260],
+    [2700, 2960, 260, 70],
+    [1750, 2800, 200, 70],
+  ];
+  range.grass = [
+    [1880, 2290, 230, 160],
+    [2360, 2600, 230, 160],
+  ];
+  const maps = { yard, range };
+  // The host runs rooms on different maps, so each tick and action picks one.
+  function use(name) {
+    map.name = Object.hasOwn(maps, name) ? name : "yard";
+    map.bounds = maps[map.name].bounds;
+    map.walls = maps[map.name].walls;
+    map.grass = maps[map.name].grass;
+    map.target = maps[map.name].target;
   }
   function inside(x, y, r = 30) {
+    const { bounds } = map;
     return (
       x >= bounds.x + r &&
       x <= bounds.x + bounds.w - r &&
@@ -27,10 +66,23 @@ const DuelMap = (() => {
   function clear(x, y, r = 30) {
     return (
       inside(x, y, r) &&
-      !walls.some(
+      !map.walls.some(
         ([a, b, w, h]) =>
           x > a - r && x < a + w + r && y > b - r && y < b + h + r,
       )
+    );
+  }
+  const patch = (p) =>
+    map.grass.find(
+      ([x, y, w, h]) => p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h,
+    );
+  // Tanks that are almost touching always see each other.
+  function hidden(p, viewer) {
+    const cover = patch(p);
+    return (
+      !!cover &&
+      cover !== patch(viewer) &&
+      Math.hypot(p.x - viewer.x, p.y - viewer.y) > 100
     );
   }
   function slide(p, x, y, r = 30) {
@@ -40,7 +92,7 @@ const DuelMap = (() => {
   // First surface touched by a segment, with its normal for reflection.
   function hit(x, y, ex, ey) {
     let best = null;
-    for (const [a, b, w, h] of walls) {
+    for (const [a, b, w, h] of map.walls) {
       const dx = ex - x,
         dy = ey - y;
       if ((!dx && (x < a || x > a + w)) || (!dy && (y < b || y > b + h)))
@@ -68,6 +120,8 @@ const DuelMap = (() => {
     }
     return best;
   }
-  return { bounds, walls, inside, clear, slide, hit };
+  const map = { use, inside, clear, hidden, slide, hit };
+  use("yard");
+  return map;
 })();
 if (typeof module !== "undefined") module.exports = DuelMap;

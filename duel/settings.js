@@ -12,6 +12,8 @@ const defaults = {
   seeking: "Digit1",
   gatling: "Digit2",
   dash: "Space",
+  autofire: "KeyT",
+  training: "KeyP",
 };
 const names = {
   up: "Move up",
@@ -27,6 +29,8 @@ const names = {
   seeking: "Guided Round System",
   gatling: "Gatling Turret",
   dash: "Dash",
+  autofire: "Autofire on/off",
+  training: "Training panel",
 };
 export function keyName(k) {
   return (
@@ -43,7 +47,10 @@ export function setupSettings(clear) {
   } catch {}
   const prefs = {
     aim: saved.aim === "mouse" ? "mouse" : "trackpad",
+    dash: saved.dash === "mouse" ? "mouse" : "move",
     contrast: !!saved.contrast,
+    describe: saved.describe !== false,
+    autofire: !!saved.autofire,
     binds: { ...defaults, ...saved.binds },
   };
   const used = new Set(Object.values(saved.binds || {}));
@@ -80,7 +87,9 @@ export function setupSettings(clear) {
   };
   function refresh() {
     get("aimMode").value = prefs.aim;
+    get("dashMode").value = prefs.dash;
     get("contrast").checked = prefs.contrast;
+    get("describe").checked = prefs.describe;
     document.body.classList.toggle("contrast", prefs.contrast);
     get("bindings").replaceChildren(
       ...Object.entries(names).map(([id, label]) => {
@@ -172,10 +181,18 @@ export function setupSettings(clear) {
     prefs.aim = e.target.value;
     save();
   };
+  get("dashMode").onchange = (e) => {
+    prefs.dash = e.target.value;
+    save();
+  };
   get("contrast").onchange = (e) => {
     prefs.contrast = e.target.checked;
     save();
     refresh();
+  };
+  get("describe").onchange = (e) => {
+    prefs.describe = e.target.checked;
+    save();
   };
   get("restore").onclick = () => {
     prefs.binds = { ...defaults };
@@ -188,6 +205,10 @@ export function setupSettings(clear) {
     prefs,
     open,
     dialog,
+    toggleAutofire() {
+      prefs.autofire = !prefs.autofire;
+      save();
+    },
     action: (code) =>
       Object.keys(defaults).find((id) => prefs.binds[id] === code),
   };

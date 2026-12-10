@@ -13,6 +13,7 @@ export function showArmory(state, self, send) {
     self.wins,
     self.credits,
     self.items,
+    self.classId,
     self.ready,
     other?.ready,
   ]);
@@ -29,8 +30,26 @@ export function showArmory(state, self, send) {
     "  ·  " +
     self.credits +
     " credits  ·  +" +
-    (won ? 3 : 1) +
-    " this round";
+    DuelKit.roundCredits(state.round) +
+    " this round" +
+    (finished
+      ? ""
+      : "  ·  next round pays " + DuelKit.roundCredits(state.round + 1));
+  document.getElementById("tankLabel").textContent = finished
+    ? "Tank for the next match"
+    : "Tank for the next round";
+  document.getElementById("tanks").replaceChildren(
+    ...Object.entries(DuelKit.classes).map(([id, c]) => {
+      const b = document.createElement("button");
+      b.textContent = id[0].toUpperCase() + id.slice(1) + " · " + c.hp + " HP";
+      b.dataset.tank = id;
+      b.disabled = self.ready;
+      b.setAttribute("aria-pressed", id === self.classId);
+      b.onclick = () =>
+        send({ type: "tank", classId: id, round: state.round });
+      return b;
+    }),
+  );
   const shelf = document.getElementById("shelf");
   shelf.replaceChildren();
   const filter = document.getElementById("category");
