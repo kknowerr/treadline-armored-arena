@@ -12,6 +12,23 @@ const folder =
   process.env.TREADLINE_HOST_DIR || path.join(homedir(), ".treadline-host");
 const keyFile = path.join(folder, "control-key");
 const logFile = path.join(folder, "host.log");
+const hostnameFile = path.join(folder, "public-hostname");
+const tunnelConfig = path.join(folder, "cloudflared.yml");
+
+async function loadPublicUrl() {
+  const raw = await fs.readFile(hostnameFile, "utf8").catch((error) => {
+    if (error.code !== "ENOENT") throw error;
+    return "";
+  });
+  if (!raw) return "";
+  const hostname = raw.trim().toLowerCase();
+  const dnsName =
+    /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+  if (hostname.length > 253 || !dnsName.test(hostname))
+    throw new Error("Invalid hostname in " + hostnameFile);
+  await fs.access(tunnelConfig);
+  return "https://" + hostname;
+}
 const lan = process.argv.includes("--lan");
 const statusOnly = process.argv.includes("--status");
 
@@ -103,6 +120,7 @@ function host() {
   let gameReady = false;
   let message = "Starting the game server…";
   let publicUrl = "";
+  let namedUrl = "";
   let lanUrls = [];
 
   function child(executable, args, options = {}) {
@@ -118,15 +136,18 @@ function host() {
 
   function startTunnel() {
     if (closing) return;
-    message =
-      "Requesting a public link from Cloudflare… The local game is ready.";
+    message = namedUrl
+      ? "Connecting the bookmarkable Cloudflare address… The local game is ready."
+      : "Requesting a public link from Cloudflare… The local game is ready.";
     let output = "";
     let rateLimited = false;
-    let nextUrl = "";
+    let nextUrl = namedUrl;
     let failedToLaunch = false;
     const cloud = child(
       "cloudflared",
-      ["tunnel", "--url", local, "--no-autoupdate"],
+      namedUrl
+        ? ["tunnel", "--config", tunnelConfig, "--no-autoupdate", "run"]
+        : ["tunnel", "--url", local, "--no-autoupdate"],
       {
         stdio: ["ignore", "ignore", "pipe"],
       },
@@ -195,7 +216,9 @@ function host() {
     if (request.method === "GET" && request.url === "/status") {
       response.setHeader("Content-Type", "application/json");
       response.setHeader("X-Treadline-Host", "1");
-      response.end(JSON.stringify({ gameReady, local, publicUrl, message }));
+      response.end(
+        JSON.stringify({ gameReady, local, publicUrl, namedUrl, message }),
+      );
       return;
     }
     if (request.method !== "GET" || request.url !== "/") {
@@ -208,7 +231,7 @@ function host() {
 ${publicUrl || (lan && gameReady) ? "" : '<meta http-equiv="refresh" content="4">'}
 <style>body{font:16px system-ui;color:#143746;background:#e4edf1;margin:0;padding:24px}main{max-width:570px;margin:8vh auto;background:white;padding:24px 32px;border:1px solid #a0b8c3;border-radius:12px}a{color:#0c6589;overflow-wrap:anywhere}small{display:block;color:#455e68;margin-top:22px}</style>
 <main><h1>Treadline Host</h1><p>${message}</p>
-${publicUrl ? `<p><a href="${publicUrl}">${publicUrl}</a></p>` : ""}
+${publicUrl ? `<p><a href="${publicUrl}">${publicUrl}</a></p>` : namedUrl ? `<p>Bookmarkable address · ${namedUrl}</p>` : ""}
 ${gameReady ? `<p><a href="${local}">Open local game</a></p>` : ""}
 ${lanUrls.map((url) => `<p><a href="${url}">${url}</a></p>`).join("")}
 <small>You can close this page while hosting. Open the Desktop launcher again to stop hosting.</small>
@@ -221,6 +244,15 @@ ${lanUrls.map((url) => `<p><a href="${url}">${url}</a></p>`).join("")}
   });
   control.listen(47863, loopback, async () => {
     try {
+      let configError;
+      if (!lan) {
+        try {
+          namedUrl = await loadPublicUrl();
+        } catch (error) {
+          configError = error;
+          console.error(error.message);
+        }
+      }
       await fs.writeFile(keyFile, token + "\n", { mode: 0o600 });
       if (closing) return;
       const game = child(
@@ -246,6 +278,9 @@ ${lanUrls.map((url) => `<p><a href="${url}">${url}</a></p>`).join("")}
         if (gameReady || closing) return;
         gameReady = true;
         if (lan) message = "Local network game is ready.";
+        else if (configError)
+          message =
+            "Local game is ready. Check the named Cloudflare tunnel files in the host folder.";
         else startTunnel();
       });
       if (process.platform === "darwin") {

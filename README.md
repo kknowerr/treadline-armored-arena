@@ -10,9 +10,31 @@ Use a computer that can stay awake while you play. Install Node.js 20 or later a
 - **Windows** — Open `hosting/Treadline Host.cmd`. To put it on the desktop, create a shortcut to the file inside the project.
 - **Linux** — Run `npm ci` and then `node hosting/toggle.cjs`.
 
-The first launch installs the Node dependencies if needed. The toggle starts the game in the background and opens the Treadline Host status page at `http://127.0.0.1:47863`. Open its HTTPS link before creating a room so the invite uses the public address. If Cloudflare rate-limits the request, the local game stays available while the launcher retries. You can close the terminal or status page while the host runs. Run the same launcher again to turn off the server and tunnel. A fresh tunnel gets a fresh link. The Mac launcher keeps the host awake during idle time, but closing a MacBook lid can still suspend it. For a lid-closed MacBook, run the launcher on a separate awake computer.
+The first launch installs the Node dependencies if needed. The toggle starts the game in the background and opens the Treadline Host status page at `http://127.0.0.1:47863`. Open its HTTPS link before creating a room so the invite uses the public address. If Cloudflare rate-limits the request, the local game stays available while the launcher retries. You can close the terminal or status page while the host runs. Run the same launcher again to turn off the server and tunnel. A Quick Tunnel gets a new link on each start. A configured named tunnel keeps the same hostname. The Mac launcher keeps the host awake during idle time, but closing a MacBook lid can still suspend it. For a lid-closed MacBook, run the launcher on a separate awake computer.
 
 For a local network game, run `node hosting/toggle.cjs --lan` and share the printed LAN address. For manual hosting, run `npm ci` and `npm start`. Direct hosting uses port 3000 by default. The toggle uses 3307, or the port set by `TREADLINE_PORT`.
+
+### Keep a bookmarkable Cloudflare address
+
+Choose a subdomain on a zone you control in Cloudflare, such as `play.example.com`. The launcher uses a named tunnel when it finds both files in your host data folder (`~/.treadline-host` on macOS/Linux and `%USERPROFILE%\.treadline-host` on Windows).
+
+- `public-hostname` contains your full hostname on one line, without `https://`.
+- `cloudflared.yml` contains the named tunnel ID, the absolute path to its credentials JSON and the ingress rules shown below.
+
+Create a locally managed tunnel with `cloudflared tunnel login` and `cloudflared tunnel create treadline`. Point the subdomain at the tunnel with `cloudflared tunnel route dns treadline play.example.com`. Replace the sample hostname, UUID, and credential path with your own.
+
+```yaml
+tunnel: YOUR-TUNNEL-UUID
+credentials-file: "/absolute/path/to/YOUR-TUNNEL-UUID.json"
+ingress:
+  - hostname: play.example.com
+    service: http://127.0.0.1:3307
+  - service: http_status:404
+```
+
+Restart the launcher to pick up the configuration. Bookmark the named URL on the host status page. The hostname stays assigned when the host is off and serves the game again once the same tunnel reconnects. Keep the Cloudflare credentials on the host. A friend with their own copy can create their own tunnel and hostname, or start a temporary link with the default launcher.
+
+[Cloudflare's locally managed tunnel guide](https://developers.cloudflare.com/tunnel/features/locally-managed-tunnels/create-local-tunnel/)
 
 ## Existing web service
 
