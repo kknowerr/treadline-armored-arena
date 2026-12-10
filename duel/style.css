@@ -126,6 +126,7 @@ input {
   inset: 0;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   cursor: crosshair;
 }
 #hud {
@@ -601,4 +602,262 @@ summary {
   #tankTraits li + li::before {
     margin: 0 7px;
   }
+}
+/* Phone and tablet controls */
+.touch #field,
+#touch {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#touch {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+#touch > * {
+  pointer-events: auto;
+}
+#touchMove {
+  position: absolute;
+  inset: 0 55% 0 0;
+  touch-action: none;
+}
+.stick {
+  position: absolute;
+  width: 132px;
+  height: 132px;
+  margin: -66px;
+  border: 5px solid #17486199;
+  border-radius: 50%;
+  background: #2aa7df1f;
+  touch-action: none;
+}
+.stick i {
+  position: absolute;
+  inset: 21px;
+  border: 3px solid #146386;
+  border-radius: 50%;
+  background: #2aa7dfa6;
+  box-shadow: 0 4px 0 #146386;
+}
+#moveStick {
+  left: 100px;
+  top: calc(100% - 92px);
+  pointer-events: none;
+}
+#aimStick,
+#touchButtons {
+  right: 100px;
+  bottom: 101px;
+}
+#aimStick {
+  border-color: #7c2a2799;
+  background: #da625d1f;
+}
+#aimStick i {
+  border-color: #983c38;
+  background: #da625da6;
+  box-shadow: 0 4px 0 #983c38;
+}
+.stick:not(.held) {
+  opacity: 0.8;
+}
+#touchButtons {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.ability {
+  --tone: #3d6378;
+  --edge: #22404f;
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  margin: -28px;
+  padding: 0;
+  color: white;
+  background: var(--tone);
+  border: 3px solid var(--edge);
+  border-radius: 50%;
+  box-shadow: 0 3px 0 var(--edge);
+  touch-action: none;
+}
+.ability.ultimate {
+  --tone: #e2a21c;
+  --edge: #8a5a0c;
+  width: 64px;
+  height: 64px;
+  margin: -32px;
+}
+.ability.dash {
+  --tone: #2c9c55;
+  --edge: #17592f;
+}
+.ability.item {
+  --tone: #7a5aa8;
+  --edge: #463264;
+}
+.ability svg {
+  position: absolute;
+  inset: 7px 0 0;
+  width: 26px;
+  margin: auto;
+  inset-block-end: auto;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ability span {
+  position: absolute;
+  inset: auto -14px -3px;
+  font-size: 10px;
+  line-height: 1;
+  text-shadow:
+    0 0 3px #122029,
+    0 0 3px #122029,
+    0 0 2px #122029;
+}
+.ability b {
+  position: absolute;
+  right: -5px;
+  top: -5px;
+  min-width: 20px;
+  padding: 3px;
+  font-size: 12px;
+  line-height: 1;
+  background: #16262f;
+  border-radius: 10px;
+}
+.ability b:empty {
+  display: none;
+}
+.ability.cooling::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(#0e1a21b3 var(--left), transparent 0);
+}
+.ability.cooling svg {
+  opacity: 0.4;
+}
+.ability.cooling b {
+  inset: 10px 0 auto;
+  font-size: 21px;
+  background: none;
+}
+.ability.active {
+  border-color: #fff1b1;
+  box-shadow: 0 0 0 3px #e8b23a;
+}
+.ability.held {
+  filter: brightness(1.2);
+}
+.ability.cancel {
+  filter: grayscale(1);
+}
+/* The ability list gives way to the buttons, and the rest moves to the top. */
+.touch #controls {
+  display: none;
+}
+/* Sideways phones can have as little as 300px of height. */
+.touch .health {
+  box-sizing: border-box;
+  width: min(240px, 32vw);
+  padding: 5px 9px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.touch .health b {
+  margin-bottom: 1px;
+}
+.touch :is(#leaveGame, #autofire, #trainingToggle),
+.touch #hud:not([hidden]) ~ #options {
+  z-index: 1;
+  inset: 58px auto auto 14px;
+  width: 98px;
+  height: 32px;
+  padding: 0 4px;
+  font-size: 11px;
+}
+.touch #autofire {
+  left: 116px;
+}
+.touch #leaveGame {
+  top: 94px;
+}
+.touch #trainingToggle {
+  top: 94px;
+  left: 116px;
+}
+.touch #stats,
+.touch #meter {
+  inset: auto auto 10px 178px;
+  padding: 4px 8px;
+  font-size: 10px;
+}
+.touch #meter {
+  bottom: 38px;
+  transform: none;
+  text-align: left;
+  white-space: nowrap;
+}
+.touch #countdown {
+  font-size: 84px;
+}
+/* The map takes the full height, with its text alongside. */
+.touch #strike .card {
+  display: grid;
+  grid-template: auto 1fr auto / auto 150px;
+  gap: 4px 14px;
+  padding: 10px;
+}
+.touch #strikeMap {
+  grid-area: 1 / 1 / 4 / 2;
+  margin: 0;
+  touch-action: none;
+}
+.touch #strike h2 {
+  font-size: 20px;
+}
+.touch #strikeInfo {
+  margin: 0;
+  font-size: 13px;
+}
+/* Matches are played sideways. */
+#turn {
+  display: none;
+}
+@media (orientation: portrait) {
+  .touch #hud:not([hidden]) ~ #turn {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    padding: 24px;
+    text-align: center;
+    color: white;
+    background: #16262ff5;
+  }
+}
+#turn svg {
+  width: 110px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#turn p {
+  color: #c9d6dd;
+}
+#turn button {
+  color: #243844;
 }

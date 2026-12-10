@@ -132,11 +132,13 @@ function drawMap(ctx, w, local, players, drones) {
       marker(p, p.id === local.id ? "#50cdff" : "#ff867b", 3.3 * size);
   return scale;
 }
-export function drawRadar(ctx, local, players, drones, ping, now) {
+// "between" puts the map between the two health bars, clear of touch buttons.
+export function drawRadar(ctx, local, players, drones, ping, now, between) {
   const bounds = DuelMap.bounds,
-    w = Math.min(170, innerWidth * 0.29);
+    w = between ? 130 : Math.min(170, innerWidth * 0.29);
   ctx.save();
-  ctx.translate(innerWidth - w - 15, 72);
+  if (between) ctx.translate((innerWidth - w) / 2, 14);
+  else ctx.translate(innerWidth - w - 15, 72);
   const scale = drawMap(ctx, w, local, players, drones);
   if (ping?.until > now) {
     const x = (ping.x - bounds.x) * scale,
@@ -150,9 +152,22 @@ export function drawRadar(ctx, local, players, drones, ping, now) {
   ctx.restore();
 }
 // Numbered rings are queued shots. Solid circles are shots about to land.
-export function drawStrikeMap(canvas, local, players, drones, fields, cursor, now) {
+// "beside" leaves room for the text at the side of the map, not above it.
+export function drawStrikeMap(
+  canvas,
+  local,
+  players,
+  drones,
+  fields,
+  cursor,
+  now,
+  beside,
+) {
   const bounds = DuelMap.bounds,
-    w = Math.min(innerWidth - 70, ((innerHeight - 210) * bounds.w) / bounds.h),
+    w = Math.min(
+      innerWidth - (beside ? 230 : 70),
+      ((innerHeight - (beside ? 40 : 210)) * bounds.w) / bounds.h,
+    ),
     h = (w * bounds.h) / bounds.w,
     ratio = Math.min(devicePixelRatio || 1, 2);
   if (canvas.width !== Math.round(w * ratio)) {

@@ -3,6 +3,7 @@ import { friends } from "./social.js";
 import { setupSettings, keyName } from "./settings.js";
 import { showArmory } from "./armory.js";
 import { setupTankSelect } from "./tank-select.js";
+import { setupTouch } from "./touch.js";
 import { setupTraining, toggleTraining, updateTraining } from "./training.js";
 import {
   drawPlayerTank,
@@ -94,6 +95,21 @@ let preview = null,
   aimTrace = null;
 const settings = setupSettings(stopInput);
 const demo = DuelKit.demo;
+const touch = setupTouch({
+  press: (slot, token) => pressSlot(slot, token),
+  release: (slot, token, cancel) => releaseSlot(slot, token, cancel),
+  aimAt(angle, reach) {
+    aim = angle;
+    aimX = 36 * Math.cos(aim);
+    aimY = 36 * Math.sin(aim);
+    if (reach !== undefined && targeted.includes(preview?.type))
+      aimRange = reach * castRanges[preview.type][0];
+  },
+});
+// Phones see about as much of the arena as a computer does.
+let zoom = 1;
+const viewWidth = () => innerWidth / zoom,
+  viewHeight = () => innerHeight / zoom;
 const targeted = ["grenade", "charge"];
 const castRanges = {
   cut: [demo.cut.reach, 0],
@@ -143,9 +159,13 @@ function sight(type) {
     charge,
   };
 }
+const steering = () =>
+  touch.move || {
+    x: (keys.right ? 1 : 0) - (keys.left ? 1 : 0),
+    y: (keys.down ? 1 : 0) - (keys.up ? 1 : 0),
+  };
 function dashAngle() {
-  const x = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-  const y = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+  const { x, y } = steering();
   return settings.prefs.dash === "move" && (x || y) ? Math.atan2(y, x) : aim;
 }
 function drawSight(local, now) {
@@ -209,6 +229,7 @@ function drawSight(local, now) {
 const social = friends(send);
 function stopInput() {
   for (const key of Object.keys(keys)) delete keys[key];
+  touch.reset();
   fire = false;
   dashQueued = null;
   preview = null;
@@ -227,6 +248,8 @@ function showGame(active) {
   started = active;
   if (!active) $("armory").hidden = $("strike").hidden = $("training").hidden = true;
   field.hidden = $("hud").hidden = !active;
+  // Matches draw the touch controls, so the menu has to put them away.
+  if (!active) touch.update(false);
   $("lobby").hidden = active;
   if (!active && document.pointerLockElement === field)
     document.exitPointerLock();
@@ -369,7 +392,8 @@ function updateState(m, now) {
   updateTraining(m, self, other);
   $("leaveGame").textContent = m.training ? "Leave training" : "Leave duel";
   $("trainingToggle").textContent =
-    "Training panel · " + keyName(settings.prefs.binds.training);
+    "Training panel" +
+    (touch.on ? "" : " · " + keyName(settings.prefs.binds.training));
   frames.push(latest);
   if (frames.length > 10) frames.shift();
   $("meLabel").textContent =
@@ -428,7 +452,10 @@ function leave() {
   $("status").textContent = "";
   buttons();
 }
-$("leaveWait").onclick = $("leaveGame").onclick = leave;
+$("leaveWait").onclick =
+  $("leaveGame").onclick =
+  $("leaveTurn").onclick =
+    leave;
 $("leaveMatch").onclick = leave;
 setupTankSelect(selected, (id) => (selected = id));
 const serverNow = (now) => latest.serverTime + now - latest.arrival;
@@ -439,7 +466,8 @@ function act(type, extra = {}) {
     send({ type, life: predicted.life, angle: aim, ...extra });
 }
 field.oncontextmenu = (e) => e.preventDefault();
-function press(code) {
+const press = (code) => pressSlot(settings.action(code), code);
+function pressSlot(slot, code) {
   if (
     !started ||
     latest?.phase !== "fight" ||
@@ -447,7 +475,6 @@ function press(code) {
     !predicted?.alive
   )
     return;
-  const slot = settings.action(code);
   if (!slot) return;
   if (["up", "down", "right", "left"].includes(slot)) {
     keys[slot] = true;
@@ -478,7 +505,7 @@ function press(code) {
       ? slot
       : DuelKit.classes[predicted.classId].abilities[slot]?.[1];
   if (!type) return;
-  if (settings.prefs.aim === "trackpad" && targeted.includes(type))
+  if ((touch.on || settings.prefs.aim === "trackpad") && targeted.includes(type))
     aimRange = 360;
   if (type === "grenadeMode") {
     act(type, {
@@ -488,14 +515,15 @@ function press(code) {
   }
   preview = { code, type };
 }
-function release(code) {
-  const slot = settings.action(code);
+const release = (code) => releaseSlot(settings.action(code), code);
+function releaseSlot(slot, code, cancel = false) {
   delete keys[slot];
   if (slot === "fire") fire = false;
   if (preview?.code !== code) return;
   const type = preview.type;
   preview = null;
   if (
+    cancel ||
     !started ||
     latest?.phase !== "fight" ||
     settings.dialog.open ||
@@ -512,7 +540,7 @@ function release(code) {
   aimTrace = { type, until: performance.now() + 220 };
 }
 field.onmousedown = (e) => {
-  if (settings.dialog.open || latest?.phase !== "fight") return;
+  if (touch.on || settings.dialog.open || latest?.phase !== "fight") return;
   if (
     settings.prefs.aim === "trackpad" &&
     document.pointerLockElement !== field
@@ -523,7 +551,8 @@ field.onmousedown = (e) => {
   press("Mouse" + e.button);
 };
 field.onmousemove = (e) => {
-  if (!started || settings.dialog.open || latest?.phase !== "fight") return;
+  if (touch.on || !started || settings.dialog.open || latest?.phase !== "fight")
+    return;
   if (settings.prefs.aim === "trackpad") {
     const x = aimX + e.movementX,
       y = aimY + e.movementY,
@@ -550,7 +579,7 @@ field.addEventListener(
   { passive: false },
 );
 function aimAtMouse() {
-  if (settings.prefs.aim !== "mouse" || !mousePosition || !predicted) return;
+  if (touch.on || settings.prefs.aim !== "mouse" || !mousePosition || !predicted) return;
   const dx = mousePosition.x - (predicted.x - camera.x);
   const dy = mousePosition.y - (predicted.y - camera.y);
   aimRange = Math.hypot(dx, dy);
@@ -595,7 +624,8 @@ function updateStrikeMap(local, players, fields, serverTime) {
   if (!open) return;
   const wait = local.siegeReadyAt - serverTime;
   $("strikeInfo").textContent =
-    "Click to place " +
+    (touch.on ? "Tap" : "Click") +
+    " to place " +
     left +
     (left === 1 ? " more shot" : " more shots") +
     " · " +
@@ -611,6 +641,7 @@ function updateStrikeMap(local, players, fields, serverTime) {
     fields,
     strikeCursor,
     serverTime,
+    touch.on,
   );
 }
 function updateCountdown(serverTime) {
@@ -620,12 +651,45 @@ function updateCountdown(serverTime) {
   if (show)
     $("countdown").textContent = wait > 0 ? Math.ceil(wait / 1000) : "Fight!";
 }
+function updateTouch(local, kit, items, serverTime) {
+  if (!touch.on) return;
+  const ability = (slot, [name, type], kind) => ({
+    slot,
+    name,
+    type,
+    kind,
+    until: local.cooldowns?.[type] || 0,
+    active:
+      (type === "hammer" && local.hammerReadied) ||
+      (type === "siege" && local.siegeReadyAt > 0),
+    badge: type === "grenade" ? local.grenadeCharges : undefined,
+  });
+  const ultimate = kit.abilities.ultimate;
+  touch.update(
+    latest.phase === "fight" &&
+      local.alive &&
+      $("strike").hidden &&
+      $("training").hidden &&
+      !settings.dialog.open,
+    [
+      ability("dash", ["Dash", "dash"], "dash"),
+      ...Object.entries(kit.abilities)
+        .filter(([, spec]) => spec !== ultimate)
+        .map(([slot, spec]) => ability(slot, spec, "normal")),
+      ability("ultimate", ultimate, "ultimate"),
+      ...items.map(([slot, spec]) => ability(slot, spec, "item")),
+    ],
+    serverTime,
+  );
+}
 // Rebuilds the ability list only when something on it changes.
 let controlsStamp = "";
 function updateControls(summary, rows) {
   const { autofire, describe, binds } = settings.prefs;
   const label =
-    "Autofire " + (autofire ? "on" : "off") + " · " + keyName(binds.autofire);
+    "Autofire " +
+    (autofire ? "on" : "off") +
+    (touch.on ? "" : " · " + keyName(binds.autofire));
   if ($("autofire").textContent !== label) {
     $("autofire").textContent = label;
     $("autofire").setAttribute("aria-pressed", autofire);
@@ -698,8 +762,7 @@ function inputStep(now) {
     firing = fire || settings.prefs.autofire;
   const i = {
     seq: ++seq,
-    x: (keys.right ? 1 : 0) - (keys.left ? 1 : 0),
-    y: (keys.down ? 1 : 0) - (keys.up ? 1 : 0),
+    ...steering(),
     angle: aim,
     fire: firing,
   };
@@ -773,23 +836,23 @@ function render(now, elapsed) {
     y: predicted.y + smoothY,
     angle: aim,
   };
-  camera.x = Math.max(0, Math.min(5000 - innerWidth, local.x - innerWidth / 2));
+  camera.x = Math.max(0, Math.min(5000 - viewWidth(), local.x - viewWidth() / 2));
   camera.y = Math.max(
     0,
-    Math.min(5000 - innerHeight, local.y - innerHeight / 2),
+    Math.min(5000 - viewHeight(), local.y - viewHeight() / 2),
   );
   ctx.fillStyle = "#ddd";
-  ctx.fillRect(0, 0, innerWidth, innerHeight);
+  ctx.fillRect(0, 0, viewWidth(), viewHeight());
   ctx.beginPath();
   ctx.strokeStyle = "#c8c8c8";
   ctx.lineWidth = 1;
-  for (let x = -camera.x % 50; x < innerWidth; x += 50) {
+  for (let x = -camera.x % 50; x < viewWidth(); x += 50) {
     ctx.moveTo(x, 0);
-    ctx.lineTo(x, innerHeight);
+    ctx.lineTo(x, viewHeight());
   }
-  for (let y = -camera.y % 50; y < innerHeight; y += 50) {
+  for (let y = -camera.y % 50; y < viewHeight(); y += 50) {
     ctx.moveTo(0, y);
-    ctx.lineTo(innerWidth, y);
+    ctx.lineTo(viewWidth(), y);
   }
   ctx.stroke();
   // The host sends no position for a tank hidden in grass.
@@ -880,6 +943,7 @@ function render(now, elapsed) {
     rows,
   );
   updateCountdown(scene.serverTime);
+  updateTouch(local, kit, activeItems, scene.serverTime);
   $("respawn").hidden = true;
   updateStrikeMap(local, players, end.fields, scene.serverTime);
   for (const d of latest.drones || []) {
@@ -890,6 +954,9 @@ function render(now, elapsed) {
     ctx.fillRect(-11, -11, 22, 22);
     ctx.restore();
   }
+  // The minimap keeps its size when the arena is zoomed out.
+  ctx.save();
+  ctx.scale(1 / zoom, 1 / zoom);
   drawRadar(
     ctx,
     local,
@@ -897,13 +964,20 @@ function render(now, elapsed) {
     latest.drones || [],
     latest.ping,
     scene.serverTime,
+    touch.on,
   );
+  ctx.restore();
 }
+let sizedFor = "";
 function resize() {
+  sizedFor = innerWidth + "x" + innerHeight;
   const scale = Math.min(devicePixelRatio || 1, 2);
   field.width = innerWidth * scale;
   field.height = innerHeight * scale;
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  zoom = touch.on
+    ? Math.max(0.5, Math.min(1, Math.min(innerWidth, innerHeight) / 640))
+    : 1;
+  ctx.setTransform(scale * zoom, 0, 0, scale * zoom, 0, 0);
 }
 resize();
 addEventListener("resize", resize);
@@ -917,6 +991,8 @@ function frame(now) {
       inputStep(now);
       debt -= 1000 / 60;
     }
+    // iPhones can report the old size while the phone is still turning.
+    if (sizedFor !== innerWidth + "x" + innerHeight) resize();
     render(now, elapsed);
   }
   requestAnimationFrame(frame);

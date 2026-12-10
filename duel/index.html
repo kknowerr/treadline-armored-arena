@@ -76,6 +76,13 @@
         <p id="status" role="status"></p>
       </section>
     </main>
+    <div id="touch" hidden>
+      <div id="touchMove">
+        <div id="moveStick" class="stick"><i></i></div>
+      </div>
+      <div id="aimStick" class="stick" aria-label="Aim and fire"><i></i></div>
+      <div id="touchButtons"></div>
+    </div>
     <div id="hud" hidden>
       <div class="health">
         <b id="meLabel"></b><progress id="meHp"></progress>
@@ -91,6 +98,15 @@
       <button id="autofire"></button>
       <button id="leaveGame">Leave duel</button>
       <div id="respawn" hidden></div>
+    </div>
+    <div id="turn">
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <rect x="17" y="8" width="14" height="26" rx="3" />
+        <path d="M37 14a17 17 0 0 1-6 25M31 39l1-6M31 39l6 1" />
+      </svg>
+      <h2>Turn your phone sideways</h2>
+      <p>If the screen doesn't turn, switch off rotation lock.</p>
+      <button id="leaveTurn">Leave match</button>
     </div>
     <button id="options" aria-label="Settings">⚙ Settings</button>
     <dialog id="settings">
