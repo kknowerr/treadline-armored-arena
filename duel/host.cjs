@@ -30,6 +30,7 @@ const assets = new Set([
   "training.js",
   "tank-select.js",
   "touch.js",
+  "manifest.webmanifest",
   "social.js",
   "style.css",
   ...["common", "special", "soldier", "tesla", "projectiles", "effects", "index"].map(
@@ -63,7 +64,9 @@ const server = http.createServer((req, res) => {
       ? "text/javascript"
       : name.endsWith(".css")
         ? "text/css"
-        : "text/html",
+        : name.endsWith(".webmanifest")
+          ? "application/manifest+json"
+          : "text/html",
     "Cache-Control": "no-cache",
   });
   if (name === "index.html") {

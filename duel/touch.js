@@ -115,6 +115,17 @@ function tilt(stick, { pull, angle }) {
   stick.firstElementChild.style.transform = `translate(${Math.cos(angle) * pull * RADIUS}px, ${Math.sin(angle) * pull * RADIUS}px)`;
 }
 
+// Fullscreen needs a tap to allow it. iPhones have no fullscreen for web pages,
+// so the menu explains how to open the game from the Home Screen there.
+const standalone = () =>
+  navigator.standalone || matchMedia("(display-mode: fullscreen)").matches;
+export async function goFullscreen() {
+  if (document.fullscreenElement || standalone()) return;
+  try {
+    await document.documentElement.requestFullscreen({ navigationUI: "hide" });
+    await screen.orientation.lock("landscape");
+  } catch {}
+}
 export function setupTouch({ press, release, aimAt }) {
   const layer = $("touch"),
     moveZone = $("touchMove"),
@@ -123,6 +134,23 @@ export function setupTouch({ press, release, aimAt }) {
     pad = $("touchButtons");
   const touch = { on: MOBILE, move: null };
   document.body.classList.toggle("touch", MOBILE);
+  $("homeScreenTip").hidden =
+    !MOBILE || document.fullscreenEnabled || standalone();
+  // Friend invites and reconnects start a match without going through the menu,
+  // so the first touch in a match asks for fullscreen too, once per visit.
+  let asked = false;
+  if (MOBILE)
+    addEventListener("pointerup", () => {
+      if (layer.hidden || asked) return;
+      asked = true;
+      goFullscreen();
+    });
+  // Safari ignores the page's zoom limit, so stop pinches here.
+  if (MOBILE)
+    for (const type of ["gesturestart", "gesturechange", "dblclick"])
+      document.addEventListener(type, (e) => e.preventDefault(), {
+        passive: false,
+      });
 
   const rest = (stick) => {
     stick.classList.remove("held");
@@ -196,10 +224,12 @@ export function setupTouch({ press, release, aimAt }) {
       },
       finish(cancelled) {
         b.classList.remove("held", "cancel");
-        release(spec.slot, token, cancelled || (dragged && centred));
+        const tapped = spec.tap && !dragged;
+        release(spec.slot, token, cancelled || tapped || (dragged && centred));
+        if (tapped && !cancelled) spec.tap();
       },
     });
-    return { b, wait, spec, drop, until: 0, total: 1 };
+    return { b, wait, caption, spec, drop, until: 0, total: 1 };
   }
   let buttons = [],
     stamp = "";
@@ -242,7 +272,7 @@ export function setupTouch({ press, release, aimAt }) {
         place();
       }
       buttons.forEach((entry, i) => {
-        const { until, badge, active } = specs[i],
+        const { until, badge, active, caption, tone } = specs[i],
           left = Math.max(0, until - now);
         if (Math.abs(entry.until - until) > 50) {
           entry.until = until;
@@ -251,6 +281,10 @@ export function setupTouch({ press, release, aimAt }) {
         const text = left ? Math.ceil(left / 1000) : (badge ?? "");
         if (entry.wait.textContent !== String(text))
           entry.wait.textContent = text;
+        if (caption && entry.caption.textContent !== caption) {
+          entry.caption.textContent = caption;
+          entry.b.dataset.tone = tone;
+        }
         entry.b.classList.toggle("cooling", left > 0);
         entry.b.classList.toggle("active", !!active);
         entry.b.style.setProperty(

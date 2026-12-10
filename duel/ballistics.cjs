@@ -6,7 +6,7 @@ const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const curves = {
   soldier: [240, 660, 0.5],
   tesla: [220, 560, 0.53],
-  enforcer: [180, 480, 0.66],
+  enforcer: [180, 480, 0.264],
   flanker: [140, 360, 0.78],
   scout: [300, 500, 0.4],
   gunner: [220, 520, 0.6],
@@ -183,7 +183,7 @@ function step(r, now, hit, emit) {
           { pen: Kit.penetration(owner) },
         );
         if (dealt && owner.frenzyUntil > now)
-          owner.hp = Math.min(owner.maxHp, owner.hp + Math.round(dealt * 0.25));
+          owner.hp = Math.min(owner.maxHp, owner.hp + Math.round(dealt * Kit.lifesteal(owner)));
         if (dealt && b.incendiary) {
           foe.burnStacks = (foe.burnStacks || 0) + 1;
           if (foe.burnStacks >= 8) {

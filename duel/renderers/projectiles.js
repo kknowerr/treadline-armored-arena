@@ -1,16 +1,39 @@
 import { clamp, ease, OUTLINE, plate, shape, STEEL, STEEL_DARK } from "./common.js";
 export function drawProjectileSet(ctx, s) {
   const { bullets, missiles, grenades, fields, camera, time } = s;
-  for (const f of fields) field(ctx, f, s, fading(f, s));
+  for (const f of fields) field(ctx, carried(f, s), s, fading(f, s));
   for (const b of bullets)
     if (b.kind === "rocket") missile(ctx, b, camera, s.localId);
     else bullet(ctx, b, camera, s.localId);
   for (const m of missiles) missile(ctx, m, camera, s.localId);
   for (const g of grenades) grenade(ctx, g, camera);
 }
+// A stuck charge moves with the tank on screen, not with the last snapshot.
+function carried(f, s) {
+  const tank = f.stuck && s.players.find((p) => p.id === f.stuck);
+  return tank ? { ...f, x: tank.x, y: tank.y } : f;
+}
+// Drawn over the tanks so a charge on your hull is hard to miss.
+export function drawStuckCharges(ctx, s) {
+  for (const f of s.fields) {
+    if (f.mode !== "charge" || !f.stuck) continue;
+    const at = carried(f, s);
+    ctx.save();
+    ctx.translate(at.x - s.camera.x, at.y - s.camera.y);
+    ctx.scale(0.8, 0.8);
+    chargeBody(ctx, s.time, f.boomAt ? 90 : 500);
+    ctx.restore();
+  }
+}
 // Opponents' mines and remote charges fade out shortly after they are placed.
 function fading(f, s) {
-  if (f.owner === s.localId || !["mine", "charge"].includes(f.mode)) return 1;
+  if (
+    f.owner === s.localId ||
+    f.stuck ||
+    f.boomAt ||
+    !["mine", "charge"].includes(f.mode)
+  )
+    return 1;
   const { shown, fade } = DuelKit.demo.conceal;
   return Math.max(0, Math.min(1, 1 - (s.serverTime - f.born - shown) / fade));
 }
@@ -177,6 +200,37 @@ const noise = (f, k) => {
   const n = Math.sin(f.x * 12.9898 + f.y * 78.233 + k * 37.719) * 43758.5453;
   return n - Math.floor(n);
 };
+function chargeBody(ctx, t, beat) {
+  plate(ctx, -14, -10, 28, 20, 4, STEEL_DARK);
+  for (const x of [-11, -3, 5]) plate(ctx, x, -7, 6, 14, 2, "#ce4951");
+  ring(ctx, 3.5);
+  ctx.fillStyle = t % beat < beat / 2 ? "#fff3c9" : "#7c2a2f";
+  ctx.fill();
+}
+function flames(ctx, f, t, count, alpha) {
+  for (let k = 0; k < count; k++) {
+    const angle = noise(f, k) * Math.PI * 2 + t * 0.0006,
+      d = Math.sqrt(noise(f, k + 50)) * f.radius * 0.95,
+      life = (t / 620 + noise(f, k + 90)) % 1,
+      size = 21 * Math.sin(life * Math.PI);
+    ctx.save();
+    ctx.translate(Math.cos(angle) * d, Math.sin(angle) * d - life * 16);
+    for (const [scale, color] of [
+      [1, "#e8702f"],
+      [0.5, "#ffd071"],
+    ]) {
+      const n = size * scale;
+      ctx.globalAlpha = 0.75 * alpha;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(0, -n * 1.5);
+      ctx.quadraticCurveTo(n, -n * 0.2, 0, n * 0.6);
+      ctx.quadraticCurveTo(-n, -n * 0.2, 0, -n * 1.5);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
 const zones = {
   mine(ctx, f, age, t) {
     const { trigger } = DuelKit.demo.mine,
@@ -210,14 +264,10 @@ const zones = {
   },
   charge(ctx, f, age, t) {
     const left = Math.max(0, f.end - f.born - age),
-      beat = left < 3000 ? 220 : 800;
+      beat = f.boomAt ? 90 : left < 3000 ? 220 : 800;
     area(ctx, f.radius, "#ce4951", 0.08, 0.5);
     pulse(ctx, 16, f.radius, (t % (beat * 2)) / (beat * 2), "#e0666d");
-    plate(ctx, -14, -10, 28, 20, 4, STEEL_DARK);
-    for (const x of [-11, -3, 5]) plate(ctx, x, -7, 6, 14, 2, "#ce4951");
-    ring(ctx, 3.5);
-    ctx.fillStyle = t % beat < beat / 2 ? "#fff3c9" : "#7c2a2f";
-    ctx.fill();
+    chargeBody(ctx, t, beat);
   },
   station(ctx, f, age, t) {
     const total = f.end - f.born,
@@ -288,32 +338,10 @@ const zones = {
       puddle(0.35 + 0.18 * k + 0.04 * Math.sin(t / 400 + k));
       ctx.stroke();
     });
-  },
-  firestorm(ctx, f, age, t) {
-    const left = clamp((f.end - f.born - age) / 400, 0, 1) * ctx.globalAlpha;
-    ctx.globalAlpha = left;
-    area(ctx, f.radius, "#d56633", 0.2, 0.7);
-    for (let k = 0; k < 46; k++) {
-      const angle = noise(f, k) * Math.PI * 2 + t * 0.0006,
-        d = Math.sqrt(noise(f, k + 50)) * f.radius * 0.95,
-        life = (t / 620 + noise(f, k + 90)) % 1,
-        size = 21 * Math.sin(life * Math.PI);
-      ctx.save();
-      ctx.translate(Math.cos(angle) * d, Math.sin(angle) * d - life * 16);
-      for (const [scale, color] of [
-        [1, "#e8702f"],
-        [0.5, "#ffd071"],
-      ]) {
-        const n = size * scale;
-        ctx.globalAlpha = 0.75 * left;
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.moveTo(0, -n * 1.5);
-        ctx.quadraticCurveTo(n, -n * 0.2, 0, n * 0.6);
-        ctx.quadraticCurveTo(-n, -n * 0.2, 0, -n * 1.5);
-        ctx.fill();
-      }
-      ctx.restore();
+    if (f.burning) {
+      ctx.globalAlpha = left * visible;
+      area(ctx, f.radius, "#d56633", 0.2, 0.5);
+      flames(ctx, f, t, 8, left * visible);
     }
   },
   gatling(ctx, f, age, t) {

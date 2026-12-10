@@ -11,35 +11,35 @@ const DuelKit = (() => {
   ) => ({ hp, speed, fireRate, damage, bulletSpeed, traits, abilities });
   // The three traits are the descriptors shown under each tank in the lobby.
   const classes = {
-    soldier: chassis(500, 240, 210, 18, 1420, ["Versatile", "Shielded", "Burst damage"], {
-      first: ["Devastating Cut", "cut", 3000],
-      second: ["Aegis Shield", "shield", 5000],
+    soldier: chassis(500, 240, 198, 18, 1420, ["Versatile", "Shielded", "Burst damage"], {
+      first: ["Devastating Cut", "cut", 3500],
+      second: ["Aegis Shield", "shield", 6000],
     }),
-    tesla: chassis(500, 240, 115, 9, 1560, ["Area control", "Adaptive", "Resilient"], {
+    tesla: chassis(500, 240, 110, 9, 1560, ["Area control", "Adaptive", "Resilient"], {
       secondary: ["Charged Salvo", "grenade"],
       first: ["Capacitor Mode", "capacitor", 7000],
       second: ["Dielectric Breakdown", "breakdown", 24000],
       mode: ["Grenade mode", "grenadeMode"],
     }),
-    enforcer: chassis(620, 215, 470, 31, 1660, ["Brawler", "Stuns", "Self-healing"], {
+    enforcer: chassis(620, 215, 483, 31, 1660, ["Brawler", "Stuns", "Self-healing"], {
       first: ["Reckless Hammer", "hammer", 5200],
-      second: ["Frenzy", "frenzy", 9000],
+      second: ["Frenzy", "frenzy", 10000],
       mode: ["Blitzkrieg", "blitz", 22000],
     }),
-    flanker: chassis(430, 285, 100, 15, 1200, ["Close range", "Hit and run", "Slows"], {
+    flanker: chassis(430, 285, 100, 11, 1200, ["Close range", "Hit and run", "Slows"], {
       first: ["Oil rush", "oil", 9500],
-      second: ["Impact hop", "hop", 8000],
+      second: ["Impact hop", "hop", 7000],
     }),
     artillery: chassis(450, 180, 760, 74, 408, ["Siege", "Splash damage", "Traps"], {
       first: ["Proximity Mine", "mine", 4200],
       second: ["Mini Missile Volley", "volley", 11000],
       mode: ["Orbital Strike", "siege", 26000],
     }),
-    scout: chassis(375, 310, 95, 13, 1900, ["Long range", "Evasive", "Fragile"], {
+    scout: chassis(375, 310, 97, 10, 1900, ["Long range", "Evasive", "Fragile"], {
       first: ["Remote charge", "charge", 8500],
-      second: ["Blink", "blink", 6500],
+      second: ["Blink", "blink", 7500],
     }),
-    gunner: chassis(550, 170, 125, 14, 1370, ["Sustained fire", "Armored", "Field support"], {
+    gunner: chassis(550, 170, 133, 14, 1370, ["Sustained fire", "Armored", "Field support"], {
       first: ["Incendiary Rounds", "incendiary", 11000],
       second: ["Field station", "station", 15000],
     }),
@@ -90,9 +90,16 @@ const DuelKit = (() => {
   }
   const demo = {
     cut: { reach: 328, halfAngle: (105 * Math.PI) / 360 },
-    grenade: { range: 620, electricRadius: 118, magneticRadius: 158 },
+    grenade: { electricDamage: 12, range: 620, electricRadius: 118, magneticRadius: 158 },
     hammer: { reach: 180, halfAngle: (50 * Math.PI) / 360 },
     blitz: { range: 360, channel: 600, time: 420 },
+    // Share of gun damage healed during Frenzy, at full health and at 1 HP.
+    lifesteal: { full: 0.15, low: 0.4 },
+    // "steer" is how fast movement keys shift the landing point in the air.
+    hop: { range: 340, radius: 140, ticks: 48, steer: 150, damage: 85 },
+    oil: { radius: 52, damage: 6, burnDamage: 12, burnTime: 4000 },
+    // A charge placed within "stick" units of a tank attaches to it.
+    charge: { range: 390, radius: 150, stick: 90, fuse: 700, damage: 115 },
     rocket: { range: 760, muzzle: 52, radius: 92 },
     mine: { trigger: 76, radius: 118 },
     // Opponents see a mine or remote charge fully, then watch it fade.
@@ -140,16 +147,16 @@ const DuelKit = (() => {
     breakdown: "5s of Capacitor Mode, faster movement and 3 grenades",
     grenadeMode: "Switches fields between pulling and damaging",
     hammer: "Press to ready, press again to swing for 70 damage and a stun",
-    frenzy: "Fire faster and heal on hits for 4s",
+    frenzy: "Fire faster for 4s. Hits heal 15% of damage, up to 40% at low health",
     blitz: "Charge forward for 125 damage and empower the next hammer",
     oil: "Speed boost for 2.2s that leaves slowing oil behind",
-    hop: "Jump over cover and land for 85 damage",
-    flashover: "Burning area for 3.2s and a 2s speed boost",
+    hop: "Aim where to land, over cover too, for 85 damage. Steer in the air",
+    flashover: "Sets all your oil on fire for 4s. 2s speed boost that lays more",
     rocket: "Slow rocket for 74 damage with splash",
     mine: "Hidden mine for 82 damage. Up to 3 at once",
     volley: "Four slow homing missiles, 27 damage each",
     siege: "Opens the map. Place 4 shots for 100 damage each",
-    charge: "Place a charge, then press again for 115 damage",
+    charge: "Sticks to a tank if placed close. Press again: 115 damage after 0.7s",
     blink: "Teleport up to 240 units, even through walls",
     railgun: "Instant beam through walls for 125 damage",
     incendiary: "Rounds can set the target on fire for 5.2s",
@@ -326,6 +333,10 @@ const DuelKit = (() => {
   // class, which can go negative and add damage.
   const penetration = (p) =>
     combine([has(p, "caliber") ? 0.05 : 0, has(p, "apt") ? 0.13 : 0]);
+  const lifesteal = (p) => {
+    const { full, low } = demo.lifesteal;
+    return full + ((low - full) * (p.maxHp - p.hp)) / Math.max(1, p.maxHp - 1);
+  };
   const ultCooldown = (p, ms) => Math.round(ms * (has(p, "vent") ? 0.8 : 1));
   const dashCooldown = (p) =>
     classes[p.classId].dash.cooldown * (has(p, "drive") ? 0.8 : 1);
@@ -335,7 +346,8 @@ const DuelKit = (() => {
       p.siegeReadyAt ||
       p.blitzEnd > now ||
       p.stunnedUntil > now ||
-      p.dashTicks > 0
+      p.dashTicks > 0 ||
+      p.hopTicks > 0
     )
       return 0;
     return (
@@ -383,6 +395,7 @@ const DuelKit = (() => {
     armor,
     penetration,
     ultCooldown,
+    lifesteal,
     store,
     describe,
     demo,

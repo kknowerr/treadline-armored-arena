@@ -51,11 +51,11 @@ In **Round duel**, the first player to win five rounds wins the match. Winning d
 | Chassis | HP | What to play around |
 | --- | ---: | --- |
 | Soldier | 500 | A steady cannon, a 105° Devastating Cut and Aegis Shield, which blocks rounds and missiles from the front. |
-| Tesla | 500 | Switch grenade fields between magnetic and electric. Capacitor Mode adds 50% armor class for 3s. Each point of damage you would have taken adds 0.25% to your shots, up to 50%, until 2s after it ends. |
-| Enforcer | 620 | Release E once to ready Reckless Hammer and again to swing. Frenzy speeds up fire and heals on hits. Blitzkrieg channels, rushes and empowers the next swing. |
-| Flanker | 430 | Build speed with Oil Rush, leave slowing oil behind, then hop over hazards and deal damage on landing. Primary shots lose damage quickly at range. |
+| Tesla | 500 | Switch grenade fields between magnetic and electric. The electric field deals 48 damage per second. Capacitor Mode adds 50% armor class for 3s. Each point of damage you would have taken adds 0.25% to your shots, up to 50%, until 2s after it ends. |
+| Enforcer | 620 | Release E once to ready Reckless Hammer and again to swing. Frenzy speeds up fire for 4s and heals you on hits for 15% of the damage dealt, rising evenly to 40% as your health drops to 1. Blitzkrieg channels, rushes and empowers the next swing. |
+| Flanker | 430 | Build speed with Oil Rush, leave slowing oil behind, then aim a hop up to 340 units away, over cover and hazards, and deal damage on landing. Primary shots lose damage quickly at range. |
 | Artillery | 450 | Fire accelerating splash rockets, place up to three mines, or launch a volley of four slow homing missiles that steady movement can dodge. Dashing up to 0.35s before one hits cancels its damage, and up to 0.7s before halves it. Orbital Strike opens a map where you place up to four shots anywhere in the arena. |
-| Scout | 375 | Use high-velocity rounds at range, where they keep at least 60% of their damage. Place a charge and press its ability again to detonate. Blink up to 240 units, passing through cover when there is open ground behind it. |
+| Scout | 375 | Use high-velocity rounds at range, where they keep at least 60% of their damage. Place a charge, and press its ability again to light a 0.7s fuse. A charge placed within 90 units of a tank sticks to it. Blink up to 240 units, passing through cover when there is open ground behind it. |
 | Gunner | 550 | Fire alternating barrels. Damage drops quickly past short range, down to 40% at long range. Incendiary Rounds slow your fire rate for 5.2s, and every eighth hit sets the target burning for 4s. Its ultimate, Unnecessary Firepower, mounts a minigun for 6.5s that spins up while you hold fire and slows the hull by 15%. Deploy a field station for healing and faster fire inside its radius. |
 
 ### Training
@@ -76,7 +76,7 @@ The duel yard has a clear center lane and mirrored cover on both flanks. Gun rou
 
 Tall grass hides a tank from anyone outside the same patch, including on the minimap. Homing missiles, guided rounds and Gatling Turrets cannot track a tank they cannot see. Shots and hits still show, tracer pings still work, and tanks within 100 units of each other are always visible. The HUD says **Hidden in grass** while the opponent cannot see you.
 
-Artillery mines and Scout remote charges stay visible to the opponent for a second, then fade out over the next second. The owner can always see them. Mines have 25 HP and can be shot even after they disappear. Both players see a trail when a Scout blinks. Flanker can hop over cover. If the hop ends inside a wall, the tank returns to its takeoff point.
+Artillery mines and Scout remote charges stay visible to the opponent for a second, then fade out over the next second. The owner can always see them. Mines have 25 HP and can be shot even after they disappear. Both players see a trail when a Scout blinks. Flanker can hop over cover. Hold the key to see the landing point, then release to jump. Movement keys shift the landing point while you are in the air. Both players see where you will land. A hop aimed at a wall lands on the nearest open ground. Scout charges that are stuck to a tank or have a lit fuse stay visible to both players.
 
 Hold **F** to preview your ultimate and release to cast. Tesla, Enforcer and Artillery also keep their original ultimate keys. Cooldowns reset at the start of each round.
 
@@ -85,7 +85,7 @@ Hold **F** to preview your ultimate and release to cast. Tesla, Enforcer and Art
 | Soldier | Breach Salvos gives primary fire explosive shells with 30% more damage for 4s. | 26s |
 | Tesla | Dielectric Breakdown runs Capacitor Mode for 5s, speeds up movement and grants three grenade charges. | 24s |
 | Enforcer | Blitzkrieg rushes forward, deals impact damage and empowers the next hammer swing. | 22s |
-| Flanker | Flashover leaves a 3.2s burning area and starts a 2s oil rush. | 23s |
+| Flanker | Flashover sets every oil spot you have on the map on fire for 4s and starts a 2s oil rush that lays burning oil. Burning oil deals 48 damage per second and slows. | 23s |
 | Artillery | Orbital Strike roots the tank and opens the arena map. Click to place four shots, which land 0.65s after their warning appears. You gain 50% armor class while the map is open. The map closes after the fourth click, after 8s, or when you press the key again. The tank can then move at once, placed shots still land, and the cooldown starts. | 26s |
 | Scout | Railgun instantly fires a beam through cover for 125 damage, ignoring armor. | 12s |
 | Gunner | Unnecessary Firepower mounts a spin-up minigun for 6.5s. The hull moves 15% slower while it is mounted. | 26s |
@@ -96,9 +96,9 @@ The two active shop items use **1** for Guided Round System and **2** for Gatlin
 
 WASD moves and Space dashes as soon as you press it. **Settings → Dash direction** picks between your held movement keys (the default, using aim when you stand still) and your aim. Hold an ability to see its reach and affected area, then release to cast. Primary weapons, including Artillery rockets, keep firing while held. Each round starts after a three-second countdown. Press **T** or click **Autofire** to keep your primary weapon firing. The HUD lists the current tank's abilities, what they do and your bindings. You can hide the descriptions in Settings.
 
-Press **Esc** or click **Settings** to remap keyboard and mouse buttons, switch aim mode or enable high-contrast sights and HUD. In trackpad mode, click the arena to capture the pointer and swipe to turn your turret. While aiming a grenade or remote charge, scroll to change placement distance. In mouse mode, point at the target. Settings persist in the same browser.
+Press **Esc** or click **Settings** to remap keyboard and mouse buttons, switch aim mode or enable high-contrast sights and HUD. In trackpad mode, click the arena to capture the pointer and swipe to turn your turret. While aiming a grenade, remote charge or hop, scroll to change placement distance. In mouse mode, point at the target. Settings persist in the same browser.
 
-**Phones and tablets** get on-screen controls instead, and matches are played sideways. The left stick appears wherever your thumb lands and moves the tank. The right stick aims, and fires for as long as you hold it. Each ability has a button that shows its cooldown: tap to cast where you are aiming, or drag to aim and let go to cast. Drag back to the middle to cancel. The view zooms out on small screens. Computers, including laptops with touchscreens, keep the keyboard and mouse controls.
+**Phones and tablets** get on-screen controls instead, and matches are played sideways. The left stick appears wherever your thumb lands and moves the tank. The right stick aims, and fires for as long as you hold it. Each ability has a button that shows its cooldown: tap to cast where you are aiming, or drag to aim and let go to cast. Drag back to the middle to cancel. Tesla's grenade button is different: tap it to switch between magnetic and electric, and drag to throw. The game goes full screen when you create or join a room, and the page does not zoom. Safari on iPhone cannot show web pages full screen, so tap **Share → Add to Home Screen** and open Treadline from the new icon. The view zooms out on small screens. Computers, including laptops with touchscreens, keep the keyboard and mouse controls.
 
 ### Friends and reconnects
 

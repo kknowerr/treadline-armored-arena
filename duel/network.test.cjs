@@ -12,6 +12,7 @@ const {
   resetRound,
 } = require("./combat.cjs");
 const { move } = require("./motion.js");
+const arena = require("./map.js");
 
 test("authoritative primary damage falls off to a bounded floor", () => {
   assert.deepEqual(
@@ -162,7 +163,10 @@ test("each new chassis has a working kit and server-owned ability cooldowns", ()
     }
     assert.equal(p.hp, Kit.classes[id].hp);
     if (id === "scout") {
-      action(r, p, { type: "charge", life: p.life });
+      const now = Date.now();
+      action(r, p, { type: "charge", life: p.life }, now);
+      assert.equal(o.hp, 500);
+      for (let i = 1; i <= 45; i++) tick(r, now + (i * 1000) / 60);
       assert(o.hp < 500);
     }
     if (id === "gunner") {
@@ -306,11 +310,10 @@ test("cover blocks movement and stops shells without a ricochet; hop clears a ba
   a.y = 2300;
   move(a, { x: 0, y: -1, angle: -Math.PI / 2 }, b, 285);
   assert.equal(a.y, 2300);
-  use(a, "hop");
-  for (let i = 0; i < 40; i++)
-    move(a, { x: 0, y: -1, angle: -Math.PI / 2 }, null, 285, true);
-  advance(801, 1);
+  use(a, "hop", 0, -Math.PI / 2);
+  advance(200, 50);
   assert(a.y < 2170);
+  assert.equal(a.hopTicks, 0);
   // Fire between the two mirrored south/north concrete blocks.
   a.y = 2500;
   use(a, "shoot", 1000, -Math.PI / 2);
@@ -426,9 +429,10 @@ test("each chassis has an ultimate; the new class effects change actual combat",
       assert(b.maxHp - b.hp >= Math.round(Kit.damage(a) * 1.16));
     }
     if (id === "flanker") {
+      b.x = a.x + 70;
       advance(10, 1);
-      assert(b.hp < b.maxHp);
-      assert(r.fields.some((f) => f.mode === "firestorm"));
+      assert.equal(b.maxHp - b.hp, 11);
+      assert(r.fields.every((f) => f.mode === "oil" && f.burning));
     }
   }
 });
@@ -777,6 +781,162 @@ test("a remote charge fades for the opponent and blink tells both players its pa
   assert(a.x > x);
 });
 
+test("main guns hit their DPS targets in the 60 Hz simulation", () => {
+  const Kit = require("./loadouts.js");
+  const targets = {
+    soldier: 91,
+    tesla: 82,
+    enforcer: 64,
+    flanker: 110,
+    scout: 103,
+    gunner: 105,
+  };
+  for (const [id, target] of Object.entries(targets)) {
+    const { r, a, b, start } = duel(id, "scout");
+    b.maxHp = b.hp = 1e6;
+    const first = [];
+    for (let i = 0; i < 1200; i++) {
+      b.x = a.x + 110;
+      b.y = a.y;
+      a.queue.push({ seq: i + 1, x: 0, y: 0, angle: 0, fire: true });
+      const hp = b.hp,
+        now = start + (i * 1000) / 60;
+      tick(r, now);
+      if (b.hp < hp) first.push([now, hp - b.hp]);
+    }
+    const time = first.at(-1)[0] - first[0][0],
+      total = first.slice(1).reduce((sum, [, damage]) => sum + damage, 0);
+    const dps = (total * 1000) / time / (1 - Kit.armor(b, start));
+    assert(Math.abs(dps - target) < 3, id + " " + dps);
+  }
+});
+
+test("Enforcer keeps more damage at range and heals more as health drops", () => {
+  const Kit = require("./loadouts.js");
+  // Falloff used to cost 66% at long range. It now costs 60% less than that.
+  assert.equal(primaryDamage(100, 5000, "enforcer"), 74);
+  const { r, a, b, start, advance } = duel("enforcer", "soldier");
+  assert.equal(Kit.lifesteal(a), 0.15);
+  a.hp = 1;
+  assert.equal(Kit.lifesteal(a), 0.4);
+  a.hp = (a.maxHp + 1) / 2;
+  assert(Math.abs(Kit.lifesteal(a) - 0.275) < 1e-9);
+  // Healing still needs Frenzy.
+  for (const frenzy of [false, true]) {
+    a.hp = 1;
+    a.frenzyUntil = frenzy ? start + 60000 : 0;
+    b.x = a.x + 110;
+    b.hp = b.maxHp;
+    a.lastShot = 0;
+    const from = frenzy ? 5000 : 0;
+    action(r, a, { type: "shoot", life: a.life, angle: 0 }, start + from);
+    advance(from, 6);
+    assert.equal(a.hp, 1 + (frenzy ? Math.round((b.maxHp - b.hp) * 0.4) : 0));
+  }
+});
+
+test("hop lands on the aimed point, steers in the air and never ends in cover", () => {
+  const { hopTarget, hopStep, startHop } = require("./motion.js");
+  const { r, a, b, start, advance } = duel("flanker", "soldier");
+  a.x = 2000;
+  a.y = 2500;
+  const hop = (x, y) => {
+    a.cooldowns = {};
+    action(r, a, { type: "hop", life: a.life, angle: 0, x, y }, start);
+    const path = [];
+    while (a.hopTicks) {
+      a.queue.push({ seq: ++a.lastProcessedInput, x: 0, y: 0, angle: 0 });
+      advance(path.length * 17, 1);
+      path.push(a.x);
+    }
+    return path;
+  };
+  assert.equal(hop(2200, 2480).length, 48);
+  assert(Math.hypot(a.x - 2200, a.y - 2480) < 1e-6);
+  hop(9000, 2480);
+  assert(Math.abs(a.x - 2540) < 1e-6);
+  // Aimed at a wall, it picks the closest open ground.
+  Object.assign(a, { x: 2040, y: 2400 });
+  const spot = hopTarget(a, 2040, 2235, b);
+  hop(2040, 2235);
+  assert(arena.clear(a.x, a.y));
+  assert(Math.hypot(a.x - spot.x, a.y - spot.y) < 1e-6);
+  // Holding a movement key shifts the landing point.
+  const p = { alive: true, x: 2000, y: 2500, hopTicks: 0 };
+  startHop(p, 2200, 2500, b);
+  while (p.hopTicks) hopStep(p, { x: 0, y: 1 }, b);
+  assert(Math.abs(p.y - 2620) < 1e-6);
+});
+
+test("Flashover lights every oil spot on the map, and only your own", () => {
+  const { r, a, b, start, use, advance } = duel("flanker", "flanker");
+  const oil = (owner, x) => ({
+    id: owner + x,
+    owner,
+    mode: "oil",
+    x,
+    y: 2000,
+    radius: 52,
+    born: start,
+    end: start + 2000,
+    lastTick: 0,
+  });
+  r.fields.push(oil(a.id, 1700), oil(a.id, 3200), oil(b.id, 2500));
+  use(a, "flashover");
+  assert.deepEqual(
+    r.fields.slice(0, 3).map((f) => !!f.burning),
+    [true, true, false],
+  );
+  Object.assign(b, { x: 3200, y: 2000 });
+  b.hp = b.maxHp;
+  advance(10, 240);
+  const burned = b.maxHp - b.hp;
+  assert(burned >= 170 && burned <= 192, String(burned));
+  advance(4100, 1);
+  assert(!r.fields.some((f) => f.x === 3200));
+});
+
+test("a remote charge sticks to a nearby tank and its fuse leaves time to react", () => {
+  const { r, a, b, start, use, advance } = duel("scout", "soldier");
+  const charge = (range, age = 0) =>
+    action(r, a, { type: "charge", life: a.life, angle: 0, range }, start + age);
+  Object.assign(b, { x: a.x + 300, y: a.y });
+  charge(200);
+  assert.equal(r.fields[0].stuck, undefined);
+  r.fields = [];
+  a.cooldowns = {};
+  charge(215);
+  assert.equal(r.fields[0].stuck, b.id);
+  b.y += 200;
+  advance(10, 1);
+  assert.equal(r.fields[0].y, b.y);
+  charge(0, 100);
+  // Pressing again cannot restart or skip the fuse.
+  charge(0, 400);
+  advance(110, 40);
+  assert.equal(b.hp, b.maxHp);
+  advance(800, 2);
+  // 115 damage, less the 8% armor class Soldier starts with.
+  assert.equal(b.maxHp - b.hp, 106);
+  assert.equal(r.fields.length, 0);
+  // Grass hides a tank even with a charge on it. The carrier always sees it.
+  const [gx, gy] = arena.grass[0];
+  Object.assign(b, { x: gx + 60, y: gy + 60 });
+  r.fields = [{ id: "c", owner: a.id, mode: "charge", stuck: b.id, x: b.x, y: b.y, radius: 150, born: start, end: start + 14000 }];
+  const seen = {};
+  for (const p of [a, b])
+    p.ws = { readyState: 1, bufferedAmount: 0, send: (m) => (seen[p.id] = JSON.parse(m)) };
+  require("./combat.cjs").snapshot(r, start + 9000);
+  assert(seen[a.id].players.find((p) => p.id === b.id).hidden);
+  assert.equal(seen[a.id].fields.length, 0);
+  assert.equal(seen[b.id].fields.length, 1);
+});
+
+test("the electric grenade field deals 48 damage per second", () => {
+  const Kit = require("./loadouts.js");
+  assert.equal(Kit.demo.grenade.electricDamage * 4, 48);
+});
+
 test("every tank has three distinct descriptors for the lobby", () => {
   const Kit = require("./loadouts.js");
   for (const [id, c] of Object.entries(Kit.classes))
@@ -845,13 +1005,21 @@ test("the page links to files by build so cached scripts cannot go stale", async
     "http://127.0.0.1:" + String(log).match(/localhost:(\d+)/)[1] + "/";
   const page = await (await fetch(base)).text();
   const links = [...page.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
+  // The manifest keeps one address so an installed app always finds it.
+  links.splice(links.indexOf("manifest.webmanifest"), 1);
   assert.equal(links.length, 5);
+  // Phones open the game as an app and cannot zoom the page by accident.
+  assert.match(page, /maximum-scale=1,user-scalable=no/);
+  const manifest = await fetch(base + "manifest.webmanifest");
+  assert.match(manifest.headers.get("content-type"), /manifest\+json/);
+  assert.equal((await manifest.json()).display, "fullscreen");
   for (const link of links) {
     assert.match(link, /^v\/[0-9a-f]{12}\//);
     assert.equal((await fetch(base + link)).status, 200);
   }
   const nested = links[0].replace(/[^/]+$/, "renderers/index.js");
   assert.equal((await fetch(base + nested)).status, 200);
+  assert.equal((await fetch(base + nested.replace("renderers/index", "touch"))).status, 200);
   assert.equal((await fetch(base + links[0].replace(/[^/]+$/, "host.cjs"))).status, 404);
 });
 

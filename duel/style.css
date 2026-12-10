@@ -604,6 +604,18 @@ summary {
   }
 }
 /* Phone and tablet controls */
+.touch {
+  touch-action: pan-x pan-y;
+  overscroll-behavior: none;
+}
+.ability[data-tone="magnetic"] {
+  --tone: #9b4fc0;
+  --edge: #55256d;
+}
+.ability[data-tone="electric"] {
+  --tone: #1f94ad;
+  --edge: #0f5262;
+}
 .touch #field,
 #touch {
   touch-action: none;

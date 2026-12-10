@@ -2,6 +2,7 @@ import { drawSpecial } from "./special.js";
 import { drawSoldier } from "./soldier.js";
 import { drawTesla } from "./tesla.js";
 import { drawProjectileSet } from "./projectiles.js";
+export { drawStuckCharges } from "./projectiles.js";
 export {
   stepEffects,
   resetEffects,

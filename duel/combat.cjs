@@ -1,7 +1,7 @@
 const Ballistics = require("./ballistics.cjs");
 const arena = require("./map.js");
 const crypto = require("node:crypto");
-const { move, startDash, dashStep, STEP } = require("./motion.js");
+const { move, startDash, dashStep, hopStep, STEP } = require("./motion.js");
 const Kit = require("./loadouts.js"),
   Special = require("./specials.cjs");
 const CLASS = Kit.classes,
@@ -45,6 +45,9 @@ function playerPublic(p) {
     siegeRounds: p.siegeRounds,
     siegeEnd: p.siegeEnd,
     airUntil: p.airUntil,
+    hopTicks: p.hopTicks,
+    hopX: p.hopX,
+    hopY: p.hopY,
     rushUntil: p.rushUntil,
     slowUntil: p.slowUntil,
     stationBuff: p.stationBuff,
@@ -99,6 +102,9 @@ function seenBy(r, viewer, p) {
     bodyAngle: 0,
     trackTravel: 0,
     dashTicks: 0,
+    hopTicks: 0,
+    hopX: null,
+    hopY: null,
   };
 }
 function snapshot(r, now = Date.now()) {
@@ -124,17 +130,21 @@ function snapshot(r, now = Date.now()) {
   };
   for (const p of r.players.values()) {
     if (p.ws?.readyState !== 1 || p.ws.bufferedAmount >= 65536) continue;
+    const players = [...r.players.values()].map((q) => seenBy(r, p, q));
     const fields = r.fields.filter(
       (f) =>
-        f.owner === p.id ||
+        // A charge stuck to a tank in grass must not give its position away.
+        (f.owner === p.id && !players.some((o) => o.id === f.stuck && o.hidden)) ||
+        f.stuck === p.id ||
+        (f.boomAt && !f.stuck) ||
         (["mine", "charge"].includes(f.mode)
-          ? now - f.born < shown + fade
+          ? !f.stuck && now - f.born < shown + fade
           : f.born <= now),
     );
     p.ws.send(
       JSON.stringify({
         ...state,
-        players: [...r.players.values()].map((q) => seenBy(r, p, q)),
+        players,
         fields,
         ping: p.ping?.until > now ? p.ping : null,
       }),
@@ -156,6 +166,10 @@ function makePlayer(ws, classId, slot) {
     items: [],
     cooldowns: {},
     airUntil: 0,
+    hopTicks: 0,
+    hopX: 0,
+    hopY: 0,
+    flameUntil: 0,
     rushUntil: 0,
     slowUntil: 0,
     frenzyUntil: 0,
@@ -409,7 +423,7 @@ function action(r, p, m, now = Date.now()) {
     if (["breach", "flashover", "railgun"].includes(m.type)) {
       p.cooldowns[m.type] = now + Kit.ultCooldown(p, ult[2]);
       if (m.type === "flashover") {
-        Special.zone(r, p, "firestorm", 175, 3200, now);
+        Special.igniteOil(r, p, now);
         p.rushUntil = Math.max(p.rushUntil, now + 2000);
       } else if (m.type === "railgun") {
         Special.fireRail(r, p, enemy(r, p), applyDamage, broadcast);
@@ -423,31 +437,36 @@ function action(r, p, m, now = Date.now()) {
     return;
   }
 
+  const gap = Kit.interval(p, now),
+    late = now - p.lastShot - gap;
   if (
     m.type === "shoot" &&
     now >= p.hammerSwingUntil &&
     !p.cutAt &&
     (now >= p.shieldUntil || p.classId === "gunner") &&
-    now - p.lastShot >= Kit.interval(p, now)
+    late >= 0
   ) {
-    p.lastShot = now;
+    // Shots wait for the next simulation step. Carrying that wait over keeps
+    // the true rate of fire, so small fire-rate bonuses count.
+    p.lastShot = late < 25 ? now - late : now;
     p.barrel *= -1;
     Ballistics.shoot(r, p, now);
     broadcast(r, { type: "shot", id: p.id });
     return;
   }
   if (p.classId === "soldier") {
-    if (m.type === "cut" && now - p.lastCut >= 3000) {
+    const cooldown = (slot) => CLASS.soldier.abilities[slot][2];
+    if (m.type === "cut" && now - p.lastCut >= cooldown("first")) {
       p.lastCut = now;
-      p.cooldowns.cut = now + 3000;
+      p.cooldowns.cut = now + cooldown("first");
       broadcast(r, { type: "cut", id: p.id, angle: p.angle });
       p.cutAt = now + 460;
       p.cutAngle = p.angle;
       return;
     }
-    if (m.type === "shield" && now - p.lastShield >= 5000) {
+    if (m.type === "shield" && now - p.lastShield >= cooldown("second")) {
       p.lastShield = now;
-      p.cooldowns.shield = now + 5000;
+      p.cooldowns.shield = now + cooldown("second");
       p.shieldUntil = now + 1940;
       broadcast(r, { type: "shield", id: p.id, duration: 1940 });
       return;
@@ -590,20 +609,19 @@ function tick(r, now) {
     if (input && Number.isFinite(input.dash)) dash(p, input.dash, now);
     // Dashes advance with inputs so the browser can predict them exactly.
     // A silent connection still finishes its dash.
-    if (input || now - (p.inputAt || 0) > 150) dashStep(p, enemy(r, p), now);
+    if (input || now - (p.inputAt || 0) > 150) {
+      dashStep(p, enemy(r, p), now);
+      hopStep(p, input || { x: 0, y: 0 }, enemy(r, p));
+    }
+    if (p.landing) p.airUntil = now + p.hopTicks * STEP * 1000;
     if (p.alive) Special.stepPlayer(r, p, now, applyDamage, broadcast);
     if (input && p.alive) {
       p.lastProcessedInput = input.seq;
       p.input = input;
       p.inputAt = now;
       if (p.blitzEnd > now || p.stunnedUntil > now) continue;
-      move(
-        p,
-        input,
-        p.airUntil > now ? null : enemy(r, p),
-        Kit.speed(p, now),
-        p.airUntil > now,
-      );
+      // A hop moves the tank by itself, toward its landing point.
+      if (!p.hopTicks) move(p, input, enemy(r, p), Kit.speed(p, now));
       if (input.fire && p.classId !== "artillery")
         action(r, p, { type: "shoot", life: p.life, angle: input.angle }, now);
     }
@@ -770,7 +788,7 @@ function tick(r, now) {
         o.electricUntil = now + 40;
         if (now - f.lastTick >= 250) {
           f.lastTick = now;
-          applyDamage(r, o, 8, o.x, o.y);
+          applyDamage(r, o, DEMO.grenade.electricDamage, o.x, o.y);
         }
       }
     }

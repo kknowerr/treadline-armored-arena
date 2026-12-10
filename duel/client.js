@@ -3,7 +3,7 @@ import { friends } from "./social.js";
 import { setupSettings, keyName } from "./settings.js";
 import { showArmory } from "./armory.js";
 import { setupTankSelect } from "./tank-select.js";
-import { setupTouch } from "./touch.js";
+import { setupTouch, goFullscreen } from "./touch.js";
 import { setupTraining, toggleTraining, updateTraining } from "./training.js";
 import {
   drawPlayerTank,
@@ -11,6 +11,7 @@ import {
   drawCombatEvents,
   drawDashes,
   stepEffects,
+  drawStuckCharges,
   resetEffects,
   drawLowEffects,
   drawHighEffects,
@@ -110,7 +111,7 @@ const touch = setupTouch({
 let zoom = 1;
 const viewWidth = () => innerWidth / zoom,
   viewHeight = () => innerHeight / zoom;
-const targeted = ["grenade", "charge"];
+const targeted = ["grenade", "charge", "hop"];
 const castRanges = {
   cut: [demo.cut.reach, 0],
   shield: [0, 50],
@@ -121,18 +122,18 @@ const castRanges = {
   blitz: [demo.blitz.range, 0],
   frenzy: [0, 43],
   oil: [-28, 52],
-  hop: [0, 140],
+  hop: [demo.hop.range, demo.hop.radius],
   mine: [0, demo.mine.radius],
   volley: [(demo.miniMissile.speed * demo.miniMissile.life) / 1000, 0],
   siege: [0, 50],
-  charge: [390, 150],
+  charge: [demo.charge.range, demo.charge.radius],
   blink: [240, 0],
   incendiary: [0, 50],
   firepower: [0, 50],
   station: [0, 145],
   rocket: [demo.rocket.range + demo.rocket.muzzle, demo.rocket.radius],
   breach: [0, 80],
-  flashover: [0, 175],
+  flashover: [0, demo.oil.radius],
   railgun: [demo.rail.range, 0],
   seeking: [0, 50],
   gatling: [0, 520],
@@ -168,12 +169,49 @@ function dashAngle() {
   const { x, y } = steering();
   return settings.prefs.dash === "move" && (x || y) ? Math.atan2(y, x) : aim;
 }
+// Shows the real landing spot, after cover and the opponent are avoided.
+function drawHopAim(local) {
+  if (local.hopTicks > 0) return;
+  const d = sight("hop").d,
+    spot = hopTarget(
+      local,
+      local.x + d * Math.cos(aim),
+      local.y + d * Math.sin(aim),
+      latest.players.find((p) => p.id !== seat.id),
+    );
+  ctx.save();
+  ctx.strokeStyle = settings.prefs.contrast ? "#111" : "#147697";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([8, 5]);
+  ctx.beginPath();
+  ctx.moveTo(local.x - camera.x, local.y - camera.y);
+  ctx.lineTo(spot.x - camera.x, spot.y - camera.y);
+  ctx.stroke();
+  ctx.restore();
+  landingMark(spot, "#147697");
+}
+function landingMark(spot, color) {
+  ctx.save();
+  ctx.translate(spot.x - camera.x, spot.y - camera.y);
+  ctx.strokeStyle = ctx.fillStyle = color;
+  ctx.lineWidth = 3;
+  for (const r of [demo.hop.radius, 30]) {
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.globalAlpha = 0.1;
+    ctx.fill();
+    ctx.globalAlpha = 0.8;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 function drawSight(local, now) {
   const type =
     preview?.type ||
     (fire && local.classId === "artillery" && !local.siegeReadyAt && "rocket") ||
     ((aimTrace?.until || 0) > now && aimTrace.type);
   if (!type) return;
+  if (type === "hop") return drawHopAim(local);
   const { d, r, charge } = sight(type),
     x = local.x - camera.x,
     y = local.y - camera.y;
@@ -348,8 +386,8 @@ function speed(p, serverTime) {
 function simulate(p, input, other, serverTime) {
   if (Number.isFinite(input.dash)) startDash(p, input.dash, serverTime);
   dashStep(p, other, serverTime);
-  const airborne = p.airUntil > serverTime;
-  move(p, input, airborne ? null : other, speed(p, serverTime), airborne);
+  hopStep(p, input, other);
+  if (!p.hopTicks) move(p, input, other, speed(p, serverTime));
 }
 function updateState(m, now) {
   const self = m.players.find((p) => p.id === seat.id);
@@ -413,6 +451,7 @@ function updateState(m, now) {
   }
 }
 function enter(type) {
+  if (touch.on) goFullscreen();
   const code = $("code").value.trim().toUpperCase();
   if (type === "join" && !/^[A-Z0-9]{4}$/.test(code)) {
     $("status").textContent = "Enter a four-character room code.";
@@ -663,6 +702,12 @@ function updateTouch(local, kit, items, serverTime) {
       (type === "hammer" && local.hammerReadied) ||
       (type === "siege" && local.siegeReadyAt > 0),
     badge: type === "grenade" ? local.grenadeCharges : undefined,
+    // One salvo button does both jobs: tap to switch grenades, drag to throw.
+    ...(type === "grenade" && {
+      tap: () => pressSlot("mode", "touch"),
+      caption: local.grenadeMode === "magnetic" ? "Magnetic" : "Electric",
+      tone: local.grenadeMode,
+    }),
   });
   const ultimate = kit.abilities.ultimate;
   touch.update(
@@ -674,7 +719,7 @@ function updateTouch(local, kit, items, serverTime) {
     [
       ability("dash", ["Dash", "dash"], "dash"),
       ...Object.entries(kit.abilities)
-        .filter(([, spec]) => spec !== ultimate)
+        .filter(([, spec]) => spec !== ultimate && spec[1] !== "grenadeMode")
         .map(([slot, spec]) => ability(slot, spec, "normal")),
       ability("ultimate", ultimate, "ultimate"),
       ...items.map(([slot, spec]) => ability(slot, spec, "item")),
@@ -791,7 +836,8 @@ function inputStep(now) {
     !busy &&
     now - lastShot >= DuelKit.interval(predicted, time) + (artillery ? 40 : 0)
   ) {
-    lastShot = now;
+    const late = now - lastShot - DuelKit.interval(predicted, time);
+    lastShot = late < 25 ? now - late : now;
     if (artillery) act("rocket");
     events.push({ type: "shot", id: seat.id, start: now });
   }
@@ -883,8 +929,12 @@ function render(now, elapsed) {
   drawLowEffects(ctx, scene);
   drawDashes(ctx, scene);
   for (const p of players)
+    if (p.alive && p.hopTicks > 0)
+      landingMark({ x: p.hopX, y: p.hopY }, p.id === seat.id ? "#147697" : "#c2403a");
+  for (const p of players)
     if (p.alive)
       drawPlayerTank(ctx, p, { ...scene, isLocal: p.id === seat.id });
+  drawStuckCharges(ctx, { ...scene, fields: end.fields });
   drawHighEffects(ctx, scene);
   drawGrass(ctx, camera);
   drawCombatEvents(ctx, events, scene);

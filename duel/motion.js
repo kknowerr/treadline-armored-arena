@@ -11,6 +11,7 @@ function startDash(p, angle, now) {
       (until) => until > now,
     ) ||
     p.siegeReadyAt ||
+    p.hopTicks > 0 ||
     p.volleyEnd > now
   )
     return false;
@@ -42,6 +43,50 @@ function dashStep(p, other, now) {
   p.trackTravel = (p.trackTravel || 0) + Math.hypot(p.x - oldX, p.y - oldY);
   p.bodyAngle = p.dashAngle;
 }
+// The nearest place a tank can stand, so a hop never ends inside cover.
+function openSpot(x, y, other) {
+  const { bounds } = terrain;
+  x = Math.max(bounds.x + 30, Math.min(bounds.x + bounds.w - 30, x));
+  y = Math.max(bounds.y + 30, Math.min(bounds.y + bounds.h - 30, y));
+  for (let r = 0; r <= 300; r += 10)
+    for (let k = 0; k < (r ? 24 : 1); k++) {
+      const a = (k * Math.PI) / 12,
+        spot = { x: x + r * Math.cos(a), y: y + r * Math.sin(a) };
+      if (
+        terrain.clear(spot.x, spot.y) &&
+        (!other?.alive || Math.hypot(spot.x - other.x, spot.y - other.y) >= 62)
+      )
+        return spot;
+    }
+  return { x, y };
+}
+// Where a hop aimed at this point would come down.
+function hopTarget(p, x, y, other) {
+  const { range } = dashKit.demo.hop,
+    d = Math.hypot(x - p.x, y - p.y),
+    scale = d > range ? range / d : 1;
+  return openSpot(p.x + (x - p.x) * scale, p.y + (y - p.y) * scale, other);
+}
+function startHop(p, x, y, other) {
+  const spot = hopTarget(p, x, y, other);
+  p.hopX = spot.x;
+  p.hopY = spot.y;
+  p.hopTicks = dashKit.demo.hop.ticks;
+  p.dashTicks = 0;
+}
+function hopStep(p, input, other) {
+  if (!p.alive || !(p.hopTicks > 0)) return;
+  const length = Math.hypot(input.x, input.y);
+  if (length) {
+    const step = (dashKit.demo.hop.steer * STEP) / length;
+    p.hopX += input.x * step;
+    p.hopY += input.y * step;
+  }
+  p.bodyAngle = Math.atan2(p.hopY - p.y, p.hopX - p.x);
+  p.x += (p.hopX - p.x) / p.hopTicks;
+  p.y += (p.hopY - p.y) / p.hopTicks;
+  if (--p.hopTicks === 0) Object.assign(p, openSpot(p.x, p.y, other));
+}
 function move(p, input, other, speed, airborne = false) {
   if (!p.alive) return;
   const length = Math.hypot(input.x, input.y);
@@ -66,4 +111,12 @@ function move(p, input, other, speed, airborne = false) {
   p.bodyAngle = Math.atan2(input.y, input.x);
 }
 if (typeof module !== "undefined") 
-  module.exports = { move, startDash, dashStep, STEP };
+  module.exports = {
+    move,
+    startDash,
+    dashStep,
+    startHop,
+    hopStep,
+    hopTarget,
+    STEP,
+  };
