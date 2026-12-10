@@ -663,11 +663,13 @@ test("HESH ignores falloff and plate targeting pushes armor below zero", () => {
   };
   assert.equal(shot(["hesh"], 900), shot(["hesh"], 150));
   assert(shot([], 900) < shot([], 150));
-  assert.equal(shot(["apt"], 150), Math.round(18 * (2 - 0.88 * 0.87)));
+  assert.equal(shot(["apt"], 150), Math.round(18 * 1.13));
   const { a, b } = duel("soldier", "scout");
   a.items = ["apt"];
-  // Kai's example: 25% and 20% make 40%. Soldier has 12% of its own.
-  assert.equal(Kit.penetration(a).toFixed(4), (1 - 0.88 * 0.87).toFixed(4));
+  assert.equal(Kit.penetration(a).toFixed(4), "0.1300");
+  // No tank has penetration of its own.
+  for (const classId of Object.keys(Kit.classes))
+    assert.equal(Kit.penetration({ classId, items: [] }), 0);
 });
 
 test("armor class adds up across every source and stops at the cap", () => {
@@ -836,7 +838,7 @@ test("the page links to files by build so cached scripts cannot go stale", async
   assert.equal((await fetch(base + links[0].replace(/[^/]+$/, "host.cjs"))).status, 404);
 });
 
-test("a deployed Artillery takes half damage, and packs up by choice or timeout", () => {
+test("a deployed Artillery gains 50% armor class, and packs up by choice or timeout", () => {
   const { a, b, r, use, start } = duel("artillery", "soldier");
   b.x = a.x + 200;
   const shotBy = (age) => {
@@ -848,7 +850,9 @@ test("a deployed Artillery takes half damage, and packs up by choice or timeout"
   };
   const normal = shotBy(0);
   use(a, "siege", 300);
-  assert.equal(shotBy(400), Math.round(normal / 2));
+  // 50% more armor class on top of Artillery's own 6%.
+  assert.equal(normal, Math.round(18 * 0.94));
+  assert.equal(shotBy(400), Math.round(18 * 0.44));
   const strike = (x, y) =>
     action(r, a, { type: "strike", life: a.life, x, y }, start + 700);
   strike(-900, 9000);

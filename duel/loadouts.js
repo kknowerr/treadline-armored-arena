@@ -55,23 +55,21 @@ const DuelKit = (() => {
   };
   for (const [id, spec] of Object.entries(ultimates))
     classes[id].abilities.ultimate = spec;
-  // Dash distance, armor penetration, passive.
+  // Dash distance, passive.
   const bases = {
-    soldier: [330, 0.12, "Balanced plating"],
-    tesla: [330, 0.08, "Capacitor · damage taken while charged powers up shots"],
+    soldier: [330, "Balanced plating"],
+    tesla: [330, "Capacitor · damage taken while charged powers up shots"],
     enforcer: [
       330,
-      0.16,
       "Last stand · 15% more armor class below one-third health",
     ],
-    flanker: [340, 0.05, "Extended dash"],
-    artillery: [330, 0.38, "Piercing payload"],
+    flanker: [340, "Extended dash"],
+    artillery: [330, "Splash payload · rockets damage everything near the blast"],
     scout: [
       280,
-      0.24,
       "Long-range ballistics · retain at least 60% shot damage",
     ],
-    gunner: [190, 0.15, "Reinforced hull · 18% armor class"],
+    gunner: [190, "Reinforced hull · 18% armor class"],
   };
   for (const [id, c] of Object.entries(classes)) {
     const demoChassis = ["soldier", "tesla", "artillery", "enforcer"].includes(id);
@@ -79,7 +77,7 @@ const DuelKit = (() => {
       ticks: demoChassis ? 18 : 15,
       cooldown: demoChassis ? 5000 : 6500,
     };
-    [c.dash.distance, c.pen, c.passive] = bases[id];
+    [c.dash.distance, c.passive] = bases[id];
     c.armor = {
       enforcer: 0.15,
       gunner: 0.18,
@@ -323,12 +321,16 @@ const DuelKit = (() => {
         (p.siegeReadyAt ? demo.orbital.guard : 0) +
         (p.capacitorUntil > now ? demo.capacitor.armor : 0),
     );
-  // Penetration sources multiply together like Deadlock's shred. The total is
-  // then subtracted from armor class, which can go negative and add damage.
+  // Only items give penetration. Sources multiply together like Deadlock's
+  // shred. The total is then subtracted from armor class, which can go negative
+  // and add damage.
+  const shred = { caliber: 0.05, apt: 0.13 };
   const penetration = (p) =>
     1 -
-    (1 - classes[p.classId].pen) *
-      (1 - (has(p, "apt") ? 0.13 : has(p, "caliber") ? 0.05 : 0));
+    Object.entries(shred).reduce(
+      (left, [id, share]) => left * (has(p, id) ? 1 - share : 1),
+      1,
+    );
   const ultCooldown = (p, ms) => Math.round(ms * (has(p, "vent") ? 0.8 : 1));
   const dashCooldown = (p) =>
     classes[p.classId].dash.cooldown * (has(p, "drive") ? 0.8 : 1);

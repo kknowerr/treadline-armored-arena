@@ -101,7 +101,6 @@ export function setupTankSelect(initial, onSelect) {
         ["Speed", c.speed],
         ["Dash", c.dash.distance],
         ["Armor class", Math.round(c.armor * 100) + "%"],
-        ["Penetration", Math.round(c.pen * 100) + "%"],
       ].map(([label, value]) => {
         const row = document.createElement("div"),
           dt = document.createElement("dt"),
