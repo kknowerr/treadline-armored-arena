@@ -207,10 +207,10 @@ test("Relay drones pay once for rocket splash; a rematch resets both builds", ()
   }
   action(r, a, { type: "rocket", life: a.life, angle: 0 });
   tick(r, Date.now());
-  assert.equal(a.credits, 4);
+  assert.equal(a.credits, 2);
   assert.equal(r.drones.length, 0);
   tick(r, Date.now());
-  assert.equal(a.credits, 4);
+  assert.equal(a.credits, 2);
   r.phase = "buy";
   a.credits = 12;
   shopAction(r, a, { type: "buy", item: "fortress", round: r.round });
