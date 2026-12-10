@@ -47,7 +47,6 @@ function bullet(ctx, b, c, localId) {
     b.tracer ||
     b.seeking ||
     b.kind === "hesh" ||
-    b.deadeye ||
     b.breach ||
     b.incendiary
   ) {
@@ -57,11 +56,9 @@ function bullet(ctx, b, c, localId) {
         ? "#00d7e1"
         : b.seeking
           ? "#9575cf"
-          : b.deadeye
-            ? "#db4674"
-            : b.incendiary
-              ? "#e56f32"
-              : "#d47731",
+          : b.incendiary
+            ? "#e56f32"
+            : "#d47731",
       6,
       -20,
       -6,

@@ -43,6 +43,7 @@ export function setupSettings(clear) {
   } catch {}
   const prefs = {
     aim: saved.aim === "mouse" ? "mouse" : "trackpad",
+    dash: saved.dash === "mouse" ? "mouse" : "move",
     contrast: !!saved.contrast,
     binds: { ...defaults, ...saved.binds },
   };
@@ -80,6 +81,7 @@ export function setupSettings(clear) {
   };
   function refresh() {
     get("aimMode").value = prefs.aim;
+    get("dashMode").value = prefs.dash;
     get("contrast").checked = prefs.contrast;
     document.body.classList.toggle("contrast", prefs.contrast);
     get("bindings").replaceChildren(
@@ -170,6 +172,10 @@ export function setupSettings(clear) {
   get("options").onclick = open;
   get("aimMode").onchange = (e) => {
     prefs.aim = e.target.value;
+    save();
+  };
+  get("dashMode").onchange = (e) => {
+    prefs.dash = e.target.value;
     save();
   };
   get("contrast").onchange = (e) => {

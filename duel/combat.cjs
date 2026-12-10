@@ -1,13 +1,12 @@
 const Ballistics = require("./ballistics.cjs");
 const arena = require("./map.js");
 const crypto = require("node:crypto");
-const { move, STEP } = require("./motion.js");
+const { move, startDash, dashStep, STEP } = require("./motion.js");
 const Kit = require("./loadouts.js"),
   Special = require("./specials.cjs");
 const CLASS = Kit.classes,
   WINS = 5;
 const DEMO = Kit.demo;
-const hasDemoBoost = Kit.hasDemoBoost;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const broadcast = (r, o) => {
   const msg = JSON.stringify(o);
@@ -37,7 +36,8 @@ function playerPublic(p) {
     blitzEnd: p.blitzEnd,
     stunnedUntil: p.stunnedUntil,
     electricUntil: p.electricUntil,
-    dashUntil: p.dashUntil,
+    dashTicks: p.dashTicks,
+    dashAngle: p.dashAngle,
     volleyAt: p.volleyAt,
     volleyEnd: p.volleyEnd,
     siegeReadyAt: p.siegeReadyAt,
@@ -48,7 +48,8 @@ function playerPublic(p) {
     stationBuff: p.stationBuff,
     plateSlowUntil: p.plateSlowUntil,
     breachUntil: p.breachUntil,
-    deadeyeUntil: p.deadeyeUntil,
+    railAt: p.railAt,
+    railAngle: p.railAngle,
     seekingUntil: p.seekingUntil,
     incendiaryUntil: p.incendiaryUntil,
     firepowerStart: p.firepowerStart,
@@ -129,7 +130,10 @@ function makePlayer(ws, classId, slot) {
     slowUntil: 0,
     frenzyUntil: 0,
     breachUntil: 0,
-    deadeyeUntil: 0,
+    railAt: 0,
+    railAngle: 0,
+    dashTicks: 0,
+    dashAngle: 0,
     seekingUntil: 0,
     plateSlowUntil: 0,
     plateHits: 0,
@@ -276,7 +280,6 @@ function resetRound(r, fresh = false) {
     );
     p.maxHp = p.hp = Kit.health(p);
     p.landing = false;
-    p.dashUntil = 0;
     p.oilHit = p.oilStamp = p.cutAt = 0;
   }
 }
@@ -304,6 +307,10 @@ function shopAction(r, p, m) {
   }
 }
 
+function dash(p, angle, now) {
+  if (startDash(p, angle, now) && Kit.has(p, "patch"))
+    p.hp = Math.min(p.maxHp, p.hp + 4);
+}
 function action(r, p, m, now = Date.now()) {
   if (
     !r.started ||
@@ -313,7 +320,6 @@ function action(r, p, m, now = Date.now()) {
     m.life !== p.life
   )
     return;
-  const cfg = CLASS[p.classId];
   if (Number.isFinite(m.angle)) p.angle = m.angle;
   if (p.blitzEnd > now) return;
   if (p.classId === "artillery") {
@@ -338,27 +344,21 @@ function action(r, p, m, now = Date.now()) {
     if (p.cooldowns[m.type] > now) return;
     if (Kit.has(p, "reserve"))
       p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.08));
-    if (["breach", "flashover", "deadeye"].includes(m.type)) {
+    if (["breach", "flashover", "railgun"].includes(m.type)) {
       p.cooldowns[m.type] = now + Kit.ultCooldown(p, ult[2]);
       if (m.type === "flashover") {
         Special.zone(r, p, "firestorm", 175, 3200, now);
         p.rushUntil = Math.max(p.rushUntil, now + 2000);
-      } else
-        p[m.type + "Until"] =
-          now + { breach: 4000, deadeye: 4000 }[m.type];
+      } else if (m.type === "railgun") {
+        p.railAt = now + DEMO.rail.charge;
+        p.railAngle = p.angle;
+      } else p.breachUntil = now + 4000;
       broadcast(r, { type: "ability", name: m.type, id: p.id, x: p.x, y: p.y });
       return;
     }
   }
-  if (m.type === "dash" && now >= (p.cooldowns.dash || 0)) {
-    if (p.magneticUntil > now || p.hammerSwingUntil > now) return;
-    p.cooldowns.dash =
-      now +
-      (hasDemoBoost(p) ? DEMO.boost.cooldown : 6500) *
-        (Kit.has(p, "drive") ? 0.8 : 1);
-    if (Kit.has(p, "patch")) p.hp = Math.min(p.maxHp, p.hp + 4);
-    p.dashUntil = now + (hasDemoBoost(p) ? DEMO.boost.time : cfg.dashTime);
-    p.dashAngle = p.angle;
+  if (m.type === "dash") {
+    dash(p, p.angle, now);
     return;
   }
 
@@ -366,6 +366,7 @@ function action(r, p, m, now = Date.now()) {
     m.type === "shoot" &&
     now >= p.hammerSwingUntil &&
     !p.cutAt &&
+    !p.railAt &&
     (now >= p.shieldUntil || p.classId === "gunner") &&
     now - p.lastShot >= Kit.interval(p, now)
   ) {
@@ -546,17 +547,12 @@ function tick(r, now) {
     }
   }
   for (const p of r.players.values()) {
-    if (p.alive && p.stunnedUntil <= now && p.dashUntil > now) {
-      const dashSpeed = hasDemoBoost(p) ? DEMO.boost.speed : 720;
-      const opponent = enemy(r, p),
-        x = clamp(p.x + Math.cos(p.dashAngle) * dashSpeed * STEP, 30, 4970),
-        y = clamp(p.y + Math.sin(p.dashAngle) * dashSpeed * STEP, 30, 4970);
-      if (!opponent || Math.hypot(x - opponent.x, y - opponent.y) >= 60) {
-        arena.slide(p, x, y);
-      }
-    }
-    if (p.alive) Special.stepPlayer(r, p, now, applyDamage, broadcast);
     const input = p.queue.shift();
+    if (input && Number.isFinite(input.dash)) dash(p, input.dash, now);
+    // Dashes advance with inputs so the browser can predict them exactly.
+    // A silent connection still finishes its dash.
+    if (input || now - (p.inputAt || 0) > 150) dashStep(p, enemy(r, p), now);
+    if (p.alive) Special.stepPlayer(r, p, now, applyDamage, broadcast);
     if (input && p.alive) {
       p.lastProcessedInput = input.seq;
       p.input = input;
@@ -734,7 +730,7 @@ function tick(r, now) {
     if (dist <= f.radius + 30) {
       if (f.mode === "magnetic") {
         o.magneticUntil = now + 40;
-        o.dashUntil = 0;
+        o.dashTicks = 0;
         const nx = dist > 1 ? dx / dist : 1,
           ny = dist > 1 ? dy / dist : 0,
           tx = -ny,

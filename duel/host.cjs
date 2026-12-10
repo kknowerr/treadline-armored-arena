@@ -183,6 +183,7 @@ sockets.on("connection", (ws) => {
           y: i.y,
           angle: i.angle,
           fire: i.fire === true,
+          dash: Number.isFinite(i.dash) ? i.dash : undefined,
         });
       }
     } else if (m.type !== "shoot") action(room, player, m);

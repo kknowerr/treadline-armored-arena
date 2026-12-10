@@ -36,7 +36,7 @@ const DuelKit = (() => {
       second: ["Mini Missile Volley", "volley", 8500],
       mode: ["Orbital Strike", "siege", 26000],
     }),
-    scout: chassis(290, 310, 95, 13, 1900, "Mobile glass cannon", {
+    scout: chassis(375, 310, 95, 13, 1900, "Mobile glass cannon", {
       first: ["Remote charge", "charge", 8500],
       second: ["Blink", "blink", 6500],
     }),
@@ -48,7 +48,7 @@ const DuelKit = (() => {
   const ultimates = {
     soldier: ["Breach salvos", "breach", 26000],
     flanker: ["Flashover", "flashover", 23000],
-    scout: ["Deadeye", "deadeye", 25000],
+    scout: ["Railgun", "railgun", 12000],
     gunner: ["Unnecessary Firepower", "firepower", 26000],
     tesla: classes.tesla.abilities.second,
     artillery: classes.artillery.abilities.mode,
@@ -56,27 +56,31 @@ const DuelKit = (() => {
   };
   for (const [id, spec] of Object.entries(ultimates))
     classes[id].abilities.ultimate = spec;
+  // Dash distance, armor penetration, passive.
   const bases = {
-    soldier: [170, 0.12, "Balanced plating"],
-    tesla: [160, 0.08, "Capacitor armor · 35% damage reduction while charged"],
+    soldier: [330, 0.12, "Balanced plating"],
+    tesla: [330, 0.08, "Capacitor armor · 35% damage reduction while charged"],
     enforcer: [
-      145,
+      330,
       0.16,
       "Last stand · 15% damage reduction below one-third health",
     ],
-    flanker: [260, 0.05, "Extended dash"],
-    artillery: [130, 0.38, "Piercing payload"],
+    flanker: [340, 0.05, "Extended dash"],
+    artillery: [330, 0.38, "Piercing payload"],
     scout: [
-      240,
+      280,
       0.24,
       "Long-range ballistics · retain at least 84% shot damage",
     ],
-    gunner: [115, 0.15, "Reinforced hull · 18% armor"],
+    gunner: [190, 0.15, "Reinforced hull · 18% armor"],
   };
   for (const [id, c] of Object.entries(classes)) {
-    [c.dashTime, c.pen, c.passive] = bases[id];
-    if (["soldier", "tesla", "artillery", "enforcer"].includes(id))
-      c.dashTime = 500;
+    const demoChassis = ["soldier", "tesla", "artillery", "enforcer"].includes(id);
+    c.dash = {
+      ticks: demoChassis ? 18 : 15,
+      cooldown: demoChassis ? 5000 : 6500,
+    };
+    [c.dash.distance, c.pen, c.passive] = bases[id];
     c.armor = {
       enforcer: 0.15,
       gunner: 0.18,
@@ -88,7 +92,6 @@ const DuelKit = (() => {
     }[id];
   }
   const demo = {
-    boost: { time: 500, speed: 600, cooldown: 5000 },
     cut: { reach: 328, halfAngle: (105 * Math.PI) / 360 },
     missile: { range: 620, radius: 68 },
     grenade: { range: 620, electricRadius: 118, magneticRadius: 158 },
@@ -96,6 +99,7 @@ const DuelKit = (() => {
     blitz: { range: 360, channel: 600, time: 420 },
     rocket: { range: 760, muzzle: 52, radius: 92 },
     mine: { trigger: 76, radius: 118 },
+    rail: { charge: 700, lock: 200, range: 1800, width: 16, damage: 50 },
     orbital: { range: 1150, radius: 125, rounds: 4, deploy: 1460 },
   };
   // Name, tier, price, tooltip, category, optional prerequisite.
@@ -253,15 +257,15 @@ const DuelKit = (() => {
     classes[p.classId].pen +
     (has(p, "apt") ? 0.13 : has(p, "caliber") ? 0.05 : 0);
   const ultCooldown = (p, ms) => Math.round(ms * (has(p, "vent") ? 0.8 : 1));
-  const hasDemoBoost = (p) =>
-    ["soldier", "tesla", "artillery", "enforcer"].includes(p.classId);
+  const dashCooldown = (p) =>
+    classes[p.classId].dash.cooldown * (has(p, "drive") ? 0.8 : 1);
   const has = (p, id) => p.items?.includes(id);
   function speed(p, now) {
     if (
       p.siegeReadyAt ||
       p.blitzEnd > now ||
       p.stunnedUntil > now ||
-      (hasDemoBoost(p) && p.dashUntil > now)
+      p.dashTicks > 0
     )
       return 0;
     return (
@@ -309,7 +313,7 @@ const DuelKit = (() => {
     ultCooldown,
     store,
     demo,
-    hasDemoBoost,
+    dashCooldown,
     has,
     speed,
     interval,

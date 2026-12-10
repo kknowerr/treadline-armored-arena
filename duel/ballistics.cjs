@@ -9,7 +9,7 @@ const curves = {
   enforcer: [180, 480, 0.66],
   flanker: [140, 360, 0.78],
   scout: [380, 650, 0.16],
-  gunner: [290, 650, 0.43],
+  gunner: [220, 520, 0.6],
 };
 function primaryDamage(base, travel, cls = "soldier", kind = "shell") {
   const [start, span, loss] = curves[cls] || curves.soldier;
@@ -58,7 +58,6 @@ function shoot(r, p, now, from = p, turret = false) {
     seeking: !turret && !rocket && p.seekingUntil > now,
     capacitor: !turret && p.classId === "tesla" && p.capacitorUntil > now,
     breach: !turret && p.breachUntil > now,
-    deadeye: !turret && p.deadeyeUntil > now,
     incendiary: !turret && p.classId === "gunner" && p.incendiaryUntil > now,
   });
 }
@@ -165,7 +164,7 @@ function step(r, now, hit, emit) {
     if (ping) owner.ping = { x: target.x, y: target.y, until: now + 2500 };
     function damage(entity, amount, blast = false) {
       if (entity === foe) {
-        const armor = b.deadeye ? 0 : Kit.armor(foe) * (1 - Kit.pen(owner));
+        const armor = Kit.armor(foe) * (1 - Kit.pen(owner));
         const dealt = hit(
           r,
           foe,
@@ -212,7 +211,7 @@ function step(r, now, hit, emit) {
       }
     }
     const amount = primaryDamage(
-      (b.damage + (b.capacitor ? 4 : 0)) * (b.deadeye ? 1.45 : 1),
+      b.damage + (b.capacitor ? 4 : 0),
       b.travel,
       b.classId,
       b.kind,

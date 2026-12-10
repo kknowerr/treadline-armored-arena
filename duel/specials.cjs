@@ -71,7 +71,7 @@ function use(r, p, m, now, hit, emit) {
       p.blitzEnd = p.blitzStart + Kit.demo.blitz.time;
       p.blitzAngle = p.angle;
       p.blitzHit = false;
-      p.dashUntil = 0;
+      p.dashTicks = 0;
       break;
     case "oil":
       p.rushUntil = now + 2200;
@@ -99,7 +99,7 @@ function use(r, p, m, now, hit, emit) {
       p.siegeReadyAt = now + Kit.demo.orbital.deploy;
       p.siegeRounds = Kit.demo.orbital.rounds;
       p.lastMortar = 0;
-      p.dashUntil = 0;
+      p.dashTicks = 0;
       // The demo starts this cooldown after undeploying.
       p.cooldowns.siege = 0;
       break;
@@ -115,16 +115,17 @@ function use(r, p, m, now, hit, emit) {
       );
       break;
     case "blink": {
-      const x = p.x,
-        y = p.y;
-      for (let d = 16; d <= 240; d += 16) {
-        const nx = Math.max(30, Math.min(4970, x + d * Math.cos(p.angle))),
-          ny = Math.max(30, Math.min(4970, y + d * Math.sin(p.angle)));
-        if (!arena.clear(nx, ny) || Math.hypot(nx - other.x, ny - other.y) < 60)
-          break;
-        p.x = nx;
-        p.y = ny;
+      // Land on the farthest open spot in range, passing through cover.
+      for (let d = 240; d >= 8; d -= 8) {
+        const x = p.x + d * Math.cos(p.angle),
+          y = p.y + d * Math.sin(p.angle);
+        if (!arena.clear(x, y) || Math.hypot(x - other.x, y - other.y) < 60)
+          continue;
+        p.x = x;
+        p.y = y;
+        break;
       }
+      p.dashTicks = 0;
       break;
     }
     case "incendiary":
@@ -164,6 +165,34 @@ function fireOrbital(r, p, m, now) {
 
 function stepPlayer(r, p, now, hit, emit) {
   const other = [...r.players.values()].find((o) => o !== p);
+  if (p.railAt) {
+    const spec = Kit.demo.rail;
+    if (p.stunnedUntil > now) p.railAt = 0;
+    else if (now < p.railAt - spec.lock) p.railAngle = p.angle;
+    else if (now >= p.railAt) {
+      p.railAt = 0;
+      const dx = other.x - p.x,
+        dy = other.y - p.y,
+        cos = Math.cos(p.railAngle),
+        sin = Math.sin(p.railAngle);
+      const along = dx * cos + dy * sin;
+      emit(r, {
+        type: "rail",
+        id: p.id,
+        x: p.x,
+        y: p.y,
+        angle: p.railAngle,
+      });
+      // The beam ignores cover, armor and falloff.
+      if (
+        other.alive &&
+        along > 0 &&
+        along <= spec.range &&
+        Math.abs(dy * cos - dx * sin) <= 30 + spec.width / 2
+      )
+        hit(r, other, spec.damage);
+    }
+  }
   if (p.hammerHitAt && now >= p.hammerHitAt) {
     p.hammerHitAt = 0;
     const empowered = p.hammerSwingEmpowered;
@@ -175,7 +204,7 @@ function stepPlayer(r, p, now, hit, emit) {
     ) {
       hit(r, other, 70);
       other.stunnedUntil = now + (empowered ? 1400 : 800);
-      other.dashUntil = 0;
+      other.dashTicks = 0;
     }
   }
   if (p.blitzEnd) {

@@ -410,7 +410,7 @@ test("each chassis has an ultimate; the new class effects change actual combat",
       start + Kit.ultCooldown(a, Kit.ultimates[id][2]),
     );
     if (id === "gunner") assert(a.firepowerUntil > start);
-    if (id === "soldier" || id === "scout") {
+    if (id === "soldier") {
       use(a, "shoot", 10);
       advance(10, 10);
       assert(b.maxHp - b.hp >= Math.round(Kit.damage(a) * 1.16));
@@ -491,4 +491,79 @@ test("Gunner incendiary rounds ignite after eight hits and the minigun spins up"
   const last = a.miniLastShot;
   advance(4400, 20);
   assert.equal(a.miniLastShot, last);
+});
+
+test("Scout blinks through cover but never lands inside it", () => {
+  const arena = require("./map.js");
+  const { a, use } = duel("scout", "soldier");
+  a.x = 2225;
+  a.y = 2200;
+  use(a, "blink");
+  assert.equal(a.x, 2465);
+  const b = duel("scout", "soldier");
+  b.a.x = 1905;
+  b.a.y = 2235;
+  b.use(b.a, "blink");
+  // This block is too wide to clear, so the tank stays on open ground.
+  assert(b.a.x < 1915 && arena.clear(b.a.x, b.a.y));
+});
+
+test("railgun charges, locks its aim, pierces cover for 50 and can be dodged", () => {
+  for (const outcome of ["hit", "dodge", "stun"]) {
+    const { a, b, r, use, start } = duel("scout", "gunner");
+    a.x = 2200;
+    b.x = 2400;
+    a.y = b.y = 2200;
+    use(a, "railgun");
+    use(a, "shoot", 5);
+    assert.equal(r.bullets.length, 0);
+    tick(r, start + 480);
+    a.angle = 1;
+    if (outcome === "stun") a.stunnedUntil = start + 600;
+    tick(r, start + 520);
+    tick(r, start + 690);
+    assert.equal(b.hp, b.maxHp);
+    if (outcome === "dodge") b.y += 60;
+    tick(r, start + 700);
+    tick(r, start + 720);
+    assert.equal(b.maxHp - b.hp, outcome === "hit" ? 50 : 0);
+    assert.equal(a.railAt, 0);
+  }
+});
+
+test("a dash launches fast, covers its distance and matches browser prediction", () => {
+  const Kit = require("./loadouts.js");
+  const { startDash, dashStep } = require("./motion.js");
+  for (const id of Object.keys(Kit.classes)) {
+    const { a, b, r, start } = duel(id, "soldier");
+    b.x = 3300;
+    b.y = 3000;
+    const guess = { ...a, cooldowns: {} },
+      from = a.x;
+    const { distance, ticks } = Kit.classes[id].dash;
+    let firstStep;
+    for (let i = 0; i < ticks + 2; i++) {
+      const at = start + (i * 1000) / 60;
+      const input = { seq: i + 1, x: -1, y: 0, angle: 2, fire: false };
+      if (!i) input.dash = 0;
+      a.queue.push({ ...input });
+      tick(r, at);
+      if (!i) {
+        firstStep = a.x - from;
+        startDash(guess, 0, at);
+      }
+      dashStep(guess, b, at);
+      move(guess, input, b, Kit.speed(guess, at));
+      assert(Math.abs(guess.x - a.x) < 1e-9);
+      if (i === ticks - 2) assert(a.x - from > distance * 0.95);
+    }
+    assert(firstStep > (1.8 * distance) / ticks);
+    assert(a.cooldowns.dash > start + 4000);
+  }
+});
+
+test("Gunner damage falls off harder with range than before", () => {
+  assert.equal(primaryDamage(14, 200, "gunner"), 14);
+  assert(primaryDamage(14, 600, "gunner") <= 8);
+  assert.equal(primaryDamage(14, 1200, "gunner"), 6);
 });

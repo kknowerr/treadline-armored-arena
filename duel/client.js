@@ -6,6 +6,8 @@ import {
   drawPlayerTank,
   drawProjectilesAndFields,
   drawCombatEvents,
+  drawDashes,
+  drawRailCharges,
 } from "./renderers/index.js";
 
 const $ = (id) => document.getElementById(id),
@@ -33,7 +35,8 @@ let pending = [],
   aimX = 36,
   aimY = 0,
   fire = false,
-  lastShot = -Infinity;
+  lastShot = -Infinity,
+  dashQueued = null;
 let previous = performance.now(),
   debt = 0,
   smoothX = 0,
@@ -109,10 +112,9 @@ const castRanges = {
   firepower: [0, 50],
   station: [0, 145],
   rocket: [demo.rocket.range + demo.rocket.muzzle, demo.rocket.radius],
-  dash: [130, 0],
   breach: [0, 80],
   flashover: [0, 175],
-  deadeye: [0, 45],
+  railgun: [demo.rail.range, 0],
   seeking: [0, 50],
   gatling: [0, 520],
 };
@@ -126,13 +128,9 @@ function sight(type) {
       ? 0
       : targeted.includes(type)
         ? Math.min(reach, aimRange)
-        : type === "dash"
-          ? DuelKit.hasDemoBoost(predicted)
-            ? (demo.boost.time * demo.boost.speed) / 1000
-            : DuelKit.classes[predicted.classId].dashTime * 0.72
-          : type === "hammer" && predicted.hammerEmpowered
-            ? reach + demo.hammer.reach
-            : reach,
+        : type === "hammer" && predicted.hammerEmpowered
+          ? reach + demo.hammer.reach
+          : reach,
     r:
       type === "grenade"
         ? predicted.grenadeMode === "magnetic"
@@ -145,7 +143,7 @@ function sight(type) {
 function dashAngle() {
   const x = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
   const y = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
-  return DuelKit.hasDemoBoost(predicted) && (x || y) ? Math.atan2(y, x) : aim;
+  return settings.prefs.dash === "move" && (x || y) ? Math.atan2(y, x) : aim;
 }
 function drawSight(local, now) {
   const type = preview?.type || ((aimTrace?.until || 0) > now && aimTrace.type);
@@ -158,9 +156,7 @@ function drawSight(local, now) {
   ctx.rotate(
     charge
       ? Math.atan2(charge.y - local.y, charge.x - local.x)
-      : type === "dash"
-        ? dashAngle()
-        : aim,
+      : aim,
   );
   let end = charge ? Math.hypot(charge.x - local.x, charge.y - local.y) : d;
   if (["rocket", "missile"].includes(type)) {
@@ -208,6 +204,7 @@ const social = friends(send);
 function stopInput() {
   for (const key of Object.keys(keys)) delete keys[key];
   fire = false;
+  dashQueued = null;
   preview = null;
   aimTrace = null;
   outbox = [];
@@ -318,6 +315,13 @@ function connect() {
 function speed(p, serverTime) {
   return DuelKit.speed(p, serverTime);
 }
+// Mirrors how the host applies one input, including dashes.
+function simulate(p, input, other, serverTime) {
+  if (Number.isFinite(input.dash)) startDash(p, input.dash, serverTime);
+  dashStep(p, other, serverTime);
+  const airborne = p.airUntil > serverTime;
+  move(p, input, airborne ? null : other, speed(p, serverTime), airborne);
+}
 function updateState(m, now) {
   const self = m.players.find((p) => p.id === seat.id);
   if (!self) return;
@@ -338,16 +342,10 @@ function updateState(m, now) {
     aimY = 36 * Math.sin(aim);
   }
   pending = pending.filter((i) => i.seq > self.lastProcessedInput);
-  const next = { ...self },
+  const next = { ...self, cooldowns: { ...self.cooldowns } },
     other = m.players.find((p) => p.id !== seat.id);
   for (const i of pending)
-    move(
-      next,
-      i,
-      next.airUntil > m.serverTime ? null : other,
-      speed(next, m.serverTime),
-      next.airUntil > m.serverTime,
-    );
+    simulate(next, i, other, m.serverTime);
   if (!reset) {
     smoothX += predicted.x - next.x;
     smoothY += predicted.y - next.y;
@@ -437,8 +435,8 @@ function info() {
     " HP · " +
     c.speed +
     " speed · " +
-    c.dashTime +
-    " ms dash · " +
+    c.dash.distance +
+    " dash · " +
     Math.round(100 * c.pen) +
     "% penetration · " +
     Math.round(c.armor * 100) +
@@ -500,21 +498,23 @@ function press(code) {
     keys[slot] = true;
     return;
   }
+  if (slot === "dash") {
+    aimAtMouse();
+    dashQueued = dashAngle();
+    return;
+  }
   if (slot === "fire" && predicted.classId !== "artillery") {
     fire = true;
     return;
   }
   const type =
-    slot === "dash"
-      ? "dash"
-      : slot === "fire"
-        ? predicted.siegeReadyAt
-          ? "mortar"
-          : "rocket"
-        : ["seeking", "gatling"].includes(slot) &&
-            predicted.items.includes(slot)
-          ? slot
-          : DuelKit.classes[predicted.classId].abilities[slot]?.[1];
+    slot === "fire"
+      ? predicted.siegeReadyAt
+        ? "mortar"
+        : "rocket"
+      : ["seeking", "gatling"].includes(slot) && predicted.items.includes(slot)
+        ? slot
+        : DuelKit.classes[predicted.classId].abilities[slot]?.[1];
   if (!type) return;
   if (settings.prefs.aim === "trackpad" && targeted.includes(type))
     aimRange = 360;
@@ -547,7 +547,6 @@ function release(code) {
   aimAtMouse();
   const d = sight(type).d;
   act(type === "mortar" ? "rocket" : type, {
-    angle: type === "dash" ? dashAngle() : aim,
     range: d,
     x: predicted.x + d * Math.cos(aim),
     y: predicted.y + d * Math.sin(aim),
@@ -651,14 +650,13 @@ function inputStep(now) {
     angle: aim,
     fire,
   };
-  move(
+  if (dashQueued !== null) i.dash = dashQueued;
+  dashQueued = null;
+  simulate(
     predicted,
     i,
-    predicted.airUntil > serverNow(now)
-      ? null
-      : latest.players.find((p) => p.id !== seat.id),
-    speed(predicted, serverNow(now)),
-    predicted.airUntil > serverNow(now),
+    latest.players.find((p) => p.id !== seat.id),
+    serverNow(now),
   );
   pending.push(i);
   outbox.push(i);
@@ -670,7 +668,8 @@ function inputStep(now) {
   if (
     fire &&
     now - lastShot >= DuelKit.interval(predicted, serverNow(now)) &&
-    serverNow(now) >= predicted.shieldUntil
+    serverNow(now) >= predicted.shieldUntil &&
+    !predicted.railAt
   ) {
     lastShot = now;
     events.push({ type: "shot", id: seat.id, start: now });
@@ -753,6 +752,8 @@ function render(now, elapsed) {
     grenades: interp("grenades"),
     fields: end.fields,
   });
+  drawDashes(ctx, scene);
+  drawRailCharges(ctx, scene);
   for (const p of players)
     if (p.alive)
       drawPlayerTank(ctx, p, { ...scene, isLocal: p.id === seat.id });
