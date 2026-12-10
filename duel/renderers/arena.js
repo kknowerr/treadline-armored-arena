@@ -40,13 +40,12 @@ export function drawYard(ctx, camera) {
   }
   ctx.restore();
 }
-export function drawRadar(ctx, local, players, drones, ping, now) {
+// Shared by the minimap and the Orbital Strike map. Opponents show only in sight.
+function drawMap(ctx, w, local, players, drones) {
   const bounds = DuelMap.bounds,
-    w = Math.min(170, innerWidth * 0.29),
     scale = w / bounds.w,
-    h = bounds.h * scale;
-  ctx.save();
-  ctx.translate(innerWidth - w - 15, 72);
+    h = bounds.h * scale,
+    size = Math.max(1, w / 420);
   ctx.fillStyle = "#21343cea";
   ctx.fillRect(0, 0, w, h);
   ctx.strokeStyle = "#cedcdb";
@@ -71,13 +70,21 @@ export function drawRadar(ctx, local, players, drones, ping, now) {
     );
     ctx.fill();
   }
-  for (const d of drones) marker(d, "#f1bd60", 2);
+  for (const d of drones) marker(d, "#f1bd60", 2 * size);
   for (const p of players)
     if (
       p.alive &&
       (p.id === local.id || !DuelMap.hit(local.x, local.y, p.x, p.y))
     )
-      marker(p, p.id === local.id ? "#50cdff" : "#ff867b", 3.3);
+      marker(p, p.id === local.id ? "#50cdff" : "#ff867b", 3.3 * size);
+  return scale;
+}
+export function drawRadar(ctx, local, players, drones, ping, now) {
+  const bounds = DuelMap.bounds,
+    w = Math.min(170, innerWidth * 0.29);
+  ctx.save();
+  ctx.translate(innerWidth - w - 15, 72);
+  const scale = drawMap(ctx, w, local, players, drones);
   if (ping?.until > now) {
     const x = (ping.x - bounds.x) * scale,
       y = (ping.y - bounds.y) * scale;
@@ -88,4 +95,40 @@ export function drawRadar(ctx, local, players, drones, ping, now) {
     ctx.stroke();
   }
   ctx.restore();
+}
+// Numbered rings are queued shots. Solid circles are shots about to land.
+export function drawStrikeMap(canvas, local, players, drones, fields, cursor) {
+  const bounds = DuelMap.bounds,
+    w = Math.min(innerWidth - 70, ((innerHeight - 210) * bounds.w) / bounds.h),
+    h = (w * bounds.h) / bounds.w,
+    ratio = Math.min(devicePixelRatio || 1, 2);
+  if (canvas.width !== Math.round(w * ratio)) {
+    canvas.width = Math.round(w * ratio);
+    canvas.height = Math.round(h * ratio);
+    canvas.style.width = w + "px";
+    canvas.style.height = h + "px";
+  }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  const scale = drawMap(ctx, w, local, players, drones);
+  const radius = DuelKit.demo.orbital.radius * scale;
+  function ring(p, label, fill) {
+    const x = (p.x - bounds.x) * scale,
+      y = (p.y - bounds.y) * scale;
+    ctx.strokeStyle = ctx.fillStyle = "#ffb27a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.globalAlpha = fill;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.stroke();
+    ctx.font = "bold 15px system-ui";
+    ctx.textAlign = "center";
+    ctx.fillText(label, x, y + 5);
+  }
+  for (const f of fields)
+    if (f.mode === "orbital" && f.owner === local.id) ring(f, "", 0.45);
+  local.siegeQueue.forEach((p, i) => ring(p, i + 1, 0.15));
+  if (cursor) ring(cursor, "", 0.08);
 }

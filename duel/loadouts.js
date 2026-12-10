@@ -99,8 +99,16 @@ const DuelKit = (() => {
     blitz: { range: 360, channel: 600, time: 420 },
     rocket: { range: 760, muzzle: 52, radius: 92 },
     mine: { trigger: 76, radius: 118 },
-    rail: { charge: 700, lock: 200, range: 1800, width: 16, damage: 50 },
-    orbital: { range: 1150, radius: 125, rounds: 4, deploy: 1460 },
+    rail: { charge: 700, lock: 200, range: 1800, width: 16, damage: 125 },
+    // "guard" is the share of damage Artillery takes while deployed.
+    orbital: {
+      radius: 125,
+      rounds: 4,
+      deploy: 1460,
+      window: 8000,
+      spacing: 650,
+      guard: 0.5,
+    },
   };
   // Name, tier, price, tooltip, category, optional prerequisite.
   const store = {
@@ -228,6 +236,11 @@ const DuelKit = (() => {
     ],
     vent: ["Cycle Vent", 3, 8, "Ultimate cooldown is 20% shorter", "Ability"],
   };
+  // Both players earn the same amount, and later rounds pay more.
+  const roundCredits = (round) => 3 + round;
+  const fits = (classId, id) =>
+    classId !== "artillery" ||
+    !["hesh", "shrapnel", "velocity", "seeking"].includes(id);
   function restriction(p, id) {
     if (has(p, id)) return "Equipped";
     const parent = store[id][5];
@@ -238,11 +251,7 @@ const DuelKit = (() => {
       )
     )
       return "Upgraded";
-    if (
-      ["hesh", "shrapnel", "velocity", "seeking"].includes(id) &&
-      p.classId === "artillery"
-    )
-      return "Gun rounds only";
+    if (!fits(p.classId, id)) return "Gun rounds only";
     if (
       (id === "hesh" && has(p, "shrapnel")) ||
       (id === "shrapnel" && has(p, "hesh"))
@@ -308,6 +317,8 @@ const DuelKit = (() => {
     classes,
     ultimates,
     restriction,
+    roundCredits,
+    fits,
     armor,
     pen,
     ultCooldown,

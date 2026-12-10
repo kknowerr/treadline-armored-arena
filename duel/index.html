@@ -100,10 +100,20 @@
       <button id="restore">Default bindings</button>
       <button id="closeSettings">Done</button>
     </dialog>
+    <section id="strike" hidden aria-label="Orbital Strike map">
+      <div class="card">
+        <h2>Orbital Strike</h2>
+        <p id="strikeInfo"></p>
+        <canvas id="strikeMap"></canvas>
+        <button id="strikeClose">Pack up</button>
+      </div>
+    </section>
     <section id="armory" hidden>
       <div class="card">
         <h2 id="result"></h2>
         <p id="balance"></p>
+        <h3 id="tankLabel"></h3>
+        <div id="tanks"></div>
         <label id="categoryLabel" for="category">Browse equipment</label>
         <select id="category">
           <option>All categories</option>

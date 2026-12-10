@@ -205,7 +205,7 @@ function step(r, now, hit, emit) {
             r.fields = r.fields.filter((f) => f !== entity);
           else {
             r.drones = r.drones.filter((d) => d !== entity);
-            owner.credits++;
+            owner.credits += 2;
           }
         }
       }

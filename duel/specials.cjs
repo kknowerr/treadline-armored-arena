@@ -43,7 +43,6 @@ function use(r, p, m, now, hit, emit) {
     return;
   }
   if (m.type === "hammer" && now < p.hammerReadyAt) return;
-  if (m.type === "orbital") return;
   if (p.blitzEnd > now || p.stunnedUntil > now) return;
   if ((p.siegeReadyAt || p.volleyEnd > now) && p.classId === "artillery")
     return;
@@ -97,7 +96,9 @@ function use(r, p, m, now, hit, emit) {
       break;
     case "siege":
       p.siegeReadyAt = now + Kit.demo.orbital.deploy;
+      p.siegeEnd = p.siegeReadyAt + Kit.demo.orbital.window;
       p.siegeRounds = Kit.demo.orbital.rounds;
+      p.siegeQueue = [];
       p.lastMortar = 0;
       p.dashTicks = 0;
       // The demo starts this cooldown after undeploying.
@@ -151,16 +152,45 @@ function use(r, p, m, now, hit, emit) {
     angle: p.angle,
   });
 }
-function fireOrbital(r, p, m, now) {
-  const spec = Kit.demo.orbital;
-  if (!p.siegeRounds || now < p.siegeReadyAt || now - p.lastMortar < 650)
+// Artillery picks targets on the arena map. Shots fire in order once deployed.
+function queueStrike(p, m, now) {
+  if (
+    !p.siegeReadyAt ||
+    now >= p.siegeEnd ||
+    p.siegeQueue.length >= p.siegeRounds ||
+    !Number.isFinite(m.x) ||
+    !Number.isFinite(m.y)
+  )
     return;
-  const reach = Number.isFinite(m.range)
-    ? Math.max(0, Math.min(spec.range, m.range))
-    : spec.range;
-  zone(r, p, "orbital", spec.radius, 900, now, reach);
-  p.lastMortar = now;
-  if (--p.siegeRounds === 0) p.siegeEnd = now + 900 + 760;
+  const { x, y, w, h } = arena.bounds;
+  p.siegeQueue.push({
+    x: Math.max(x, Math.min(x + w, m.x)),
+    y: Math.max(y, Math.min(y + h, m.y)),
+  });
+}
+function packUp(p, now) {
+  p.siegeQueue = [];
+  p.siegeEnd = Math.min(p.siegeEnd, now);
+}
+function stepSiege(r, p, now) {
+  const spec = Kit.demo.orbital;
+  if (
+    p.siegeQueue.length &&
+    now >= p.siegeReadyAt &&
+    now - p.lastMortar >= spec.spacing &&
+    !(p.stunnedUntil > now)
+  ) {
+    Object.assign(
+      zone(r, p, "orbital", spec.radius, 900, now),
+      p.siegeQueue.shift(),
+    );
+    p.lastMortar = now;
+    if (--p.siegeRounds === 0) p.siegeEnd = now + 900 + 760;
+  }
+  if (now >= p.siegeEnd && !p.siegeQueue.length) {
+    p.siegeEnd = p.siegeReadyAt = p.siegeRounds = 0;
+    p.cooldowns.siege = now + Kit.ultCooldown(p, 26000);
+  }
 }
 
 function stepPlayer(r, p, now, hit, emit) {
@@ -246,10 +276,7 @@ function stepPlayer(r, p, now, hit, emit) {
     p.volleyAt += 105;
     p.volleyRounds--;
   }
-  if (p.siegeEnd && now >= p.siegeEnd) {
-    p.siegeEnd = p.siegeReadyAt = 0;
-    p.cooldowns.siege = now + Kit.ultCooldown(p, 26000);
-  }
+  if (p.siegeReadyAt) stepSiege(r, p, now);
   if (p.rushUntil > now && now >= p.oilStamp) {
     zone(r, p, "oil", 52, 2000, now, -28);
     p.oilStamp = now + 160;
@@ -306,4 +333,4 @@ function stepField(r, f, p, o, now, hit) {
     }
   }
 }
-module.exports = { zone, use, stepPlayer, stepField, fireOrbital };
+module.exports = { zone, use, stepPlayer, stepField, queueStrike, packUp };

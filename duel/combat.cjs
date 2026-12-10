@@ -42,6 +42,8 @@ function playerPublic(p) {
     volleyEnd: p.volleyEnd,
     siegeReadyAt: p.siegeReadyAt,
     siegeRounds: p.siegeRounds,
+    siegeEnd: p.siegeEnd,
+    siegeQueue: p.siegeQueue,
     airUntil: p.airUntil,
     rushUntil: p.rushUntil,
     slowUntil: p.slowUntil,
@@ -151,6 +153,7 @@ function makePlayer(ws, classId, slot) {
     siegeReadyAt: 0,
     siegeEnd: 0,
     siegeRounds: 0,
+    siegeQueue: [],
     magneticUntil: 0,
     electricUntil: 0,
     stationBuff: 0,
@@ -220,6 +223,7 @@ function applyDamage(r, p, amount, x, y, blast = false) {
     Math.round(
       amount *
         (p.classId === "enforcer" && p.hp < p.maxHp / 3 ? 0.85 : 1) *
+        (p.siegeReadyAt ? DEMO.orbital.guard : 1) *
         (Kit.has(p, "weave") ? 0.86 : 1) *
         (Kit.has(p, "fortress") ? 0.9 : 1),
     ),
@@ -235,8 +239,8 @@ function applyDamage(r, p, amount, x, y, blast = false) {
     p.queue.length = 0;
     const winner = enemy(r, p);
     winner.wins++;
-    winner.credits += 3;
-    p.credits += 1;
+    for (const tank of [winner, p])
+      tank.credits += Kit.roundCredits(r.round || 1);
     r.winner = winner.id;
     r.phase = winner.wins >= WINS ? "finished" : "buy";
     for (const tank of r.players.values()) {
@@ -300,6 +304,14 @@ function shopAction(r, p, m) {
     if (parent) p.items = p.items.filter((id) => id !== parent);
     p.items.push(m.item);
   }
+  if (m.type === "tank" && Object.hasOwn(CLASS, m.classId)) {
+    p.classId = m.classId;
+    // Refund equipment the new tank cannot use.
+    for (const id of p.items.filter((id) => !Kit.fits(p.classId, id))) {
+      p.items = p.items.filter((item) => item !== id);
+      p.credits += Kit.store[id][2];
+    }
+  }
   if (m.type === "ready") {
     p.ready = true;
     if ([...r.players.values()].every((t) => t.ready))
@@ -323,8 +335,8 @@ function action(r, p, m, now = Date.now()) {
   if (Number.isFinite(m.angle)) p.angle = m.angle;
   if (p.blitzEnd > now) return;
   if (p.classId === "artillery") {
-    if (m.type === "rocket" && p.siegeReadyAt)
-      return Special.fireOrbital(r, p, m, now);
+    if (m.type === "strike") return Special.queueStrike(p, m, now);
+    if (m.type === "siege" && p.siegeReadyAt) return Special.packUp(p, now);
     if (p.siegeReadyAt || p.volleyEnd > now) return;
     if (m.type === "rocket") m = { ...m, type: "shoot" };
   }

@@ -178,7 +178,7 @@ sockets.on("connection", (ws) => {
       room = null;
       return;
     }
-    if (m.type === "buy" || m.type === "ready") {
+    if (["buy", "ready", "tank"].includes(m.type)) {
       shopAction(room, player, m);
       return;
     }

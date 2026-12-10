@@ -1,4 +1,4 @@
-import { drawYard, drawRadar } from "./renderers/arena.js";
+import { drawYard, drawRadar, drawStrikeMap } from "./renderers/arena.js";
 import { friends } from "./social.js";
 import { setupSettings, keyName } from "./settings.js";
 import { showArmory } from "./armory.js";
@@ -89,7 +89,7 @@ let preview = null,
   aimTrace = null;
 const settings = setupSettings(stopInput);
 const demo = DuelKit.demo;
-const targeted = ["grenade", "charge", "mortar"];
+const targeted = ["grenade", "charge"];
 const castRanges = {
   missile: [45 + demo.missile.range, demo.missile.radius],
   cut: [demo.cut.reach, 0],
@@ -105,7 +105,6 @@ const castRanges = {
   mine: [0, demo.mine.radius],
   volley: [720, 0],
   siege: [0, 50],
-  mortar: [demo.orbital.range, demo.orbital.radius],
   charge: [390, 150],
   blink: [240, 0],
   incendiary: [0, 50],
@@ -219,7 +218,7 @@ function showGame(active) {
     smoothX = smoothY = 0;
   }
   started = active;
-  if (!active) $("armory").hidden = true;
+  if (!active) $("armory").hidden = $("strike").hidden = true;
   field.hidden = $("hud").hidden = !active;
   $("lobby").hidden = active;
   if (!active && document.pointerLockElement === field)
@@ -503,15 +502,15 @@ function press(code) {
     dashQueued = dashAngle();
     return;
   }
+  // While deployed, Artillery targets on the map instead.
+  if (slot === "fire" && predicted.siegeReadyAt) return;
   if (slot === "fire" && predicted.classId !== "artillery") {
     fire = true;
     return;
   }
   const type =
     slot === "fire"
-      ? predicted.siegeReadyAt
-        ? "mortar"
-        : "rocket"
+      ? "rocket"
       : ["seeking", "gatling"].includes(slot) && predicted.items.includes(slot)
         ? slot
         : DuelKit.classes[predicted.classId].abilities[slot]?.[1];
@@ -546,7 +545,7 @@ function release(code) {
     return;
   aimAtMouse();
   const d = sight(type).d;
-  act(type === "mortar" ? "rocket" : type, {
+  act(type, {
     range: d,
     x: predicted.x + d * Math.cos(aim),
     y: predicted.y + d * Math.sin(aim),
@@ -605,6 +604,54 @@ addEventListener("blur", stopInput);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) stopInput();
 });
+let strikeCursor = null;
+const strikeMap = $("strikeMap");
+function strikePoint(e) {
+  const box = strikeMap.getBoundingClientRect(),
+    { x, y, w, h } = DuelMap.bounds;
+  return {
+    x: x + ((e.clientX - box.left) / box.width) * w,
+    y: y + ((e.clientY - box.top) / box.height) * h,
+  };
+}
+strikeMap.onmousemove = (e) => (strikeCursor = strikePoint(e));
+strikeMap.onmouseleave = () => (strikeCursor = null);
+strikeMap.onmousedown = (e) => {
+  if (e.button === 0) act("strike", strikePoint(e));
+};
+$("strikeClose").onclick = () => act("siege");
+function updateStrikeMap(local, players, fields, serverTime) {
+  const left = local.siegeRounds - (local.siegeQueue?.length || 0);
+  const open =
+    started &&
+    latest.phase === "fight" &&
+    local.alive &&
+    local.siegeReadyAt > 0 &&
+    left > 0 &&
+    serverTime < local.siegeEnd;
+  if (open && $("strike").hidden && document.pointerLockElement)
+    document.exitPointerLock();
+  $("strike").hidden = !open;
+  if (!open) return;
+  const wait = local.siegeReadyAt - serverTime;
+  $("strikeInfo").textContent =
+    "Click to place " +
+    left +
+    (left === 1 ? " more shot" : " more shots") +
+    " · " +
+    (wait > 0
+      ? "ready in " + (wait / 1000).toFixed(1) + "s"
+      : Math.ceil((local.siegeEnd - serverTime) / 1000) + "s left") +
+    " · you take 50% less damage while deployed";
+  drawStrikeMap(
+    strikeMap,
+    local,
+    players,
+    latest.drones || [],
+    fields,
+    strikeCursor,
+  );
+}
 let wasLocked = false;
 document.addEventListener("pointerlockchange", () => {
   const locked = document.pointerLockElement === field;
@@ -614,6 +661,7 @@ document.addEventListener("pointerlockchange", () => {
     started &&
     latest?.phase === "fight" &&
     document.hasFocus() &&
+    $("strike").hidden &&
     !settings.dialog.open
   )
     settings.open();
@@ -782,7 +830,7 @@ function render(now, elapsed) {
   if (local.classId === "artillery")
     binds.unshift(
       keyName(settings.prefs.binds.fire) +
-        (local.siegeReadyAt ? " Mortar · " + local.siegeRounds : " Rocket"),
+        (local.siegeReadyAt ? " Strikes left · " + local.siegeRounds : " Rocket"),
     );
   if (local.hammerReadied)
     binds.push(local.hammerEmpowered ? "Hammer empowered" : "Hammer readied");
@@ -803,6 +851,7 @@ function render(now, elapsed) {
     keyName(settings.prefs.binds.dash) +
     " Dash";
   $("respawn").hidden = true;
+  updateStrikeMap(local, players, end.fields, scene.serverTime);
   for (const d of latest.drones || []) {
     ctx.save();
     ctx.translate(d.x - camera.x, d.y - camera.y);

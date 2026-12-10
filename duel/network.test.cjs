@@ -48,14 +48,15 @@ test("collision and movement are shared; shot damage and respawn stay authoritat
   assert.equal(a.lastProcessedInput, 1);
   assert.equal(b.alive, false);
   assert.equal(r.phase, "buy");
-  assert.equal(a.credits, 3);
-  assert.equal(b.credits, 1);
+  // Both players earn the same amount.
+  assert.equal(a.credits, 4);
+  assert.equal(b.credits, 4);
   shopAction(r, b, { type: "buy", item: "fortress", round: 1 });
   assert.equal(b.items.length, 0);
   shopAction(r, a, { type: "buy", item: "sleeve", round: 1 });
-  assert.equal(a.credits, 1);
+  assert.equal(a.credits, 2);
   shopAction(r, a, { type: "buy", item: "sleeve", round: 1 });
-  assert.equal(a.credits, 1);
+  assert.equal(a.credits, 2);
   for (const p of [a, b]) shopAction(r, p, { type: "ready", round: 1 });
   assert.equal(r.round, 2);
   assert.equal(r.phase, "fight");
@@ -196,10 +197,10 @@ test("Relay drones pay once for rocket splash; a rematch resets both builds", ()
   }
   action(r, a, { type: "rocket", life: a.life, angle: 0 });
   tick(r, Date.now());
-  assert.equal(a.credits, 2);
+  assert.equal(a.credits, 4);
   assert.equal(r.drones.length, 0);
   tick(r, Date.now());
-  assert.equal(a.credits, 2);
+  assert.equal(a.credits, 4);
   r.phase = "buy";
   a.credits = 12;
   shopAction(r, a, { type: "buy", item: "fortress", round: r.round });
@@ -256,13 +257,15 @@ test("Enforcer stages the demo hammer and Artillery deploys the four-shot mortar
   assert.equal(r.missiles.filter((m) => m.mini).length, 4);
 
   use(b, "siege", 3500);
-  use(b, "rocket", 4000, { range: 100 });
+  use(b, "rocket", 4000);
+  // Targets can be queued anywhere on the map while the mortar deploys.
+  for (let i = 0; i < 6; i++) use(b, "strike", 4000, { x: a.x, y: a.y });
+  assert.equal(b.siegeQueue.length, 4);
+  tick(r, now + 4100);
   assert.equal(b.siegeRounds, 4);
-  for (let i = 0; i < 4; i++)
-    use(b, "rocket", 5000 + i * 650, { angle: Math.PI, range: 150 });
+  for (let i = 0; i < 4; i++) tick(r, now + 5000 + i * 650);
   assert.equal(b.siegeRounds, 0);
-  assert.equal(r.fields.filter((f) => f.mode === "orbital").length, 4);
-  tick(r, now + 6100);
+  assert.equal(b.siegeQueue.length, 0);
   assert(a.hp < a.maxHp);
   tick(r, now + 8700);
   assert.equal(b.siegeReadyAt, 0);
@@ -508,7 +511,7 @@ test("Scout blinks through cover but never lands inside it", () => {
   assert(b.a.x < 1915 && arena.clear(b.a.x, b.a.y));
 });
 
-test("railgun charges, locks its aim, pierces cover for 50 and can be dodged", () => {
+test("railgun charges, locks its aim, pierces cover for 125 and can be dodged", () => {
   for (const outcome of ["hit", "dodge", "stun"]) {
     const { a, b, r, use, start } = duel("scout", "gunner");
     a.x = 2200;
@@ -526,7 +529,7 @@ test("railgun charges, locks its aim, pierces cover for 50 and can be dodged", (
     if (outcome === "dodge") b.y += 60;
     tick(r, start + 700);
     tick(r, start + 720);
-    assert.equal(b.maxHp - b.hp, outcome === "hit" ? 50 : 0);
+    assert.equal(b.maxHp - b.hp, outcome === "hit" ? 125 : 0);
     assert.equal(a.railAt, 0);
   }
 });
@@ -593,4 +596,59 @@ test("the page links to files by build so cached scripts cannot go stale", async
   const nested = links[0].replace(/[^/]+$/, "renderers/index.js");
   assert.equal((await fetch(base + nested)).status, 200);
   assert.equal((await fetch(base + links[0].replace(/[^/]+$/, "host.cjs"))).status, 404);
+});
+
+test("a deployed Artillery takes half damage, and packs up by choice or timeout", () => {
+  const { a, b, r, use, start } = duel("artillery", "soldier");
+  b.x = a.x + 200;
+  const shotBy = (age) => {
+    const hp = a.hp;
+    b.lastShot = 0;
+    use(b, "shoot", age, Math.PI);
+    for (let i = 0; i < 12; i++) tick(r, start + age + i * 17);
+    return hp - a.hp;
+  };
+  const normal = shotBy(0);
+  use(a, "siege", 300);
+  assert.equal(shotBy(400), Math.round(normal / 2));
+  const strike = (x, y) =>
+    action(r, a, { type: "strike", life: a.life, x, y }, start + 700);
+  strike(-900, 9000);
+  assert.deepEqual(a.siegeQueue, [{ x: 1500, y: 3150 }]);
+  strike("2500", 2500);
+  assert.equal(a.siegeQueue.length, 1);
+  use(a, "siege", 800);
+  tick(r, start + 820);
+  assert.equal(a.siegeReadyAt, 0);
+  assert.equal(r.fields.length, 0);
+  assert(a.cooldowns.siege > start + 800);
+  a.cooldowns.siege = 0;
+  use(a, "siege", 1000);
+  tick(r, start + 10400);
+  assert(a.siegeReadyAt);
+  tick(r, start + 10500);
+  assert.equal(a.siegeReadyAt, 0);
+});
+
+test("players can switch tanks between rounds and later rounds pay more", () => {
+  const Kit = require("./loadouts.js");
+  const { a, b, r } = duel("soldier", "scout");
+  const tank = (classId) =>
+    shopAction(r, a, { type: "tank", classId, round: r.round });
+  tank("gunner");
+  assert.equal(a.classId, "soldier");
+  r.phase = "buy";
+  a.items = ["hesh", "sleeve"];
+  a.credits = 1;
+  tank("toString");
+  assert.equal(a.classId, "soldier");
+  tank("artillery");
+  assert.equal(a.classId, "artillery");
+  assert.deepEqual(a.items, ["sleeve"]);
+  assert.equal(a.credits, 1 + Kit.store.hesh[2]);
+  for (const p of [a, b]) shopAction(r, p, { type: "ready", round: r.round });
+  assert.equal(r.phase, "fight");
+  assert.equal(a.maxHp, Kit.classes.artillery.hp);
+  assert.equal(b.classId, "scout");
+  assert.deepEqual([1, 2, 3, 8].map(Kit.roundCredits), [4, 5, 6, 11]);
 });
