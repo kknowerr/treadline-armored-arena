@@ -92,7 +92,6 @@ const settings = setupSettings(stopInput);
 const demo = DuelKit.demo;
 const targeted = ["grenade", "charge"];
 const castRanges = {
-  missile: [45 + demo.missile.range, demo.missile.radius],
   cut: [demo.cut.reach, 0],
   shield: [0, 50],
   grenade: [demo.grenade.range, 0],
@@ -159,7 +158,7 @@ function drawSight(local, now) {
       : aim,
   );
   let end = charge ? Math.hypot(charge.x - local.x, charge.y - local.y) : d;
-  if (["rocket", "missile"].includes(type)) {
+  if (type === "rocket") {
     const block = DuelMap.hit(
       local.x,
       local.y,
@@ -475,10 +474,6 @@ function press(code) {
   if (!type) return;
   if (settings.prefs.aim === "trackpad" && targeted.includes(type))
     aimRange = 360;
-  if (type === "guided") {
-    act(type, { value: !predicted.guided });
-    return;
-  }
   if (type === "grenadeMode") {
     act(type, {
       value: predicted.grenadeMode === "magnetic" ? "electric" : "magnetic",

@@ -12,10 +12,8 @@ const DuelKit = (() => {
   // The three traits are the descriptors shown under each tank in the lobby.
   const classes = {
     soldier: chassis(500, 240, 210, 18, 1420, ["Versatile", "Shielded", "Burst damage"], {
-      secondary: ["Missile Launcher", "missile", 1100],
       first: ["Devastating Cut", "cut", 3000],
       second: ["Aegis Shield", "shield", 5000],
-      mode: ["Guidance", "guided"],
     }),
     tesla: chassis(500, 240, 115, 9, 1560, ["Area control", "Adaptive", "Resilient"], {
       secondary: ["Charged Salvo", "grenade"],
@@ -94,7 +92,6 @@ const DuelKit = (() => {
   }
   const demo = {
     cut: { reach: 328, halfAngle: (105 * Math.PI) / 360 },
-    missile: { range: 620, radius: 68 },
     grenade: { range: 620, electricRadius: 118, magneticRadius: 158 },
     hammer: { reach: 180, halfAngle: (50 * Math.PI) / 360 },
     blitz: { range: 360, channel: 600, time: 420 },
@@ -115,8 +112,6 @@ const DuelKit = (() => {
   };
   // One line per ability for the HUD, keyed by ability type.
   const describe = {
-    missile: "Fires a missile for up to 85 damage",
-    guided: "Switches missiles between straight and homing",
     cut: "Wide sword sweep for 120 damage after a short wind-up",
     shield: "Blocks rounds and missiles from the front for 1.9s",
     breach: "Explosive shells with 30% more damage for 4s",

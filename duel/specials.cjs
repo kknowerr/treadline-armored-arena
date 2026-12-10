@@ -237,13 +237,11 @@ function stepPlayer(r, p, now, hit, emit) {
       owner: p.id,
       angle: p.angle,
       speed: Kit.demo.miniMissile.speed,
-      guided: true,
       mini: true,
       muzzle: { x: p.x, y: p.y },
       x: p.x + Math.cos(p.angle) * 45 - Math.sin(p.angle) * offset,
       y: p.y + Math.sin(p.angle) * 45 + Math.cos(p.angle) * offset,
       born: now,
-      travel: 0,
     });
     p.volleyAt += 105;
     p.volleyRounds--;

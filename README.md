@@ -48,7 +48,7 @@ In **Round duel**, the first player to win five rounds wins the match. Winning d
 
 | Chassis | HP | What to play around |
 | --- | ---: | --- |
-| Soldier | 500 | Direct or guided missiles, a 105° Devastating Cut and Aegis Shield, which blocks rounds and missiles from the front. |
+| Soldier | 500 | A steady cannon, a 105° Devastating Cut and Aegis Shield, which blocks rounds and missiles from the front. |
 | Tesla | 500 | Switch grenade fields between magnetic and electric. Capacitor reduces incoming damage and empowers shots. |
 | Enforcer | 620 | Release E once to ready Reckless Hammer and again to swing. Frenzy speeds up fire and heals on hits. Blitzkrieg channels, rushes and empowers the next swing. |
 | Flanker | 430 | Build speed with Oil Rush, leave slowing oil behind, then hop over hazards and deal damage on landing. Primary shots lose damage quickly at range. |
@@ -90,7 +90,7 @@ The two active shop items use **1** for Guided Round System and **2** for Gatlin
 
 ### Controls and settings
 
-WASD moves and Space dashes as soon as you press it. **Settings → Dash direction** picks between your held movement keys (the default, using aim when you stand still) and your aim. Hold an ability to see its reach and affected area, then release to cast. Artillery primary rockets and Soldier secondary missiles use this control too. Other primary guns fire while held. Each round starts after a three-second countdown. Press **T** or click **Autofire** to keep your primary weapon firing. The HUD lists the current tank's abilities, what they do and your bindings. You can hide the descriptions in Settings.
+WASD moves and Space dashes as soon as you press it. **Settings → Dash direction** picks between your held movement keys (the default, using aim when you stand still) and your aim. Hold an ability to see its reach and affected area, then release to cast. Artillery primary rockets use this control too. Other primary guns fire while held. Each round starts after a three-second countdown. Press **T** or click **Autofire** to keep your primary weapon firing. The HUD lists the current tank's abilities, what they do and your bindings. You can hide the descriptions in Settings.
 
 Press **Esc** or click **Settings** to remap keyboard and mouse buttons, switch aim mode or enable high-contrast sights and HUD. In trackpad mode, click the arena to capture the pointer and swipe to turn your turret. While aiming a grenade or remote charge, scroll to change placement distance. In mouse mode, point at the target. Settings persist in the same browser.
 

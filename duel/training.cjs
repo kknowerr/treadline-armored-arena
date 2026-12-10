@@ -102,7 +102,7 @@ function step(r, now) {
     // Items that trigger by themselves keep their normal timing.
     const { era, aps } = player.cooldowns;
     player.cooldowns = { ...(era && { era }), ...(aps && { aps }) };
-    player.lastMissile = player.lastCut = player.lastShield = 0;
+    player.lastCut = player.lastShield = 0;
     player.lastCapacitor = player.lastBreakdown = 0;
     player.grenadeCharges = Math.max(2, player.grenadeCharges);
   }

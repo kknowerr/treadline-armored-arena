@@ -68,14 +68,12 @@ function playerPublic(p) {
     alive: p.alive,
     respawnAt: p.respawnAt,
     spawnProtectedUntil: p.spawnProtectedUntil,
-    guided: p.guided,
     shieldUntil: p.shieldUntil,
     capacitorUntil: p.capacitorUntil,
     breakdownUntil: p.breakdownUntil,
     grenadeMode: p.grenadeMode,
     grenadeCharges: p.grenadeCharges,
     grenadeRechargeAt: p.grenadeRechargeAt,
-    lastMissile: p.lastMissile,
     life: p.life,
     lastProcessedInput: p.lastProcessedInput,
   };
@@ -182,12 +180,10 @@ function makePlayer(ws, classId, slot) {
     input: { up: false, down: false, left: false, right: false, seq: 0 },
     lastProcessedInput: 0,
     lastShot: 0,
-    lastMissile: 0,
     lastCut: 0,
     lastShield: 0,
     lastCapacitor: 0,
     lastBreakdown: 0,
-    guided: false,
     shieldUntil: 0,
     capacitorUntil: 0,
     breakdownUntil: 0,
@@ -400,32 +396,6 @@ function action(r, p, m, now = Date.now()) {
     return;
   }
   if (p.classId === "soldier") {
-    if (m.type === "guided") {
-      p.guided = !!m.value;
-      return;
-    }
-    if (
-      m.type === "missile" &&
-      now - p.lastMissile >= 1100 &&
-      now >= p.shieldUntil
-    ) {
-      p.lastMissile = now;
-      p.cooldowns.missile = now + 1100;
-      r.missiles.push({
-        id: crypto.randomUUID(),
-        owner: p.id,
-        x: p.x + Math.cos(p.angle) * 45,
-        y: p.y + Math.sin(p.angle) * 45,
-        angle: p.angle,
-        speed: p.guided ? 30 : 132,
-        guided: p.guided,
-        muzzle: { x: p.x, y: p.y },
-        born: now,
-        travel: 0,
-      });
-      broadcast(r, { type: "missile_launch", id: p.id, guided: p.guided });
-      return;
-    }
     if (m.type === "cut" && now - p.lastCut >= 3000) {
       p.lastCut = now;
       p.cooldowns.cut = now + 3000;
@@ -618,21 +588,15 @@ function tick(r, now) {
       r.missiles.splice(i, 1);
       continue;
     }
-    if (m.guided && o && o.alive) {
+    if (o?.alive) {
       const desired = Math.atan2(o.y - m.y, o.x - m.x);
-      let d = Math.atan2(
+      const d = Math.atan2(
         Math.sin(desired - m.angle),
         Math.cos(desired - m.angle),
       );
-      const turn = m.mini ? DEMO.miniMissile.turn : 0.075;
+      const { turn } = DEMO.miniMissile;
       m.angle += clamp(d, -turn, turn);
-      const t = clamp((now - m.born) / 850, 0, 1);
-      m.speed = 21 + (750 - 21) * (1 - Math.pow(1 - t, 3));
-    } else {
-      const t = clamp((now - m.born) / 150, 0, 1);
-      m.speed = 132 + (570 - 132) * (1 - Math.pow(1 - t, 3));
     }
-    if (m.mini) m.speed = DEMO.miniMissile.speed;
     const step = m.speed * dt;
     const origin = m.muzzle || m;
     const wall = arena.hit(
@@ -650,47 +614,24 @@ function tick(r, now) {
     }
     m.x += Math.cos(m.angle) * step;
     m.y += Math.sin(m.angle) * step;
-    m.travel += step;
     if (o && o.alive && Math.hypot(m.x - o.x, m.y - o.y) <= 43) {
       if (!shielded(o, m, now))
-        applyDamage(
-          r,
-          o,
-          m.mini ? DEMO.miniMissile.damage : 85,
-          m.x,
-          m.y,
-          true,
-        );
+        applyDamage(r, o, DEMO.miniMissile.damage, m.x, m.y, true);
       broadcast(r, {
         type: "explosion",
         x: m.x,
         y: m.y,
-        radius: m.mini ? 30 : DEMO.missile.radius,
+        radius: 30,
       });
       r.missiles.splice(i, 1);
       continue;
     }
-    if (m.mini ? now - m.born >= DEMO.miniMissile.life : m.travel >= DEMO.missile.range) {
-      if (!m.mini && o?.alive && !shielded(o, m, now)) {
-        const dist = Math.max(0, Math.hypot(m.x - o.x, m.y - o.y) - 30);
-        if (dist <= DEMO.missile.radius)
-          applyDamage(
-            r,
-            o,
-            85 *
-              (1 -
-                (0.5 * Math.log1p((9 * dist) / DEMO.missile.radius)) /
-                  Math.log(10)),
-            m.x,
-            m.y,
-            true,
-          );
-      }
+    if (now - m.born >= DEMO.miniMissile.life) {
       broadcast(r, {
         type: "explosion",
         x: m.x,
         y: m.y,
-        radius: m.mini ? 30 : DEMO.missile.radius,
+        radius: 30,
       });
       r.missiles.splice(i, 1);
     }

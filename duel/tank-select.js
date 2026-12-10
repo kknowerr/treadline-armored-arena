@@ -19,7 +19,6 @@ function portrait(canvas, classId) {
       classId,
       hp: 1,
       maxHp: 1,
-      lastMissile: 0,
       grenadeMode: "magnetic",
       grenadeCharges: 2,
     },

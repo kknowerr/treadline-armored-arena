@@ -1,28 +1,4 @@
-import { drawTreads, eventFor, clamp, ease } from "./common.js";
-function missileLocal(ctx, x, y, scale = 1) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(scale, scale);
-  ctx.fillStyle = "#59656a";
-  ctx.strokeStyle = "#30383c";
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.roundRect(-13, -5, 23, 10, 4);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = "#d9a52f";
-  ctx.beginPath();
-  ctx.moveTo(10, -5);
-  ctx.lineTo(21, 0);
-  ctx.lineTo(10, 5);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "rgba(255,226,145,.65)";
-  ctx.beginPath();
-  ctx.arc(13, -1.5, 1.6, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-}
+import { drawTreads, eventFor, clamp } from "./common.js";
 export function drawSoldier(ctx, p, s) {
   const { camera, time, isLocal, keys, events } = s,
     x = p.x - camera.x,
@@ -42,48 +18,6 @@ export function drawSoldier(ctx, p, s) {
   ctx.strokeStyle = "#555";
   ctx.lineWidth = 3;
   ctx.strokeRect(-recoil, -11, 55, 22);
-  const canY = -40,
-    canRear = -18,
-    canFront = 26,
-    canH = 18;
-  ctx.fillStyle = "#4f5960";
-  ctx.beginPath();
-  ctx.roundRect(-10, canY + 7, 16, 13, 5);
-  ctx.fill();
-  ctx.fillStyle = dark;
-  ctx.beginPath();
-  ctx.roundRect(canRear, canY - canH / 2, canFront - canRear, canH, 7);
-  ctx.fill();
-  ctx.fillStyle = "#35454c";
-  ctx.beginPath();
-  ctx.roundRect(canRear + 4, canY - 6, canFront - canRear - 7, 12, 5);
-  ctx.fill();
-  const progress = clamp((s.serverTime - p.lastMissile) / 1100, 0, 1);
-  if (progress > 0.08) {
-    const rt = clamp((progress - 0.08) / 0.92, 0, 1),
-      re = ease(rt),
-      a = clamp((rt - 0.03) / 0.25, 0, 1);
-    ctx.save();
-    ctx.globalAlpha = a;
-    missileLocal(ctx, -18 + 26 * re, canY, 1);
-    ctx.restore();
-  }
-  ctx.fillStyle = col;
-  ctx.beginPath();
-  ctx.roundRect(canRear + 1, canY - canH / 2 + 1, canFront - canRear - 3, 4, 3);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.roundRect(canRear + 1, canY + canH / 2 - 5, canFront - canRear - 3, 4, 3);
-  ctx.fill();
-  ctx.fillStyle = dark;
-  ctx.fillRect(canFront - 3, canY - canH / 2 + 1, 3, 4);
-  ctx.fillRect(canFront - 3, canY + canH / 2 - 5, 3, 4);
-  ctx.strokeStyle = "rgba(170,225,245,.5)";
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(canRear + 7, canY - canH / 2 + 3);
-  ctx.lineTo(canFront - 8, canY - canH / 2 + 3);
-  ctx.stroke();
   ctx.restore();
   ctx.save();
   ctx.translate(x, y);

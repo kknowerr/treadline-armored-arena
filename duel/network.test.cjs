@@ -458,11 +458,23 @@ test("shrapnel splits once, HESH splashes, and both blast defenses have cooldown
   r.drones=[];
   const hp = b.hp;
   b.items = ["aps"];
-  use(a, "missile", 1500);
-  advance(1500, 20);
+  // Active Protection stops one missile of the volley. The other three land.
+  a.classId = "artillery";
+  use(a, "volley", 1500);
+  advance(1500, 200);
   assert.equal(r.missiles.length, 0);
   assert(b.cooldowns.aps > Date.now());
-  assert.equal(b.hp, hp);
+  assert.equal(hp - b.hp, 3 * 27);
+});
+
+test("Soldier has no missile launcher", () => {
+  const Kit = require("./loadouts.js");
+  const { a, r, use } = duel("soldier", "scout");
+  use(a, "missile");
+  use(a, "guided");
+  assert.equal(r.missiles.length, 0);
+  const { secondary, mode } = Kit.classes.soldier.abilities;
+  assert.equal(secondary ?? mode, undefined);
 });
 
 test("Gunner incendiary rounds ignite after eight hits and the minigun spins up", () => {
