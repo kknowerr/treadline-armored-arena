@@ -97,6 +97,9 @@ const DuelKit = (() => {
     blitz: { range: 360, channel: 600, time: 420 },
     rocket: { range: 760, muzzle: 52, radius: 92 },
     mine: { trigger: 76, radius: 118 },
+    // Opponents see a mine or remote charge fully, then watch it fade.
+    conceal: { shown: 1000, fade: 1000 },
+    seeking: { range: 900, cone: Math.PI / 4, turn: 0.075 },
     rail: { range: 1800, width: 16, damage: 125 },
     miniMissile: { speed: 300, turn: 0.04, life: 2200, damage: 27 },
     // "guard" is the share of damage Artillery takes while deployed.
@@ -135,7 +138,7 @@ const DuelKit = (() => {
     incendiary: "Rounds can set the target on fire for 5.2s",
     station: "Area that heals you and speeds up your fire for 5s",
     firepower: "Minigun for 6.5s. Hold fire to spin it up",
-    seeking: "Your shots steer toward targets for 3s",
+    seeking: "Your shots curve toward targets for 3s",
     gatling: "Deploys a turret for 5s",
   };
   // Name, tier, price, tooltip, category, optional prerequisite.
@@ -146,8 +149,8 @@ const DuelKit = (() => {
       "Assault Turbine",
       3,
       12,
-      "+18% speed and 20% shorter firing interval",
-      "Utility",
+      "+10% speed and 14% shorter firing interval",
+      "Munitions",
     ],
     fidelity: [
       "Plate Fidelity",
@@ -193,7 +196,7 @@ const DuelKit = (() => {
       "Enhanced Caliber",
       1,
       2,
-      "Ignore 5% more of the target’s armor",
+      "Removes 5 points of the target’s armor, even below zero",
       "Munitions",
     ],
     velocity: [
@@ -222,7 +225,7 @@ const DuelKit = (() => {
       "Advanced Plate Targeting",
       3,
       7,
-      "Ignore 13% more armor. Repeated hits slow by 7% for 2s. Replaces Enhanced Caliber.",
+      "Removes 13 points of armor, even below zero. Repeated hits slow by 7% for 2s. Replaces Enhanced Caliber.",
       "Munitions",
       "caliber",
     ],
@@ -230,14 +233,14 @@ const DuelKit = (() => {
       "Guided Round System",
       3,
       8,
-      "Active · shots steer toward nearby targets for 3s · 32s cooldown",
+      "Active · shots curve toward targets within 45° of your aim for 3s · 32s cooldown",
       "Munitions",
     ],
     hesh: [
       "HESH Ordnance",
       3,
       8,
-      "Shells burst on contact for +12% damage with splash. Cannot combine with shrapnel.",
+      "Shells burst on contact for +12% damage with splash, and lose no damage at range. Cannot combine with shrapnel.",
       "Munitions",
     ],
     gatling: [
@@ -290,9 +293,11 @@ const DuelKit = (() => {
   const armor = (p) =>
     classes[p.classId].armor +
     (has(p, "bulwarkPlate") ? 0.2 : has(p, "fidelity") ? 0.07 : 0);
-  const pen = (p) =>
-    classes[p.classId].pen +
-    (has(p, "apt") ? 0.13 : has(p, "caliber") ? 0.05 : 0);
+  // A tank's own penetration ignores a share of the target's armor. Items then
+  // remove flat points, so armor can go negative and add damage.
+  const armorAgainst = (target, shooter) =>
+    armor(target) * (1 - classes[shooter.classId].pen) -
+    (has(shooter, "apt") ? 0.13 : has(shooter, "caliber") ? 0.05 : 0);
   const ultCooldown = (p, ms) => Math.round(ms * (has(p, "vent") ? 0.8 : 1));
   const dashCooldown = (p) =>
     classes[p.classId].dash.cooldown * (has(p, "drive") ? 0.8 : 1);
@@ -313,7 +318,7 @@ const DuelKit = (() => {
       (p.electricUntil > now ? 0.62 : 1) *
       (p.hammerReadied ? 1.2 : 1) *
       (has(p, "treads") ? 1.06 : 1) *
-      (has(p, "turbine") ? 1.18 : 1) *
+      (has(p, "turbine") ? 1.1 : 1) *
       (now < p.breakdownUntil ? 1.15 : 1) *
       (now < p.rushUntil ? 1.8 : 1) *
       (now < p.slowUntil && !(now < p.airUntil) ? 0.48 : 1)
@@ -324,7 +329,7 @@ const DuelKit = (() => {
       classes[p.classId].fireRate *
       (has(p, "belt") ? 1 / 1.09 : 1) *
       (has(p, "feeder") ? 0.88 : 1) *
-      (has(p, "turbine") ? 0.8 : 1) *
+      (has(p, "turbine") ? 0.86 : 1) *
       (now < p.frenzyUntil ? 0.78 : 1) *
       (now < p.stationBuff ? 0.72 : 1) *
       (p.classId === "gunner" && now < p.incendiaryUntil ? 1.18 : 1)
@@ -348,7 +353,7 @@ const DuelKit = (() => {
     roundCredits,
     fits,
     armor,
-    pen,
+    armorAgainst,
     ultCooldown,
     store,
     describe,

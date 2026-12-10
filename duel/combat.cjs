@@ -78,7 +78,30 @@ function playerPublic(p) {
     lastProcessedInput: p.lastProcessedInput,
   };
 }
+// Grass hides a tank for real: its position never reaches the opponent's browser.
+function seenBy(r, viewer, p) {
+  const state = playerPublic(p);
+  if (
+    p === viewer ||
+    !p.alive ||
+    (r.phase && r.phase !== "fight") ||
+    !arena.hidden(p, viewer)
+  )
+    return state;
+  return {
+    ...state,
+    hidden: true,
+    x: null,
+    y: null,
+    angle: 0,
+    bodyAngle: 0,
+    trackTravel: 0,
+    dashTicks: 0,
+  };
+}
 function snapshot(r, now = Date.now()) {
+  arena.use(r.map);
+  const { shown, fade } = DEMO.conceal;
   const state = {
     type: "state",
     serverTime: now,
@@ -88,7 +111,6 @@ function snapshot(r, now = Date.now()) {
     round: r.round || 1,
     winner: r.winner,
     startsAt: r.startsAt || 0,
-    players: [...r.players.values()].map(playerPublic),
     bullets: r.bullets,
     missiles: r.missiles,
     grenades: r.grenades,
@@ -103,11 +125,14 @@ function snapshot(r, now = Date.now()) {
     const fields = r.fields.filter(
       (f) =>
         f.owner === p.id ||
-        (f.mode === "mine" ? now - f.born < 1000 : f.born <= now),
+        (["mine", "charge"].includes(f.mode)
+          ? now - f.born < shown + fade
+          : f.born <= now),
     );
     p.ws.send(
       JSON.stringify({
         ...state,
+        players: [...r.players.values()].map((q) => seenBy(r, p, q)),
         fields,
         ping: p.ping?.until > now ? p.ping : null,
       }),
@@ -588,7 +613,7 @@ function tick(r, now) {
       r.missiles.splice(i, 1);
       continue;
     }
-    if (o?.alive) {
+    if (o?.alive && !arena.hidden(o, owner)) {
       const desired = Math.atan2(o.y - m.y, o.x - m.x);
       const d = Math.atan2(
         Math.sin(desired - m.angle),

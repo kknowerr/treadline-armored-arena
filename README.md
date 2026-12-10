@@ -72,7 +72,9 @@ The readout at the top shows damage dealt and taken, damage per second and how l
 
 The duel yard has a clear center lane and mirrored cover on both flanks. Gun rounds stop at the first wall or tank they touch. Explosive rounds detonate on contact, and shrapnel splits into three short-lived fragments. The minimap shows cover, neutral drones, your tank and opponents in direct line of sight. Tracer hits mark the last impact location in cyan for 2.5 seconds.
 
-Artillery mines have 25 HP. The opponent sees a mine for its first second and can shoot it even after it disappears. The owner can always see it. Flanker can hop over cover. If the hop ends inside a wall, the tank returns to its takeoff point.
+Tall grass hides a tank from anyone outside the same patch, including on the minimap. Homing missiles, guided rounds and Gatling Turrets cannot track a tank they cannot see. Shots and hits still show, tracer pings still work, and tanks within 100 units of each other are always visible. The HUD says **Hidden in grass** while the opponent cannot see you.
+
+Artillery mines and Scout remote charges stay visible to the opponent for a second, then fade out over the next second. The owner can always see them. Mines have 25 HP and can be shot even after they disappear. Both players see a trail when a Scout blinks. Flanker can hop over cover. If the hop ends inside a wall, the tank returns to its takeoff point.
 
 Hold **F** to preview your ultimate and release to cast. Tesla, Enforcer and Artillery also keep their original ultimate keys. Cooldowns reset at the start of each round.
 
@@ -90,7 +92,7 @@ The two active shop items use **1** for Guided Round System and **2** for Gatlin
 
 ### Controls and settings
 
-WASD moves and Space dashes as soon as you press it. **Settings → Dash direction** picks between your held movement keys (the default, using aim when you stand still) and your aim. Hold an ability to see its reach and affected area, then release to cast. Artillery primary rockets use this control too. Other primary guns fire while held. Each round starts after a three-second countdown. Press **T** or click **Autofire** to keep your primary weapon firing. The HUD lists the current tank's abilities, what they do and your bindings. You can hide the descriptions in Settings.
+WASD moves and Space dashes as soon as you press it. **Settings → Dash direction** picks between your held movement keys (the default, using aim when you stand still) and your aim. Hold an ability to see its reach and affected area, then release to cast. Primary weapons, including Artillery rockets, keep firing while held. Each round starts after a three-second countdown. Press **T** or click **Autofire** to keep your primary weapon firing. The HUD lists the current tank's abilities, what they do and your bindings. You can hide the descriptions in Settings.
 
 Press **Esc** or click **Settings** to remap keyboard and mouse buttons, switch aim mode or enable high-contrast sights and HUD. In trackpad mode, click the arena to capture the pointer and swipe to turn your turret. While aiming a grenade or remote charge, scroll to change placement distance. In mouse mode, point at the target. Settings persist in the same browser.
 

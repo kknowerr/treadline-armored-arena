@@ -52,6 +52,7 @@ function use(r, p, m, now, hit, emit) {
     (["blitz", "firepower"].includes(m.type)
       ? Kit.ultCooldown(p, spec[2])
       : spec[2]);
+  const from = { x: p.x, y: p.y };
   switch (m.type) {
     case "hammer": {
       const empowered = p.hammerEmpowered;
@@ -149,6 +150,7 @@ function use(r, p, m, now, hit, emit) {
     x: p.x,
     y: p.y,
     angle: p.angle,
+    ...(m.type === "blink" && { from }),
   });
 }
 // Artillery picks targets on the arena map. Placed shots land on their own
@@ -261,7 +263,11 @@ function stepPlayer(r, p, now, hit, emit) {
 }
 function stepField(r, f, p, o, now, hit) {
   if (f.mode === "gatling") {
-    if (distance(f, o) <= f.radius && !arena.hit(f.x, f.y, o.x, o.y)) {
+    if (
+      distance(f, o) <= f.radius &&
+      !arena.hidden(o, p) &&
+      !arena.hit(f.x, f.y, o.x, o.y)
+    ) {
       f.angle = Math.atan2(o.y - f.y, o.x - f.x);
       if (now - f.lastTick >= 180) {
         Ballistics.shoot(r, p, now, f, true);

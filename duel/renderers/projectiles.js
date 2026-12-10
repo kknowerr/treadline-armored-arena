@@ -1,11 +1,17 @@
 export function drawProjectileSet(ctx, s) {
   const { bullets, missiles, grenades, fields, camera, time } = s;
-  for (const f of fields) field(ctx, f, camera, time);
+  for (const f of fields) field(ctx, f, camera, time, fading(f, s));
   for (const b of bullets)
     if (b.kind === "rocket") missile(ctx, b, camera, s.localId);
     else bullet(ctx, b, camera, s.localId);
   for (const m of missiles) missile(ctx, m, camera, s.localId);
   for (const g of grenades) grenade(ctx, g, camera);
+}
+// Opponents' mines and remote charges fade out shortly after they are placed.
+function fading(f, s) {
+  if (f.owner === s.localId || !["mine", "charge"].includes(f.mode)) return 1;
+  const { shown, fade } = DuelKit.demo.conceal;
+  return Math.max(0, Math.min(1, 1 - (s.serverTime - f.born - shown) / fade));
 }
 // Gun rounds use the shooter's team colour: blue for you, red for the opponent.
 const TEAM = {
@@ -138,7 +144,7 @@ function grenade(ctx, g, c) {
   ctx.fill();
   ctx.restore();
 }
-function field(ctx, f, c, t) {
+function field(ctx, f, c, t, visible) {
   ctx.save();
   ctx.translate(f.x - c.x, f.y - c.y);
   const colors = {
@@ -153,11 +159,11 @@ function field(ctx, f, c, t) {
     ctx.fillStyle = ctx.strokeStyle = colors[f.mode];
     ctx.beginPath();
     ctx.arc(0, 0, f.radius, 0, Math.PI * 2);
-    ctx.globalAlpha = 0.13;
+    ctx.globalAlpha = 0.13 * visible;
     ctx.fill();
-    ctx.globalAlpha = 0.65;
+    ctx.globalAlpha = 0.65 * visible;
     ctx.stroke();
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = visible;
     ctx.fillRect(-6, -6, 12, 12);
     if (f.mode === "gatling") {
       ctx.rotate(f.angle || 0);

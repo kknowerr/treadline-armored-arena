@@ -1,4 +1,4 @@
-import { drawYard, drawRadar, drawStrikeMap } from "./renderers/arena.js";
+import { drawYard, drawGrass, drawRadar, drawStrikeMap } from "./renderers/arena.js";
 import { friends } from "./social.js";
 import { setupSettings, keyName } from "./settings.js";
 import { showArmory } from "./armory.js";
@@ -145,7 +145,10 @@ function dashAngle() {
   return settings.prefs.dash === "move" && (x || y) ? Math.atan2(y, x) : aim;
 }
 function drawSight(local, now) {
-  const type = preview?.type || ((aimTrace?.until || 0) > now && aimTrace.type);
+  const type =
+    preview?.type ||
+    (fire && local.classId === "artillery" && !local.siegeReadyAt && "rocket") ||
+    ((aimTrace?.until || 0) > now && aimTrace.type);
   if (!type) return;
   const { d, r, charge } = sight(type),
     x = local.x - camera.x,
@@ -461,16 +464,14 @@ function press(code) {
   }
   // While deployed, Artillery targets on the map instead.
   if (slot === "fire" && predicted.siegeReadyAt) return;
-  if (slot === "fire" && predicted.classId !== "artillery") {
+  if (slot === "fire") {
     fire = true;
     return;
   }
   const type =
-    slot === "fire"
-      ? "rocket"
-      : ["seeking", "gatling"].includes(slot) && predicted.items.includes(slot)
-        ? slot
-        : DuelKit.classes[predicted.classId].abilities[slot]?.[1];
+    ["seeking", "gatling"].includes(slot) && predicted.items.includes(slot)
+      ? slot
+      : DuelKit.classes[predicted.classId].abilities[slot]?.[1];
   if (!type) return;
   if (settings.prefs.aim === "trackpad" && targeted.includes(type))
     aimRange = 360;
@@ -689,7 +690,7 @@ function inputStep(now) {
     return;
   aimAtMouse();
   const artillery = predicted.classId === "artillery",
-    firing = fire || (settings.prefs.autofire && !artillery);
+    firing = fire || settings.prefs.autofire;
   const i = {
     seq: ++seq,
     x: (keys.right ? 1 : 0) - (keys.left ? 1 : 0),
@@ -712,28 +713,24 @@ function inputStep(now) {
     send({ type: "inputs", samples: outbox.slice(-8), life: predicted.life })
   )
     outbox = [];
+  const time = serverNow(now);
   // Rockets are sent one by one. The margin keeps jitter from wasting a shot.
-  if (
-    artillery &&
-    settings.prefs.autofire &&
-    !preview &&
-    !predicted.siegeReadyAt &&
-    now - lastShot >= DuelKit.interval(predicted, serverNow(now)) + 40
-  ) {
-    lastShot = now;
-    act("rocket");
-  }
+  const busy = artillery
+    ? predicted.siegeReadyAt || predicted.volleyEnd > time
+    : predicted.shieldUntil > time;
   if (
     firing &&
-    now - lastShot >= DuelKit.interval(predicted, serverNow(now)) &&
-    serverNow(now) >= predicted.shieldUntil
+    !busy &&
+    now - lastShot >= DuelKit.interval(predicted, time) + (artillery ? 40 : 0)
   ) {
     lastShot = now;
+    if (artillery) act("rocket");
     events.push({ type: "shot", id: seat.id, start: now });
   }
 }
 function blended(a, b, q) {
-  if (!a || a.life !== b.life || a.alive !== b.alive) return b;
+  if (!a || a.life !== b.life || a.alive !== b.alive || a.hidden !== b.hidden)
+    return b;
   const result = { ...b, x: a.x + (b.x - a.x) * q, y: a.y + (b.y - a.y) * q };
   if (Number.isFinite(b.trackTravel))
     result.trackTravel = a.trackTravel + (b.trackTravel - a.trackTravel) * q;
@@ -790,7 +787,10 @@ function render(now, elapsed) {
     ctx.lineTo(innerWidth, y);
   }
   ctx.stroke();
-  const players = interp("players").map((p) => (p.id === seat.id ? local : p));
+  // The host sends no position for a tank hidden in grass.
+  const players = interp("players")
+    .filter((p) => !p.hidden)
+    .map((p) => (p.id === seat.id ? local : p));
   drawYard(ctx, camera);
   drawTrail(players, now);
   const scene = {
@@ -813,6 +813,7 @@ function render(now, elapsed) {
   for (const p of players)
     if (p.alive)
       drawPlayerTank(ctx, p, { ...scene, isLocal: p.id === seat.id });
+  drawGrass(ctx, camera);
   drawCombatEvents(ctx, events, scene);
   events = events.filter((e) => now - e.start < 1500);
   drawSight(local, now);
@@ -861,6 +862,7 @@ function render(now, elapsed) {
         ? [local.hammerEmpowered ? "Hammer empowered" : "Hammer readied"]
         : []),
       ...(local.stunnedUntil > scene.serverTime ? ["Stunned"] : []),
+      ...(opponent && DuelMap.hidden(local, opponent) ? ["Hidden in grass"] : []),
     ].join(" · "),
     rows,
   );

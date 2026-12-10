@@ -13,7 +13,8 @@ const curves = {
 };
 function primaryDamage(base, travel, cls = "soldier", kind = "shell") {
   const [start, span, loss] = curves[cls] || curves.soldier;
-  const range = kind === "fragment" ? 0.32 : kind === "hesh" ? 0.8 : 1;
+  if (kind === "hesh") return base;
+  const range = kind === "fragment" ? 0.32 : 1;
   return Math.round(
     base * (1 - loss * clamp((travel / range - start) / span, 0, 1)),
   );
@@ -120,10 +121,17 @@ function step(r, now, hit, emit) {
       explosive = rocket || b.kind === "hesh" || b.breach;
     let speed = Math.hypot(b.vx, b.vy);
     if (rocket) speed = Math.min(852, speed + 13.2);
-    if (b.seeking && foe && Math.hypot(foe.x - b.x, foe.y - b.y) < 650) {
+    const { seeking } = Kit.demo;
+    if (
+      b.seeking &&
+      foe &&
+      !arena.hidden(foe, owner) &&
+      Math.hypot(foe.x - b.x, foe.y - b.y) < seeking.range
+    ) {
       const da = Math.atan2(foe.y - b.y, foe.x - b.x) - b.angle;
       const delta = Math.atan2(Math.sin(da), Math.cos(da));
-      if (Math.abs(delta) < 0.24) b.angle += clamp(delta, -0.048, 0.048);
+      if (Math.abs(delta) < seeking.cone)
+        b.angle += clamp(delta, -seeking.turn, seeking.turn);
     }
     b.vx = Math.cos(b.angle) * speed;
     b.vy = Math.sin(b.angle) * speed;
@@ -164,7 +172,7 @@ function step(r, now, hit, emit) {
     if (ping) owner.ping = { x: target.x, y: target.y, until: now + 2500 };
     function damage(entity, amount, blast = false) {
       if (entity === foe) {
-        const armor = Kit.armor(foe) * (1 - Kit.pen(owner));
+        const armor = Kit.armorAgainst(foe, owner);
         const dealt = hit(
           r,
           foe,

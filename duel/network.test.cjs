@@ -336,9 +336,9 @@ test("mine visibility is per seat and a hidden mine can be shot without a tracer
   b.x = a.x + 190;
   use(b, "mine");
   b.y += 280;
-  snapshot(r, start + 999);
+  snapshot(r, start + 1999);
   assert.equal(aw.last.fields.length, 1);
-  snapshot(r, start + 1000);
+  snapshot(r, start + 2001);
   assert.equal(aw.last.fields.length, 0);
   assert.equal(bw.last.fields.length, 1);
   a.items = ["tracer"];
@@ -591,6 +591,104 @@ test("nobody can act or move until the round countdown ends", () => {
   assert(a.x < from);
   action(r, a, { type: "railgun", angle: 0, life: a.life }, r.startsAt);
   assert.equal(b.maxHp - b.hp, 125);
+});
+
+test("grass hides a tank from the opponent's snapshot and from homing weapons", () => {
+  const { snapshot } = require("./combat.cjs");
+  const arena = require("./map.js");
+  const { a, b, r, use, advance, start } = duel("soldier", "scout");
+  const wire = (p) =>
+    (p.ws = {
+      readyState: 1,
+      bufferedAmount: 0,
+      send(msg) {
+        this.last = JSON.parse(msg);
+      },
+    });
+  const aw = wire(a),
+    bw = wire(b);
+  const seen = (w, p) => {
+    snapshot(r, start);
+    return w.last.players.find((q) => q.id === p.id);
+  };
+  arena.use("yard");
+  for (const [x, y, w, h] of arena.grass)
+    assert(arena.clear(x + w / 2, y + h / 2));
+  assert.equal(seen(aw, b).x, b.x);
+  Object.assign(b, { x: 2500, y: 1970 });
+  Object.assign(a, { x: 2500, y: 2350 });
+  assert.equal(seen(aw, b).hidden, true);
+  assert.equal(seen(aw, b).x, null);
+  assert.equal(seen(bw, b).x, 2500);
+  assert.equal(seen(bw, a).x, 2500);
+  // Guided rounds cannot track a hidden tank.
+  a.items = ["seeking"];
+  use(a, "seeking");
+  use(a, "shoot", 1, -Math.PI / 2 - 0.4);
+  advance(1, 12);
+  assert.equal(r.bullets[0].angle, -Math.PI / 2 - 0.4);
+  // Entering the same patch or almost touching reveals the tank.
+  Object.assign(a, { x: 2400, y: 1900 });
+  assert.equal(seen(aw, b).x, 2500);
+  Object.assign(a, { x: 2500, y: 2060 });
+  assert.equal(seen(aw, b).x, 2500);
+});
+
+test("guided rounds curve onto a target well off the aim line", () => {
+  for (const [items, hits] of [
+    [["seeking"], true],
+    [[], false],
+  ]) {
+    const { a, b, use, advance } = duel("soldier", "scout");
+    b.x = a.x + 500;
+    a.items = items;
+    use(a, "seeking");
+    use(a, "shoot", 1, 0.5);
+    advance(1, 60);
+    assert.equal(b.hp < b.maxHp, hits);
+  }
+});
+
+test("HESH ignores falloff and plate targeting pushes armor below zero", () => {
+  const Kit = require("./loadouts.js");
+  const shot = (items, distance) => {
+    const { a, b, use, advance } = duel("soldier", "scout");
+    a.x = 1850;
+    b.x = a.x + distance;
+    a.items = items;
+    use(a, "shoot");
+    advance(0, 60);
+    return b.maxHp - b.hp;
+  };
+  assert.equal(shot(["hesh"], 900), shot(["hesh"], 150));
+  assert(shot([], 900) < shot([], 150));
+  assert.equal(shot(["apt"], 150), Math.round(18 * 1.13));
+  const { a, b } = duel("soldier", "scout");
+  a.items = ["apt"];
+  assert.equal(Kit.armorAgainst(b, a), -0.13);
+});
+
+test("a remote charge fades for the opponent and blink tells both players its path", () => {
+  const { snapshot } = require("./combat.cjs");
+  const { a, b, r, use, start } = duel("scout", "soldier");
+  const seen = [];
+  b.ws = {
+    readyState: 1,
+    bufferedAmount: 0,
+    send: (msg) => seen.push(JSON.parse(msg)),
+  };
+  use(a, "charge");
+  snapshot(r, start + 1900);
+  assert.equal(seen.at(-1).fields.length, 1);
+  snapshot(r, start + 2100);
+  assert.equal(seen.at(-1).fields.length, 0);
+  assert.equal(r.fields.length, 1);
+  const x = a.x;
+  use(a, "blink");
+  const blink = seen.find((m) => m.name === "blink");
+  assert.equal(blink.from.x, x);
+  assert.equal(blink.x, a.x);
+  assert(a.x > x);
 });
 
 test("every tank has three distinct descriptors for the lobby", () => {

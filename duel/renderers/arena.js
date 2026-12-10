@@ -41,6 +41,12 @@ export function drawYard(ctx, camera) {
   ctx.lineWidth = 3;
   if (DuelMap.target) drawRange(ctx, DuelMap.target);
   else drawLanes(ctx, x, w);
+  ctx.fillStyle = "#b9c9a4";
+  for (const [a, b, width, height] of DuelMap.grass) {
+    ctx.beginPath();
+    ctx.roundRect(a, b, width, height, 18);
+    ctx.fill();
+  }
   for (const [a, b, width, height] of DuelMap.walls) {
     ctx.fillStyle = "#899697";
     ctx.fillRect(a + 3, b + 5, width, height);
@@ -56,6 +62,32 @@ export function drawYard(ctx, camera) {
   }
   ctx.restore();
 }
+// Blades go over the tanks, so you can see yourself standing in the grass.
+export function drawGrass(ctx, camera) {
+  ctx.save();
+  ctx.translate(-camera.x, -camera.y);
+  ctx.lineCap = "round";
+  ctx.lineWidth = 4;
+  ctx.globalAlpha = 0.75;
+  for (const [shade, color] of ["#6f8f57", "#88a76b"].entries()) {
+    ctx.strokeStyle = color;
+    ctx.beginPath();
+    for (const [a, b, width, height] of DuelMap.grass)
+      for (let row = 0; row * 20 + 24 <= height; row++)
+        for (let col = 0; col * 18 + 16 <= width; col++) {
+          if ((row + col) % 2 !== shade) continue;
+          const jitter = ((row * 7 + col * 13) % 9) - 4,
+            x = a + 10 + col * 18 + jitter,
+            y = b + 22 + row * 20;
+          for (const lean of [-6, 1, 7]) {
+            ctx.moveTo(x, y);
+            ctx.quadraticCurveTo(x, y - 10, x + lean, y - 17 + Math.abs(lean));
+          }
+        }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 // Shared by the minimap and the Orbital Strike map. Opponents show only in sight.
 function drawMap(ctx, w, local, players, drones) {
   const bounds = DuelMap.bounds,
@@ -66,14 +98,19 @@ function drawMap(ctx, w, local, players, drones) {
   ctx.fillRect(0, 0, w, h);
   ctx.strokeStyle = "#cedcdb";
   ctx.strokeRect(0, 0, w, h);
-  ctx.fillStyle = "#73878b";
-  for (const [a, b, width, height] of DuelMap.walls)
-    ctx.fillRect(
-      (a - bounds.x) * scale,
-      (b - bounds.y) * scale,
-      Math.max(1, width * scale),
-      Math.max(1, height * scale),
-    );
+  for (const [color, boxes] of [
+    ["#55754a", DuelMap.grass],
+    ["#73878b", DuelMap.walls],
+  ]) {
+    ctx.fillStyle = color;
+    for (const [a, b, width, height] of boxes)
+      ctx.fillRect(
+        (a - bounds.x) * scale,
+        (b - bounds.y) * scale,
+        Math.max(1, width * scale),
+        Math.max(1, height * scale),
+      );
+  }
   function marker(p, color, r) {
     ctx.fillStyle = color;
     ctx.beginPath();

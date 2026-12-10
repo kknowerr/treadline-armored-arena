@@ -17,6 +17,16 @@ const DuelMap = (() => {
       for (const top of new Set([y, 5000 - y - h]))
         yard.walls.push([left, top, w, h]);
   }
+  // Tall grass hides a tank from anyone outside the same patch. The patches
+  // mirror across both axes, like the walls.
+  yard.grass = [];
+  for (const [x, y, w, h] of [
+    [2390, 1890, 220, 160],
+    [1550, 1950, 230, 170],
+  ])
+    for (const left of new Set([x, 5000 - x - w]))
+      for (const top of new Set([y, 5000 - y - h]))
+        yard.grass.push([left, top, w, h]);
   // Training ground: an open lane around the target, with cover on both sides.
   const range = {
     bounds: { x: 1300, y: 1700, w: 2700, h: 1600 },
@@ -31,12 +41,17 @@ const DuelMap = (() => {
     [2700, 2960, 260, 70],
     [1750, 2800, 200, 70],
   ];
+  range.grass = [
+    [1880, 2290, 230, 160],
+    [2360, 2600, 230, 160],
+  ];
   const maps = { yard, range };
   // The host runs rooms on different maps, so each tick and action picks one.
   function use(name) {
     map.name = Object.hasOwn(maps, name) ? name : "yard";
     map.bounds = maps[map.name].bounds;
     map.walls = maps[map.name].walls;
+    map.grass = maps[map.name].grass;
     map.target = maps[map.name].target;
   }
   function inside(x, y, r = 30) {
@@ -55,6 +70,19 @@ const DuelMap = (() => {
         ([a, b, w, h]) =>
           x > a - r && x < a + w + r && y > b - r && y < b + h + r,
       )
+    );
+  }
+  const patch = (p) =>
+    map.grass.find(
+      ([x, y, w, h]) => p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h,
+    );
+  // Tanks that are almost touching always see each other.
+  function hidden(p, viewer) {
+    const cover = patch(p);
+    return (
+      !!cover &&
+      cover !== patch(viewer) &&
+      Math.hypot(p.x - viewer.x, p.y - viewer.y) > 100
     );
   }
   function slide(p, x, y, r = 30) {
@@ -92,7 +120,7 @@ const DuelMap = (() => {
     }
     return best;
   }
-  const map = { use, inside, clear, slide, hit };
+  const map = { use, inside, clear, hidden, slide, hit };
   use("yard");
   return map;
 })();

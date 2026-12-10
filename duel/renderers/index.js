@@ -78,6 +78,38 @@ export function drawDashes(ctx, s) {
 export function drawProjectilesAndFields(ctx, s) {
   drawProjectileSet(ctx, s);
 }
+// Both players see where a Scout left, the path it took and where it landed.
+function drawBlink(ctx, e, t, s) {
+  const x = e.from.x - s.camera.x,
+    y = e.from.y - s.camera.y,
+    endX = e.x - s.camera.x,
+    endY = e.y - s.camera.y,
+    left = 1 - t;
+  ctx.save();
+  ctx.strokeStyle = ctx.fillStyle = teamColor(s, e.id);
+  ctx.globalAlpha = 0.3 * left;
+  ctx.lineWidth = 34 * left;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(endX, endY);
+  ctx.stroke();
+  ctx.globalAlpha = 0.45 * left;
+  ctx.beginPath();
+  ctx.arc(x, y, 30, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = left;
+  ctx.lineWidth = 5;
+  for (const [cx, cy, r] of [
+    [x, y, 46 * left],
+    [endX, endY, 30 + 50 * t],
+  ]) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 export function drawCombatEvents(ctx, events, s) {
   for (const e of events) {
     const age = s.time - e.start;
@@ -114,6 +146,8 @@ export function drawCombatEvents(ctx, events, s) {
       ctx.stroke();
       ctx.restore();
     }
+    if (e.type === "ability" && e.name === "blink" && age < 800)
+      drawBlink(ctx, e, age / 800, s);
     if (e.type === "rail" && age < 380) {
       const left = 1 - age / 380,
         spec = DuelKit.demo.rail;

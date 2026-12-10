@@ -112,7 +112,9 @@ function step(r, now) {
   if (dy < -220) t.direction = -1;
   const angle = Math.atan2(player.y - target.y, player.x - target.x);
   const fire =
-    view.fires && !arena.hit(target.x, target.y, player.x, player.y);
+    view.fires &&
+    !arena.hidden(player, target) &&
+    !arena.hit(target.x, target.y, player.x, player.y);
   target.queue = [
     {
       seq: target.lastProcessedInput + 1,
