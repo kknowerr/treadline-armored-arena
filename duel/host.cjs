@@ -30,6 +30,7 @@ const assets = new Set([
   "training.js",
   "tank-select.js",
   "touch.js",
+  "matchup.js",
   "manifest.webmanifest",
   "social.js",
   "style.css",
@@ -87,6 +88,15 @@ const sockets = new WebSocketServer({
 const send = (ws, m) => {
   if (ws?.readyState === 1) ws.send(JSON.stringify(m));
 };
+// Names are shown to the opponent, so keep them short and on one line.
+function playerName(raw) {
+  const name = String(typeof raw === "string" ? raw : "")
+    .normalize("NFC")
+    .replace(/[\p{C}\p{Zl}\p{Zp}]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return [...name].slice(0, 16).join("").trim() || "Player";
+}
 function detach(room, player) {
   room.players.delete(player.id);
   killOwned(room, player.id);
@@ -161,6 +171,7 @@ sockets.on("connection", (ws) => {
             : "soldier",
           slot,
         );
+        player.name = playerName(m.name);
         room.players.set(player.id, player);
         if (room.mode === "training") Training.start(room, player);
         else if (room.players.size === 2) resetRound(room, true);

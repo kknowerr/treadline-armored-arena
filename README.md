@@ -42,7 +42,9 @@ The build runs as a single Node web service with WebSocket upgrades on `/play`. 
 
 ## Play a match
 
-In **Round duel**, the first player to win five rounds wins the match. Winning does not change your pay. Both players earn 4 credits for round 1, and each later round pays 1 more than the last. Between rounds, you can switch tanks. Your equipment and credits carry over, and equipment the new tank cannot use is refunded. You can also buy an upgrade or save your credits, then select **Ready for next round**. Both players must be ready. Browse 25 items across Utility, Sustain, Munitions and Ability. Tier 1 costs 2 credits, Tier 2 costs 4–5, and Tier 3 costs 7–12. Bulwark and Advanced Plate Targeting replace their purchased prerequisites. Their listed prices are the additional cost. Shrapnel and HESH occupy the same ammo slot. Items apply for the rest of that match. A rematch resets both inventories and balances.
+Type a name before you create or join a room. It can be up to 16 characters, and the browser remembers it. The waiting room shows your tank and the open seat. Once both players are in, the match opens with both tanks side by side for three seconds, then the usual countdown. During play, each tank shows its player's name above its class.
+
+In **Round duel**, the first player to win five rounds wins the match. Both players earn 2 credits for round 1, and each later round pays 1 more than the last. A player who has lost two or more rounds in a row also gets 1 extra credit for each of those losses, starting with the second. Between rounds, you can switch tanks. Your equipment and credits carry over, and equipment the new tank cannot use is refunded. You can also buy an upgrade or save your credits, then select **Ready for next round**. Both players must be ready. Browse 31 items across Utility, Sustain, Munitions and Ability. Tier 1 costs 2 credits, Tier 2 costs 4–5, and Tier 3 costs 7–12. Bulwark, Advanced Plate Targeting, Smash & Dash and Double Dash replace their purchased prerequisites. Their listed prices are the additional cost. Shrapnel and HESH occupy the same ammo slot. Items apply for the rest of that match. A rematch resets both inventories and balances.
 
 **Armor class** is the share of damage a tank ignores, so 10% armor class means 10% less damage from weapons and abilities. Armor sources multiply together like resists in Deadlock, so 20% and 10% make 28% and no build becomes immune. **Armor penetration** comes only from items and applies to primary weapons. Its sources combine the same way, and the total is subtracted from the target's armor class. If that goes below zero, the target takes extra damage.
 
@@ -53,7 +55,7 @@ In **Round duel**, the first player to win five rounds wins the match. Winning d
 | Soldier | 500 | A steady cannon, a 105° Devastating Cut that reaches 197 units and Aegis Shield, which blocks rounds and missiles from the front. |
 | Tesla | 500 | Switch grenade fields between magnetic and electric. The electric field deals 48 damage per second. Capacitor Mode adds 50% armor class for 3s. Each point of damage you would have taken adds 0.25% to your shots, up to 50%, until 2s after it ends. |
 | Enforcer | 620 | Release E once to ready Reckless Hammer, which takes 0.56s, and again to swing. The area it hits appears once it is ready. Frenzy speeds up fire for 4s and heals you on hits for 15% of the damage dealt, rising evenly to 40% as your health drops to 1. Blitzkrieg channels, rushes and empowers the next swing. |
-| Flanker | 430 | Build speed with Oil Rush, leave slowing oil behind, then aim a hop up to 340 units away, over cover and hazards, and deal damage on landing. Primary shots lose damage quickly at range. |
+| Flanker | 430 | Build speed with Oil Rush, drive straight through the other tank, leave slowing oil behind, then aim a hop up to 340 units away, over cover and hazards, and deal damage on landing. Primary shots lose damage quickly at range. |
 | Artillery | 450 | Fire accelerating splash rockets, place up to three mines, or launch a volley of four slow homing missiles that steady movement can dodge. Dashing up to 0.35s before one hits cancels its damage, and up to 0.7s before halves it. Orbital Strike pulls the camera back over the whole arena, where you place up to four shots anywhere. |
 | Scout | 375 | Use high-velocity rounds at range, where they keep at least 60% of their damage. Place a charge, and press its ability again to light a 0.7s fuse. If a tank is inside the blast circle when you place the charge, it sticks to that tank. Blink up to 240 units, passing through cover when there is open ground behind it. |
 | Gunner | 550 | Fire alternating barrels. Damage drops quickly past short range, down to 40% at long range. Incendiary Rounds slow your fire rate for 5.2s, and every eighth hit sets the target burning for 4s. Its ultimate, Unnecessary Firepower, mounts a minigun for 6.5s that spins up while you hold fire and slows the hull by 15%. Deploy a field station for healing and faster fire inside its radius. |
@@ -85,16 +87,31 @@ Hold **F** to preview your ultimate and release to cast. Tesla, Enforcer and Art
 | Soldier | Breach Salvos gives primary fire explosive shells with 30% more damage for 4s. | 26s |
 | Tesla | Dielectric Breakdown runs Capacitor Mode for 5s, speeds up movement and grants three grenade charges. | 24s |
 | Enforcer | Blitzkrieg rushes forward, deals impact damage and empowers the next hammer swing. | 22s |
-| Flanker | Flashover sets every oil spot you have on the map on fire for 4s and starts a 2s oil rush that lays burning oil. Burning oil deals 48 damage per second and slows. | 23s |
-| Artillery | Orbital Strike roots the tank and zooms out until the whole arena fits on screen, with both tanks still moving live. Click to place four shots, which land 0.65s after their warning appears. You gain 50% armor class while deployed. The camera returns after the fourth click, after 8s, or when you press the key again. The tank can then move at once, placed shots still land, and the cooldown starts. Tanks hidden in grass stay hidden. | 20s |
+| Flanker | Flashover sets every oil spot you have on the map on fire for 4s and starts a 2s oil rush that lays burning oil and lets you drive through the other tank. Burning oil deals 48 damage per second and slows. | 23s |
+| Artillery | Orbital Strike roots the tank and zooms out until the whole arena fits on screen, with both tanks still moving live. Click to place four shots, which land 0.65s after their warning appears. You gain 50% armor class while deployed. The camera returns after the fourth click, after 8s, or when you press the key again. The tank can then move at once, placed shots still land, and the cooldown starts. Tanks hidden by grass, smoke or Saboflage stay hidden. | 20s |
 | Scout | Railgun instantly fires a beam through cover for 125 damage, ignoring armor. | 12s |
 | Gunner | Unnecessary Firepower mounts a spin-up minigun for 6.5s. The hull moves 15% slower while it is mounted. | 26s |
 
-The two active shop items use **1** for Guided Round System and **2** for Gatling Turret. Both bindings are customizable. Explosive Reactive Armor halves one blast every 8 seconds. Active Protection intercepts one nearby incoming rocket or missile every 12 seconds.
+The active shop items use **1** for Guided Round System, **2** for Gatling Turret, **3** for Smoke Canisters and **4** for Saboflage. All four bindings are customizable.
+
+The Utility items change how you move and what the other player can see:
+
+| Item | Tier | Credits | Effect |
+| --- | ---: | ---: | --- |
+| Light Treads | 1 | 2 | 6% more movement speed. |
+| Dash Coupler | 1 | 2 | Dash recharges 10% faster. |
+| Smoke Canisters | 2 | 5 | Every 10s, leave a 170-unit smoke cloud where you stand for 3s. Anyone inside is hidden from tanks outside it. Shots pass through. |
+| Hermes Rounds | 2 | 5 | Each gun hit on a tank adds 0.5% movement speed, up to 15%. The bonus ends 3s after your last hit. Shrapnel fragments and turret rounds don't count. |
+| Sprint Drive | 2 | 4 | Dashes go 15% further. |
+| Smash & Dash | 3 | 7, needs Sprint Drive | Dashes pass through the other tank and deal 40 damage, once per dash. Keeps the extra distance. |
+| Double Dash | 3 | 7, needs Dash Coupler | Store two dashes, which recharge one at a time, 13% faster. |
+| Saboflage | 3 | 9 | Every 25s, turn invisible for 4s. Any damage ends it. The other tank still sees you within 300 units. Firing doesn't reveal you, but your shots are visible. |
+
+Explosive Reactive Armor halves one blast every 8 seconds. Active Protection intercepts one nearby incoming rocket or missile every 12 seconds.
 
 ### Controls and settings
 
-WASD moves and Space dashes as soon as you press it. **Settings → Dash direction** picks between your held movement keys (the default, using aim when you stand still) and your aim. Hold an ability to see its reach and affected area, then release to cast. Primary weapons, including Artillery rockets, keep firing while held. Each round starts after a three-second countdown. Press **T** or click **Autofire** to keep your primary weapon firing. The HUD lists the current tank's abilities, what they do and your bindings. You can hide the descriptions in Settings.
+WASD moves and Space dashes as soon as you press it. **Settings → Dash direction** picks between your held movement keys (the default, using aim when you stand still) and your aim. Hold an ability to see its reach and affected area, then release to cast. Primary weapons, including Artillery rockets, keep firing while held. Each round starts after a three-second countdown, and the first one shows both tanks beforehand. Press **T** or click **Autofire** to keep your primary weapon firing. The HUD lists the current tank's abilities, what they do and your bindings. You can hide the descriptions in Settings.
 
 Press **Esc** or click **Settings** to remap keyboard and mouse buttons, switch aim mode or enable high-contrast sights and HUD. In trackpad mode, click the arena to capture the pointer and swipe to turn your turret. While aiming a grenade, remote charge or hop, scroll to change placement distance. In mouse mode, point at the target. Settings persist in the same browser.
 

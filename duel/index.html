@@ -38,6 +38,14 @@
             <dl id="tankStats"></dl>
             <p id="classInfo"></p>
           </div>
+          <label for="playerName">Your name</label>
+          <input
+            id="playerName"
+            maxlength="16"
+            placeholder="Player"
+            autocomplete="off"
+            spellcheck="false"
+          />
           <label for="rules">Game mode</label
           ><select id="rules">
             <option value="duel">Round duel</option>
@@ -60,6 +68,7 @@
         </div>
         <div id="waiting" hidden>
           <h1>Room <span id="roomName"></span></h1>
+          <div id="lineup" class="matchup"></div>
           <p>
             Send this link to your opponent. The duel starts when both players
             join.
@@ -103,6 +112,7 @@
       <div id="controls"></div>
       <div id="stats"></div>
       <div id="countdown" role="status" hidden></div>
+      <div id="versus" class="matchup" hidden></div>
       <div id="meter" hidden></div>
       <button id="trainingToggle" hidden></button>
       <button id="autofire"></button>

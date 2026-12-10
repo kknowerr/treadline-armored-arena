@@ -6,7 +6,7 @@ const title = (id) => id[0].toUpperCase() + id.slice(1);
 const ids = Object.keys(DuelKit.classes);
 const swipeStep = 90;
 
-function portrait(canvas, classId) {
+export function portrait(canvas, classId, isLocal = true) {
   const ctx = canvas.getContext("2d");
   ctx.scale(canvas.width / 110, canvas.width / 110);
   drawPlayerTank(
@@ -27,7 +27,7 @@ function portrait(canvas, classId) {
       time: 0,
       serverTime: Date.now(),
       keys: {},
-      isLocal: true,
+      isLocal,
       portrait: true,
       events: [],
     },

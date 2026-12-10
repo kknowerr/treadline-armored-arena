@@ -32,6 +32,8 @@ const icons = {
   station: "M9 3h6v6h6v6h-6v6H9v-6H3V9h6z",
   seeking: "M3 18c8 0 6-12 14-12M13 2l5 4-5 4",
   gatling: "M4 11h9v8H4zM13 13h8M13 17h8M8 11V6",
+  smoke: "M6 18a4 4 0 0 1-1-8 5 5 0 0 1 9-3 4 4 0 0 1 5 5 3 3 0 0 1-1 6z",
+  saboflage: "M2 12c5-7 15-7 20 0-5 7-15 7-20 0zM4 20 20 4",
   dash: "M4 7h9M2 12h9M4 17h9M14 5l7 7-7 7",
 };
 const captions = {
@@ -59,6 +61,8 @@ const captions = {
   station: "Station",
   seeking: "Guided",
   gatling: "Turret",
+  smoke: "Smoke",
+  saboflage: "Cloak",
   dash: "Dash",
 };
 function icon(type) {
@@ -237,7 +241,7 @@ export function setupTouch({ press, release, aimAt }) {
   // Each spot is an angle and a distance from the middle of the stick.
   const spots = {
     main: [[217, 120], [186, 120], [155, 120], [124, 120], [93, 114]],
-    extra: [[196, 186], [176, 186]],
+    extra: [[196, 186], [176, 186], [156, 186], [136, 186]],
   };
   function place() {
     const used = { main: 0, extra: 0 };

@@ -3,9 +3,42 @@ const terrain = typeof module !== "undefined" ? require("./map.js") : DuelMap;
 const dashKit =
   typeof module !== "undefined" ? require("./loadouts.js") : DuelKit;
 const STEP = 1 / 60;
+// Whether the viewer can't see this tank: grass, smoke or Saboflage.
+function unseen(p, viewer, fields, now) {
+  if (
+    p.cloakUntil > now &&
+    Math.hypot(p.x - viewer.x, p.y - viewer.y) > dashKit.demo.saboflage.reveal
+  )
+    return true;
+  const within = (tank, f, edge) =>
+    Math.hypot(tank.x - f.x, tank.y - f.y) <= f.radius + edge;
+  // Smoke hides whoever is inside from anyone whose hull is fully outside.
+  if (
+    fields.some(
+      (f) =>
+        f.mode === "smoke" &&
+        f.end > now &&
+        within(p, f, 0) &&
+        !within(viewer, f, 30),
+    )
+  )
+    return true;
+  return terrain.hidden(p, viewer);
+}
+// The tank that blocks this one. A rushing Flanker drives through tanks.
+function obstacle(p, other, now) {
+  return p.rushUntil > now || other?.rushUntil > now ? null : other;
+}
+// Overlapping tanks can always drive apart, but never closer together.
+function blocked(p, x, y, other) {
+  if (!other?.alive) return false;
+  const gap = Math.hypot(x - other.x, y - other.y);
+  return gap < 60 && gap <= Math.hypot(p.x - other.x, p.y - other.y);
+}
 function startDash(p, angle, now) {
   if (
     !p.alive ||
+    p.dashTicks > 0 ||
     (p.cooldowns.dash || 0) > now ||
     [p.stunnedUntil, p.blitzEnd, p.magneticUntil, p.hammerSwingUntil].some(
       (until) => until > now,
@@ -15,7 +48,10 @@ function startDash(p, angle, now) {
     p.volleyEnd > now
   )
     return false;
-  p.cooldowns.dash = now + dashKit.dashCooldown(p);
+  const cooldown = dashKit.dashCooldown(p);
+  p.cooldowns.dash =
+    Math.max(now, dashKit.dashFullAt(p)) +
+    cooldown * (2 - dashKit.dashStore(p));
   p.dashTicks = dashKit.classes[p.classId].dash.ticks;
   p.dashAngle = angle;
   p.dashAt = now;
@@ -24,7 +60,10 @@ function startDash(p, angle, now) {
 // A dash launches hard and eases out. Steering resumes when it ends.
 function dashStep(p, other, now) {
   if (!p.alive || !(p.dashTicks > 0) || p.stunnedUntil > now) return;
-  const { distance, ticks } = dashKit.classes[p.classId].dash;
+  const { ticks } = dashKit.classes[p.classId].dash,
+    distance = dashKit.dashDistance(p),
+    smash = dashKit.has(p, "smash"),
+    wall = smash ? null : obstacle(p, other, now);
   const left = p.dashTicks / ticks,
     next = --p.dashTicks / ticks;
   const reach = distance * (left * left - next * next);
@@ -34,11 +73,11 @@ function dashStep(p, other, now) {
   for (let i = 0; i < parts; i++) {
     const x = p.x + (Math.cos(p.dashAngle) * reach) / parts,
       y = p.y + (Math.sin(p.dashAngle) * reach) / parts;
-    if (other?.alive) {
-      const gap = Math.hypot(x - other.x, y - other.y);
-      if (gap < 60 && gap < Math.hypot(p.x - other.x, p.y - other.y)) break;
-    }
+    if (blocked(p, x, y, wall)) break;
     terrain.slide(p, x, y);
+    // The host turns this into damage, once per dash.
+    if (smash && other?.alive && Math.hypot(p.x - other.x, p.y - other.y) < 60)
+      p.dashTouch = true;
   }
   p.trackTravel = (p.trackTravel || 0) + Math.hypot(p.x - oldX, p.y - oldY);
   p.bodyAngle = p.dashAngle;
@@ -96,8 +135,7 @@ function move(p, input, other, speed, airborne = false) {
   const x = Math.max(30, Math.min(4970, p.x + input.x * step));
   const y = Math.max(30, Math.min(4970, p.y + input.y * step));
   const passable = airborne ? terrain.inside : terrain.clear;
-  const clear = (x, y) =>
-    !other?.alive || Math.hypot(x - other.x, y - other.y) >= 60;
+  const clear = (x, y) => !blocked(p, x, y, other);
   const oldX = p.x,
     oldY = p.y;
   if (passable(x, y) && clear(x, y)) {
@@ -118,5 +156,7 @@ if (typeof module !== "undefined")
     startHop,
     hopStep,
     hopTarget,
+    unseen,
+    obstacle,
     STEP,
   };

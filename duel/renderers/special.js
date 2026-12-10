@@ -37,27 +37,45 @@ export function drawSpecial(ctx, p, s) {
     ctx.fill();
   }
   ctx.translate(0, -lift);
+  if (p.frenzyUntil > s.serverTime) drawFrenzyAura(ctx, x, y, s.time);
   drawTreads(ctx, p, { ...s, color: paint.body, dark: paint.dark });
   ctx.translate(x, y);
   ctx.rotate(p.angle);
   const rect = (...box) => plate(ctx, ...box);
   const art = hulls.get(p.classId);
   if (typeof art === "function") art(ctx, p, s, paint, rect);
-  if (p.frenzyUntil > s.serverTime) {
-    ctx.strokeStyle = "#ffac49";
-    for (const [radius, alpha, width] of [
-      [43, 1, 5],
-      [50 + 3 * Math.sin(s.time / 60), 0.35, 4],
-    ]) {
-      ctx.globalAlpha = alpha;
-      ctx.lineWidth = width;
-      ctx.beginPath();
-      ctx.arc(0, 0, radius, -1.35, 1.35);
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
-  }
   if (p.classId === "enforcer") drawHammer(ctx, p, s);
+  ctx.restore();
+}
+// A pulsing glow with embers drifting outward, under the tank.
+function drawFrenzyAura(ctx, x, y, time) {
+  const pulse = Math.sin(time / 130),
+    radius = 72 + 5 * pulse,
+    glow = ctx.createRadialGradient(x, y, 18, x, y, radius);
+  glow.addColorStop(0, "rgba(255,120,40,.75)");
+  glow.addColorStop(0.55, "rgba(255,150,50,.38)");
+  glow.addColorStop(1, "rgba(255,170,70,0)");
+  ctx.save();
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fill();
+  for (let i = 0; i < 14; i++) {
+    const t = (time / 900 + i * 0.37) % 1,
+      angle = i * 2.4 + time / 1600,
+      reach = 34 + 38 * t;
+    ctx.globalAlpha = Math.sin(Math.PI * t);
+    ctx.fillStyle = i % 2 ? "#ff7a2e" : "#ffc25c";
+    ctx.beginPath();
+    ctx.arc(
+      x + Math.cos(angle) * reach,
+      y + Math.sin(angle) * reach - 8 * t,
+      3.4 - 2 * t,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fill();
+  }
   ctx.restore();
 }
 const lastShot = (p, s, length = 260) =>

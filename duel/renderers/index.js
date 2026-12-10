@@ -2,7 +2,7 @@ import { drawSpecial } from "./special.js";
 import { drawSoldier } from "./soldier.js";
 import { drawTesla } from "./tesla.js";
 import { drawProjectileSet } from "./projectiles.js";
-export { drawStuckCharges } from "./projectiles.js";
+export { drawStuckCharges, drawSmoke } from "./projectiles.js";
 export {
   stepEffects,
   resetEffects,
@@ -10,11 +10,15 @@ export {
   drawHighEffects,
 } from "./effects.js";
 export function drawPlayerTank(ctx, p, s) {
+  ctx.save();
+  // Your own tank stays faintly visible to you while Saboflage runs.
+  if (s.isLocal && p.cloakUntil > s.serverTime) ctx.globalAlpha = 0.4;
   (p.classId === "tesla"
     ? drawTesla
     : p.classId === "soldier"
       ? drawSoldier
       : drawSpecial)(ctx, p, s);
+  ctx.restore();
   if (s.portrait) return;
   const x = p.x - s.camera.x,
     y = p.y - s.camera.y,
@@ -34,6 +38,21 @@ export function drawPlayerTank(ctx, p, s) {
   ctx.fillRect(x - 35, y - 51, 70, 7);
   ctx.fillStyle = col;
   ctx.fillRect(x - 35, y - 51, 70 * Math.max(0, p.hp / p.maxHp), 7);
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#ffffffd9";
+  ctx.fillStyle = s.isLocal ? "#14597a" : "#8f3430";
+  for (const [text, font, up] of [
+    [p.classId[0].toUpperCase() + p.classId.slice(1), "12px system-ui", 57],
+    [p.name, "bold 14px system-ui", 72],
+  ]) {
+    ctx.font = font;
+    ctx.strokeText(text, x, y - up);
+    ctx.fillText(text, x, y - up);
+  }
+  ctx.restore();
 }
 const teamColor = (s, id) => (id === s.localId ? "#2aa7df" : "#d95f59");
 // Fading hull afterimages and a launch ring make each dash read at a glance.
@@ -126,7 +145,7 @@ export function drawCombatEvents(ctx, events, s) {
       ctx.strokeStyle = "#fff";
       ctx.fillStyle = "#753328";
       const x = e.x - s.camera.x,
-        y = e.y - s.camera.y - 25 - age * 0.06;
+        y = e.y - s.camera.y - 82 - age * 0.06;
       ctx.strokeText("−" + e.amount, x, y);
       ctx.fillText("−" + e.amount, x, y);
       ctx.restore();

@@ -105,6 +105,10 @@ const DuelKit = (() => {
     mine: { trigger: 76, radius: 118 },
     // Opponents see a mine or remote charge fully, then watch it fade.
     conceal: { shown: 1000, fade: 1000 },
+    smoke: { radius: 170, time: 3000, cooldown: 10000 },
+    saboflage: { time: 4000, cooldown: 25000, reveal: 300 },
+    hermes: { perHit: 0.005, max: 0.15, time: 3000 },
+    smash: { damage: 40 },
     seeking: { range: 900, cone: Math.PI / 4, turn: 0.075 },
     rail: { range: 1800, width: 16, damage: 125 },
     // A dash started within "dodge" ms of the hit cancels it, and one started
@@ -165,11 +169,51 @@ const DuelKit = (() => {
     firepower: "Minigun for 6.5s. Hold fire to spin it up",
     seeking: "Your shots curve toward targets for 3s",
     gatling: "Deploys a turret for 5s",
+    smoke: "3s cloud around you that blocks sight from outside",
+    saboflage: "Invisible for 4s, until hit or within 300 units of the enemy",
   };
   // Name, tier, price, tooltip, category, optional prerequisite.
   const store = {
     treads: ["Light Treads", 1, 2, "+6% movement speed", "Utility"],
-    drive: ["Dash Coupler", 2, 4, "Dash recharges 20% faster", "Utility"],
+    drive: ["Dash Coupler", 1, 2, "Dash recharges 10% faster", "Utility"],
+    smoke: [
+      "Smoke Canisters",
+      2,
+      5,
+      "Active · 3s smoke cloud around you. Tanks outside can't see in · 10s cooldown",
+      "Utility",
+    ],
+    hermes: [
+      "Hermes Rounds",
+      2,
+      5,
+      "Each gun hit adds 0.5% movement speed, up to 15%. Lost 3s after your last hit",
+      "Utility",
+    ],
+    sprint: ["Sprint Drive", 2, 4, "Dashes go 15% further", "Utility"],
+    smash: [
+      "Smash & Dash",
+      3,
+      7,
+      "Dashes pass through tanks and deal 40 damage on contact. Keeps the 15% distance. Replaces Sprint Drive.",
+      "Utility",
+      "sprint",
+    ],
+    double: [
+      "Double Dash",
+      3,
+      7,
+      "Store two dashes. Dash recharges 13% faster. Replaces Dash Coupler.",
+      "Utility",
+      "drive",
+    ],
+    saboflage: [
+      "Saboflage",
+      3,
+      9,
+      "Active · invisible for 4s. A hit ends it, and enemies within 300 units still see you · 25s cooldown",
+      "Utility",
+    ],
     turbine: [
       "Assault Turbine",
       3,
@@ -292,8 +336,11 @@ const DuelKit = (() => {
     ],
     vent: ["Cycle Vent", 3, 8, "Ultimate cooldown is 20% shorter", "Ability"],
   };
-  // Both players earn the same amount, and later rounds pay more.
-  const roundCredits = (round) => 3 + round;
+  // Shop items with their own key.
+  const actives = ["seeking", "gatling", "smoke", "saboflage"];
+  // Later rounds pay more. Losing two or more rounds in a row adds a credit.
+  const roundCredits = (round, lossStreak = 0) =>
+    1 + round + (lossStreak >= 2 ? 1 : 0);
   const fits = (classId, id) =>
     classId !== "artillery" ||
     !["hesh", "shrapnel", "velocity", "seeking"].includes(id);
@@ -340,7 +387,27 @@ const DuelKit = (() => {
   };
   const ultCooldown = (p, ms) => Math.round(ms * (has(p, "vent") ? 0.8 : 1));
   const dashCooldown = (p) =>
-    classes[p.classId].dash.cooldown * (has(p, "drive") ? 0.8 : 1);
+    classes[p.classId].dash.cooldown *
+    (has(p, "double") ? 0.87 : has(p, "drive") ? 0.9 : 1);
+  const dashDistance = (p) =>
+    classes[p.classId].dash.distance *
+    (has(p, "sprint") || has(p, "smash") ? 1.15 : 1);
+  // Dashes recharge one at a time. "cooldowns.dash" is when the next one is
+  // ready, so every other stored dash is ready one full cooldown later.
+  const dashStore = (p) => (has(p, "double") ? 2 : 1);
+  const dashFullAt = (p) =>
+    (p.cooldowns?.dash || 0) + (dashStore(p) - 1) * dashCooldown(p);
+  const dashesReady = (p, now) =>
+    (p.cooldowns?.dash || 0) > now
+      ? 0
+      : Math.max(
+          1,
+          dashStore(p) - Math.ceil(Math.max(0, dashFullAt(p) - now) / dashCooldown(p)),
+        );
+  const hermesBonus = (p, now) =>
+    p.hermesUntil > now
+      ? Math.min(demo.hermes.max, p.hermesStacks * demo.hermes.perHit)
+      : 0;
   const has = (p, id) => p.items?.includes(id);
   function speed(p, now) {
     if (
@@ -360,6 +427,7 @@ const DuelKit = (() => {
       (p.hammerReadied ? 1.2 : 1) *
       (has(p, "treads") ? 1.06 : 1) *
       (has(p, "turbine") ? 1.1 : 1) *
+      (1 + hermesBonus(p, now)) *
       (now < p.breakdownUntil ? 1.15 : 1) *
       (now < p.rushUntil ? 1.8 : 1) *
       (now < p.slowUntil && !(now < p.airUntil) ? 0.48 : 1)
@@ -392,6 +460,12 @@ const DuelKit = (() => {
     ultimates,
     restriction,
     roundCredits,
+    actives,
+    dashDistance,
+    dashStore,
+    dashFullAt,
+    dashesReady,
+    hermesBonus,
     fits,
     armor,
     penetration,

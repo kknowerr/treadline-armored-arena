@@ -3,6 +3,7 @@
 const arena = require("./map.js");
 const Kit = require("./loadouts.js");
 const { makePlayer, respawn, action, killOwned } = require("./combat.cjs");
+const { unseen } = require("./motion.js");
 const BURST = 3000;
 const meter = () => ({ total: 0, opening: 0, hits: 0, first: 0, last: 0 });
 const isTank = (id) => Object.hasOwn(Kit.classes, id);
@@ -10,6 +11,7 @@ const isTank = (id) => Object.hasOwn(Kit.classes, id);
 function start(r, player) {
   const target = makePlayer(null, "soldier", 1);
   target.bot = true;
+  target.name = "Target";
   r.players.set(target.id, target);
   const view = {
     moves: false,
@@ -113,7 +115,7 @@ function step(r, now) {
   const angle = Math.atan2(player.y - target.y, player.x - target.x);
   const fire =
     view.fires &&
-    !arena.hidden(player, target) &&
+    !unseen(player, target, r.fields, now) &&
     !arena.hit(target.x, target.y, player.x, player.y);
   target.queue = [
     {

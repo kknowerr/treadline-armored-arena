@@ -1,7 +1,8 @@
 import { clamp, ease, OUTLINE, plate, shape, STEEL, STEEL_DARK } from "./common.js";
 export function drawProjectileSet(ctx, s) {
   const { bullets, missiles, grenades, fields, camera, time } = s;
-  for (const f of fields) field(ctx, carried(f, s), s, fading(f, s));
+  for (const f of fields)
+    if (f.mode !== "smoke") field(ctx, carried(f, s), s, fading(f, s));
   for (const b of bullets)
     if (b.kind === "rocket") missile(ctx, b, camera, s.localId);
     else bullet(ctx, b, camera, s.localId);
@@ -22,6 +23,46 @@ export function drawStuckCharges(ctx, s) {
     ctx.translate(at.x - s.camera.x, at.y - s.camera.y);
     ctx.scale(0.8, 0.8);
     chargeBody(ctx, s.time, f.boomAt ? 90 : 500);
+    ctx.restore();
+  }
+}
+// Drawn over everything, because tanks inside can't be seen from outside. It
+// turns thin while your own tank is in the same cloud.
+export function drawSmoke(ctx, s) {
+  const self = s.players.find((p) => p.id === s.localId);
+  for (const f of s.fields) {
+    const left = f.end - s.serverTime,
+      age = s.serverTime - f.born;
+    if (f.mode !== "smoke" || left <= 0) continue;
+    const inside =
+      self && Math.hypot(self.x - f.x, self.y - f.y) <= f.radius + 30;
+    const puff = (px, py, r, color) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    ctx.save();
+    ctx.translate(f.x - s.camera.x, f.y - s.camera.y);
+    ctx.globalAlpha = (inside ? 0.16 : 0.9) * Math.min(1, age / 150 + 0.4, left / 250);
+    puff(0, 0, f.radius * 0.94, "#a9b1b4");
+    for (let i = 0; i < 16; i++) {
+      const angle = i * 2.4 + s.time / 5000,
+        reach = f.radius * (0.25 + 0.55 * ((i * 0.618) % 1)),
+        size = f.radius * (0.22 + 0.05 * Math.sin(s.time / 500 + i));
+      puff(
+        Math.cos(angle) * reach,
+        Math.sin(angle) * reach,
+        size,
+        ["#bcc3c5", "#9aa3a7", "#c9cfd0"][i % 3],
+      );
+    }
+    ctx.globalAlpha = 0.5;
+    ctx.strokeStyle = "#7d878b";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, f.radius, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.restore();
   }
 }

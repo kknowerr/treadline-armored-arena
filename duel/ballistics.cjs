@@ -1,7 +1,7 @@
 const { randomUUID } = require("node:crypto");
 const Kit = require("./loadouts.js");
 const arena = require("./map.js");
-const { STEP } = require("./motion.js");
+const { STEP, unseen } = require("./motion.js");
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const curves = {
   soldier: [240, 660, 0.5],
@@ -126,7 +126,7 @@ function step(r, now, hit, emit) {
     if (
       b.seeking &&
       foe &&
-      !arena.hidden(foe, owner) &&
+      !unseen(foe, owner, r.fields, now) &&
       Math.hypot(foe.x - b.x, foe.y - b.y) < seeking.range
     ) {
       const da = Math.atan2(foe.y - b.y, foe.x - b.x) - b.angle;
@@ -193,11 +193,13 @@ function step(r, now, hit, emit) {
             emit(r, { type: "ignite", id: foe.id, x: foe.x, y: foe.y });
           }
         }
-        if (
-          dealt &&
-          Kit.has(owner, "apt") &&
-          !["fragment", "turret"].includes(b.kind)
-        ) {
+        const direct = dealt && !["fragment", "turret"].includes(b.kind);
+        if (direct && Kit.has(owner, "hermes")) {
+          owner.hermesStacks =
+            owner.hermesUntil > now ? owner.hermesStacks + 1 : 1;
+          owner.hermesUntil = now + Kit.demo.hermes.time;
+        }
+        if (direct && Kit.has(owner, "apt")) {
           owner.plateHits = (owner.plateHits || 0) + 1;
           if (
             owner.plateHits >=

@@ -892,3 +892,75 @@ summary {
 #turn button {
   color: #243844;
 }
+/* Both players' tanks, in the waiting room and before a match */
+#playerName {
+  width: 100%;
+}
+.matchup {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 12px;
+  margin: 12px 0 16px;
+}
+.matchup > i {
+  align-self: center;
+  font-size: 20px;
+  font-weight: bold;
+  color: #51656e;
+}
+.seat {
+  --team: #2aa7df;
+  flex: 0 1 190px;
+  min-width: 0;
+  padding: 8px 10px 12px;
+  text-align: center;
+  background: #fafcfd;
+  border: 2px solid var(--team);
+  border-radius: 10px;
+}
+.seat.foe {
+  --team: #d95f59;
+}
+.seat.empty {
+  display: grid;
+  align-content: center;
+  --team: #acbcc5;
+  border-style: dashed;
+}
+.seat canvas {
+  display: block;
+  width: 110px;
+  max-width: 100%;
+  margin: 0 auto;
+}
+.seat b,
+.seat span,
+.seat small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.seat b {
+  font-size: 18px;
+}
+#versus {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 10px;
+  gap: 26px;
+  align-items: center;
+  background: #dfe5e7e6;
+}
+#versus:not([hidden]) ~ #autofire {
+  visibility: hidden;
+}
+#versus > i {
+  font-size: 44px;
+}
+#versus .seat {
+  flex-basis: 240px;
+}
+#versus .seat canvas {
+  width: min(170px, 38vh);
+}

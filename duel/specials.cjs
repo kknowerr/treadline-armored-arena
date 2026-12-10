@@ -2,7 +2,7 @@ const arena = require("./map.js");
 const Ballistics = require("./ballistics.cjs");
 const { randomUUID } = require("node:crypto");
 const Kit = require("./loadouts.js");
-const { startHop } = require("./motion.js");
+const { startHop, unseen } = require("./motion.js");
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 function zone(r, p, mode, radius, duration, now, reach = 0) {
   const x = Math.max(30, Math.min(4970, p.x + reach * Math.cos(p.angle))),
@@ -288,7 +288,7 @@ function stepField(r, f, p, o, now, hit, emit) {
   if (f.mode === "gatling") {
     if (
       distance(f, o) <= f.radius &&
-      !arena.hidden(o, p) &&
+      !unseen(o, p, r.fields, now) &&
       !arena.hit(f.x, f.y, o.x, o.y)
     ) {
       f.angle = Math.atan2(o.y - f.y, o.x - f.x);

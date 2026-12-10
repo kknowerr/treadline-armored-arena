@@ -1,12 +1,13 @@
 const Ballistics = require("./ballistics.cjs");
 const arena = require("./map.js");
 const crypto = require("node:crypto");
-const { move, startDash, dashStep, hopStep, STEP } = require("./motion.js");
+const { move, startDash, dashStep, hopStep, unseen, obstacle, STEP } = require("./motion.js");
 const Kit = require("./loadouts.js"),
   Special = require("./specials.cjs");
 const CLASS = Kit.classes,
   WINS = 5,
-  COUNTDOWN = 3000;
+  COUNTDOWN = 3000,
+  INTRO = 3000;
 const DEMO = Kit.demo;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const broadcast = (r, o) => {
@@ -23,13 +24,18 @@ function roomCode() {
 function playerPublic(p) {
   return {
     id: p.id,
+    name: p.name,
     classId: p.classId,
+    lossStreak: p.lossStreak,
     credits: p.credits,
     wins: p.wins,
     ready: p.ready,
     items: p.items,
     cooldowns: p.cooldowns,
     frenzyUntil: p.frenzyUntil,
+    cloakUntil: p.cloakUntil,
+    hermesStacks: p.hermesStacks,
+    hermesUntil: p.hermesUntil,
     hammerReadied: p.hammerReadied,
     hammerReadyAt: p.hammerReadyAt,
     hammerEmpowered: p.hammerEmpowered,
@@ -83,14 +89,15 @@ function playerPublic(p) {
     lastProcessedInput: p.lastProcessedInput,
   };
 }
-// Grass hides a tank for real: its position never reaches the opponent's browser.
-function seenBy(r, viewer, p) {
+// Grass, smoke and Saboflage hide a tank for real: its position never reaches
+// the opponent's browser.
+function seenBy(r, viewer, p, now) {
   const state = playerPublic(p);
   if (
     p === viewer ||
     !p.alive ||
     (r.phase && r.phase !== "fight") ||
-    !arena.hidden(p, viewer)
+    !unseen(p, viewer, r.fields, now)
   )
     return state;
   return {
@@ -130,10 +137,10 @@ function snapshot(r, now = Date.now()) {
   };
   for (const p of r.players.values()) {
     if (p.ws?.readyState !== 1 || p.ws.bufferedAmount >= 65536) continue;
-    const players = [...r.players.values()].map((q) => seenBy(r, p, q));
+    const players = [...r.players.values()].map((q) => seenBy(r, p, q, now));
     const fields = r.fields.filter(
       (f) =>
-        // A charge stuck to a tank in grass must not give its position away.
+        // A charge stuck to a hidden tank must not give its position away.
         (f.owner === p.id && !players.some((o) => o.id === f.stuck && o.hidden)) ||
         f.stuck === p.id ||
         (f.boomAt && !f.stuck) ||
@@ -160,8 +167,10 @@ function makePlayer(ws, classId, slot) {
     token: crypto.randomUUID(),
     queue: [],
     life: 1,
+    name: "Player",
     credits: 0,
     wins: 0,
+    lossStreak: 0,
     ready: false,
     items: [],
     cooldowns: {},
@@ -173,6 +182,11 @@ function makePlayer(ws, classId, slot) {
     rushUntil: 0,
     slowUntil: 0,
     frenzyUntil: 0,
+    cloakUntil: 0,
+    hermesStacks: 0,
+    hermesUntil: 0,
+    dashTouch: false,
+    dashHitAt: 0,
     breachUntil: 0,
     dashTicks: 0,
     dashAngle: 0,
@@ -277,6 +291,7 @@ function applyDamage(
   amount = Math.max(1, Math.round(taken(Kit.armor(p, now))));
   const damage = Math.min(p.hp, amount);
   p.hp -= damage;
+  p.cloakUntil = 0;
   broadcast(r, { type: "damage", id: p.id, amount, x: x ?? p.x, y: y ?? p.y });
   if (r.training) {
     r.training.record(p, damage, now);
@@ -288,8 +303,10 @@ function applyDamage(
     p.queue.length = 0;
     const winner = enemy(r, p);
     winner.wins++;
+    winner.lossStreak = 0;
+    p.lossStreak++;
     for (const tank of [winner, p])
-      tank.credits += Kit.roundCredits(r.round || 1);
+      tank.credits += Kit.roundCredits(r.round || 1, tank.lossStreak);
     r.winner = winner.id;
     r.phase = winner.wins >= WINS ? "finished" : "buy";
     for (const tank of r.players.values()) {
@@ -313,7 +330,8 @@ function resetRound(r, fresh = false) {
         }))
       : [];
   r.phase = "fight";
-  r.startsAt = Date.now() + COUNTDOWN;
+  // A new match first shows who is playing which tank.
+  r.startsAt = Date.now() + COUNTDOWN + (fresh ? INTRO : 0);
   r.round = fresh ? 1 : (r.round || 1) + 1;
   r.winner = null;
   for (const key of ["fields", "grenades", "missiles", "bullets"]) r[key] = [];
@@ -321,6 +339,7 @@ function resetRound(r, fresh = false) {
     respawn(p, {
       credits: fresh ? 0 : p.credits,
       wins: fresh ? 0 : p.wins,
+      lossStreak: fresh ? 0 : p.lossStreak,
       items: fresh ? [] : p.items,
     });
   }
@@ -330,6 +349,7 @@ function respawn(p, keep) {
   Object.assign(p, makePlayer(p.ws, p.classId, p.spawnX > 2500 ? 1 : 0), {
     id: p.id,
     token: p.token,
+    name: p.name,
     life: p.life + 1,
     lastProcessedInput: p.lastProcessedInput,
     ...keep,
@@ -404,11 +424,18 @@ function action(r, p, m, now = Date.now()) {
     if (p.siegeReadyAt || p.volleyEnd > now) return;
     if (m.type === "rocket") m = { ...m, type: "shoot" };
   }
-  if (m.type === "seeking" || m.type === "gatling") {
+  if (Kit.actives.includes(m.type)) {
     if (!Kit.has(p, m.type) || p.cooldowns[m.type] > now) return;
     if (m.type === "seeking") {
       p.seekingUntil = now + 3000;
       p.cooldowns.seeking = now + 32000;
+    } else if (m.type === "smoke") {
+      const { radius, time, cooldown } = DEMO.smoke;
+      Special.zone(r, p, "smoke", radius, time, now);
+      p.cooldowns.smoke = now + cooldown;
+    } else if (m.type === "saboflage") {
+      p.cloakUntil = now + DEMO.saboflage.time;
+      p.cooldowns.saboflage = now + DEMO.saboflage.cooldown;
     } else {
       Special.zone(r, p, "gatling", 520, 5000, now);
       p.cooldowns.gatling = now + 25000;
@@ -611,6 +638,11 @@ function tick(r, now) {
     // A silent connection still finishes its dash.
     if (input || now - (p.inputAt || 0) > 150) {
       dashStep(p, enemy(r, p), now);
+      if (p.dashTouch && p.dashHitAt !== p.dashAt) {
+        p.dashHitAt = p.dashAt;
+        applyDamage(r, enemy(r, p), DEMO.smash.damage);
+      }
+      p.dashTouch = false;
       hopStep(p, input || { x: 0, y: 0 }, enemy(r, p));
     }
     if (p.landing) p.airUntil = now + p.hopTicks * STEP * 1000;
@@ -621,7 +653,8 @@ function tick(r, now) {
       p.inputAt = now;
       if (p.blitzEnd > now || p.stunnedUntil > now) continue;
       // A hop moves the tank by itself, toward its landing point.
-      if (!p.hopTicks) move(p, input, enemy(r, p), Kit.speed(p, now));
+      if (!p.hopTicks) 
+        move(p, input, obstacle(p, enemy(r, p), now), Kit.speed(p, now));
       if (input.fire && p.classId !== "artillery")
         action(r, p, { type: "shoot", life: p.life, angle: input.angle }, now);
     }
@@ -647,7 +680,7 @@ function tick(r, now) {
       r.missiles.splice(i, 1);
       continue;
     }
-    if (o?.alive && !arena.hidden(o, owner)) {
+    if (o?.alive && !unseen(o, owner, r.fields, now)) {
       const desired = Math.atan2(o.y - m.y, o.x - m.x);
       const d = Math.atan2(
         Math.sin(desired - m.angle),

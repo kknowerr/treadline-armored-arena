@@ -12,6 +12,7 @@ export function showArmory(state, self, send) {
     state.phase,
     self.wins,
     self.credits,
+    self.lossStreak,
     self.items,
     self.classId,
     self.ready,
@@ -30,8 +31,9 @@ export function showArmory(state, self, send) {
     "  ·  " +
     self.credits +
     " credits  ·  +" +
-    DuelKit.roundCredits(state.round) +
+    DuelKit.roundCredits(state.round, self.lossStreak) +
     " this round" +
+    (self.lossStreak >= 2 ? " (1 extra for losing in a row)" : "") +
     (finished
       ? ""
       : "  ·  next round pays " + DuelKit.roundCredits(state.round + 1));

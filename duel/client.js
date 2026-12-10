@@ -15,7 +15,9 @@ import {
   resetEffects,
   drawLowEffects,
   drawHighEffects,
+  drawSmoke,
 } from "./renderers/index.js";
+import { showMatchup } from "./matchup.js";
 
 const $ = (id) => document.getElementById(id),
   field = $("field"),
@@ -138,6 +140,8 @@ const castRanges = {
   railgun: [demo.rail.range, 0],
   seeking: [0, 50],
   gatling: [0, 520],
+  smoke: [0, demo.smoke.radius],
+  saboflage: [0, 50],
 };
 function sight(type) {
   const [reach, radius] = castRanges[type] || [60, 0];
@@ -394,7 +398,8 @@ function simulate(p, input, other, serverTime) {
   if (Number.isFinite(input.dash)) startDash(p, input.dash, serverTime);
   dashStep(p, other, serverTime);
   hopStep(p, input, other);
-  if (!p.hopTicks) move(p, input, other, speed(p, serverTime));
+  if (!p.hopTicks)
+    move(p, input, obstacle(p, other, serverTime), speed(p, serverTime));
 }
 function updateState(m, now) {
   const self = m.players.find((p) => p.id === seat.id);
@@ -405,6 +410,7 @@ function updateState(m, now) {
     self.life !== predicted.life ||
     self.alive !== predicted.alive;
   showGame(m.started);
+  if (!m.started) showMatchup($("lineup"), m.players, seat.id);
   DuelMap.use(m.map);
   if (reset) {
     treadPrints = [];
@@ -442,7 +448,8 @@ function updateState(m, now) {
   frames.push(latest);
   if (frames.length > 10) frames.shift();
   $("meLabel").textContent =
-    "YOU · " +
+    self.name +
+    " · " +
     self.classId.toUpperCase() +
     "   " +
     self.hp +
@@ -452,7 +459,10 @@ function updateState(m, now) {
   $("meHp").value = self.hp;
   if (other) {
     $("foeLabel").textContent =
-      other.classId.toUpperCase() + "   " + other.hp + " / " + other.maxHp;
+      other.name +
+      " · " +
+      other.classId.toUpperCase() +
+      "   " + other.hp + " / " + other.maxHp;
     $("foeHp").max = other.maxHp;
     $("foeHp").value = other.hp;
   }
@@ -468,10 +478,17 @@ function enter(type) {
     type,
     code,
     classId: selected,
+    name: $("playerName").value,
     mode: $("rules").value,
   });
   buttons();
 }
+$("playerName").value = localStorage.duelName || "";
+$("playerName").oninput = () => {
+  try {
+    localStorage.duelName = $("playerName").value.trim();
+  } catch {}
+};
 $("rules").onchange = () => {
   $("create").textContent =
     $("rules").value === "training" ? "Start training" : "Create room";
@@ -547,7 +564,7 @@ function pressSlot(slot, code) {
     return;
   }
   const type =
-    ["seeking", "gatling"].includes(slot) && predicted.items.includes(slot)
+    DuelKit.actives.includes(slot) && predicted.items.includes(slot)
       ? slot
       : DuelKit.classes[predicted.classId].abilities[slot]?.[1];
   if (!type) return;
@@ -705,8 +722,12 @@ function frameCamera(local, elapsed) {
 }
 function updateCountdown(serverTime) {
   const wait = latest.startsAt - serverTime,
-    show = latest.phase === "fight" && latest.startsAt > 0 && wait > -700;
-  $("countdown").hidden = !show;
+    show = latest.phase === "fight" && latest.startsAt > 0 && wait > -700,
+    intro = show && wait > 3000;
+  // A new match shows both tanks before the countdown.
+  $("versus").hidden = !intro;
+  if (intro) showMatchup($("versus"), latest.players, seat.id);
+  $("countdown").hidden = !show || intro;
   if (show)
     $("countdown").textContent = wait > 0 ? Math.ceil(wait / 1000) : "Fight!";
 }
@@ -720,8 +741,14 @@ function updateTouch(local, kit, items, serverTime) {
     until: local.cooldowns?.[type] || 0,
     active:
       (type === "hammer" && local.hammerReadied) ||
-      (type === "siege" && local.siegeReadyAt > 0),
-    badge: type === "grenade" ? local.grenadeCharges : undefined,
+      (type === "siege" && local.siegeReadyAt > 0) ||
+      (type === "saboflage" && local.cloakUntil > serverTime),
+    badge:
+      type === "grenade"
+        ? local.grenadeCharges
+        : type === "dash" && DuelKit.dashStore(local) > 1
+          ? DuelKit.dashesReady(local, serverTime)
+          : undefined,
     // One salvo button does both jobs: tap to switch grenades, drag to throw.
     ...(type === "grenade" && {
       tap: () => pressSlot("mode", "touch"),
@@ -953,12 +980,13 @@ function render(now, elapsed) {
   drawStuckCharges(ctx, { ...scene, fields: end.fields });
   drawHighEffects(ctx, scene);
   drawGrass(ctx, camera);
+  drawSmoke(ctx, { ...scene, fields: end.fields });
   drawCombatEvents(ctx, events, scene);
   events = events.filter((e) => now - e.start < 1500);
   drawSight(local, now);
   const kit = DuelKit.classes[local.classId],
     remaining = local.cooldowns || {};
-  const activeItems = ["seeking", "gatling"]
+  const activeItems = DuelKit.actives
     .filter((id) => local.items.includes(id))
     .map((id) => [id, [DuelKit.store[id][0], id]]);
   const wait = (type) =>
@@ -983,7 +1011,10 @@ function render(now, elapsed) {
     });
   rows.push({
     key: keyName(settings.prefs.binds.dash),
-    name: "Dash",
+    name:
+      DuelKit.dashStore(local) > 1
+        ? "Dash ×" + DuelKit.dashesReady(local, scene.serverTime)
+        : "Dash",
     wait: wait("dash"),
     text: "Quick burst of speed",
   });
@@ -1004,7 +1035,23 @@ function render(now, elapsed) {
       ...(local.ampUntil > scene.serverTime
         ? ["Shots +" + Math.round(local.capacitorAmp * 100) + "%"]
         : []),
-      ...(opponent && DuelMap.hidden(local, opponent) ? ["Hidden in grass"] : []),
+      ...(local.cloakUntil > scene.serverTime
+        ? [
+            "Saboflage " +
+              Math.ceil((local.cloakUntil - scene.serverTime) / 1000) +
+              "s",
+          ]
+        : []),
+      ...(DuelKit.hermesBonus(local, scene.serverTime)
+        ? [
+            "Hermes +" +
+              (100 * DuelKit.hermesBonus(local, scene.serverTime)).toFixed(1) +
+              "% speed",
+          ]
+        : []),
+      ...(opponent && unseen(local, opponent, end.fields, scene.serverTime)
+        ? ["Hidden"]
+        : []),
     ].join(" · "),
     rows,
   );
