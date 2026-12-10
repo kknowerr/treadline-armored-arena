@@ -41,8 +41,9 @@ const DuelKit = (() => {
       second: ["Blink", "blink", 6500],
     }),
     gunner: chassis(660, 155, 125, 14, 1370, "Armored support", {
-      first: ["Bulwark", "bulwark", 9500],
+      first: ["Incendiary Rounds", "incendiary", 11000],
       second: ["Field station", "station", 15000],
+      mode: ["Unnecessary Firepower", "firepower", 26000],
     }),
   };
   const ultimates = {
@@ -71,7 +72,7 @@ const DuelKit = (() => {
       0.24,
       "Long-range ballistics · retain at least 84% shot damage",
     ],
-    gunner: [115, 0.15, "Reinforced hull · can keep firing behind Bulwark"],
+    gunner: [115, 0.15, "Reinforced hull · 18% armor"],
   };
   for (const [id, c] of Object.entries(classes)) {
     [c.dashTime, c.pen, c.passive] = bases[id];
@@ -266,6 +267,7 @@ const DuelKit = (() => {
       return 0;
     return (
       classes[p.classId].speed *
+      (p.classId === "gunner" && now < p.firepowerUntil ? 0.85 : 1) *
       (has(p, "bulwarkPlate") ? 0.95 : 1) *
       (p.plateSlowUntil > now ? 0.93 : 1) *
       (p.electricUntil > now ? 0.62 : 1) *
@@ -285,7 +287,8 @@ const DuelKit = (() => {
       (has(p, "feeder") ? 0.88 : 1) *
       (has(p, "turbine") ? 0.8 : 1) *
       (now < p.frenzyUntil ? 0.78 : 1) *
-      (now < p.stationBuff ? 0.72 : 1)
+      (now < p.stationBuff ? 0.72 : 1) *
+      (p.classId === "gunner" && now < p.incendiaryUntil ? 1.18 : 1)
     );
   }
   const damage = (p) =>

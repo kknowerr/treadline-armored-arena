@@ -42,7 +42,7 @@ The build runs as a single Node web service with WebSocket upgrades on `/play`. 
 
 ## Play a match
 
-In **Round duel**, the first player to win five rounds wins the match. Each round pays 3 credits for a win and 1 for a loss. Between rounds, buy an upgrade or save your credits, then select **Ready for next round**. Both players must be ready. A Common upgrade costs 2 credits, Uncommon 5, Rare 8 and Legendary 12. Four wins can fund a Legendary before the deciding round. Items apply for the rest of that match. A rematch resets both inventories and balances.
+In **Round duel**, the first player to win five rounds wins the match. Each round pays 3 credits for a win and 1 for a loss. Between rounds, buy an upgrade or save your credits, then select **Ready for next round**. Both players must be ready. Browse 25 items across Utility, Sustain, Munitions and Ability. Tier 1 costs 2 credits, Tier 2 costs 4–5, and Tier 3 costs 7–12. Bulwark and Advanced Plate Targeting replace their purchased prerequisites. Their listed prices are the additional cost. Shrapnel and HESH occupy the same ammo slot. Items apply for the rest of that match. A rematch resets both inventories and balances.
 
 **Relay hunt** uses the same rounds and shop. Two neutral drones patrol the middle of the arena, chase tanks that approach and deal contact damage. Destroying one earns a credit, so contesting the drones changes what you can afford after the round.
 
@@ -54,7 +54,27 @@ In **Round duel**, the first player to win five rounds wins the match. Each roun
 | Flanker | 430 | Build speed with Oil Rush, leave slowing oil behind, then hop over hazards and deal damage on landing. Primary shots lose damage quickly at range. |
 | Artillery | 450 | Fire accelerating splash rockets, place up to three mines, or launch a four-missile homing volley. Orbital Strike deploys a stationary mortar with four aimed shots on primary fire. |
 | Scout | 290 | Use high-velocity rounds at range. Place a charge and press its ability again to detonate. Blink to reposition. |
-| Gunner | 660 | Fire alternating barrels behind Bulwark. Deploy a field station for healing and faster fire inside its radius. |
+| Gunner | 660 | Fire alternating barrels. Incendiary Rounds slow your fire rate for 5.2s, and every eighth hit sets the target burning for 4s. Unnecessary Firepower (Q) mounts a minigun for 6.5s that spins up while you hold fire and slows the hull by 15%. Deploy a field station for healing and faster fire inside its radius. |
+
+### Arena and ultimates
+
+The duel yard has a clear center lane and mirrored cover on both flanks. Solid gun rounds can bank off one wall. Explosive rounds detonate on contact, and shrapnel splits into three short-lived fragments. The minimap shows cover, neutral drones, your tank and opponents in direct line of sight. Tracer hits mark the last impact location in cyan for 2.5 seconds.
+
+Artillery mines have 25 HP. The opponent sees a mine for its first second and can shoot it even after it disappears. The owner can always see it. Flanker can hop over cover. If the hop ends inside a wall, the tank returns to its takeoff point.
+
+Hold **F** to preview your ultimate and release to cast. Tesla, Enforcer and Artillery also keep their original ultimate keys. Cooldowns reset at the start of each round.
+
+| Tank | Ultimate | Base cooldown |
+| --- | --- | --- |
+| Soldier | Breach Salvos gives primary fire explosive shells with 30% more damage for 4s. | 26s |
+| Tesla | Dielectric Breakdown empowers the capacitor and grants three grenade charges. | 24s |
+| Enforcer | Blitzkrieg rushes forward, deals impact damage and empowers the next hammer swing. | 22s |
+| Flanker | Flashover leaves a 3.2s burning area and starts a 2s oil rush. | 23s |
+| Artillery | Orbital Strike deploys four aimed mortar shots. Cooldown starts after undeploying. | 26s |
+| Scout | Deadeye ignores armor and increases primary damage by 45% for 4s. | 25s |
+| Gunner | Overdrive shortens the firing interval by 45% for 5s. | 28s |
+
+The two active shop items use **1** for Guided Round System and **2** for Gatling Turret. Both bindings are customizable. Explosive Reactive Armor halves one blast every 8 seconds. Active Protection intercepts one nearby incoming rocket or missile every 12 seconds.
 
 ### Controls and settings
 

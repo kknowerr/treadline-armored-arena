@@ -124,8 +124,14 @@ function use(r, p, m, now, hit, emit) {
       }
       break;
     }
-    case "bulwark":
-      p.shieldUntil = now + 2600;
+    case "incendiary":
+      p.incendiaryUntil = now + 5200;
+      break;
+    case "firepower":
+      p.firepowerStart = now;
+      p.firepowerUntil = now + 6500;
+      p.miniSpin = 0;
+      p.miniLastShot = now;
       break;
     case "station":
       zone(r, p, "station", 145, 5000, now);

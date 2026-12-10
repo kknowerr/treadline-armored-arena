@@ -59,6 +59,28 @@ function shoot(r, p, now, from = p, turret = false) {
     capacitor: !turret && p.classId === "tesla" && p.capacitorUntil > now,
     breach: !turret && p.breachUntil > now,
     deadeye: !turret && p.deadeyeUntil > now,
+    incendiary: !turret && p.classId === "gunner" && p.incendiaryUntil > now,
+  });
+}
+// Gunner's Unnecessary Firepower minigun round.
+function minigun(r, p, now) {
+  const a = p.angle + (Math.random() - 0.5) * 0.075;
+  r.bullets.push({
+    id: randomUUID(),
+    owner: p.id,
+    classId: "gunner",
+    x: p.x + Math.cos(p.angle) * 47,
+    y: p.y + Math.sin(p.angle) * 47,
+    muzzle: { x: p.x, y: p.y },
+    angle: a,
+    travel: 0,
+    vx: Math.cos(a) * 912,
+    vy: Math.sin(a) * 912,
+    damage: 2,
+    kind: "minigun",
+    born: now,
+    life: 1300,
+    miniGun: true,
   });
 }
 // Segment versus a circle, returning the first intersection as a fraction of the tick.
@@ -154,6 +176,15 @@ function step(r, now, hit, emit) {
         );
         if (dealt && owner.frenzyUntil > now)
           owner.hp = Math.min(owner.maxHp, owner.hp + Math.round(dealt * 0.25));
+        if (dealt && b.incendiary) {
+          foe.burnStacks = (foe.burnStacks || 0) + 1;
+          if (foe.burnStacks >= 8) {
+            foe.burnStacks = 0;
+            foe.burnUntil = now + 4000;
+            foe.burnTick = now;
+            emit(r, { type: "ignite", id: foe.id, x: foe.x, y: foe.y });
+          }
+        }
         if (
           dealt &&
           Kit.has(owner, "apt") &&
@@ -272,4 +303,4 @@ function step(r, now, hit, emit) {
     }
   }
 }
-module.exports = { shoot, step, intercept, primaryDamage };
+module.exports = { shoot, minigun, step, intercept, primaryDamage };

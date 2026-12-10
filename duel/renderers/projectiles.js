@@ -12,7 +12,43 @@ function bullet(ctx, b, c) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(b.angle);
-  if (
+  if (b.miniGun) {
+    ctx.globalAlpha = 0.18;
+    ctx.strokeStyle = "#d7b35a";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-10, 0);
+    ctx.lineTo(-4, 0);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#e1bb57";
+    ctx.strokeStyle = "#8c6a1d";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 4.6, 2.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (b.incendiary && !b.tracer) {
+    ctx.globalAlpha = 0.18;
+    ctx.strokeStyle = "#e56f32";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(-18, 0);
+    ctx.lineTo(-8, 0);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#e47b3f";
+    ctx.strokeStyle = "#7e3d26";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 10, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#ffd18b";
+    ctx.beginPath();
+    ctx.ellipse(3, -1, 4, 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (
     b.tracer ||
     b.seeking ||
     b.kind === "fragment" ||

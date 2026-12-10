@@ -51,6 +51,12 @@ function playerPublic(p) {
     breachUntil: p.breachUntil,
     deadeyeUntil: p.deadeyeUntil,
     seekingUntil: p.seekingUntil,
+    incendiaryUntil: p.incendiaryUntil,
+    firepowerStart: p.firepowerStart,
+    firepowerUntil: p.firepowerUntil,
+    miniSpin: p.miniSpin || 0,
+    burnStacks: p.burnStacks || 0,
+    burnUntil: p.burnUntil || 0,
     barrel: p.barrel,
     x: p.x,
     y: p.y,
@@ -146,6 +152,14 @@ function makePlayer(ws, classId, slot) {
     magneticUntil: 0,
     electricUntil: 0,
     stationBuff: 0,
+    incendiaryUntil: 0,
+    firepowerStart: 0,
+    firepowerUntil: 0,
+    miniSpin: 0,
+    miniLastShot: 0,
+    burnStacks: 0,
+    burnUntil: 0,
+    burnTick: 0,
     barrel: 1,
     ws,
     classId,
@@ -496,6 +510,25 @@ function tick(r, now) {
   }
 
   for (const p of r.players.values()) {
+    if (p.alive && p.burnUntil > now && now - (p.burnTick || 0) >= 500) {
+      p.burnTick = now;
+      applyDamage(r, p, 6, p.x, p.y);
+    }
+    if (p.alive && p.classId === "gunner") {
+      const active = p.firepowerUntil > now,
+        firing = active && p.input?.fire;
+      p.miniSpin = clamp((p.miniSpin || 0) + (firing ? 0.085 : -0.045), 0, 1);
+      if (
+        firing &&
+        now - p.firepowerStart >= 900 &&
+        p.miniSpin > 0.72 &&
+        now - (p.miniLastShot || 0) >= 48
+      ) {
+        p.miniLastShot = now;
+        Ballistics.minigun(r, p, now);
+        broadcast(r, { type: "minigun_shot", id: p.id });
+      }
+    }
     if (p.cutAt && now >= p.cutAt) {
       p.cutAt = 0;
       const o = enemy(r, p);
@@ -523,6 +556,7 @@ function tick(r, now) {
     const input = p.queue.shift();
     if (input && p.alive) {
       p.lastProcessedInput = input.seq;
+      p.input = input;
       if (p.blitzEnd > now || p.stunnedUntil > now) continue;
       move(
         p,

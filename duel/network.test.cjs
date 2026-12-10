@@ -165,7 +165,8 @@ test("each new chassis has a working kit and server-owned ability cooldowns", ()
       assert(o.hp < 500);
     }
     if (id === "gunner") {
-      assert(p.shieldUntil > Date.now());
+      assert(p.incendiaryUntil > Date.now());
+      assert(p.firepowerUntil > Date.now());
       assert.equal(r.fields[0].mode, "station");
     }
     if (id === "flanker") {
@@ -455,4 +456,29 @@ test("shrapnel splits once, HESH splashes, and both blast defenses have cooldown
   assert.equal(r.missiles.length, 0);
   assert(b.cooldowns.aps > Date.now());
   assert.equal(b.hp, hp);
+});
+
+test("Gunner incendiary rounds ignite after eight hits and the minigun spins up", () => {
+  const { a, b, r, use, advance } = duel("gunner", "soldier");
+  a.x = 2150;
+  a.y = 2500;
+  b.x = a.x + 170;
+  b.y = a.y;
+  use(a, "incendiary");
+  assert(a.incendiaryUntil > Date.now());
+  for (let i = 0; i < 8; i++) {
+    use(a, "shoot", i * 200);
+    advance(i * 200, 12);
+  }
+  assert(b.burnUntil > Date.now());
+  const hp = b.hp;
+  advance(1700, 70);
+  assert(b.hp <= hp - 6);
+  r.bullets = [];
+  use(a, "firepower", 3000);
+  assert(a.firepowerUntil > Date.now() + 3000);
+  a.input = { fire: true, angle: 0 };
+  advance(3000, 70);
+  assert(a.miniSpin > 0.72);
+  assert(a.miniLastShot >= a.firepowerStart + 900);
 });
