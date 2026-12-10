@@ -10,29 +10,31 @@ const DuelKit = (() => {
     abilities,
   ) => ({ hp, speed, fireRate, damage, bulletSpeed, role, abilities });
   const classes = {
-    soldier: chassis(500, 240, 210, 18, 600, "Balanced assault", {
-      secondary: ["Missile", "missile"],
-      first: ["Cut", "cut"],
-      second: ["Aegis", "shield"],
+    soldier: chassis(500, 240, 210, 18, 840, "Balanced assault", {
+      secondary: ["Missile Launcher", "missile", 1100],
+      first: ["Devastating Cut", "cut", 3000],
+      second: ["Aegis Shield", "shield", 5000],
       mode: ["Guidance", "guided"],
     }),
-    tesla: chassis(500, 240, 115, 9, 780, "Electrical control", {
-      secondary: ["Salvo", "grenade"],
-      first: ["Capacitor", "capacitor"],
-      second: ["Breakdown", "breakdown"],
+    tesla: chassis(500, 240, 115, 9, 1200, "Electrical control", {
+      secondary: ["Charged Salvo", "grenade"],
+      first: ["Capacitor Mode", "capacitor", 7000],
+      second: ["Dielectric Breakdown", "breakdown", 24000],
       mode: ["Grenade mode", "grenadeMode"],
     }),
-    enforcer: chassis(620, 215, 240, 25, 650, "Heavy brawler", {
-      first: ["Ram blade", "melee", 3000],
-      second: ["Frenzy", "frenzy", 15000],
+    enforcer: chassis(620, 215, 470, 31, 1380, "Heavy brawler", {
+      first: ["Reckless Hammer", "hammer", 5200],
+      second: ["Frenzy", "frenzy", 9000],
+      mode: ["Blitzkrieg", "blitz", 22000],
     }),
     flanker: chassis(430, 285, 100, 15, 720, "Close-range skirmisher", {
       first: ["Oil rush", "oil", 9500],
       second: ["Impact hop", "hop", 8000],
     }),
-    artillery: chassis(450, 180, 890, 76, 395, "Splash damage", {
-      first: ["Rail cannon", "rail", 8200],
-      second: ["Tether mine", "mine", 10000],
+    artillery: chassis(450, 180, 760, 74, 408, "Splash damage", {
+      first: ["Proximity Mine", "mine", 4200],
+      second: ["Mini Missile Volley", "volley", 8500],
+      mode: ["Orbital Strike", "siege", 26000],
     }),
     scout: chassis(290, 310, 95, 13, 1070, "Mobile glass cannon", {
       first: ["Remote charge", "charge", 8500],
@@ -62,6 +64,8 @@ const DuelKit = (() => {
   };
   for (const [id, c] of Object.entries(classes)) {
     [c.dashTime, c.pen, c.passive] = bases[id];
+    if (["soldier", "tesla", "artillery", "enforcer"].includes(id))
+      c.dashTime = 500;
     c.armor = {
       enforcer: 0.15,
       gunner: 0.18,
@@ -72,6 +76,17 @@ const DuelKit = (() => {
       scout: 0,
     }[id];
   }
+  const demo = {
+    boost: { time: 500, speed: 600, cooldown: 5000 },
+    cut: { reach: 328, halfAngle: (105 * Math.PI) / 360 },
+    missile: { range: 620, radius: 68 },
+    grenade: { range: 620, electricRadius: 118, magneticRadius: 158 },
+    hammer: { reach: 180, halfAngle: (50 * Math.PI) / 360 },
+    blitz: { range: 360, channel: 600, time: 420 },
+    rocket: { range: 760, muzzle: 52, radius: 92 },
+    mine: { trigger: 76, radius: 118 },
+    orbital: { range: 1150, radius: 125, rounds: 4, deploy: 1460 },
+  };
   const store = {
     sleeve: ["Barrel sleeve", "Common", 2, "+8% primary damage"],
     treads: ["Light treads", "Common", 2, "+6% movement speed"],
@@ -97,10 +112,21 @@ const DuelKit = (() => {
       "+200 health and reduce incoming damage by 10%",
     ],
   };
+  const hasDemoBoost = (p) =>
+    ["soldier", "tesla", "artillery", "enforcer"].includes(p.classId);
   const has = (p, id) => p.items?.includes(id);
   function speed(p, now) {
+    if (
+      p.siegeReadyAt ||
+      p.blitzEnd > now ||
+      p.stunnedUntil > now ||
+      (hasDemoBoost(p) && p.dashUntil > now)
+    )
+      return 0;
     return (
       classes[p.classId].speed *
+      (p.electricUntil > now ? 0.62 : 1) *
+      (p.hammerReadied ? 1.2 : 1) *
       (has(p, "treads") ? 1.06 : 1) *
       (has(p, "turbine") ? 1.18 : 1) *
       (now < p.breakdownUntil ? 1.15 : 1) *
@@ -113,7 +139,7 @@ const DuelKit = (() => {
       classes[p.classId].fireRate *
       (has(p, "feeder") ? 0.88 : 1) *
       (has(p, "turbine") ? 0.8 : 1) *
-      (now < p.frenzyUntil ? 0.58 : 1) *
+      (now < p.frenzyUntil ? 0.78 : 1) *
       (now < p.stationBuff ? 0.72 : 1)
     );
   }
@@ -125,6 +151,16 @@ const DuelKit = (() => {
     classes[p.classId].hp +
     (has(p, "plating") ? 85 : 0) +
     (has(p, "fortress") ? 200 : 0);
-  return { classes, store, has, speed, interval, damage, health };
+  return {
+    classes,
+    store,
+    demo,
+    hasDemoBoost,
+    has,
+    speed,
+    interval,
+    damage,
+    health,
+  };
 })();
 if (typeof module !== "undefined") module.exports = DuelKit;

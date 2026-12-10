@@ -84,24 +84,29 @@ let preview = null,
   aimRange = 360,
   aimTrace = null;
 const settings = setupSettings(stopInput);
+const demo = DuelKit.demo;
+const targeted = ["grenade", "charge", "mortar"];
 const castRanges = {
-  missile: [665, 98],
-  cut: [166, 0],
+  missile: [45 + demo.missile.range, demo.missile.radius],
+  cut: [demo.cut.reach, 0],
   shield: [0, 50],
-  grenade: [430, 150],
+  grenade: [demo.grenade.range, 0],
   capacitor: [0, 43],
   breakdown: [0, 50],
-  melee: [145, 0],
+  hammer: [demo.hammer.reach + 30, 0],
+  blitz: [demo.blitz.range, 0],
   frenzy: [0, 43],
   oil: [-28, 52],
   hop: [0, 140],
-  rail: [1540, 0],
-  mine: [175, 130],
+  mine: [0, demo.mine.radius],
+  volley: [720, 0],
+  siege: [0, 50],
+  mortar: [demo.orbital.range, demo.orbital.radius],
   charge: [390, 150],
   blink: [240, 0],
   bulwark: [0, 50],
   station: [0, 145],
-  rocket: [771, 125],
+  rocket: [demo.rocket.range + demo.rocket.muzzle, demo.rocket.radius],
   dash: [130, 0],
 };
 function sight(type) {
@@ -112,19 +117,28 @@ function sight(type) {
   return {
     d: charge
       ? 0
-      : ["grenade", "charge"].includes(type)
+      : targeted.includes(type)
         ? Math.min(reach, aimRange)
         : type === "dash"
-          ? DuelKit.classes[predicted.classId].dashTime * 0.72
-          : reach,
+          ? DuelKit.hasDemoBoost(predicted)
+            ? (demo.boost.time * demo.boost.speed) / 1000
+            : DuelKit.classes[predicted.classId].dashTime * 0.72
+          : type === "hammer" && predicted.hammerEmpowered
+            ? reach + demo.hammer.reach
+            : reach,
     r:
       type === "grenade"
         ? predicted.grenadeMode === "magnetic"
-          ? 158
-          : 100
+          ? demo.grenade.magneticRadius
+          : demo.grenade.electricRadius
         : radius,
     charge,
   };
+}
+function dashAngle() {
+  const x = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  const y = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+  return DuelKit.hasDemoBoost(predicted) && (x || y) ? Math.atan2(y, x) : aim;
 }
 function drawSight(local, now) {
   const type = preview?.type || ((aimTrace?.until || 0) > now && aimTrace.type);
@@ -134,7 +148,13 @@ function drawSight(local, now) {
     y = local.y - camera.y;
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(charge ? Math.atan2(charge.y - local.y, charge.x - local.x) : aim);
+  ctx.rotate(
+    charge
+      ? Math.atan2(charge.y - local.y, charge.x - local.x)
+      : type === "dash"
+        ? dashAngle()
+        : aim,
+  );
   const end = charge ? Math.hypot(charge.x - local.x, charge.y - local.y) : d;
   ctx.strokeStyle = settings.prefs.contrast ? "#111" : "#147697";
   ctx.lineWidth = settings.prefs.contrast ? 3 : 2;
@@ -144,9 +164,10 @@ function drawSight(local, now) {
   ctx.lineTo(end, 0);
   ctx.stroke();
   ctx.beginPath();
-  if (type === "cut" || type === "melee") {
+  if (type === "cut" || type === "hammer") {
     ctx.moveTo(0, 0);
-    const halfAngle = type === "melee" ? Math.acos(0.15) : Math.PI / 2;
+    const halfAngle =
+      type === "hammer" ? demo.hammer.halfAngle : demo.cut.halfAngle;
     ctx.arc(0, 0, end, -halfAngle, halfAngle);
     ctx.closePath();
   } else if (type === "bulwark" || type === "shield") {
@@ -472,10 +493,12 @@ function press(code) {
     slot === "dash"
       ? "dash"
       : slot === "fire"
-        ? "rocket"
+        ? predicted.siegeReadyAt
+          ? "mortar"
+          : "rocket"
         : DuelKit.classes[predicted.classId].abilities[slot]?.[1];
   if (!type) return;
-  if (settings.prefs.aim === "trackpad" && ["grenade", "charge"].includes(type))
+  if (settings.prefs.aim === "trackpad" && targeted.includes(type))
     aimRange = 360;
   if (type === "guided") {
     act(type, { value: !predicted.guided });
@@ -505,7 +528,8 @@ function release(code) {
     return;
   aimAtMouse();
   const d = sight(type).d;
-  act(type, {
+  act(type === "mortar" ? "rocket" : type, {
+    angle: type === "dash" ? dashAngle() : aim,
     range: d,
     x: predicted.x + d * Math.cos(aim),
     y: predicted.y + d * Math.sin(aim),
@@ -542,10 +566,7 @@ field.onmousemove = (e) => {
 field.addEventListener(
   "wheel",
   (event) => {
-    if (
-      settings.prefs.aim !== "trackpad" ||
-      !["grenade", "charge"].includes(preview?.type)
-    )
+    if (settings.prefs.aim !== "trackpad" || !targeted.includes(preview?.type))
       return;
     event.preventDefault();
     const max = castRanges[preview.type][0];
@@ -728,6 +749,14 @@ function render(now, elapsed) {
         ? " (" + Math.ceil((remaining[type] - scene.serverTime) / 1000) + "s)"
         : ""),
   );
+  if (local.classId === "artillery")
+    binds.unshift(
+      keyName(settings.prefs.binds.fire) +
+        (local.siegeReadyAt ? " Mortar · " + local.siegeRounds : " Rocket"),
+    );
+  if (local.hammerReadied)
+    binds.push(local.hammerEmpowered ? "Hammer empowered" : "Hammer readied");
+  if (local.stunnedUntil > scene.serverTime) binds.push("Stunned");
   const opponent = latest.players.find((p) => p.id !== seat.id);
   $("controls").textContent =
     "R" +

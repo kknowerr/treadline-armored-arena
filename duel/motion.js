@@ -3,8 +3,8 @@ const STEP = 1 / 60;
 function move(p, input, other, speed) {
   if (!p.alive) return;
   const length = Math.hypot(input.x, input.y);
-  p.angle = input.angle;
-  if (!length) return;
+  if (!p.blitzEnd) p.angle = input.angle;
+  if (!length || !speed) return;
   const step = (speed * STEP) / length;
   const x = Math.max(30, Math.min(4970, p.x + input.x * step));
   const y = Math.max(30, Math.min(4970, p.y + input.y * step));

@@ -138,7 +138,7 @@ test(
 
 test("each new chassis has a working kit and server-owned ability cooldowns", () => {
   const Kit = require("./loadouts.js");
-  for (const id of ["enforcer", "flanker", "artillery", "scout", "gunner"]) {
+  for (const id of ["flanker", "scout", "gunner"]) {
     const p = makePlayer(null, id, 0),
       o = makePlayer(null, "soldier", 1);
     const r = {
@@ -172,11 +172,6 @@ test("each new chassis has a working kit and server-owned ability cooldowns", ()
       tick(r, Date.now() + 10);
       assert(r.fields.some((f) => f.mode === "oil"));
       assert(p.airUntil > Date.now());
-    }
-    if (id === "enforcer") assert(o.hp < 500 && p.frenzyUntil > Date.now());
-    if (id === "artillery") {
-      assert(r.bullets.some((b) => b.kind === "rail"));
-      assert(r.fields.some((f) => f.mode === "mine"));
     }
   }
 });
@@ -222,4 +217,53 @@ test("Relay drones pay once for rocket splash; a rematch resets both builds", ()
   assert.equal(a.hp, 450);
   assert.deepEqual(a.items, []);
   assert.equal(a.credits, 0);
+});
+
+test("Enforcer stages the demo hammer and Artillery deploys the four-shot mortar", () => {
+  const a = makePlayer(null, "enforcer", 0),
+    b = makePlayer(null, "artillery", 1);
+  const r = {
+    started: true,
+    players: new Map([
+      [a.id, a],
+      [b.id, b],
+    ]),
+  };
+  resetRound(r, true);
+  const now = Date.now();
+  const use = (p, type, age, extra = {}) =>
+    action(r, p, { type, life: p.life, angle: 0, ...extra }, now + age);
+  b.x = a.x + 150;
+  use(a, "hammer", 0);
+  assert(a.hammerReadied);
+  use(a, "hammer", 300);
+  tick(r, now + 330);
+  assert.equal(b.hp, b.maxHp - 70);
+  assert(b.stunnedUntil > now + 1000);
+  use(a, "frenzy", 500);
+  assert.equal(a.frenzyUntil, now + 4500);
+  use(a, "blitz", 520);
+  assert.equal(a.blitzStart, now + 1120);
+  tick(r, now + 1600);
+  assert(a.hammerEmpowered);
+
+  use(b, "mine", 1700);
+  assert.equal(r.fields[0].mode, "mine");
+  assert.equal(r.fields[0].x, b.x);
+  use(b, "volley", 1800);
+  for (let i = 0; i < 4; i++) tick(r, now + 2560 + i * 105);
+  assert.equal(r.missiles.filter((m) => m.mini).length, 4);
+
+  use(b, "siege", 3500);
+  use(b, "rocket", 4000, { range: 100 });
+  assert.equal(b.siegeRounds, 4);
+  for (let i = 0; i < 4; i++)
+    use(b, "rocket", 5000 + i * 650, { angle: Math.PI, range: 150 });
+  assert.equal(b.siegeRounds, 0);
+  assert.equal(r.fields.filter((f) => f.mode === "orbital").length, 4);
+  tick(r, now + 6100);
+  assert(a.hp < a.maxHp);
+  tick(r, now + 8700);
+  assert.equal(b.siegeReadyAt, 0);
+  assert(b.cooldowns.siege > now + 8700);
 });

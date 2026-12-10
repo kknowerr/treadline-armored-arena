@@ -32,18 +32,39 @@ function use(r, p, m, now, hit, emit) {
     r.fields.splice(r.fields.indexOf(charge), 1);
     return;
   }
+  if (m.type === "hammer" && !p.hammerReadied) {
+    if ((p.cooldowns.hammer || 0) <= now) {
+      p.hammerReadied = true;
+      p.hammerReadyAt = now + 280;
+    }
+    return;
+  }
+  if (m.type === "hammer" && now < p.hammerReadyAt) return;
+  if (m.type === "orbital") return;
+  if (p.blitzEnd > now || p.stunnedUntil > now) return;
+  if ((p.siegeReadyAt || p.volleyEnd > now) && p.classId === "artillery")
+    return;
   if ((p.cooldowns[m.type] || 0) > now) return;
   p.cooldowns[m.type] = now + spec[2];
   switch (m.type) {
-    case "melee":
-      if (
-        distance(p, other) < 145 &&
-        Math.cos(Math.atan2(other.y - p.y, other.x - p.x) - p.angle) > 0.15
-      )
-        hit(r, other, 105);
+    case "hammer": {
+      const empowered = p.hammerEmpowered;
+      p.hammerReadied = p.hammerEmpowered = false;
+      p.hammerSwingUntil = now + 295;
+      p.hammerHitAt = now + 18;
+      p.hammerAngle = p.angle;
+      p.hammerSwingEmpowered = empowered;
       break;
+    }
     case "frenzy":
-      p.frenzyUntil = now + 5000;
+      p.frenzyUntil = now + 4000;
+      break;
+    case "blitz":
+      p.blitzStart = now + Kit.demo.blitz.channel;
+      p.blitzEnd = p.blitzStart + Kit.demo.blitz.time;
+      p.blitzAngle = p.angle;
+      p.blitzHit = false;
+      p.dashUntil = 0;
       break;
     case "oil":
       p.rushUntil = now + 2200;
@@ -53,25 +74,26 @@ function use(r, p, m, now, hit, emit) {
       p.airUntil = now + 800;
       p.landing = true;
       break;
-    case "rail":
-      r.bullets.push({
-        id: randomUUID(),
-        owner: p.id,
-        classId: p.classId,
-        kind: "rail",
-        x: p.x,
-        y: p.y,
-        angle: p.angle,
-        vx: 1400 * Math.cos(p.angle),
-        vy: 1400 * Math.sin(p.angle),
-        travel: 0,
-        damage: 125,
-        born: now,
-        life: 1100,
-      });
+    case "mine": {
+      const mines = r.fields.filter(
+        (f) => f.owner === p.id && f.mode === "mine",
+      );
+      if (mines.length >= 3) r.fields.splice(r.fields.indexOf(mines[0]), 1);
+      zone(r, p, "mine", Kit.demo.mine.radius, Infinity, now);
       break;
-    case "mine":
-      zone(r, p, "mine", 130, 10000, now, 175);
+    }
+    case "volley":
+      p.volleyAt = now + 760;
+      p.volleyRounds = 4;
+      p.volleyEnd = p.volleyAt + 4 * 105 + 300;
+      break;
+    case "siege":
+      p.siegeReadyAt = now + Kit.demo.orbital.deploy;
+      p.siegeRounds = Kit.demo.orbital.rounds;
+      p.lastMortar = 0;
+      p.dashUntil = 0;
+      // The demo starts this cooldown after undeploying.
+      p.cooldowns.siege = 0;
       break;
     case "charge":
       zone(
@@ -106,20 +128,86 @@ function use(r, p, m, now, hit, emit) {
   emit(r, {
     type: "ability",
     name: m.type,
+    empowered: m.type === "hammer" && p.hammerSwingEmpowered,
     id: p.id,
     x: p.x,
     y: p.y,
     angle: p.angle,
   });
 }
+function fireOrbital(r, p, m, now) {
+  const spec = Kit.demo.orbital;
+  if (!p.siegeRounds || now < p.siegeReadyAt || now - p.lastMortar < 650)
+    return;
+  const reach = Number.isFinite(m.range)
+    ? Math.max(0, Math.min(spec.range, m.range))
+    : spec.range;
+  zone(r, p, "orbital", spec.radius, 900, now, reach);
+  p.lastMortar = now;
+  if (--p.siegeRounds === 0) p.siegeEnd = now + 900 + 760;
+}
+
 function stepPlayer(r, p, now, hit, emit) {
+  const other = [...r.players.values()].find((o) => o !== p);
+  if (p.hammerHitAt && now >= p.hammerHitAt) {
+    p.hammerHitAt = 0;
+    const empowered = p.hammerSwingEmpowered;
+    const spec = Kit.demo.hammer;
+    const angle = Math.atan2(other.y - p.y, other.x - p.x) - p.hammerAngle;
+    if (
+      distance(p, other) <= spec.reach * (empowered ? 2 : 1) + 30 &&
+      Math.cos(angle) >= Math.cos(spec.halfAngle)
+    ) {
+      hit(r, other, 70);
+      other.stunnedUntil = now + (empowered ? 1400 : 800);
+      other.dashUntil = 0;
+    }
+  }
+  if (p.blitzEnd) {
+    const spec = Kit.demo.blitz;
+    if (now >= p.blitzEnd) {
+      p.blitzStart = p.blitzEnd = 0;
+      p.hammerEmpowered = true;
+    } else {
+      p.angle = p.bodyAngle = p.blitzAngle;
+      if (now >= p.blitzStart) {
+        const step = (spec.range * 1000) / spec.time / 60;
+        p.x = Math.max(30, Math.min(4970, p.x + step * Math.cos(p.blitzAngle)));
+        p.y = Math.max(30, Math.min(4970, p.y + step * Math.sin(p.blitzAngle)));
+        if (!p.blitzHit && distance(p, other) <= 68) {
+          p.blitzHit = true;
+          hit(r, other, 125);
+        }
+      }
+    }
+  }
+  if (p.volleyRounds && now >= p.volleyAt) {
+    const offset = (2.5 - p.volleyRounds) * 7;
+    r.missiles.push({
+      id: randomUUID(),
+      owner: p.id,
+      angle: p.angle,
+      speed: 450,
+      guided: true,
+      mini: true,
+      x: p.x + Math.cos(p.angle) * 45 - Math.sin(p.angle) * offset,
+      y: p.y + Math.sin(p.angle) * 45 + Math.cos(p.angle) * offset,
+      born: now,
+      travel: 0,
+    });
+    p.volleyAt += 105;
+    p.volleyRounds--;
+  }
+  if (p.siegeEnd && now >= p.siegeEnd) {
+    p.siegeEnd = p.siegeReadyAt = 0;
+    p.cooldowns.siege = now + 26000;
+  }
   if (p.rushUntil > now && now >= p.oilStamp) {
     zone(r, p, "oil", 52, 2000, now, -28);
     p.oilStamp = now + 160;
   }
   if (p.landing && now >= p.airUntil) {
     p.landing = false;
-    const other = [...r.players.values()].find((o) => o !== p);
     if (other && distance(p, other) < 140) hit(r, other, 85);
     emit(r, { type: "explosion", x: p.x, y: p.y, radius: 140 });
   }
@@ -141,11 +229,14 @@ function stepField(r, f, p, o, now, hit) {
         o.oilHit = now;
       }
     }
-    if (f.mode === "mine" && now - f.born > 450) {
-      o.slowUntil = now + 2100;
-      hit(r, o, 50);
+    if (
+      f.mode === "mine" &&
+      now - f.born >= 650 &&
+      distance(f, o) <= Kit.demo.mine.trigger + 30
+    ) {
+      hit(r, o, 82);
       f.end = now;
     }
   }
 }
-module.exports = { use, stepPlayer, stepField };
+module.exports = { use, stepPlayer, stepField, fireOrbital };

@@ -173,14 +173,19 @@ function drawCut(ctx, p, s, x, y, e) {
     ctx.lineTo(48, 5);
     ctx.stroke();
   } else {
-    const spin = slash * Math.PI;
-    ctx.rotate(spin);
+    const halfAngle = DuelKit.demo.cut.halfAngle;
     ctx.globalAlpha = 1 - slash * 0.75;
     ctx.strokeStyle = "#bfefff";
     ctx.lineWidth = 10 - 4 * slash;
     ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.arc(0, 0, 112, -1.45, 1.45);
+    ctx.arc(
+      0,
+      0,
+      DuelKit.demo.cut.reach - 30,
+      -halfAngle,
+      -halfAngle + 2 * halfAngle * slash,
+    );
     ctx.stroke();
     ctx.globalAlpha = 0.16 * (1 - slash);
     ctx.lineWidth = 23;

@@ -56,6 +56,7 @@ function missile(ctx, m, c) {
   ctx.save();
   ctx.translate(m.x - c.x, m.y - c.y);
   ctx.rotate(m.angle);
+  if (m.mini) ctx.scale(0.65, 0.65);
   ctx.globalAlpha = 0.18;
   ctx.strokeStyle = "#666";
   ctx.lineWidth = 7;
@@ -115,6 +116,20 @@ function field(ctx, f, c, t) {
     ctx.stroke();
     ctx.globalAlpha = 1;
     ctx.fillRect(-6, -6, 12, 12);
+    ctx.restore();
+    return;
+  }
+  if (f.mode === "orbital") {
+    ctx.strokeStyle = "#a84925";
+    ctx.fillStyle = "#e17636";
+    ctx.globalAlpha = 0.18;
+    ctx.beginPath();
+    ctx.arc(0, 0, f.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 0.8;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([8, 5]);
+    ctx.stroke();
     ctx.restore();
     return;
   }

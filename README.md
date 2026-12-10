@@ -4,22 +4,15 @@ Two players share one room. Choose one of seven tanks, create a room, and send t
 
 ## Host on a desktop
 
-Install Node.js 20 or later. From the repository directory run:
+Use a computer that can stay awake while you play. Install Node.js 20 or later and put `cloudflared` on the system PATH.
 
-```sh
-npm ci
-npm start
-```
+- **macOS** — Open `hosting/Treadline Host.command`. You can make a Finder alias to place on your Desktop.
+- **Windows** — Open `hosting/Treadline Host.cmd`. To put it on the desktop, create a shortcut to the file inside the project.
+- **Linux** — Run `npm ci` and then `node hosting/toggle.cjs`.
 
-Open the address printed by the host. For two computers on the same Wi-Fi, both should use the printed **LAN** address so invitation links point to the desktop. The game uses one HTTP port for the page and the WebSocket connection. The default port is 3000. Set `PORT` or `HOST` to override it.
+The first launch installs the Node dependencies if needed. The toggle starts the game and prints its temporary HTTPS link in the terminal. Open that link before creating a room, so your invite has the public address. Run the same launcher again to turn off the server and tunnel. A fresh tunnel gets a fresh link. The Mac launcher keeps the host awake during idle time, but closing a MacBook lid can still suspend it. For a lid-closed MacBook, run the launcher on a separate awake computer.
 
-For an internet playtest with Cloudflare's `cloudflared` installed, run this in a second terminal:
-
-```sh
-cloudflared tunnel --url http://127.0.0.1:3000
-```
-
-Open the generated HTTPS address **before creating the room** so your invite contains the public address. Keep the host computer awake and both processes running. Stopping the tunnel closes that public route. Restarting a quick tunnel gives it a new address.
+For a local network game, run `node hosting/toggle.cjs --lan` and share the printed LAN address. For manual hosting, run `npm ci` and `npm start`. Direct hosting uses port 3000 by default. The toggle uses 3307, or the port set by `TREADLINE_PORT`.
 
 ## Existing web service
 
@@ -33,23 +26,23 @@ In **Round duel**, the first player to win five rounds wins the match. Each roun
 
 | Chassis | HP | What to play around |
 | --- | ---: | --- |
-| Soldier | 500 | Guide missiles, time a frontal cut, or block incoming shots with Aegis. |
+| Soldier | 500 | Direct or guided missiles, a 105° Devastating Cut and Aegis Shield. |
 | Tesla | 500 | Switch grenade fields between magnetic and electric. Capacitor reduces incoming damage and empowers shots. |
-| Enforcer | 620 | Close for a ram blade strike and a five-second firing frenzy. Last Stand reduces damage below one-third health. |
+| Enforcer | 620 | Release E once to ready Reckless Hammer and again to swing. Frenzy speeds up fire and heals on hits. Blitzkrieg channels, rushes and empowers the next swing. |
 | Flanker | 430 | Build speed with Oil Rush, leave slowing oil behind, then hop over hazards and deal damage on landing. Primary shots lose damage quickly at range. |
-| Artillery | 450 | Fire splash rockets, line up a fast rail shot, or tether an approaching tank with a mine. |
+| Artillery | 450 | Fire accelerating splash rockets, place up to three mines, or launch a four-missile homing volley. Orbital Strike deploys a stationary mortar with four aimed shots on primary fire. |
 | Scout | 290 | Use high-velocity rounds at range. Place a charge and press its ability again to detonate. Blink to reposition. |
 | Gunner | 660 | Fire alternating barrels behind Bulwark. Deploy a field station for healing and faster fire inside its radius. |
 
 ### Controls and settings
 
-WASD moves and Space dashes toward your aim. Hold an ability to see its reach and affected area, then release to cast. Artillery primary rockets and Soldier secondary missiles use this control too. Other primary guns fire while held. The HUD lists the current tank's abilities and your bindings.
+WASD moves and Space boosts in the held movement direction on the four demo chassis, with aim as a fallback. Flanker, Scout and Gunner dash toward aim. Hold an ability to see its reach and affected area, then release to cast. Artillery primary rockets and Soldier secondary missiles use this control too. Other primary guns fire while held. The HUD lists the current tank's abilities and your bindings.
 
-Press **Esc** or click **Settings** to remap keyboard and mouse buttons, switch aim mode or enable high-contrast sights and HUD. In trackpad mode, click the arena to capture the pointer and swipe to turn your turret. While aiming a grenade or remote charge, scroll to change placement distance. In mouse mode, point at the target. Settings persist in the same browser.
+Press **Esc** or click **Settings** to remap keyboard and mouse buttons, switch aim mode or enable high-contrast sights and HUD. In trackpad mode, click the arena to capture the pointer and swipe to turn your turret. While aiming a grenade, remote charge or orbital shot, scroll to change placement distance. In mouse mode, point at the target. Settings persist in the same browser.
 
 ### Friends and reconnects
 
-Open **Friends** in the lobby and share your friend code. Once the other player accepts, you can see their online status and invite them to a waiting room. A direct room link also works. Your identity is stored in your browser for that host address. The server saves contacts to `.treadline-friends.json`. Set `TREADLINE_FRIENDS_FILE` to a persistent file location when hosting on an ephemeral service.
+Open **Friends** in the lobby and share your friend code. Once the other player accepts, you can see their online status and invite them to a waiting room. A direct room link also works. Your identity is stored in your browser for that host address. The desktop toggle saves contacts to `.treadline-host/friends.json` in the host’s home folder. Manual hosting defaults to `.treadline-friends.json` in the project. Set `TREADLINE_FRIENDS_FILE` to a persistent file location when hosting on an ephemeral service.
 
 Refresh or reconnect in the same tab within 30 seconds to reclaim your seat. Leaving explicitly frees it immediately.
 

@@ -36,7 +36,7 @@ export function drawCombatEvents(ctx, events, s) {
       ctx.fillText("−" + e.amount, x, y);
       ctx.restore();
     }
-    if (e.type === "ability" && e.name === "melee" && age < 260) {
+    if (e.type === "ability" && e.name === "hammer" && age < 260) {
       ctx.save();
       ctx.translate(e.x - s.camera.x, e.y - s.camera.y);
       ctx.rotate(e.angle);
@@ -44,7 +44,14 @@ export function drawCombatEvents(ctx, events, s) {
       ctx.strokeStyle = "#bf7422";
       ctx.lineWidth = 6;
       ctx.beginPath();
-      ctx.arc(0, 0, 105 + age * 0.15, -1.42, 1.42);
+      const halfAngle = DuelKit.demo.hammer.halfAngle;
+      ctx.arc(
+        0,
+        0,
+        (e.empowered ? 345 : 165) + age * 0.1,
+        -halfAngle,
+        halfAngle,
+      );
       ctx.stroke();
       ctx.restore();
     }
