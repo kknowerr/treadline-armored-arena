@@ -13,6 +13,7 @@ const defaults = {
   gatling: "Digit2",
   dash: "Space",
   autofire: "KeyT",
+  training: "KeyP",
 };
 const names = {
   up: "Move up",
@@ -29,6 +30,7 @@ const names = {
   gatling: "Gatling Turret",
   dash: "Dash",
   autofire: "Autofire on/off",
+  training: "Training panel",
 };
 export function keyName(k) {
   return (

@@ -2,6 +2,7 @@ import { drawYard, drawRadar, drawStrikeMap } from "./renderers/arena.js";
 import { friends } from "./social.js";
 import { setupSettings, keyName } from "./settings.js";
 import { showArmory } from "./armory.js";
+import { setupTraining, toggleTraining, updateTraining } from "./training.js";
 import {
   drawPlayerTank,
   drawProjectilesAndFields,
@@ -217,7 +218,7 @@ function showGame(active) {
     smoothX = smoothY = 0;
   }
   started = active;
-  if (!active) $("armory").hidden = $("strike").hidden = true;
+  if (!active) $("armory").hidden = $("strike").hidden = $("training").hidden = true;
   field.hidden = $("hud").hidden = !active;
   $("lobby").hidden = active;
   if (!active && document.pointerLockElement === field)
@@ -329,6 +330,7 @@ function updateState(m, now) {
     self.life !== predicted.life ||
     self.alive !== predicted.alive;
   showGame(m.started);
+  DuelMap.use(m.map);
   if (reset) {
     treadPrints = [];
     lastPrint.clear();
@@ -356,6 +358,10 @@ function updateState(m, now) {
   }
   latest = { ...m, arrival: now };
   showArmory(m, self, send);
+  updateTraining(m, self, other);
+  $("leaveGame").textContent = m.training ? "Leave training" : "Leave duel";
+  $("trainingToggle").textContent =
+    "Training panel · " + keyName(settings.prefs.binds.training);
   frames.push(latest);
   if (frames.length > 10) frames.shift();
   $("meLabel").textContent =
@@ -388,6 +394,11 @@ function enter(type) {
   });
   buttons();
 }
+$("rules").onchange = () => {
+  $("create").textContent =
+    $("rules").value === "training" ? "Start training" : "Create room";
+};
+setupTraining(send);
 $("create").onclick = () => enter("create");
 $("joinForm").onsubmit = (e) => {
   e.preventDefault();
@@ -500,6 +511,10 @@ function press(code) {
   }
   if (slot === "autofire") {
     settings.toggleAutofire();
+    return;
+  }
+  if (slot === "training") {
+    if (latest.training) toggleTraining();
     return;
   }
   if (slot === "dash") {
@@ -710,6 +725,7 @@ document.addEventListener("pointerlockchange", () => {
     latest?.phase === "fight" &&
     document.hasFocus() &&
     $("strike").hidden &&
+    $("training").hidden &&
     !settings.dialog.open
   )
     settings.open();
@@ -902,9 +918,13 @@ function render(now, elapsed) {
   const opponent = latest.players.find((p) => p.id !== seat.id);
   updateControls(
     [
-      "Round " + latest.round,
-      local.wins + "–" + (opponent?.wins || 0),
-      local.credits + " credits",
+      ...(latest.training
+        ? ["Training"]
+        : [
+            "Round " + latest.round,
+            local.wins + "–" + (opponent?.wins || 0),
+            local.credits + " credits",
+          ]),
       ...(local.hammerReadied
         ? [local.hammerEmpowered ? "Hammer empowered" : "Hammer readied"]
         : []),

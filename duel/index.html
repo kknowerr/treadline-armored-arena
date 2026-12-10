@@ -23,6 +23,7 @@
           ><select id="rules">
             <option value="duel">Round duel</option>
             <option value="relay">Relay hunt · neutral drones</option>
+            <option value="training">Training · test tanks and items alone</option>
           </select>
           <button id="create" class="primary" disabled>Create room</button>
           <form id="joinForm">
@@ -76,6 +77,8 @@
       <div id="controls"></div>
       <div id="stats"></div>
       <div id="countdown" role="status" hidden></div>
+      <div id="meter" hidden></div>
+      <button id="trainingToggle" hidden></button>
       <button id="autofire"></button>
       <button id="leaveGame">Leave duel</button>
       <div id="respawn" hidden></div>
@@ -114,6 +117,21 @@
         <button id="strikeClose">Pack up</button>
       </div>
     </section>
+    <aside id="training" hidden aria-label="Training panel">
+      <div class="top">
+        <strong>Training</strong><button id="trainClose">Close</button>
+      </div>
+      <h3>Your tank</h3>
+      <div id="trainTank"></div>
+      <h3>Target tank</h3>
+      <div id="trainTarget"></div>
+      <h3>Options</h3>
+      <div id="trainOptions"></div>
+      <button id="trainReset">Reset positions and damage</button>
+      <h3>Your items · free</h3>
+      <button id="trainClear">Remove all items</button>
+      <div id="trainItems"></div>
+    </aside>
     <section id="armory" hidden>
       <div class="card">
         <h2 id="result"></h2>

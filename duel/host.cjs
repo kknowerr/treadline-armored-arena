@@ -14,6 +14,7 @@ const {
   shopAction,
   resetRound,
 } = require("./combat.cjs");
+const Training = require("./training.cjs");
 const contacts = require("./contacts.cjs");
 const rooms = new Map(),
   grace = 30000;
@@ -26,6 +27,7 @@ const assets = new Set([
   "loadouts.js",
   "settings.js",
   "armory.js",
+  "training.js",
   "social.js",
   "style.css",
   ...["common", "special", "soldier", "tesla", "projectiles", "index"].map(
@@ -84,7 +86,7 @@ function detach(room, player) {
   room.players.delete(player.id);
   killOwned(room, player.id);
   room.started = false;
-  if (!room.players.size) rooms.delete(room.code);
+  if (![...room.players.values()].some((p) => !p.bot)) rooms.delete(room.code);
   for (const p of room.players.values()) {
     p.queue.length = 0;
     send(p.ws, {
@@ -122,7 +124,8 @@ sockets.on("connection", (ws) => {
           code,
           players: new Map(),
           started: false,
-          mode: m.mode === "relay" ? "relay" : "duel",
+          mode: ["relay", "training"].includes(m.mode) ? m.mode : "duel",
+          map: m.mode === "training" ? "range" : "yard",
           round: 1,
           phase: "fight",
           bullets: [],
@@ -154,7 +157,8 @@ sockets.on("connection", (ws) => {
           slot,
         );
         room.players.set(player.id, player);
-        if (room.players.size === 2) resetRound(room, true);
+        if (room.mode === "training") Training.start(room, player);
+        else if (room.players.size === 2) resetRound(room, true);
       }
       player.queue.length = 0;
       player.expires = 0;
@@ -166,7 +170,9 @@ sockets.on("connection", (ws) => {
       });
       room.started =
         room.players.size === 2 &&
-        [...room.players.values()].every((p) => p.ws?.readyState === 1);
+        [...room.players.values()].every(
+          (p) => p.bot || p.ws?.readyState === 1,
+        );
       if (ws.contact) contacts.handle(ws, { type: "friendRefresh" }, room);
       snapshot(room);
       return;
@@ -180,6 +186,10 @@ sockets.on("connection", (ws) => {
     }
     if (["buy", "ready", "tank"].includes(m.type)) {
       shopAction(room, player, m);
+      return;
+    }
+    if (m.type === "training") {
+      Training.command(room, player, m);
       return;
     }
     if (room.phase !== "fight" || Date.now() < room.startsAt) return;
@@ -237,7 +247,10 @@ setInterval(() => {
     for (const room of rooms.values()) {
       for (const p of room.players.values())
         if (!p.ws && p.expires <= wall) detach(room, p);
-      if (room.started) tick(room, wall);
+      if (room.started) {
+        Training.step(room, wall);
+        tick(room, wall);
+      }
       if (frame % (room.started ? 3 : 60) === 0) snapshot(room);
     }
   }

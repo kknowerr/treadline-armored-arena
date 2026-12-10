@@ -1,15 +1,16 @@
-// Use the simulation rectangles for both views so the drawn cover matches collisions.
-export function drawYard(ctx, camera) {
-  const { x, y, w, h } = DuelMap.bounds;
-  ctx.save();
-  ctx.translate(-camera.x, -camera.y);
-  ctx.fillStyle = "#9aa5a7";
-  ctx.fillRect(x - 1800, y - 1500, w + 3600, 1500);
-  ctx.fillRect(x - 1800, y + h, w + 3600, 1500);
-  ctx.fillRect(x - 1800, y, 1800, h);
-  ctx.fillRect(x + w, y, 1800, h);
-  ctx.strokeStyle = "#b3bdbe";
-  ctx.lineWidth = 3;
+// Distance rings around the training target, for checking damage at range.
+function drawRange(ctx, target) {
+  ctx.fillStyle = "#7f8f93";
+  ctx.font = "bold 14px system-ui";
+  ctx.textAlign = "center";
+  for (const distance of [200, 400, 600, 900, 1200]) {
+    ctx.beginPath();
+    ctx.arc(target.x, target.y, distance, Math.PI * 0.8, Math.PI * 1.2);
+    ctx.stroke();
+    ctx.fillText(distance, target.x - distance, target.y - 8);
+  }
+}
+function drawLanes(ctx, x, w) {
   for (const cy of [2350, 2650]) {
     ctx.setLineDash([18, 22]);
     ctx.beginPath();
@@ -25,6 +26,21 @@ export function drawYard(ctx, camera) {
     ctx.strokeStyle = "#a5b3b5";
     ctx.strokeRect(sx - 62, 2438, 124, 124);
   }
+}
+// Use the simulation rectangles for both views so the drawn cover matches collisions.
+export function drawYard(ctx, camera) {
+  const { x, y, w, h } = DuelMap.bounds;
+  ctx.save();
+  ctx.translate(-camera.x, -camera.y);
+  ctx.fillStyle = "#9aa5a7";
+  ctx.fillRect(x - 1800, y - 1500, w + 3600, 1500);
+  ctx.fillRect(x - 1800, y + h, w + 3600, 1500);
+  ctx.fillRect(x - 1800, y, 1800, h);
+  ctx.fillRect(x + w, y, 1800, h);
+  ctx.strokeStyle = "#b3bdbe";
+  ctx.lineWidth = 3;
+  if (DuelMap.target) drawRange(ctx, DuelMap.target);
+  else drawLanes(ctx, x, w);
   for (const [a, b, width, height] of DuelMap.walls) {
     ctx.fillStyle = "#899697";
     ctx.fillRect(a + 3, b + 5, width, height);

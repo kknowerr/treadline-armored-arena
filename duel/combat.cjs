@@ -97,6 +97,8 @@ function snapshot(r, now = Date.now()) {
 
     drones: r.drones || [],
     mode: r.mode,
+    map: r.map,
+    training: r.training?.view,
   };
   for (const p of r.players.values()) {
     if (p.ws?.readyState !== 1 || p.ws.bufferedAmount >= 65536) continue;
@@ -231,6 +233,10 @@ function applyDamage(r, p, amount, x, y, blast = false) {
   const damage = Math.min(p.hp, amount);
   p.hp -= damage;
   broadcast(r, { type: "damage", id: p.id, amount, x: x ?? p.x, y: y ?? p.y });
+  if (r.training) {
+    r.training.record(p, damage, now);
+    return damage;
+  }
   if (p.hp <= 0) {
     p.alive = false;
     p.cutAt = 0;
@@ -267,24 +273,25 @@ function resetRound(r, fresh = false) {
   r.winner = null;
   for (const key of ["fields", "grenades", "missiles", "bullets"]) r[key] = [];
   for (const p of r.players.values()) {
-    const keep = {
-      id: p.id,
-      token: p.token,
-      life: p.life + 1,
-      lastProcessedInput: p.lastProcessedInput,
+    respawn(p, {
       credits: fresh ? 0 : p.credits,
       wins: fresh ? 0 : p.wins,
       items: fresh ? [] : p.items,
-    };
-    Object.assign(
-      p,
-      makePlayer(p.ws, p.classId, p.spawnX > 2500 ? 1 : 0),
-      keep,
-    );
-    p.maxHp = p.hp = Kit.health(p);
-    p.landing = false;
-    p.oilHit = p.oilStamp = p.cutAt = 0;
+    });
   }
+}
+// Rebuilds a tank at its spawn. "keep" overrides the fresh values.
+function respawn(p, keep) {
+  Object.assign(p, makePlayer(p.ws, p.classId, p.spawnX > 2500 ? 1 : 0), {
+    id: p.id,
+    token: p.token,
+    life: p.life + 1,
+    lastProcessedInput: p.lastProcessedInput,
+    ...keep,
+  });
+  p.maxHp = p.hp = Kit.health(p);
+  p.landing = false;
+  p.oilHit = p.oilStamp = p.cutAt = 0;
 }
 function shopAction(r, p, m) {
   if (
@@ -323,6 +330,7 @@ function dash(p, angle, now) {
     p.hp = Math.min(p.maxHp, p.hp + 4);
 }
 function action(r, p, m, now = Date.now()) {
+  arena.use(r.map);
   if (
     !r.started ||
     (r.phase && r.phase !== "fight") ||
@@ -501,6 +509,7 @@ const shielded = (p, m, now) =>
   Math.cos(Math.atan2(m.y - p.y, m.x - p.x) - p.angle) > 0.4;
 function tick(r, now) {
   if ((r.phase && r.phase !== "fight") || now < r.startsAt) return;
+  arena.use(r.map);
   const dt = STEP;
   for (const d of r.drones || []) {
     const target = [...r.players.values()]
@@ -787,5 +796,6 @@ module.exports = {
   primaryDamage: Ballistics.primaryDamage,
   shopAction,
   resetRound,
+  respawn,
   killOwned,
 };

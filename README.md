@@ -56,6 +56,18 @@ In **Round duel**, the first player to win five rounds wins the match. Winning d
 | Scout | 375 | Use high-velocity rounds at range, where they keep at least 60% of their damage. Place a charge and press its ability again to detonate. Blink up to 240 units, passing through cover when there is open ground behind it. |
 | Gunner | 580 | Fire alternating barrels. Damage drops quickly past short range, down to 40% at long range. Incendiary Rounds slow your fire rate for 5.2s, and every eighth hit sets the target burning for 4s. Its ultimate, Unnecessary Firepower, mounts a minigun for 6.5s that spins up while you hold fire and slows the hull by 15%. Deploy a field station for healing and faster fire inside its radius. |
 
+### Training
+
+Choose **Training** as the game mode to practice alone. It starts right away on its own map, with no rounds, credits or second player. The target is a full tank, so weapons, armor and items behave as they do in a duel. Press **P** or click **Training panel** to:
+
+- switch your tank or the target's tank at any time
+- add or remove any item for free
+- make the target move or fire back
+- turn off your cooldowns
+- reset positions and damage
+
+The readout at the top shows damage dealt and taken, damage per second and how long the target took to destroy. It starts over after three seconds without a hit. Rings on the ground mark the distance from the target's starting spot.
+
 ### Arena and ultimates
 
 The duel yard has a clear center lane and mirrored cover on both flanks. Gun rounds stop at the first wall or tank they touch. Explosive rounds detonate on contact, and shrapnel splits into three short-lived fragments. The minimap shows cover, neutral drones, your tank and opponents in direct line of sight. Tracer hits mark the last impact location in cyan for 2.5 seconds.

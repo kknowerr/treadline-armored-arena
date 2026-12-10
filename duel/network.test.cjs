@@ -709,3 +709,152 @@ test("players can switch tanks between rounds and later rounds pay more", () => 
   assert.equal(b.classId, "scout");
   assert.deepEqual([1, 2, 3, 8].map(Kit.roundCredits), [4, 5, 6, 11]);
 });
+
+test("training starts alone, repairs tanks, and swaps tanks and items freely", () => {
+  const Training = require("./training.cjs");
+  const Kit = require("./loadouts.js");
+  const arena = require("./map.js");
+  const p = makePlayer(null, "scout", 0);
+  const r = {
+    started: true,
+    mode: "training",
+    map: "range",
+    phase: "fight",
+    round: 1,
+    players: new Map([[p.id, p]]),
+    bullets: [],
+    missiles: [],
+    grenades: [],
+    fields: [],
+  };
+  Training.start(r, p);
+  const { target, view } = r.training;
+  const start = Date.now();
+  const send = (m) => Training.command(r, p, m);
+  const run = (from, steps) => {
+    for (let i = 0; i < steps; i++) {
+      const at = start + from + (i * 1000) / 60;
+      Training.step(r, at);
+      tick(r, at);
+    }
+  };
+  assert(arena.clear(p.x, p.y) && arena.clear(target.x, target.y));
+
+  // Destroying the target counts and repairs it without ending the round.
+  target.hp = 100;
+  action(r, p, { type: "railgun", angle: 0, life: p.life }, start);
+  assert.equal(view.destroyed, 1);
+  assert.equal(target.hp, target.maxHp);
+  assert.equal(r.phase, "fight");
+  assert.equal(p.credits, 0);
+
+  // Cooldowns apply until they are switched off.
+  action(r, p, { type: "railgun", angle: 0, life: p.life }, start + 10);
+  assert.equal(target.hp, target.maxHp);
+  send({ noCooldowns: true });
+  run(20, 1);
+  action(r, p, { type: "railgun", angle: 0, life: p.life }, start + 40);
+  assert.equal(target.maxHp - target.hp, 125);
+
+  send({ item: "plating" });
+  assert.equal(p.hp, Kit.classes.scout.hp + 85);
+  send({ item: "hesh" });
+  send({ item: "shrapnel" });
+  send({ item: "nope" });
+  send({ item: "toString" });
+  assert.deepEqual(p.items, ["plating", "shrapnel"]);
+  send({ tank: "artillery" });
+  assert.equal(p.classId, "artillery");
+  assert.deepEqual(p.items, ["plating"]);
+  send({ item: "plating" });
+  assert.deepEqual(p.items, []);
+
+  send({ target: "enforcer", moves: true });
+  assert.equal(target.maxHp, 620);
+  const ys = [];
+  for (let i = 0; i < 6; i++) {
+    run(100 + i * 1000, 60);
+    ys.push(target.y);
+  }
+  assert(Math.max(...ys) - Math.min(...ys) > 150);
+  send({ moves: false, fires: true });
+  run(7000, 240);
+  assert(view.taken.total > 0);
+  Training.command(r, target, { target: "scout" });
+  assert.equal(target.classId, "enforcer");
+  send({ reset: true });
+  assert.equal(view.taken.total, 0);
+  assert.equal(target.y, 2500);
+  arena.use("yard");
+});
+
+test(
+  "a training room starts with one player and closes when they leave",
+  { timeout: 10000 },
+  async (t) => {
+    const proc = spawn(process.execPath, [require.resolve("./host.cjs")], {
+      env: { ...process.env, PORT: "0", HOST: "127.0.0.1" },
+      stdio: ["ignore", "pipe", "inherit"],
+    });
+    const clients = [];
+    t.after(() => {
+      for (const ws of clients) ws.terminate();
+      proc.kill();
+    });
+    const [log] = await once(proc.stdout, "data"),
+      port = String(log).match(/localhost:(\d+)/)[1];
+    const connect = async () => {
+      const ws = new WebSocket("ws://127.0.0.1:" + port + "/play");
+      clients.push(ws);
+      await once(ws, "open");
+      return ws;
+    };
+    const next = (ws, type) =>
+      new Promise((resolve) => {
+        const handle = (raw) => {
+          const m = JSON.parse(raw);
+          if (m.type !== type) return;
+          ws.off("message", handle);
+          resolve(m);
+        };
+        ws.on("message", handle);
+      });
+    const a = await connect(),
+      b = await connect();
+    const joined = next(a, "joined"),
+      state = next(a, "state");
+    a.send(JSON.stringify({ type: "create", mode: "training" }));
+    const { code } = await joined,
+      first = await state;
+    assert(first.started && first.training);
+    assert.equal(first.map, "range");
+    assert.equal(first.players.length, 2);
+    const join = async () => {
+      const error = next(b, "error");
+      b.send(JSON.stringify({ type: "join", code }));
+      return (await error).detail;
+    };
+    assert.match(await join(), /taken/);
+    a.send(JSON.stringify({ type: "leave" }));
+    const pong = next(a, "pong");
+    a.send(JSON.stringify({ type: "ping", sent: 1 }));
+    await pong;
+    assert.match(await join(), /not found/);
+  },
+);
+
+test("a duel keeps its own walls while a training room is running", () => {
+  const { a, r, start } = duel("soldier", "scout");
+  r.map = "yard";
+  const other = duel("soldier", "scout").r;
+  other.map = "range";
+  a.x = 1600;
+  a.y = 2700;
+  for (let i = 0; i < 60; i++) {
+    tick(other, start + i * 17);
+    a.queue.push({ seq: i + 1, x: -1, y: 0, angle: 0, fire: false });
+    tick(r, start + i * 17);
+  }
+  // The yard ends at x=1500. The training map would allow x=1330.
+  assert(a.x >= 1530 && a.x < 1540);
+});
