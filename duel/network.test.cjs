@@ -458,7 +458,7 @@ test("shrapnel splits once, HESH splashes, and both blast defenses have cooldown
 });
 
 test("Gunner incendiary rounds ignite after eight hits and the minigun spins up", () => {
-  const { a, b, r, use, advance } = duel("gunner", "soldier");
+  const { a, b, r, use, advance, start } = duel("gunner", "soldier");
   a.x = 2150;
   a.y = 2500;
   b.x = a.x + 170;
@@ -476,8 +476,20 @@ test("Gunner incendiary rounds ignite after eight hits and the minigun spins up"
   r.bullets = [];
   use(a, "firepower", 3000);
   assert(a.firepowerUntil > Date.now() + 3000);
-  a.input = { fire: true, angle: 0 };
-  advance(3000, 70);
+  const hold = (from, steps) => {
+    for (let i = 0; i < steps; i++) {
+      const t = start + from + (i * 1000) / 60;
+      a.queue.push({ seq: i, fire: true, angle: 0, x: 0, y: 0 });
+      tick(r, t);
+    }
+  };
+  hold(3000, 70);
   assert(a.miniSpin > 0.72);
   assert(a.miniLastShot >= a.firepowerStart + 900);
+  // A stunned or silent Gunner stops shooting even with fire last held.
+  a.stunnedUntil = start + 5000;
+  advance(4200, 10);
+  const last = a.miniLastShot;
+  advance(4400, 20);
+  assert.equal(a.miniLastShot, last);
 });

@@ -513,8 +513,13 @@ function tick(r, now) {
       applyDamage(r, p, 6, p.x, p.y);
     }
     if (p.alive && p.classId === "gunner") {
+      // Stop firing while stunned or when inputs stop arriving.
       const active = p.firepowerUntil > now,
-        firing = active && p.input?.fire;
+        firing =
+          active &&
+          p.input?.fire &&
+          p.stunnedUntil <= now &&
+          now - (p.inputAt || 0) < 150;
       p.miniSpin = clamp((p.miniSpin || 0) + (firing ? 0.085 : -0.045), 0, 1);
       if (
         firing &&
@@ -555,6 +560,7 @@ function tick(r, now) {
     if (input && p.alive) {
       p.lastProcessedInput = input.seq;
       p.input = input;
+      p.inputAt = now;
       if (p.blitzEnd > now || p.stunnedUntil > now) continue;
       move(
         p,
