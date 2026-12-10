@@ -48,13 +48,13 @@ In **Round duel**, the first player to win five rounds wins the match. Winning d
 
 | Chassis | HP | What to play around |
 | --- | ---: | --- |
-| Soldier | 500 | Direct or guided missiles, a 105° Devastating Cut and Aegis Shield. |
+| Soldier | 500 | Direct or guided missiles, a 105° Devastating Cut and Aegis Shield, which blocks rounds and missiles from the front. |
 | Tesla | 500 | Switch grenade fields between magnetic and electric. Capacitor reduces incoming damage and empowers shots. |
 | Enforcer | 620 | Release E once to ready Reckless Hammer and again to swing. Frenzy speeds up fire and heals on hits. Blitzkrieg channels, rushes and empowers the next swing. |
 | Flanker | 430 | Build speed with Oil Rush, leave slowing oil behind, then hop over hazards and deal damage on landing. Primary shots lose damage quickly at range. |
-| Artillery | 450 | Fire accelerating splash rockets, place up to three mines, or launch a four-missile homing volley. Orbital Strike opens a map where you place up to four shots anywhere in the arena. |
+| Artillery | 450 | Fire accelerating splash rockets, place up to three mines, or launch a volley of four slow homing missiles that steady movement can dodge. Orbital Strike opens a map where you place up to four shots anywhere in the arena. |
 | Scout | 375 | Use high-velocity rounds at range, where they keep at least 60% of their damage. Place a charge and press its ability again to detonate. Blink up to 240 units, passing through cover when there is open ground behind it. |
-| Gunner | 660 | Fire alternating barrels. Damage drops quickly past short range, down to 40% at long range. Incendiary Rounds slow your fire rate for 5.2s, and every eighth hit sets the target burning for 4s. Its ultimate, Unnecessary Firepower, mounts a minigun for 6.5s that spins up while you hold fire and slows the hull by 15%. Deploy a field station for healing and faster fire inside its radius. |
+| Gunner | 580 | Fire alternating barrels. Damage drops quickly past short range, down to 40% at long range. Incendiary Rounds slow your fire rate for 5.2s, and every eighth hit sets the target burning for 4s. Its ultimate, Unnecessary Firepower, mounts a minigun for 6.5s that spins up while you hold fire and slows the hull by 15%. Deploy a field station for healing and faster fire inside its radius. |
 
 ### Arena and ultimates
 
@@ -70,15 +70,15 @@ Hold **F** to preview your ultimate and release to cast. Tesla, Enforcer and Art
 | Tesla | Dielectric Breakdown empowers the capacitor and grants three grenade charges. | 24s |
 | Enforcer | Blitzkrieg rushes forward, deals impact damage and empowers the next hammer swing. | 22s |
 | Flanker | Flashover leaves a 3.2s burning area and starts a 2s oil rush. | 23s |
-| Artillery | Orbital Strike roots the tank and opens the arena map. Click to place four shots. You take 50% less damage while deployed. It packs up after the last shot, after 8s, or when you press the key again, and then the cooldown starts. | 26s |
-| Scout | Railgun charges for 0.7s, then fires a beam through cover for 125 damage, ignoring armor. Aim locks for the last 0.2s. A stun cancels it, and Scout cannot fire its main gun while charging. | 12s |
+| Artillery | Orbital Strike roots the tank and opens the arena map. Click to place four shots, which land 0.65s after their warning appears. You take 50% less damage while the map is open. The map closes after the fourth click, after 8s, or when you press the key again. The tank can then move at once, placed shots still land, and the cooldown starts. | 26s |
+| Scout | Railgun instantly fires a beam through cover for 125 damage, ignoring armor. | 12s |
 | Gunner | Unnecessary Firepower mounts a spin-up minigun for 6.5s. The hull moves 15% slower while it is mounted. | 26s |
 
 The two active shop items use **1** for Guided Round System and **2** for Gatling Turret. Both bindings are customizable. Explosive Reactive Armor halves one blast every 8 seconds. Active Protection intercepts one nearby incoming rocket or missile every 12 seconds.
 
 ### Controls and settings
 
-WASD moves and Space dashes as soon as you press it. **Settings → Dash direction** picks between your held movement keys (the default, using aim when you stand still) and your aim. Hold an ability to see its reach and affected area, then release to cast. Artillery primary rockets and Soldier secondary missiles use this control too. Other primary guns fire while held. The HUD lists the current tank's abilities and your bindings.
+WASD moves and Space dashes as soon as you press it. **Settings → Dash direction** picks between your held movement keys (the default, using aim when you stand still) and your aim. Hold an ability to see its reach and affected area, then release to cast. Artillery primary rockets and Soldier secondary missiles use this control too. Other primary guns fire while held. Each round starts after a three-second countdown. Press **T** or click **Autofire** to keep your primary weapon firing. The HUD lists the current tank's abilities, what they do and your bindings. You can hide the descriptions in Settings.
 
 Press **Esc** or click **Settings** to remap keyboard and mouse buttons, switch aim mode or enable high-contrast sights and HUD. In trackpad mode, click the arena to capture the pointer and swipe to turn your turret. While aiming a grenade or remote charge, scroll to change placement distance. In mouse mode, point at the target. Settings persist in the same browser.
 

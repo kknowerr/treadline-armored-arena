@@ -182,7 +182,7 @@ sockets.on("connection", (ws) => {
       shopAction(room, player, m);
       return;
     }
-    if (room.phase !== "fight") return;
+    if (room.phase !== "fight" || Date.now() < room.startsAt) return;
     if (!room.started || m.life !== player.life || !player.alive) return;
     if (m.type === "inputs") {
       if (!Array.isArray(m.samples) || m.samples.length > 8) return;

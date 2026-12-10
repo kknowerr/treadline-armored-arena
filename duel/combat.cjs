@@ -5,7 +5,8 @@ const { move, startDash, dashStep, STEP } = require("./motion.js");
 const Kit = require("./loadouts.js"),
   Special = require("./specials.cjs");
 const CLASS = Kit.classes,
-  WINS = 5;
+  WINS = 5,
+  COUNTDOWN = 3000;
 const DEMO = Kit.demo;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const broadcast = (r, o) => {
@@ -43,15 +44,12 @@ function playerPublic(p) {
     siegeReadyAt: p.siegeReadyAt,
     siegeRounds: p.siegeRounds,
     siegeEnd: p.siegeEnd,
-    siegeQueue: p.siegeQueue,
     airUntil: p.airUntil,
     rushUntil: p.rushUntil,
     slowUntil: p.slowUntil,
     stationBuff: p.stationBuff,
     plateSlowUntil: p.plateSlowUntil,
     breachUntil: p.breachUntil,
-    railAt: p.railAt,
-    railAngle: p.railAngle,
     seekingUntil: p.seekingUntil,
     incendiaryUntil: p.incendiaryUntil,
     firepowerStart: p.firepowerStart,
@@ -91,6 +89,7 @@ function snapshot(r, now = Date.now()) {
     phase: r.phase || "fight",
     round: r.round || 1,
     winner: r.winner,
+    startsAt: r.startsAt || 0,
     players: [...r.players.values()].map(playerPublic),
     bullets: r.bullets,
     missiles: r.missiles,
@@ -102,7 +101,9 @@ function snapshot(r, now = Date.now()) {
   for (const p of r.players.values()) {
     if (p.ws?.readyState !== 1 || p.ws.bufferedAmount >= 65536) continue;
     const fields = r.fields.filter(
-      (f) => f.mode !== "mine" || f.owner === p.id || now - f.born < 1000,
+      (f) =>
+        f.owner === p.id ||
+        (f.mode === "mine" ? now - f.born < 1000 : f.born <= now),
     );
     p.ws.send(
       JSON.stringify({
@@ -132,8 +133,6 @@ function makePlayer(ws, classId, slot) {
     slowUntil: 0,
     frenzyUntil: 0,
     breachUntil: 0,
-    railAt: 0,
-    railAngle: 0,
     dashTicks: 0,
     dashAngle: 0,
     seekingUntil: 0,
@@ -153,7 +152,6 @@ function makePlayer(ws, classId, slot) {
     siegeReadyAt: 0,
     siegeEnd: 0,
     siegeRounds: 0,
-    siegeQueue: [],
     magneticUntil: 0,
     electricUntil: 0,
     stationBuff: 0,
@@ -264,6 +262,7 @@ function resetRound(r, fresh = false) {
         }))
       : [];
   r.phase = "fight";
+  r.startsAt = Date.now() + COUNTDOWN;
   r.round = fresh ? 1 : (r.round || 1) + 1;
   r.winner = null;
   for (const key of ["fields", "grenades", "missiles", "bullets"]) r[key] = [];
@@ -327,6 +326,7 @@ function action(r, p, m, now = Date.now()) {
   if (
     !r.started ||
     (r.phase && r.phase !== "fight") ||
+    now < r.startsAt ||
     !p.alive ||
     p.stunnedUntil > now ||
     m.life !== p.life
@@ -335,8 +335,13 @@ function action(r, p, m, now = Date.now()) {
   if (Number.isFinite(m.angle)) p.angle = m.angle;
   if (p.blitzEnd > now) return;
   if (p.classId === "artillery") {
-    if (m.type === "strike") return Special.queueStrike(p, m, now);
-    if (m.type === "siege" && p.siegeReadyAt) return Special.packUp(p, now);
+    if (m.type === "strike") return Special.queueStrike(r, p, m, now);
+    if (m.type === "siege" && p.siegeReadyAt) {
+      // Ignore an accidental double tap right after opening the map.
+      if (now >= p.siegeReadyAt - DEMO.orbital.deploy + 400)
+        Special.packUp(p, now);
+      return;
+    }
     if (p.siegeReadyAt || p.volleyEnd > now) return;
     if (m.type === "rocket") m = { ...m, type: "shoot" };
   }
@@ -362,8 +367,7 @@ function action(r, p, m, now = Date.now()) {
         Special.zone(r, p, "firestorm", 175, 3200, now);
         p.rushUntil = Math.max(p.rushUntil, now + 2000);
       } else if (m.type === "railgun") {
-        p.railAt = now + DEMO.rail.charge;
-        p.railAngle = p.angle;
+        Special.fireRail(r, p, enemy(r, p), applyDamage, broadcast);
       } else p.breachUntil = now + 4000;
       broadcast(r, { type: "ability", name: m.type, id: p.id, x: p.x, y: p.y });
       return;
@@ -378,7 +382,6 @@ function action(r, p, m, now = Date.now()) {
     m.type === "shoot" &&
     now >= p.hammerSwingUntil &&
     !p.cutAt &&
-    !p.railAt &&
     (now >= p.shieldUntil || p.classId === "gunner") &&
     now - p.lastShot >= Kit.interval(p, now)
   ) {
@@ -492,8 +495,12 @@ function action(r, p, m, now = Date.now()) {
     }
   } else Special.use(r, p, m, now, applyDamage, broadcast);
 }
+// Aegis Shield stops missiles that arrive from the front.
+const shielded = (p, m, now) =>
+  p.shieldUntil > now &&
+  Math.cos(Math.atan2(m.y - p.y, m.x - p.x) - p.angle) > 0.4;
 function tick(r, now) {
-  if (r.phase && r.phase !== "fight") return;
+  if ((r.phase && r.phase !== "fight") || now < r.startsAt) return;
   const dt = STEP;
   for (const d of r.drones || []) {
     const target = [...r.players.values()]
@@ -608,7 +615,7 @@ function tick(r, now) {
         Math.sin(desired - m.angle),
         Math.cos(desired - m.angle),
       );
-      const turn = m.mini ? 0.085 : 0.075;
+      const turn = m.mini ? DEMO.miniMissile.turn : 0.075;
       m.angle += clamp(d, -turn, turn);
       const t = clamp((now - m.born) / 850, 0, 1);
       m.speed = 21 + (750 - 21) * (1 - Math.pow(1 - t, 3));
@@ -616,7 +623,7 @@ function tick(r, now) {
       const t = clamp((now - m.born) / 150, 0, 1);
       m.speed = 132 + (570 - 132) * (1 - Math.pow(1 - t, 3));
     }
-    if (m.mini) m.speed = 450;
+    if (m.mini) m.speed = DEMO.miniMissile.speed;
     const step = m.speed * dt;
     const origin = m.muzzle || m;
     const wall = arena.hit(
@@ -636,7 +643,15 @@ function tick(r, now) {
     m.y += Math.sin(m.angle) * step;
     m.travel += step;
     if (o && o.alive && Math.hypot(m.x - o.x, m.y - o.y) <= 43) {
-      applyDamage(r, o, m.mini ? 27 : 85, m.x, m.y, true);
+      if (!shielded(o, m, now))
+        applyDamage(
+          r,
+          o,
+          m.mini ? DEMO.miniMissile.damage : 85,
+          m.x,
+          m.y,
+          true,
+        );
       broadcast(r, {
         type: "explosion",
         x: m.x,
@@ -646,8 +661,8 @@ function tick(r, now) {
       r.missiles.splice(i, 1);
       continue;
     }
-    if (m.mini ? now - m.born >= 1500 : m.travel >= DEMO.missile.range) {
-      if (!m.mini && o?.alive) {
+    if (m.mini ? now - m.born >= DEMO.miniMissile.life : m.travel >= DEMO.missile.range) {
+      if (!m.mini && o?.alive && !shielded(o, m, now)) {
         const dist = Math.max(0, Math.hypot(m.x - o.x, m.y - o.y) - 30);
         if (dist <= DEMO.missile.radius)
           applyDamage(

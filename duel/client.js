@@ -7,7 +7,6 @@ import {
   drawProjectilesAndFields,
   drawCombatEvents,
   drawDashes,
-  drawRailCharges,
 } from "./renderers/index.js";
 
 const $ = (id) => document.getElementById(id),
@@ -103,7 +102,7 @@ const castRanges = {
   oil: [-28, 52],
   hop: [0, 140],
   mine: [0, demo.mine.radius],
-  volley: [720, 0],
+  volley: [(demo.miniMissile.speed * demo.miniMissile.life) / 1000, 0],
   siege: [0, 50],
   charge: [390, 150],
   blink: [240, 0],
@@ -478,6 +477,8 @@ for (const button of document.querySelectorAll("[data-class]")) {
   );
 }
 const serverNow = (now) => latest.serverTime + now - latest.arrival;
+// Each round opens with a countdown before anyone can move or fire.
+const counting = (now) => serverNow(now) < latest.startsAt;
 function act(type, extra = {}) {
   if (started && predicted?.alive)
     send({ type, life: predicted.life, angle: aim, ...extra });
@@ -497,7 +498,12 @@ function press(code) {
     keys[slot] = true;
     return;
   }
+  if (slot === "autofire") {
+    settings.toggleAutofire();
+    return;
+  }
   if (slot === "dash") {
+    if (counting(performance.now())) return;
     aimAtMouse();
     dashQueued = dashAngle();
     return;
@@ -604,6 +610,8 @@ addEventListener("blur", stopInput);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) stopInput();
 });
+$("autofire").onmousedown = (e) => e.preventDefault();
+$("autofire").onclick = () => settings.toggleAutofire();
 let strikeCursor = null;
 const strikeMap = $("strikeMap");
 function strikePoint(e) {
@@ -621,13 +629,12 @@ strikeMap.onmousedown = (e) => {
 };
 $("strikeClose").onclick = () => act("siege");
 function updateStrikeMap(local, players, fields, serverTime) {
-  const left = local.siegeRounds - (local.siegeQueue?.length || 0);
+  const left = local.siegeRounds;
   const open =
     started &&
     latest.phase === "fight" &&
     local.alive &&
     local.siegeReadyAt > 0 &&
-    left > 0 &&
     serverTime < local.siegeEnd;
   if (open && $("strike").hidden && document.pointerLockElement)
     document.exitPointerLock();
@@ -650,6 +657,47 @@ function updateStrikeMap(local, players, fields, serverTime) {
     latest.drones || [],
     fields,
     strikeCursor,
+    serverTime,
+  );
+}
+function updateCountdown(serverTime) {
+  const wait = latest.startsAt - serverTime,
+    show = latest.phase === "fight" && latest.startsAt > 0 && wait > -700;
+  $("countdown").hidden = !show;
+  if (show)
+    $("countdown").textContent = wait > 0 ? Math.ceil(wait / 1000) : "Fight!";
+}
+// Rebuilds the ability list only when something on it changes.
+let controlsStamp = "";
+function updateControls(summary, rows) {
+  const { autofire, describe, binds } = settings.prefs;
+  const label =
+    "Autofire " + (autofire ? "on" : "off") + " · " + keyName(binds.autofire);
+  if ($("autofire").textContent !== label) {
+    $("autofire").textContent = label;
+    $("autofire").setAttribute("aria-pressed", autofire);
+  }
+  const stamp = JSON.stringify([summary, rows, describe]);
+  if (stamp === controlsStamp) return;
+  controlsStamp = stamp;
+  if (!describe) {
+    $("controls").textContent = [
+      summary,
+      ...rows.map((r) => r.key + " " + r.name + (r.wait ? ` (${r.wait}s)` : "")),
+    ].join(" · ");
+    return;
+  }
+  $("controls").replaceChildren(
+    summary,
+    ...rows.map((r) => {
+      const row = document.createElement("div"),
+        name = document.createElement("b");
+      name.textContent =
+        r.key + " · " + r.name + (r.wait ? ` (${r.wait}s)` : "");
+      row.className = r.wait ? "cooling" : "";
+      row.append(name, r.text ? " — " + r.text : "");
+      return row;
+    }),
   );
 }
 let wasLocked = false;
@@ -687,16 +735,19 @@ function inputStep(now) {
     !predicted.alive ||
     latest.phase !== "fight" ||
     settings.dialog.open ||
+    counting(now) ||
     pending.length >= 120
   )
     return;
   aimAtMouse();
+  const artillery = predicted.classId === "artillery",
+    firing = fire || (settings.prefs.autofire && !artillery);
   const i = {
     seq: ++seq,
     x: (keys.right ? 1 : 0) - (keys.left ? 1 : 0),
     y: (keys.down ? 1 : 0) - (keys.up ? 1 : 0),
     angle: aim,
-    fire,
+    fire: firing,
   };
   if (dashQueued !== null) i.dash = dashQueued;
   dashQueued = null;
@@ -713,11 +764,21 @@ function inputStep(now) {
     send({ type: "inputs", samples: outbox.slice(-8), life: predicted.life })
   )
     outbox = [];
+  // Rockets are sent one by one. The margin keeps jitter from wasting a shot.
   if (
-    fire &&
+    artillery &&
+    settings.prefs.autofire &&
+    !preview &&
+    !predicted.siegeReadyAt &&
+    now - lastShot >= DuelKit.interval(predicted, serverNow(now)) + 40
+  ) {
+    lastShot = now;
+    act("rocket");
+  }
+  if (
+    firing &&
     now - lastShot >= DuelKit.interval(predicted, serverNow(now)) &&
-    serverNow(now) >= predicted.shieldUntil &&
-    !predicted.railAt
+    serverNow(now) >= predicted.shieldUntil
   ) {
     lastShot = now;
     events.push({ type: "shot", id: seat.id, start: now });
@@ -798,10 +859,9 @@ function render(now, elapsed) {
     bullets: interp("bullets"),
     missiles: interp("missiles"),
     grenades: interp("grenades"),
-    fields: end.fields,
+    fields: end.fields.filter((f) => !(f.born > scene.serverTime)),
   });
   drawDashes(ctx, scene);
-  drawRailCharges(ctx, scene);
   for (const p of players)
     if (p.alive)
       drawPlayerTank(ctx, p, { ...scene, isLocal: p.id === seat.id });
@@ -813,43 +873,46 @@ function render(now, elapsed) {
   const activeItems = ["seeking", "gatling"]
     .filter((id) => local.items.includes(id))
     .map((id) => [id, [DuelKit.store[id][0], id]]);
-  const binds = [
+  const wait = (type) =>
+    Math.max(0, Math.ceil(((remaining[type] || 0) - scene.serverTime) / 1000));
+  const rows = [
     ...Object.entries(kit.abilities).filter(
       ([slot, spec]) => slot === "ultimate" || spec !== kit.abilities.ultimate,
     ),
     ...activeItems,
-  ].map(
-    ([slot, [name, type]]) =>
-      keyName(settings.prefs.binds[slot]) +
-      (slot === "ultimate" ? " Ult · " : " ") +
-      name +
-      ((remaining[type] || 0) > scene.serverTime
-        ? " (" + Math.ceil((remaining[type] - scene.serverTime) / 1000) + "s)"
-        : ""),
-  );
+  ].map(([slot, [name, type]]) => ({
+    key: keyName(settings.prefs.binds[slot]),
+    name: slot === "ultimate" ? "Ult: " + name : name,
+    wait: wait(type),
+    text: DuelKit.describe[type],
+  }));
   if (local.classId === "artillery")
-    binds.unshift(
-      keyName(settings.prefs.binds.fire) +
-        (local.siegeReadyAt ? " Strikes left · " + local.siegeRounds : " Rocket"),
-    );
-  if (local.hammerReadied)
-    binds.push(local.hammerEmpowered ? "Hammer empowered" : "Hammer readied");
-  if (local.stunnedUntil > scene.serverTime) binds.push("Stunned");
+    rows.unshift({
+      key: keyName(settings.prefs.binds.fire),
+      name: "Rocket",
+      wait: 0,
+      text: DuelKit.describe.rocket,
+    });
+  rows.push({
+    key: keyName(settings.prefs.binds.dash),
+    name: "Dash",
+    wait: wait("dash"),
+    text: "Quick burst of speed",
+  });
   const opponent = latest.players.find((p) => p.id !== seat.id);
-  $("controls").textContent =
-    "R" +
-    latest.round +
-    " · " +
-    local.wins +
-    "–" +
-    (opponent?.wins || 0) +
-    " · " +
-    local.credits +
-    " credits · " +
-    binds.join(" · ") +
-    " · " +
-    keyName(settings.prefs.binds.dash) +
-    " Dash";
+  updateControls(
+    [
+      "Round " + latest.round,
+      local.wins + "–" + (opponent?.wins || 0),
+      local.credits + " credits",
+      ...(local.hammerReadied
+        ? [local.hammerEmpowered ? "Hammer empowered" : "Hammer readied"]
+        : []),
+      ...(local.stunnedUntil > scene.serverTime ? ["Stunned"] : []),
+    ].join(" · "),
+    rows,
+  );
+  updateCountdown(scene.serverTime);
   $("respawn").hidden = true;
   updateStrikeMap(local, players, end.fields, scene.serverTime);
   for (const d of latest.drones || []) {

@@ -97,7 +97,7 @@ export function drawRadar(ctx, local, players, drones, ping, now) {
   ctx.restore();
 }
 // Numbered rings are queued shots. Solid circles are shots about to land.
-export function drawStrikeMap(canvas, local, players, drones, fields, cursor) {
+export function drawStrikeMap(canvas, local, players, drones, fields, cursor, now) {
   const bounds = DuelMap.bounds,
     w = Math.min(innerWidth - 70, ((innerHeight - 210) * bounds.w) / bounds.h),
     h = (w * bounds.h) / bounds.w,
@@ -127,8 +127,11 @@ export function drawStrikeMap(canvas, local, players, drones, fields, cursor) {
     ctx.textAlign = "center";
     ctx.fillText(label, x, y + 5);
   }
+  let waiting = 0;
   for (const f of fields)
-    if (f.mode === "orbital" && f.owner === local.id) ring(f, "", 0.45);
-  local.siegeQueue.forEach((p, i) => ring(p, i + 1, 0.15));
+    if (f.mode === "orbital" && f.owner === local.id) {
+      if (f.born > now) ring(f, ++waiting, 0.15);
+      else ring(f, "", 0.45);
+    }
   if (cursor) ring(cursor, "", 0.08);
 }

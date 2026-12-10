@@ -74,32 +74,6 @@ export function drawDashes(ctx, s) {
     ctx.restore();
   }
 }
-// Dashed while the Scout can still aim, solid once the shot is locked.
-export function drawRailCharges(ctx, s) {
-  const spec = DuelKit.demo.rail;
-  for (const p of s.players) {
-    const left = p.railAt - s.serverTime;
-    if (!p.alive || !(left > 0)) continue;
-    const locked = left <= spec.lock;
-    ctx.save();
-    ctx.translate(p.x - s.camera.x, p.y - s.camera.y);
-    ctx.rotate(locked ? p.railAngle : p.angle);
-    ctx.strokeStyle = teamColor(s, p.id);
-    ctx.globalAlpha = locked ? 0.85 : 0.35 + 0.3 * (1 - left / spec.charge);
-    ctx.lineWidth = locked ? 4 : 2;
-    if (!locked) ctx.setLineDash([14, 8]);
-    ctx.beginPath();
-    ctx.moveTo(40, 0);
-    ctx.lineTo(spec.range, 0);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(0, 0, 44, 0, Math.PI * 2 * (1 - left / spec.charge));
-    ctx.stroke();
-    ctx.restore();
-  }
-}
 export function drawProjectilesAndFields(ctx, s) {
   drawProjectileSet(ctx, s);
 }

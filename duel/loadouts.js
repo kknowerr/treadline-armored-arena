@@ -40,7 +40,7 @@ const DuelKit = (() => {
       first: ["Remote charge", "charge", 8500],
       second: ["Blink", "blink", 6500],
     }),
-    gunner: chassis(660, 155, 125, 14, 1370, "Armored support", {
+    gunner: chassis(580, 155, 125, 14, 1370, "Armored support", {
       first: ["Incendiary Rounds", "incendiary", 11000],
       second: ["Field station", "station", 15000],
     }),
@@ -99,16 +99,48 @@ const DuelKit = (() => {
     blitz: { range: 360, channel: 600, time: 420 },
     rocket: { range: 760, muzzle: 52, radius: 92 },
     mine: { trigger: 76, radius: 118 },
-    rail: { charge: 700, lock: 200, range: 1800, width: 16, damage: 125 },
+    rail: { range: 1800, width: 16, damage: 125 },
+    miniMissile: { speed: 300, turn: 0.04, life: 2200, damage: 27 },
     // "guard" is the share of damage Artillery takes while deployed.
     orbital: {
       radius: 125,
       rounds: 4,
-      deploy: 1460,
+      deploy: 900,
       window: 8000,
-      spacing: 650,
+      spacing: 450,
+      impact: 650,
       guard: 0.5,
     },
+  };
+  // One line per ability for the HUD, keyed by ability type.
+  const describe = {
+    missile: "Fires a missile for up to 85 damage",
+    guided: "Switches missiles between straight and homing",
+    cut: "Wide sword sweep for 120 damage after a short wind-up",
+    shield: "Blocks rounds and missiles from the front for 1.9s",
+    breach: "Explosive shells with 30% more damage for 4s",
+    grenade: "Throws a grenade that leaves a field where it lands",
+    capacitor: "Take 35% less damage for 3.2s",
+    breakdown: "8.5s of capacitor armor, faster movement and 3 grenades",
+    grenadeMode: "Switches fields between pulling and damaging",
+    hammer: "Press to ready, press again to swing for 70 damage and a stun",
+    frenzy: "Fire faster and heal on hits for 4s",
+    blitz: "Charge forward for 125 damage and empower the next hammer",
+    oil: "Speed boost for 2.2s that leaves slowing oil behind",
+    hop: "Jump over cover and land for 85 damage",
+    flashover: "Burning area for 3.2s and a 2s speed boost",
+    rocket: "Slow rocket for 74 damage with splash",
+    mine: "Hidden mine for 82 damage. Up to 3 at once",
+    volley: "Four slow homing missiles, 27 damage each",
+    siege: "Opens the map. Place 4 shots for 100 damage each",
+    charge: "Place a charge, then press again for 115 damage",
+    blink: "Teleport up to 240 units, even through walls",
+    railgun: "Instant beam through walls for 125 damage",
+    incendiary: "Rounds can set the target on fire for 5.2s",
+    station: "Area that heals you and speeds up your fire for 5s",
+    firepower: "Minigun for 6.5s. Hold fire to spin it up",
+    seeking: "Your shots steer toward targets for 3s",
+    gatling: "Deploys a turret for 5s",
   };
   // Name, tier, price, tooltip, category, optional prerequisite.
   const store = {
@@ -323,6 +355,7 @@ const DuelKit = (() => {
     pen,
     ultCooldown,
     store,
+    describe,
     demo,
     dashCooldown,
     has,

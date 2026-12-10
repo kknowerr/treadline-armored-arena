@@ -164,6 +164,7 @@ input {
 #stats,
 #controls,
 #leaveGame,
+#autofire,
 #respawn {
   position: absolute;
   padding: 8px 10px;
@@ -391,4 +392,31 @@ summary {
   display: block;
   cursor: crosshair;
   margin-bottom: 10px;
+}
+#autofire {
+  right: 14px;
+  bottom: 108px;
+  pointer-events: auto;
+}
+#autofire[aria-pressed="true"] {
+  background: #187ba7;
+  border-color: #116489;
+  color: white;
+}
+#countdown {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 120px;
+  font-weight: bold;
+  color: #173c50;
+  -webkit-text-stroke: 8px #fffffff0;
+  paint-order: stroke fill;
+}
+#controls div {
+  margin-top: 2px;
+}
+#controls div.cooling {
+  opacity: 0.6;
 }

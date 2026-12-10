@@ -98,7 +98,6 @@ function use(r, p, m, now, hit, emit) {
       p.siegeReadyAt = now + Kit.demo.orbital.deploy;
       p.siegeEnd = p.siegeReadyAt + Kit.demo.orbital.window;
       p.siegeRounds = Kit.demo.orbital.rounds;
-      p.siegeQueue = [];
       p.lastMortar = 0;
       p.dashTicks = 0;
       // The demo starts this cooldown after undeploying.
@@ -152,77 +151,50 @@ function use(r, p, m, now, hit, emit) {
     angle: p.angle,
   });
 }
-// Artillery picks targets on the arena map. Shots fire in order once deployed.
-function queueStrike(p, m, now) {
+// Artillery picks targets on the arena map. Placed shots land on their own
+// schedule, so the tank is free as soon as the map closes.
+function queueStrike(r, p, m, now) {
   if (
     !p.siegeReadyAt ||
     now >= p.siegeEnd ||
-    p.siegeQueue.length >= p.siegeRounds ||
     !Number.isFinite(m.x) ||
     !Number.isFinite(m.y)
   )
     return;
-  const { x, y, w, h } = arena.bounds;
-  p.siegeQueue.push({
+  const spec = Kit.demo.orbital,
+    { x, y, w, h } = arena.bounds,
+    at = Math.max(now, p.siegeReadyAt, p.lastMortar + spec.spacing);
+  Object.assign(zone(r, p, "orbital", spec.radius, spec.impact, at), {
     x: Math.max(x, Math.min(x + w, m.x)),
     y: Math.max(y, Math.min(y + h, m.y)),
   });
+  p.lastMortar = at;
+  if (--p.siegeRounds === 0) packUp(p, now);
 }
 function packUp(p, now) {
-  p.siegeQueue = [];
-  p.siegeEnd = Math.min(p.siegeEnd, now);
+  p.siegeEnd = p.siegeReadyAt = p.siegeRounds = 0;
+  p.cooldowns.siege = now + Kit.ultCooldown(p, 26000);
 }
-function stepSiege(r, p, now) {
-  const spec = Kit.demo.orbital;
+// The beam is instant and ignores cover, armor and falloff.
+function fireRail(r, p, other, hit, emit) {
+  const spec = Kit.demo.rail,
+    dx = other.x - p.x,
+    dy = other.y - p.y,
+    cos = Math.cos(p.angle),
+    sin = Math.sin(p.angle),
+    along = dx * cos + dy * sin;
+  emit(r, { type: "rail", id: p.id, x: p.x, y: p.y, angle: p.angle });
   if (
-    p.siegeQueue.length &&
-    now >= p.siegeReadyAt &&
-    now - p.lastMortar >= spec.spacing &&
-    !(p.stunnedUntil > now)
-  ) {
-    Object.assign(
-      zone(r, p, "orbital", spec.radius, 900, now),
-      p.siegeQueue.shift(),
-    );
-    p.lastMortar = now;
-    if (--p.siegeRounds === 0) p.siegeEnd = now + 900 + 760;
-  }
-  if (now >= p.siegeEnd && !p.siegeQueue.length) {
-    p.siegeEnd = p.siegeReadyAt = p.siegeRounds = 0;
-    p.cooldowns.siege = now + Kit.ultCooldown(p, 26000);
-  }
+    other.alive &&
+    along > 0 &&
+    along <= spec.range &&
+    Math.abs(dy * cos - dx * sin) <= 30 + spec.width / 2
+  )
+    hit(r, other, spec.damage);
 }
 
 function stepPlayer(r, p, now, hit, emit) {
   const other = [...r.players.values()].find((o) => o !== p);
-  if (p.railAt) {
-    const spec = Kit.demo.rail;
-    if (p.stunnedUntil > now) p.railAt = 0;
-    else if (now < p.railAt - spec.lock) p.railAngle = p.angle;
-    else if (now >= p.railAt) {
-      p.railAt = 0;
-      const dx = other.x - p.x,
-        dy = other.y - p.y,
-        cos = Math.cos(p.railAngle),
-        sin = Math.sin(p.railAngle);
-      const along = dx * cos + dy * sin;
-      emit(r, {
-        type: "rail",
-        id: p.id,
-        x: p.x,
-        y: p.y,
-        angle: p.railAngle,
-      });
-      // The beam ignores cover, armor and falloff.
-      if (
-        other.alive &&
-        along > 0 &&
-        along <= spec.range &&
-        Math.abs(dy * cos - dx * sin) <= 30 + spec.width / 2
-      )
-        hit(r, other, spec.damage);
-    }
-  }
   if (p.hammerHitAt && now >= p.hammerHitAt) {
     p.hammerHitAt = 0;
     const empowered = p.hammerSwingEmpowered;
@@ -264,7 +236,7 @@ function stepPlayer(r, p, now, hit, emit) {
       id: randomUUID(),
       owner: p.id,
       angle: p.angle,
-      speed: 450,
+      speed: Kit.demo.miniMissile.speed,
       guided: true,
       mini: true,
       muzzle: { x: p.x, y: p.y },
@@ -276,7 +248,7 @@ function stepPlayer(r, p, now, hit, emit) {
     p.volleyAt += 105;
     p.volleyRounds--;
   }
-  if (p.siegeReadyAt) stepSiege(r, p, now);
+  if (p.siegeReadyAt && now >= p.siegeEnd) packUp(p, now);
   if (p.rushUntil > now && now >= p.oilStamp) {
     zone(r, p, "oil", 52, 2000, now, -28);
     p.oilStamp = now + 160;
@@ -333,4 +305,4 @@ function stepField(r, f, p, o, now, hit) {
     }
   }
 }
-module.exports = { zone, use, stepPlayer, stepField, queueStrike, packUp };
+module.exports = { zone, use, stepPlayer, stepField, queueStrike, packUp, fireRail };
