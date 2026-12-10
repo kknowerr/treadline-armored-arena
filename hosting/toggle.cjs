@@ -1,126 +1,273 @@
 const { spawn } = require("node:child_process");
 const { randomBytes } = require("node:crypto");
-const { mkdir, readFile, writeFile } = require("node:fs/promises");
+const fs = require("node:fs/promises");
 const http = require("node:http");
 const { homedir } = require("node:os");
 const path = require("node:path");
+const { setTimeout: delay } = require("node:timers/promises");
 
 const loopback = "127.0.0.1";
-const controlPort = 47863;
-const gamePort = Number(process.env.TREADLINE_PORT || 3307);
-const folder = path.join(homedir(), ".treadline-host");
+const dashboard = "http://" + loopback + ":47863";
+const folder =
+  process.env.TREADLINE_HOST_DIR || path.join(homedir(), ".treadline-host");
 const keyFile = path.join(folder, "control-key");
+const logFile = path.join(folder, "host.log");
 const lan = process.argv.includes("--lan");
-const token = randomBytes(32).toString("hex");
-const children = [];
-let closing = false;
+const statusOnly = process.argv.includes("--status");
 
-function run(executable, args, options = {}) {
-  const child = spawn(executable, args, { stdio: "inherit", ...options });
-  children.push(child);
-  child.on("error", (error) => {
-    console.error(error.message);
-    if (error.code === "ENOENT" && executable === "cloudflared")
-      console.error(
-        "Install Cloudflare's cloudflared and reopen the launcher.",
+function openDashboard() {
+  console.log("Treadline Host · " + dashboard);
+  const command =
+    process.platform === "darwin"
+      ? "open"
+      : process.platform === "win32"
+        ? "explorer.exe"
+        : null;
+  if (command && !process.env.TREADLINE_NO_BROWSER) {
+    const browser = spawn(command, [dashboard], { stdio: "ignore" });
+    browser.on("error", () => {});
+    browser.unref();
+  }
+}
+
+async function running() {
+  const response = await fetch(dashboard + "/status", {
+    signal: AbortSignal.timeout(750),
+  }).catch(() => null);
+  return response?.ok && response.headers.get("x-treadline-host") === "1";
+}
+
+async function toggle() {
+  if (statusOnly) {
+    if (await running()) openDashboard();
+    else console.log("Treadline hosting is off.");
+    return;
+  }
+  const existingKey = await fs.readFile(keyFile, "utf8").catch(() => "");
+  // Also recognizes hosts launched by the previous version of this toggle.
+  if (existingKey) {
+    const result = await fetch(dashboard + "/stop", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + existingKey.trim() },
+      signal: AbortSignal.timeout(1200),
+    }).catch(() => null);
+    if (result?.ok) {
+      console.log((await result.text()).trim());
+      return;
+    }
+  }
+
+  await fs.mkdir(folder, { recursive: true, mode: 0o700 });
+  const log = await fs.open(logFile, "a", 0o600);
+  const service = spawn(
+    process.execPath,
+    [__filename, "--serve", ...(lan ? ["--lan"] : [])],
+    {
+      detached: true,
+      windowsHide: true,
+      stdio: ["ignore", log.fd, log.fd],
+    },
+  );
+  let failure;
+  service.on("error", (error) => {
+    failure = error;
+  });
+  service.unref();
+  await log.close();
+
+  for (let attempt = 0; attempt < 40; attempt++) {
+    if (failure) throw failure;
+    if (await running()) {
+      openDashboard();
+      console.log(
+        "Hosting runs in the background. Open this launcher again to stop it.",
       );
+      return;
+    }
+    if (service.exitCode !== null) break;
+    await delay(125);
+  }
+  throw new Error(
+    "Treadline could not start. Open " + logFile + " for details.",
+  );
+}
+
+function host() {
+  const gamePort = Number(process.env.TREADLINE_PORT || 3307);
+  const local = "http://" + loopback + ":" + gamePort;
+  const token = randomBytes(32).toString("hex");
+  const children = new Set();
+  let closing = false;
+  let retry;
+  let retrySeconds = 15;
+  let gameReady = false;
+  let message = "Starting the game server…";
+  let publicUrl = "";
+  let lanUrls = [];
+
+  function child(executable, args, options = {}) {
+    const process = spawn(executable, args, {
+      windowsHide: true,
+      stdio: ["ignore", "ignore", "inherit"],
+      ...options,
+    });
+    children.add(process);
+    process.once("close", () => children.delete(process));
+    return process;
+  }
+
+  function startTunnel() {
+    if (closing) return;
+    message =
+      "Requesting a public link from Cloudflare… The local game is ready.";
+    let output = "";
+    let rateLimited = false;
+    let nextUrl = "";
+    let failedToLaunch = false;
+    const cloud = child(
+      "cloudflared",
+      ["tunnel", "--url", local, "--no-autoupdate"],
+      {
+        stdio: ["ignore", "ignore", "pipe"],
+      },
+    );
+    cloud.stderr.setEncoding("utf8");
+    cloud.stderr.on("data", (chunk) => {
+      process.stderr.write(chunk);
+      output = (output + chunk).slice(-8192);
+      rateLimited ||= /(?:status|HTTP)\s+429/i.test(output);
+      nextUrl ||=
+        output.match(
+          /https:\/\/[a-z0-9-]+\.trycloudflare\.com(?=\s|\|)/i,
+        )?.[0] || "";
+      if (nextUrl && output.includes("Registered tunnel connection")) {
+        publicUrl = nextUrl;
+        message = "Public link is ready. Open it before creating a room.";
+        retrySeconds = 15;
+      }
+    });
+    cloud.once("error", (error) => {
+      console.error(error.message);
+      if (error.code === "ENOENT") {
+        failedToLaunch = true;
+        message =
+          "Local game is ready. Install cloudflared, then restart Treadline Host for a public link.";
+      }
+    });
+    cloud.once("close", () => {
+      if (closing || failedToLaunch) return;
+      publicUrl = "";
+      const reason = rateLimited
+        ? "Cloudflare rate-limited the public link (HTTP 429)."
+        : "The public tunnel disconnected.";
+      message =
+        reason +
+        " The local game is ready. Retrying in " +
+        retrySeconds +
+        " seconds.";
+      console.log(message);
+      retry = setTimeout(startTunnel, retrySeconds * 1000);
+      retrySeconds = Math.min(300, retrySeconds * 2);
+    });
+  }
+
+  function stop(code = 0) {
+    if (closing) return;
+    closing = true;
+    process.exitCode = code;
+    clearTimeout(retry);
+    control.close();
+    control.closeIdleConnections();
+    for (const instance of children) instance.kill();
+  }
+
+  const control = http.createServer((request, response) => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Connection", "close");
+    if (
+      request.method === "POST" &&
+      request.url === "/stop" &&
+      request.headers.authorization === "Bearer " + token
+    ) {
+      response.end("Treadline hosting is off.\n", () => stop());
+      return;
+    }
+    if (request.method === "GET" && request.url === "/status") {
+      response.setHeader("Content-Type", "application/json");
+      response.setHeader("X-Treadline-Host", "1");
+      response.end(JSON.stringify({ gameReady, local, publicUrl, message }));
+      return;
+    }
+    if (request.method !== "GET" || request.url !== "/") {
+      response.writeHead(404).end();
+      return;
+    }
+    response.setHeader("Content-Type", "text/html; charset=utf-8");
+    response.end(`<!doctype html><html lang="en"><meta charset="utf-8">
+<title>Treadline Host</title><meta name="viewport" content="width=device-width, initial-scale=1">
+${publicUrl || (lan && gameReady) ? "" : '<meta http-equiv="refresh" content="4">'}
+<style>body{font:16px system-ui;color:#143746;background:#e4edf1;margin:0;padding:24px}main{max-width:570px;margin:8vh auto;background:white;padding:24px 32px;border:1px solid #a0b8c3;border-radius:12px}a{color:#0c6589;overflow-wrap:anywhere}small{display:block;color:#455e68;margin-top:22px}</style>
+<main><h1>Treadline Host</h1><p>${message}</p>
+${publicUrl ? `<p><a href="${publicUrl}">${publicUrl}</a></p>` : ""}
+${gameReady ? `<p><a href="${local}">Open local game</a></p>` : ""}
+${lanUrls.map((url) => `<p><a href="${url}">${url}</a></p>`).join("")}
+<small>You can close this page while hosting. Open the Desktop launcher again to stop hosting.</small>
+</main></html>`);
+  });
+
+  control.once("error", (error) => {
+    console.error(error.message);
     stop(1);
   });
-  child.on("exit", () => {
-    if (!closing) {
-      console.error(executable + " stopped.");
+  control.listen(47863, loopback, async () => {
+    try {
+      await fs.writeFile(keyFile, token + "\n", { mode: 0o600 });
+      if (closing) return;
+      const game = child(
+        process.execPath,
+        [path.join(__dirname, "../duel/host.cjs")],
+        {
+          env: {
+            ...process.env,
+            HOST: lan ? "0.0.0.0" : loopback,
+            PORT: String(gamePort),
+            TREADLINE_FRIENDS_FILE: path.join(folder, "friends.json"),
+          },
+          stdio: ["ignore", "pipe", "inherit"],
+        },
+      );
+      game.on("error", (error) => console.error(error.message));
+      game.once("close", () => stop(1));
+      game.stdout.setEncoding("utf8");
+      game.stdout.on("data", (chunk) => {
+        process.stdout.write(chunk);
+        if (lan)
+          lanUrls.push(...(chunk.match(/http:\/\/(?:\d+\.){3}\d+:\d+/g) || []));
+        if (gameReady || closing) return;
+        gameReady = true;
+        if (lan) message = "Local network game is ready.";
+        else startTunnel();
+      });
+      if (process.platform === "darwin") {
+        const keepAwake = child("/usr/bin/caffeinate", [
+          "-i",
+          "-w",
+          String(process.pid),
+        ]);
+        keepAwake.on("error", (error) => console.error(error.message));
+      }
+    } catch (error) {
+      console.error(error.message);
       stop(1);
     }
   });
-  return child;
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"])
+    process.on(signal, () => stop());
 }
 
-function stop(code = 0) {
-  if (closing) return;
-  closing = true;
-  process.exitCode = code;
-  control.close();
-  for (const child of children) child.kill();
-  console.log("Treadline hosting is off.");
-}
-
-const control = http.createServer((request, response) => {
-  if (
-    request.method !== "POST" ||
-    request.url !== "/stop" ||
-    request.headers.authorization !== "Bearer " + token
-  ) {
-    response.writeHead(404).end();
-    return;
-  }
-  response.setHeader("Connection", "close");
-  response.end("Treadline hosting is off.\n", stop);
-});
-
-async function toggleOff() {
-  const key = (await readFile(keyFile, "utf8")).trim();
-  const result = await fetch(
-    "http://" + loopback + ":" + controlPort + "/stop",
-    {
-      method: "POST",
-      headers: { Authorization: "Bearer " + key },
-      signal: AbortSignal.timeout(3000),
-    },
-  );
-  if (!result.ok)
-    throw new Error("Could not identify the running Treadline host.");
-  console.log((await result.text()).trim());
-}
-
-async function start() {
-  await mkdir(folder, { recursive: true, mode: 0o700 });
-  await writeFile(keyFile, token + "\n", { mode: 0o600 });
-  const game = run(
-    process.execPath,
-    [path.join(__dirname, "../duel/host.cjs")],
-    {
-      env: {
-        ...process.env,
-        HOST: lan ? "0.0.0.0" : loopback,
-        PORT: String(gamePort),
-        TREADLINE_FRIENDS_FILE: path.join(folder, "friends.json"),
-      },
-      stdio: ["ignore", "pipe", "inherit"],
-    },
-  );
-  game.stdout.on("data", (chunk) => process.stdout.write(chunk));
-  // Wait for the actual process to bind before connecting the tunnel.
-  game.stdout.once("data", () => {
-    if (!lan && !closing)
-      run("cloudflared", [
-        "tunnel",
-        "--url",
-        "http://" + loopback + ":" + gamePort,
-        "--no-autoupdate",
-      ]);
-  });
-  if (process.platform === "darwin" && !lan) {
-    // Keep the host awake while idle. macOS still controls lid-close sleep.
-    run("/usr/bin/caffeinate", ["-i", "-w", String(process.pid)]);
-  }
-  console.log("Hosting started. Run this same launcher again to turn it off.");
-  if (!lan)
-    console.log("Share the https://…trycloudflare.com link printed below.");
-}
-
-control.once("error", (error) => {
-  (error.code === "EADDRINUSE" ? toggleOff() : Promise.reject(error)).catch(
-    (failure) => {
-      console.error(failure.message);
-      process.exitCode = 1;
-    },
-  );
-});
-control.listen(controlPort, loopback, () =>
-  start().catch((error) => {
+if (process.argv.includes("--serve")) host();
+else
+  toggle().catch((error) => {
     console.error(error.message);
-    stop(1);
-  }),
-);
-for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"])
-  process.on(signal, () => stop());
+    process.exitCode = 1;
+  });

@@ -10,7 +10,7 @@ Use a computer that can stay awake while you play. Install Node.js 20 or later a
 - **Windows** — Open `hosting/Treadline Host.cmd`. To put it on the desktop, create a shortcut to the file inside the project.
 - **Linux** — Run `npm ci` and then `node hosting/toggle.cjs`.
 
-The first launch installs the Node dependencies if needed. The toggle starts the game and prints its temporary HTTPS link in the terminal. Open that link before creating a room, so your invite has the public address. Run the same launcher again to turn off the server and tunnel. A fresh tunnel gets a fresh link. The Mac launcher keeps the host awake during idle time, but closing a MacBook lid can still suspend it. For a lid-closed MacBook, run the launcher on a separate awake computer.
+The first launch installs the Node dependencies if needed. The toggle starts the game in the background and opens the Treadline Host status page at `http://127.0.0.1:47863`. Open its HTTPS link before creating a room so the invite uses the public address. If Cloudflare rate-limits the request, the local game stays available while the launcher retries. You can close the terminal or status page while the host runs. Run the same launcher again to turn off the server and tunnel. A fresh tunnel gets a fresh link. The Mac launcher keeps the host awake during idle time, but closing a MacBook lid can still suspend it. For a lid-closed MacBook, run the launcher on a separate awake computer.
 
 For a local network game, run `node hosting/toggle.cjs --lan` and share the printed LAN address. For manual hosting, run `npm ci` and `npm start`. Direct hosting uses port 3000 by default. The toggle uses 3307, or the port set by `TREADLINE_PORT`.
 
