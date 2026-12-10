@@ -44,14 +44,14 @@ The build runs as a single Node web service with WebSocket upgrades on `/play`. 
 
 In **Round duel**, the first player to win five rounds wins the match. Winning does not change your pay. Both players earn 4 credits for round 1, and each later round pays 1 more than the last. Between rounds, you can switch tanks. Your equipment and credits carry over, and equipment the new tank cannot use is refunded. You can also buy an upgrade or save your credits, then select **Ready for next round**. Both players must be ready. Browse 25 items across Utility, Sustain, Munitions and Ability. Tier 1 costs 2 credits, Tier 2 costs 4–5, and Tier 3 costs 7–12. Bulwark and Advanced Plate Targeting replace their purchased prerequisites. Their listed prices are the additional cost. Shrapnel and HESH occupy the same ammo slot. Items apply for the rest of that match. A rematch resets both inventories and balances.
 
-**Armor class** is the share of damage a tank ignores, so 10% armor class means 10% less damage from weapons and abilities. All armor sources add together, up to 80%. **Armor penetration** comes only from items and applies to primary weapons. Its sources multiply together, so 25% and 20% make 40%, and the total is subtracted from the target's armor class. If that goes below zero, the target takes extra damage.
+**Armor class** is the share of damage a tank ignores, so 10% armor class means 10% less damage from weapons and abilities. Armor sources multiply together like resists in Deadlock, so 20% and 10% make 28% and no build becomes immune. **Armor penetration** comes only from items and applies to primary weapons. Its sources combine the same way, and the total is subtracted from the target's armor class. If that goes below zero, the target takes extra damage.
 
 **Relay hunt** uses the same rounds and shop. Two neutral drones patrol the middle of the arena, chase tanks that approach and deal contact damage. Destroying one earns 2 credits, so contesting the drones changes what you can afford after the round.
 
 | Chassis | HP | What to play around |
 | --- | ---: | --- |
 | Soldier | 500 | A steady cannon, a 105° Devastating Cut and Aegis Shield, which blocks rounds and missiles from the front. |
-| Tesla | 500 | Switch grenade fields between magnetic and electric. Capacitor Mode adds 50% armor class for 3s. Each point of damage you would have taken adds 0.33% to your shots, up to 50%, until 2s after it ends. |
+| Tesla | 500 | Switch grenade fields between magnetic and electric. Capacitor Mode adds 50% armor class for 3s. Each point of damage you would have taken adds 0.25% to your shots, up to 50%, until 2s after it ends. |
 | Enforcer | 620 | Release E once to ready Reckless Hammer and again to swing. Frenzy speeds up fire and heals on hits. Blitzkrieg channels, rushes and empowers the next swing. |
 | Flanker | 430 | Build speed with Oil Rush, leave slowing oil behind, then hop over hazards and deal damage on landing. Primary shots lose damage quickly at range. |
 | Artillery | 450 | Fire accelerating splash rockets, place up to three mines, or launch a volley of four slow homing missiles that steady movement can dodge. Dashing up to 0.35s before one hits cancels its damage, and up to 0.7s before halves it. Orbital Strike opens a map where you place up to four shots anywhere in the arena. |

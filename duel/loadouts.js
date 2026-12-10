@@ -115,7 +115,7 @@ const DuelKit = (() => {
       armor: 0.5,
       time: 3000,
       breakdown: 5000,
-      perPoint: 0.0033,
+      perPoint: 0.0025,
       max: 0.5,
       linger: 2000,
     },
@@ -307,30 +307,25 @@ const DuelKit = (() => {
       return "Ammo slot occupied";
     return "";
   }
-  // Armor class is the share of damage a tank ignores. Every source adds up.
-  // The cap keeps a full build from becoming immune.
-  const MAX_ARMOR = 0.8;
+  // Independent shares combine like Deadlock's resists: 20% and 10% make 28%.
+  const combine = (shares) =>
+    1 - shares.reduce((left, share) => left * (1 - share), 1);
+  // Armor class is the share of damage a tank ignores. Sources combine, so a
+  // full build gets close to immunity but never reaches it.
   const armor = (p, now = 0) =>
-    Math.min(
-      MAX_ARMOR,
-      classes[p.classId].armor +
-        (has(p, "bulwarkPlate") ? 0.2 : has(p, "fidelity") ? 0.07 : 0) +
-        (has(p, "weave") ? 0.14 : 0) +
-        (has(p, "fortress") ? 0.1 : 0) +
-        (p.classId === "enforcer" && p.hp < p.maxHp / 3 ? 0.15 : 0) +
-        (p.siegeReadyAt ? demo.orbital.guard : 0) +
-        (p.capacitorUntil > now ? demo.capacitor.armor : 0),
-    );
-  // Only items give penetration. Sources multiply together like Deadlock's
-  // shred. The total is then subtracted from armor class, which can go negative
-  // and add damage.
-  const shred = { caliber: 0.05, apt: 0.13 };
+    combine([
+      classes[p.classId].armor,
+      has(p, "bulwarkPlate") ? 0.2 : has(p, "fidelity") ? 0.07 : 0,
+      has(p, "weave") ? 0.14 : 0,
+      has(p, "fortress") ? 0.1 : 0,
+      p.classId === "enforcer" && p.hp < p.maxHp / 3 ? 0.15 : 0,
+      p.siegeReadyAt ? demo.orbital.guard : 0,
+      p.capacitorUntil > now ? demo.capacitor.armor : 0,
+    ]);
+  // Only items give penetration. The combined total is subtracted from armor
+  // class, which can go negative and add damage.
   const penetration = (p) =>
-    1 -
-    Object.entries(shred).reduce(
-      (left, [id, share]) => left * (has(p, id) ? 1 - share : 1),
-      1,
-    );
+    combine([has(p, "caliber") ? 0.05 : 0, has(p, "apt") ? 0.13 : 0]);
   const ultCooldown = (p, ms) => Math.round(ms * (has(p, "vent") ? 0.8 : 1));
   const dashCooldown = (p) =>
     classes[p.classId].dash.cooldown * (has(p, "drive") ? 0.8 : 1);

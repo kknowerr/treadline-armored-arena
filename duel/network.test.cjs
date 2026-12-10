@@ -672,17 +672,19 @@ test("HESH ignores falloff and plate targeting pushes armor below zero", () => {
     assert.equal(Kit.penetration({ classId, items: [] }), 0);
 });
 
-test("armor class adds up across every source and stops at the cap", () => {
+test("armor class sources multiply together and never reach immunity", () => {
   const Kit = require("./loadouts.js");
   const { b } = duel("soldier", "gunner");
+  const left = (...shares) => shares.reduce((n, share) => n * (1 - share), 1);
+  const near = (actual, expected) => assert(Math.abs(actual - expected) < 1e-9);
   b.items = ["fidelity", "weave"];
-  assert.equal(Kit.armor(b).toFixed(2), "0.39");
-  b.items = ["bulwarkPlate", "weave", "fortress"];
-  assert.equal(Kit.armor(b).toFixed(2), "0.62");
+  near(Kit.armor(b), 1 - left(0.18, 0.07, 0.14));
   b.classId = "tesla";
+  b.items = ["bulwarkPlate", "weave", "fortress"];
+  near(Kit.armor(b), 1 - left(0.05, 0.2, 0.14, 0.1));
   b.capacitorUntil = 10;
-  assert.equal(Kit.armor(b, 5), 0.8);
-  assert.equal(Kit.armor(b, 11).toFixed(2), "0.49");
+  near(Kit.armor(b, 5), 1 - left(0.05, 0.2, 0.14, 0.1, 0.5));
+  near(Kit.armor(b, 11), 1 - left(0.05, 0.2, 0.14, 0.1));
 });
 
 test("Capacitor Mode turns damage taken into stronger shots, then fades", () => {
@@ -698,10 +700,10 @@ test("Capacitor Mode turns damage taken into stronger shots, then fades", () => 
   const base = shot(1);
   use(a, "cut", 2);
   advance(463, 1);
-  // Tesla's own 5% armor leaves 114 of 120. The capacitor halves the original.
-  assert.equal(b.maxHp - b.hp, 120 * 0.45);
-  assert.equal(b.capacitorAmp.toFixed(4), (114 * 0.0033).toFixed(4));
-  assert.equal(shot(600).toFixed(4), (base * (1 + 114 * 0.0033)).toFixed(4));
+  // Tesla's own 5% armor leaves 114 of 120. The capacitor halves that.
+  assert.equal(b.maxHp - b.hp, 57);
+  assert.equal(b.capacitorAmp.toFixed(4), (114 * 0.0025).toFixed(4));
+  assert.equal(shot(600).toFixed(4), (base * (1 + 114 * 0.0025)).toFixed(4));
   assert(shot(4900) > base);
   assert.equal(shot(5100), base);
   b.lastBreakdown = 0;
@@ -850,9 +852,9 @@ test("a deployed Artillery gains 50% armor class, and packs up by choice or time
   };
   const normal = shotBy(0);
   use(a, "siege", 300);
-  // 50% more armor class on top of Artillery's own 6%.
+  // Deploying halves what gets past Artillery's own 6%.
   assert.equal(normal, Math.round(18 * 0.94));
-  assert.equal(shotBy(400), Math.round(18 * 0.44));
+  assert.equal(shotBy(400), Math.round(18 * 0.94 * 0.5));
   const strike = (x, y) =>
     action(r, a, { type: "strike", life: a.life, x, y }, start + 700);
   strike(-900, 9000);
