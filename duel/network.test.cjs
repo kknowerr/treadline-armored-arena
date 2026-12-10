@@ -290,7 +290,7 @@ function duel(aClass = "soldier", bClass = "artillery") {
   return { r, a, b, start, use, advance };
 }
 
-test("cover blocks movement and a shell reflects only once; hop clears a barrier", () => {
+test("cover blocks movement and stops shells without a ricochet; hop clears a barrier", () => {
   const { a, b, r, use, advance } = duel("flanker");
   a.x = 1980;
   a.y = 2300;
@@ -305,8 +305,7 @@ test("cover blocks movement and a shell reflects only once; hop clears a barrier
   a.y = 2500;
   use(a, "shoot", 1000, -Math.PI / 2);
   advance(1000, 12);
-  assert(r.bullets[0]?.banked);
-  assert(r.bullets[0].vy > 0);
+  assert.equal(r.bullets.length, 0);
   advance(1200, 36);
   assert.equal(r.bullets.length, 0);
   assert.equal(b.hp, b.maxHp);

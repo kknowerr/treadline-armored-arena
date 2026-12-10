@@ -744,6 +744,7 @@ function render(now, elapsed) {
     keys,
     events,
     players,
+    localId: seat.id,
   };
   drawProjectilesAndFields(ctx, {
     ...scene,

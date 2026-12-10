@@ -260,15 +260,8 @@ function step(r, now, hit, emit) {
     )
       continue;
     if (target) damage(target, amount);
-    if (target === foe && b.capacitor && b.kind === "shell" && !b.banked) {
-      b.vx *= -1;
-      b.vy *= -1;
-      b.angle = Math.atan2(b.vy, b.vx);
-      b.x += b.vx * STEP * 2;
-      b.y += b.vy * STEP * 2;
-      b.banked = true;
-      r.bullets.push(b);
-    } else if (b.kind === "shrapnel") {
+    // Rounds never ricochet: they stop at the first tank or wall they touch.
+    if (b.kind === "shrapnel") {
       const spread = wall && !target ? Math.atan2(wall.ny, wall.nx) : b.angle;
       for (const offset of [-0.44, 0, 0.44]) {
         const angle = spread + offset,
@@ -289,17 +282,8 @@ function step(r, now, hit, emit) {
           born: now,
           tracer: false,
           seeking: false,
-          banked: true,
         });
       }
-    } else if (!target && wall && !b.banked && b.kind === "shell") {
-      if (wall.nx) b.vx *= -1;
-      if (wall.ny) b.vy *= -1;
-      b.angle = Math.atan2(b.vy, b.vx);
-      b.x += wall.nx * 0.15;
-      b.y += wall.ny * 0.15;
-      b.banked = true;
-      r.bullets.push(b);
     }
   }
 }

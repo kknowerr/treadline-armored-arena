@@ -58,7 +58,7 @@ In **Round duel**, the first player to win five rounds wins the match. Each roun
 
 ### Arena and ultimates
 
-The duel yard has a clear center lane and mirrored cover on both flanks. Solid gun rounds can bank off one wall. Explosive rounds detonate on contact, and shrapnel splits into three short-lived fragments. The minimap shows cover, neutral drones, your tank and opponents in direct line of sight. Tracer hits mark the last impact location in cyan for 2.5 seconds.
+The duel yard has a clear center lane and mirrored cover on both flanks. Gun rounds stop at the first wall or tank they touch. Explosive rounds detonate on contact, and shrapnel splits into three short-lived fragments. The minimap shows cover, neutral drones, your tank and opponents in direct line of sight. Tracer hits mark the last impact location in cyan for 2.5 seconds.
 
 Artillery mines have 25 HP. The opponent sees a mine for its first second and can shoot it even after it disappears. The owner can always see it. Flanker can hop over cover. If the hop ends inside a wall, the tank returns to its takeoff point.
 

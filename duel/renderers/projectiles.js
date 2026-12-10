@@ -2,93 +2,85 @@ export function drawProjectileSet(ctx, s) {
   const { bullets, missiles, grenades, fields, camera, time } = s;
   for (const f of fields) field(ctx, f, camera, time);
   for (const b of bullets)
-    (b.kind === "rocket" ? missile : bullet)(ctx, b, camera);
-  for (const m of missiles) missile(ctx, m, camera);
+    if (b.kind === "rocket") missile(ctx, b, camera, s.localId);
+    else bullet(ctx, b, camera, s.localId);
+  for (const m of missiles) missile(ctx, m, camera, s.localId);
   for (const g of grenades) grenade(ctx, g, camera);
 }
-function bullet(ctx, b, c) {
+// Gun rounds use the shooter's team colour: blue for you, red for the opponent.
+const TEAM = {
+  ally: { fill: "#2aa7df", edge: "#17739b", glow: "#9fdcf5" },
+  foe: { fill: "#d95f59", edge: "#8f3430", glow: "#f5b0a8" },
+};
+function bullet(ctx, b, c, localId) {
+  const t = b.owner === localId ? TEAM.ally : TEAM.foe;
   const x = b.x - c.x,
     y = b.y - c.y;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(b.angle);
+  const round = (rx, ry, line) => {
+    ctx.fillStyle = t.fill;
+    ctx.strokeStyle = t.edge;
+    ctx.lineWidth = line;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  };
+  const trail = (color, width, from, to, alpha = 0.22) => {
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(from, 0);
+    ctx.lineTo(to, 0);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  };
   if (b.miniGun) {
-    ctx.globalAlpha = 0.18;
-    ctx.strokeStyle = "#d7b35a";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(-10, 0);
-    ctx.lineTo(-4, 0);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = "#e1bb57";
-    ctx.strokeStyle = "#8c6a1d";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 4.6, 2.6, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  } else if (b.incendiary && !b.tracer) {
-    ctx.globalAlpha = 0.18;
-    ctx.strokeStyle = "#e56f32";
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.moveTo(-18, 0);
-    ctx.lineTo(-8, 0);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = "#e47b3f";
-    ctx.strokeStyle = "#7e3d26";
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 10, 6, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#ffd18b";
-    ctx.beginPath();
-    ctx.ellipse(3, -1, 4, 2, 0, 0, Math.PI * 2);
-    ctx.fill();
+    trail(t.fill, 3, -10, -4);
+    round(4.6, 2.6, 1.5);
+  } else if (b.kind === "fragment") {
+    trail(t.fill, 3, -14, 2, 0.8);
   } else if (
     b.tracer ||
     b.seeking ||
-    b.kind === "fragment" ||
     b.kind === "hesh" ||
     b.deadeye ||
-    b.breach
+    b.breach ||
+    b.incendiary
   ) {
-    ctx.strokeStyle = b.tracer
-      ? "#00d7e1"
-      : b.seeking
-        ? "#9575cf"
-        : b.deadeye
-          ? "#db4674"
-          : "#d47731";
-    ctx.lineWidth = b.kind === "fragment" ? 3 : 5;
+    // Effect rounds keep a coloured streak so the effect stays readable.
+    trail(
+      b.tracer
+        ? "#00d7e1"
+        : b.seeking
+          ? "#9575cf"
+          : b.deadeye
+            ? "#db4674"
+            : b.incendiary
+              ? "#e56f32"
+              : "#d47731",
+      6,
+      -20,
+      -6,
+      0.55,
+    );
+    round(10, 6, 2.2);
+    ctx.fillStyle = b.incendiary ? "#ffd18b" : t.glow;
     ctx.beginPath();
-    ctx.moveTo(-20, 0);
-    ctx.lineTo(4, 0);
-    ctx.stroke();
-    ctx.fillStyle = "#fff6d0";
-    ctx.fillRect(1, -1, 6, 2);
-  } else if (b.classId === "tesla") {
-    ctx.globalAlpha = 0.22;
-    ctx.strokeStyle = "#78d8f2";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(-13, 0);
-    ctx.lineTo(-5, 0);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = "#65cce9";
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 7.5, 4.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(3, -1, 4, 2, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "#e5fbff";
+  } else if (b.classId === "tesla") {
+    trail(t.fill, 2.5, -13, -5);
+    round(7.5, 4.5, 1.2);
+    ctx.fillStyle = t.glow;
     ctx.beginPath();
     ctx.ellipse(1, 0, 4.5, 2.5, 0, 0, Math.PI * 2);
     ctx.fill();
     if (b.capacitor) {
-      ctx.strokeStyle = "#dffaff";
+      ctx.strokeStyle = t.glow;
       ctx.lineWidth = 1.1;
       ctx.beginPath();
       ctx.moveTo(-7, -4);
@@ -99,18 +91,10 @@ function bullet(ctx, b, c) {
       ctx.lineTo(5, 4);
       ctx.stroke();
     }
-  } else {
-    ctx.fillStyle = "#d9a52f";
-    ctx.strokeStyle = "#9a6c18";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 10, 6, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
+  } else round(10, 6, 2);
   ctx.restore();
 }
-function missile(ctx, m, c) {
+function missile(ctx, m, c, localId) {
   ctx.save();
   ctx.translate(m.x - c.x, m.y - c.y);
   ctx.rotate(m.angle);
@@ -127,7 +111,9 @@ function missile(ctx, m, c) {
   ctx.beginPath();
   ctx.roundRect(-13, -5, 23, 10, 4);
   ctx.fill();
-  ctx.fillStyle = m.tracer ? "#00d7e1" : "#d9a52f";
+  ctx.fillStyle = m.tracer
+    ? "#00d7e1"
+    : (m.owner === localId ? TEAM.ally : TEAM.foe).fill;
   ctx.beginPath();
   ctx.moveTo(10, -5);
   ctx.lineTo(19, 0);
