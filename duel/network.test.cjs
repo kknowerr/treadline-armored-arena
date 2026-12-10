@@ -410,8 +410,7 @@ test("each chassis has an ultimate; the new class effects change actual combat",
       a.cooldowns[type],
       start + Kit.ultCooldown(a, Kit.ultimates[id][2]),
     );
-    if (id === "gunner")
-      assert(Kit.interval(a, start) < Kit.classes[id].fireRate * 0.6);
+    if (id === "gunner") assert(a.firepowerUntil > start);
     if (id === "soldier" || id === "scout") {
       use(a, "shoot", 10);
       advance(10, 10);

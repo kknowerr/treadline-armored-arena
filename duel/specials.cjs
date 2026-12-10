@@ -49,7 +49,10 @@ function use(r, p, m, now, hit, emit) {
     return;
   if ((p.cooldowns[m.type] || 0) > now) return;
   p.cooldowns[m.type] =
-    now + (m.type === "blitz" ? Kit.ultCooldown(p, spec[2]) : spec[2]);
+    now +
+    (["blitz", "firepower"].includes(m.type)
+      ? Kit.ultCooldown(p, spec[2])
+      : spec[2]);
   switch (m.type) {
     case "hammer": {
       const empowered = p.hammerEmpowered;

@@ -47,7 +47,6 @@ function playerPublic(p) {
     slowUntil: p.slowUntil,
     stationBuff: p.stationBuff,
     plateSlowUntil: p.plateSlowUntil,
-    overdriveUntil: p.overdriveUntil,
     breachUntil: p.breachUntil,
     deadeyeUntil: p.deadeyeUntil,
     seekingUntil: p.seekingUntil,
@@ -131,7 +130,6 @@ function makePlayer(ws, classId, slot) {
     frenzyUntil: 0,
     breachUntil: 0,
     deadeyeUntil: 0,
-    overdriveUntil: 0,
     seekingUntil: 0,
     plateSlowUntil: 0,
     plateHits: 0,
@@ -340,14 +338,14 @@ function action(r, p, m, now = Date.now()) {
     if (p.cooldowns[m.type] > now) return;
     if (Kit.has(p, "reserve"))
       p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.08));
-    if (["breach", "flashover", "deadeye", "overdrive"].includes(m.type)) {
+    if (["breach", "flashover", "deadeye"].includes(m.type)) {
       p.cooldowns[m.type] = now + Kit.ultCooldown(p, ult[2]);
       if (m.type === "flashover") {
         Special.zone(r, p, "firestorm", 175, 3200, now);
         p.rushUntil = Math.max(p.rushUntil, now + 2000);
       } else
         p[m.type + "Until"] =
-          now + { breach: 4000, deadeye: 4000, overdrive: 5000 }[m.type];
+          now + { breach: 4000, deadeye: 4000 }[m.type];
       broadcast(r, { type: "ability", name: m.type, id: p.id, x: p.x, y: p.y });
       return;
     }

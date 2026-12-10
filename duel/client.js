@@ -113,7 +113,6 @@ const castRanges = {
   breach: [0, 80],
   flashover: [0, 175],
   deadeye: [0, 45],
-  overdrive: [0, 50],
   seeking: [0, 50],
   gatling: [0, 520],
 };

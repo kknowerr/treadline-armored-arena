@@ -43,14 +43,13 @@ const DuelKit = (() => {
     gunner: chassis(660, 155, 125, 14, 1370, "Armored support", {
       first: ["Incendiary Rounds", "incendiary", 11000],
       second: ["Field station", "station", 15000],
-      mode: ["Unnecessary Firepower", "firepower", 26000],
     }),
   };
   const ultimates = {
     soldier: ["Breach salvos", "breach", 26000],
     flanker: ["Flashover", "flashover", 23000],
     scout: ["Deadeye", "deadeye", 25000],
-    gunner: ["Overdrive", "overdrive", 28000],
+    gunner: ["Unnecessary Firepower", "firepower", 26000],
     tesla: classes.tesla.abilities.second,
     artillery: classes.artillery.abilities.mode,
     enforcer: classes.enforcer.abilities.mode,
@@ -283,7 +282,6 @@ const DuelKit = (() => {
     return (
       classes[p.classId].fireRate *
       (has(p, "belt") ? 1 / 1.09 : 1) *
-      (p.overdriveUntil > now ? 0.55 : 1) *
       (has(p, "feeder") ? 0.88 : 1) *
       (has(p, "turbine") ? 0.8 : 1) *
       (now < p.frenzyUntil ? 0.78 : 1) *

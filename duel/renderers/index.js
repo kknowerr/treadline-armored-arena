@@ -12,13 +12,11 @@ export function drawPlayerTank(ctx, p, s) {
     y = p.y - s.camera.y,
     col = s.isLocal ? "#2aa7df" : "#d95f59";
   const aura =
-    p.overdriveUntil > s.serverTime
-      ? "#bb8828"
-      : p.breachUntil > s.serverTime
-        ? "#d67039"
-        : p.deadeyeUntil > s.serverTime
-          ? "#be4477"
-          : null;
+    p.breachUntil > s.serverTime
+      ? "#d67039"
+      : p.deadeyeUntil > s.serverTime
+        ? "#be4477"
+        : null;
   if (aura) {
     ctx.save();
     ctx.strokeStyle = aura;
