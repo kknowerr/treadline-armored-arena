@@ -8,7 +8,7 @@ const curves = {
   tesla: [220, 560, 0.53],
   enforcer: [180, 480, 0.66],
   flanker: [140, 360, 0.78],
-  scout: [380, 650, 0.16],
+  scout: [300, 500, 0.4],
   gunner: [220, 520, 0.6],
 };
 function primaryDamage(base, travel, cls = "soldier", kind = "shell") {

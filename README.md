@@ -53,7 +53,7 @@ In **Round duel**, the first player to win five rounds wins the match. Each roun
 | Enforcer | 620 | Release E once to ready Reckless Hammer and again to swing. Frenzy speeds up fire and heals on hits. Blitzkrieg channels, rushes and empowers the next swing. |
 | Flanker | 430 | Build speed with Oil Rush, leave slowing oil behind, then hop over hazards and deal damage on landing. Primary shots lose damage quickly at range. |
 | Artillery | 450 | Fire accelerating splash rockets, place up to three mines, or launch a four-missile homing volley. Orbital Strike deploys a stationary mortar with four aimed shots on primary fire. |
-| Scout | 375 | Use high-velocity rounds at range. Place a charge and press its ability again to detonate. Blink up to 240 units, passing through cover when there is open ground behind it. |
+| Scout | 375 | Use high-velocity rounds at range, where they keep at least 60% of their damage. Place a charge and press its ability again to detonate. Blink up to 240 units, passing through cover when there is open ground behind it. |
 | Gunner | 660 | Fire alternating barrels. Damage drops quickly past short range, down to 40% at long range. Incendiary Rounds slow your fire rate for 5.2s, and every eighth hit sets the target burning for 4s. Its ultimate, Unnecessary Firepower, mounts a minigun for 6.5s that spins up while you hold fire and slows the hull by 15%. Deploy a field station for healing and faster fire inside its radius. |
 
 ### Arena and ultimates

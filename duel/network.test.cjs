@@ -562,6 +562,12 @@ test("a dash launches fast, covers its distance and matches browser prediction",
   }
 });
 
+test("Scout keeps full damage up close and 60% at long range", () => {
+  assert.equal(primaryDamage(13, 300, "scout"), 13);
+  assert.equal(primaryDamage(13, 800, "scout"), 8);
+  assert.equal(primaryDamage(13, 1500, "scout"), 8);
+});
+
 test("Gunner damage falls off harder with range than before", () => {
   assert.equal(primaryDamage(14, 200, "gunner"), 14);
   assert(primaryDamage(14, 600, "gunner") <= 8);

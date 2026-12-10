@@ -70,7 +70,7 @@ const DuelKit = (() => {
     scout: [
       280,
       0.24,
-      "Long-range ballistics · retain at least 84% shot damage",
+      "Long-range ballistics · retain at least 60% shot damage",
     ],
     gunner: [190, 0.15, "Reinforced hull · 18% armor"],
   };
