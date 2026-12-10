@@ -645,13 +645,13 @@ summary {
 }
 #moveStick {
   left: 100px;
-  top: calc(100% - 116px);
+  top: calc(100% - 92px);
   pointer-events: none;
 }
 #aimStick,
 #touchButtons {
   right: 100px;
-  bottom: 116px;
+  bottom: 101px;
 }
 #aimStick {
   border-color: #7c2a2799;
@@ -765,43 +765,99 @@ summary {
 .touch #controls {
   display: none;
 }
+/* Sideways phones can have as little as 300px of height. */
+.touch .health {
+  box-sizing: border-box;
+  width: min(240px, 32vw);
+  padding: 5px 9px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.touch .health b {
+  margin-bottom: 1px;
+}
 .touch :is(#leaveGame, #autofire, #trainingToggle),
 .touch #hud:not([hidden]) ~ #options {
-  inset: 100px auto auto 14px;
-  width: 104px;
-  height: 36px;
+  z-index: 1;
+  inset: 58px auto auto 14px;
+  width: 98px;
+  height: 32px;
   padding: 0 4px;
   font-size: 11px;
 }
 .touch #autofire {
-  left: 124px;
+  left: 116px;
 }
 .touch #leaveGame {
-  top: 142px;
+  top: 94px;
 }
 .touch #trainingToggle {
-  top: 142px;
-  left: 124px;
+  top: 94px;
+  left: 116px;
+}
+.touch #stats,
+.touch #meter {
+  inset: auto auto 10px 178px;
+  padding: 4px 8px;
+  font-size: 10px;
+}
+.touch #meter {
+  bottom: 38px;
+  transform: none;
+  text-align: left;
+  white-space: nowrap;
 }
 .touch #countdown {
   font-size: 84px;
 }
-.touch #meter {
-  inset: 68px 14px auto auto;
-  transform: none;
-  text-align: right;
-  max-width: 240px;
-  padding: 4px 8px;
-  font-size: 10px;
-  white-space: normal;
+/* The map takes the full height, with its text alongside. */
+.touch #strike .card {
+  display: grid;
+  grid-template: auto 1fr auto / auto 150px;
+  gap: 4px 14px;
+  padding: 10px;
 }
-@media (max-width: 599px) {
-  .touch .health {
-    font-size: 10px;
-    white-space: nowrap;
+.touch #strikeMap {
+  grid-area: 1 / 1 / 4 / 2;
+  margin: 0;
+  touch-action: none;
+}
+.touch #strike h2 {
+  font-size: 20px;
+}
+.touch #strikeInfo {
+  margin: 0;
+  font-size: 13px;
+}
+/* Matches are played sideways. */
+#turn {
+  display: none;
+}
+@media (orientation: portrait) {
+  .touch #hud:not([hidden]) ~ #turn {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    padding: 24px;
+    text-align: center;
+    color: white;
+    background: #16262ff5;
   }
-  .touch #meter {
-    inset: 190px auto auto 14px;
-    text-align: left;
-  }
+}
+#turn svg {
+  width: 110px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#turn p {
+  color: #c9d6dd;
+}
+#turn button {
+  color: #243844;
 }

@@ -248,6 +248,8 @@ function showGame(active) {
   started = active;
   if (!active) $("armory").hidden = $("strike").hidden = $("training").hidden = true;
   field.hidden = $("hud").hidden = !active;
+  // Matches draw the touch controls, so the menu has to put them away.
+  if (!active) touch.update(false);
   $("lobby").hidden = active;
   if (!active && document.pointerLockElement === field)
     document.exitPointerLock();
@@ -450,7 +452,10 @@ function leave() {
   $("status").textContent = "";
   buttons();
 }
-$("leaveWait").onclick = $("leaveGame").onclick = leave;
+$("leaveWait").onclick =
+  $("leaveGame").onclick =
+  $("leaveTurn").onclick =
+    leave;
 $("leaveMatch").onclick = leave;
 setupTankSelect(selected, (id) => (selected = id));
 const serverNow = (now) => latest.serverTime + now - latest.arrival;
@@ -636,6 +641,7 @@ function updateStrikeMap(local, players, fields, serverTime) {
     fields,
     strikeCursor,
     serverTime,
+    touch.on,
   );
 }
 function updateCountdown(serverTime) {
@@ -958,12 +964,13 @@ function render(now, elapsed) {
     latest.drones || [],
     latest.ping,
     scene.serverTime,
-    // Below this width the health bars leave no room.
-    touch.on && innerWidth >= 600,
+    touch.on,
   );
   ctx.restore();
 }
+let sizedFor = "";
 function resize() {
+  sizedFor = innerWidth + "x" + innerHeight;
   const scale = Math.min(devicePixelRatio || 1, 2);
   field.width = innerWidth * scale;
   field.height = innerHeight * scale;
@@ -984,6 +991,8 @@ function frame(now) {
       inputStep(now);
       debt -= 1000 / 60;
     }
+    // iPhones can report the old size while the phone is still turning.
+    if (sizedFor !== innerWidth + "x" + innerHeight) resize();
     render(now, elapsed);
   }
   requestAnimationFrame(frame);

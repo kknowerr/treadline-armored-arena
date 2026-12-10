@@ -205,18 +205,12 @@ export function setupTouch({ press, release, aimAt }) {
     stamp = "";
   // Buttons fan out around the aim stick, dash nearest the bottom edge.
   // Each spot is an angle and a distance from the middle of the stick.
-  const wide = {
-      main: [217, 186, 155, 124, 93].map((a) => [a, 120]),
-      extra: [[196, 186], [176, 186]],
-    },
-    // Upright phones have no room between the sticks, so the fan goes up.
-    narrow = {
-      main: [[217, 120], [140, 120], [109, 120], [78, 120], [125, 190]],
-      extra: [[102, 190], [79, 190]],
-    };
+  const spots = {
+    main: [[217, 120], [186, 120], [155, 120], [124, 120], [93, 114]],
+    extra: [[196, 186], [176, 186]],
+  };
   function place() {
-    const spots = innerWidth < 560 ? narrow : wide,
-      used = { main: 0, extra: 0 };
+    const used = { main: 0, extra: 0 };
     for (const { b, spec } of buttons) {
       const group = spec.kind === "item" ? "extra" : "main",
         [angle, reach] = spots[group][used[group]++],
@@ -225,13 +219,14 @@ export function setupTouch({ press, release, aimAt }) {
       b.style.top = -Math.sin(turn) * reach + "px";
     }
   }
-  addEventListener("resize", place);
   return Object.assign(touch, {
     reset() {
       touch.move = null;
     },
     update(visible, specs, now) {
       if (!touch.on) return;
+      // Upright phones show a "turn your phone" notice instead.
+      visible &&= innerWidth > innerHeight;
       // A hidden layer gets no "finger lifted" event, so let go here.
       if (!visible && !layer.hidden)
         for (const drop of [dropMove, dropAim, ...buttons.map((b) => b.drop)])
