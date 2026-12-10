@@ -14,6 +14,13 @@ import {
   sweep,
   teamPaint,
 } from "./common.js";
+const hulls = new Map([
+  ["enforcer", drawEnforcer],
+  ["flanker", drawFlanker],
+  ["artillery", drawArtillery],
+  ["scout", drawScout],
+  ["gunner", drawGunner],
+]);
 export function drawSpecial(ctx, p, s) {
   const paint = teamPaint(s.isLocal),
     x = p.x - s.camera.x,
@@ -34,13 +41,8 @@ export function drawSpecial(ctx, p, s) {
   ctx.translate(x, y);
   ctx.rotate(p.angle);
   const rect = (...box) => plate(ctx, ...box);
-  ({
-    enforcer: drawEnforcer,
-    flanker: drawFlanker,
-    artillery: drawArtillery,
-    scout: drawScout,
-    gunner: drawGunner,
-  })[p.classId](ctx, p, s, paint, rect);
+  const art = hulls.get(p.classId);
+  if (typeof art === "function") art(ctx, p, s, paint, rect);
   if (p.frenzyUntil > s.serverTime) {
     ctx.strokeStyle = "#ffac49";
     for (const [radius, alpha, width] of [

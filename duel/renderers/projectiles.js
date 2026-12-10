@@ -362,13 +362,15 @@ const zones = {
     ctx.fillRect(-4, -40, 8, 12);
   },
 };
+const zoneArt = new Map(Object.entries(zones));
 function field(ctx, f, s, visible) {
   const t = s.time;
   ctx.save();
   ctx.translate(f.x - s.camera.x, f.y - s.camera.y);
   ctx.globalAlpha = visible;
-  if (zones[f.mode]) {
-    zones[f.mode](ctx, f, Math.max(0, s.serverTime - f.born), t);
+  const art = zoneArt.get(f.mode);
+  if (typeof art === "function") {
+    art(ctx, f, Math.max(0, s.serverTime - f.born), t);
     ctx.restore();
     return;
   }
