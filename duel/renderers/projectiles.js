@@ -12,7 +12,29 @@ function bullet(ctx, b, c) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(b.angle);
-  if (b.classId === "tesla") {
+  if (
+    b.tracer ||
+    b.seeking ||
+    b.kind === "fragment" ||
+    b.kind === "hesh" ||
+    b.deadeye ||
+    b.breach
+  ) {
+    ctx.strokeStyle = b.tracer
+      ? "#00d7e1"
+      : b.seeking
+        ? "#9575cf"
+        : b.deadeye
+          ? "#db4674"
+          : "#d47731";
+    ctx.lineWidth = b.kind === "fragment" ? 3 : 5;
+    ctx.beginPath();
+    ctx.moveTo(-20, 0);
+    ctx.lineTo(4, 0);
+    ctx.stroke();
+    ctx.fillStyle = "#fff6d0";
+    ctx.fillRect(1, -1, 6, 2);
+  } else if (b.classId === "tesla") {
     ctx.globalAlpha = 0.22;
     ctx.strokeStyle = "#78d8f2";
     ctx.lineWidth = 2.5;
@@ -69,7 +91,7 @@ function missile(ctx, m, c) {
   ctx.beginPath();
   ctx.roundRect(-13, -5, 23, 10, 4);
   ctx.fill();
-  ctx.fillStyle = "#d9a52f";
+  ctx.fillStyle = m.tracer ? "#00d7e1" : "#d9a52f";
   ctx.beginPath();
   ctx.moveTo(10, -5);
   ctx.lineTo(19, 0);
@@ -101,6 +123,8 @@ function field(ctx, f, c, t) {
   ctx.save();
   ctx.translate(f.x - c.x, f.y - c.y);
   const colors = {
+    firestorm: "#d56633",
+    gatling: "#547e95",
     station: "#29aa70",
     oil: "#43404b",
     mine: "#d1862c",
@@ -116,6 +140,13 @@ function field(ctx, f, c, t) {
     ctx.stroke();
     ctx.globalAlpha = 1;
     ctx.fillRect(-6, -6, 12, 12);
+    if (f.mode === "gatling") {
+      ctx.rotate(f.angle || 0);
+      ctx.fillStyle = "#354752";
+      ctx.fillRect(-11, -10, 23, 20);
+      ctx.fillRect(8, -5, 18, 3);
+      ctx.fillRect(8, 2, 18, 3);
+    }
     ctx.restore();
     return;
   }

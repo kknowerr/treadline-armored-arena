@@ -10,24 +10,24 @@ const DuelKit = (() => {
     abilities,
   ) => ({ hp, speed, fireRate, damage, bulletSpeed, role, abilities });
   const classes = {
-    soldier: chassis(500, 240, 210, 18, 840, "Balanced assault", {
+    soldier: chassis(500, 240, 210, 18, 1420, "Balanced assault", {
       secondary: ["Missile Launcher", "missile", 1100],
       first: ["Devastating Cut", "cut", 3000],
       second: ["Aegis Shield", "shield", 5000],
       mode: ["Guidance", "guided"],
     }),
-    tesla: chassis(500, 240, 115, 9, 1200, "Electrical control", {
+    tesla: chassis(500, 240, 115, 9, 1560, "Electrical control", {
       secondary: ["Charged Salvo", "grenade"],
       first: ["Capacitor Mode", "capacitor", 7000],
       second: ["Dielectric Breakdown", "breakdown", 24000],
       mode: ["Grenade mode", "grenadeMode"],
     }),
-    enforcer: chassis(620, 215, 470, 31, 1380, "Heavy brawler", {
+    enforcer: chassis(620, 215, 470, 31, 1660, "Heavy brawler", {
       first: ["Reckless Hammer", "hammer", 5200],
       second: ["Frenzy", "frenzy", 9000],
       mode: ["Blitzkrieg", "blitz", 22000],
     }),
-    flanker: chassis(430, 285, 100, 15, 720, "Close-range skirmisher", {
+    flanker: chassis(430, 285, 100, 15, 1200, "Close-range skirmisher", {
       first: ["Oil rush", "oil", 9500],
       second: ["Impact hop", "hop", 8000],
     }),
@@ -36,15 +36,26 @@ const DuelKit = (() => {
       second: ["Mini Missile Volley", "volley", 8500],
       mode: ["Orbital Strike", "siege", 26000],
     }),
-    scout: chassis(290, 310, 95, 13, 1070, "Mobile glass cannon", {
+    scout: chassis(290, 310, 95, 13, 1900, "Mobile glass cannon", {
       first: ["Remote charge", "charge", 8500],
       second: ["Blink", "blink", 6500],
     }),
-    gunner: chassis(660, 155, 125, 14, 760, "Armored support", {
+    gunner: chassis(660, 155, 125, 14, 1370, "Armored support", {
       first: ["Bulwark", "bulwark", 9500],
       second: ["Field station", "station", 15000],
     }),
   };
+  const ultimates = {
+    soldier: ["Breach salvos", "breach", 26000],
+    flanker: ["Flashover", "flashover", 23000],
+    scout: ["Deadeye", "deadeye", 25000],
+    gunner: ["Overdrive", "overdrive", 28000],
+    tesla: classes.tesla.abilities.second,
+    artillery: classes.artillery.abilities.mode,
+    enforcer: classes.enforcer.abilities.mode,
+  };
+  for (const [id, spec] of Object.entries(ultimates))
+    classes[id].abilities.ultimate = spec;
   const bases = {
     soldier: [170, 0.12, "Balanced plating"],
     tesla: [160, 0.08, "Capacitor armor · 35% damage reduction while charged"],
@@ -87,31 +98,161 @@ const DuelKit = (() => {
     mine: { trigger: 76, radius: 118 },
     orbital: { range: 1150, radius: 125, rounds: 4, deploy: 1460 },
   };
+  // Name, tier, price, tooltip, category, optional prerequisite.
   const store = {
-    sleeve: ["Barrel sleeve", "Common", 2, "+8% primary damage"],
-    treads: ["Light treads", "Common", 2, "+6% movement speed"],
-    plating: ["Hull plating", "Uncommon", 5, "+85 maximum health"],
-    feeder: [
-      "Belt feeder",
-      "Uncommon",
-      5,
-      "12% shorter primary firing interval",
-    ],
-    core: ["Impact core", "Rare", 8, "+25% primary damage"],
-    weave: ["Reactive weave", "Rare", 8, "Reduce incoming damage by 14%"],
+    treads: ["Light Treads", 1, 2, "+6% movement speed", "Utility"],
+    drive: ["Dash Coupler", 2, 4, "Dash recharges 20% faster", "Utility"],
     turbine: [
-      "Assault turbine",
-      "Legendary",
+      "Assault Turbine",
+      3,
       12,
       "+18% speed and 20% shorter firing interval",
+      "Utility",
+    ],
+    fidelity: [
+      "Plate Fidelity",
+      1,
+      2,
+      "+7 percentage points of armor against rounds",
+      "Sustain",
+    ],
+    plating: ["Hull Plating", 2, 5, "+85 maximum health", "Sustain"],
+    weave: ["Reactive Weave", 3, 8, "Reduce incoming damage by 14%", "Sustain"],
+    bulwarkPlate: [
+      "Bulwark",
+      3,
+      7,
+      "20 points of armor, +10% health, −5% speed. Replaces Plate Fidelity.",
+      "Sustain",
+      "fidelity",
+    ],
+    era: [
+      "Explosive Reactive Armor",
+      3,
+      8,
+      "Halve one incoming blast every 8s",
+      "Sustain",
+    ],
+    aps: [
+      "Active Protection System",
+      3,
+      9,
+      "Intercept one incoming rocket or missile within 115 units every 12s",
+      "Sustain",
     ],
     fortress: [
-      "Fortress hull",
-      "Legendary",
+      "Fortress Hull",
+      3,
       12,
       "+200 health and reduce incoming damage by 10%",
+      "Sustain",
     ],
+    sleeve: ["Barrel Sleeve", 1, 2, "+8% primary damage", "Munitions"],
+    belt: ["Enhanced Belt", 1, 2, "+9% primary rounds per second", "Munitions"],
+    caliber: [
+      "Enhanced Caliber",
+      1,
+      2,
+      "Ignore 5% more of the target’s armor",
+      "Munitions",
+    ],
+    velocity: [
+      "Enhanced Muzzle Velocity",
+      1,
+      2,
+      "+11% gun round speed",
+      "Munitions",
+    ],
+    tracer: [
+      "Tracer Rounds",
+      2,
+      4,
+      "Every 7s, a round pings a tank or drone impact for 2.5s",
+      "Munitions",
+    ],
+    shrapnel: [
+      "Shrapnel Rounds",
+      2,
+      5,
+      "Shells burst into three short-range fragments on first contact. Cannot combine with HESH.",
+      "Munitions",
+    ],
+    feeder: ["Belt Feeder", 2, 5, "12% shorter firing interval", "Munitions"],
+    apt: [
+      "Advanced Plate Targeting",
+      3,
+      7,
+      "Ignore 13% more armor. Repeated hits slow by 7% for 2s. Replaces Enhanced Caliber.",
+      "Munitions",
+      "caliber",
+    ],
+    seeking: [
+      "Guided Round System",
+      3,
+      8,
+      "Active · shots steer toward nearby targets for 3s · 32s cooldown",
+      "Munitions",
+    ],
+    hesh: [
+      "HESH Ordnance",
+      3,
+      8,
+      "Shells burst on contact for +12% damage with splash. Cannot combine with shrapnel.",
+      "Munitions",
+    ],
+    gatling: [
+      "Gatling Turret",
+      3,
+      9,
+      "Active · deploy a turret for 5s · 30% gun damage · 25s cooldown",
+      "Munitions",
+    ],
+    core: ["Impact Core", 3, 8, "+25% primary damage", "Munitions"],
+    patch: [
+      "Field Patch",
+      1,
+      2,
+      "Recover 4 health after using dash",
+      "Ability",
+    ],
+    reserve: [
+      "Reserve Cell",
+      2,
+      5,
+      "Recover 8% maximum health when activating your ultimate",
+      "Ability",
+    ],
+    vent: ["Cycle Vent", 3, 8, "Ultimate cooldown is 20% shorter", "Ability"],
   };
+  function restriction(p, id) {
+    if (has(p, id)) return "Equipped";
+    const parent = store[id][5];
+    if (parent && !has(p, parent)) return "Requires " + store[parent][0];
+    if (
+      Object.entries(store).some(
+        ([upgrade, it]) => it[5] === id && has(p, upgrade),
+      )
+    )
+      return "Upgraded";
+    if (
+      ["hesh", "shrapnel", "velocity", "seeking"].includes(id) &&
+      p.classId === "artillery"
+    )
+      return "Gun rounds only";
+    if (
+      (id === "hesh" && has(p, "shrapnel")) ||
+      (id === "shrapnel" && has(p, "hesh"))
+    )
+      return "Ammo slot occupied";
+    return "";
+  }
+  const armor = (p) =>
+    classes[p.classId].armor +
+    (has(p, "bulwarkPlate") ? 0.2 : has(p, "fidelity") ? 0.07 : 0);
+  const pen = (p) =>
+    classes[p.classId].pen +
+    (has(p, "apt") ? 0.13 : has(p, "caliber") ? 0.05 : 0);
+  const ultCooldown = (p, ms) => Math.round(ms * (has(p, "vent") ? 0.8 : 1));
   const hasDemoBoost = (p) =>
     ["soldier", "tesla", "artillery", "enforcer"].includes(p.classId);
   const has = (p, id) => p.items?.includes(id);
@@ -125,6 +266,8 @@ const DuelKit = (() => {
       return 0;
     return (
       classes[p.classId].speed *
+      (has(p, "bulwarkPlate") ? 0.95 : 1) *
+      (p.plateSlowUntil > now ? 0.93 : 1) *
       (p.electricUntil > now ? 0.62 : 1) *
       (p.hammerReadied ? 1.2 : 1) *
       (has(p, "treads") ? 1.06 : 1) *
@@ -137,6 +280,8 @@ const DuelKit = (() => {
   function interval(p, now) {
     return (
       classes[p.classId].fireRate *
+      (has(p, "belt") ? 1 / 1.09 : 1) *
+      (p.overdriveUntil > now ? 0.55 : 1) *
       (has(p, "feeder") ? 0.88 : 1) *
       (has(p, "turbine") ? 0.8 : 1) *
       (now < p.frenzyUntil ? 0.78 : 1) *
@@ -148,11 +293,19 @@ const DuelKit = (() => {
     (has(p, "sleeve") ? 1.08 : 1) *
     (has(p, "core") ? 1.25 : 1);
   const health = (p) =>
-    classes[p.classId].hp +
-    (has(p, "plating") ? 85 : 0) +
-    (has(p, "fortress") ? 200 : 0);
+    Math.round(
+      (classes[p.classId].hp +
+        (has(p, "plating") ? 85 : 0) +
+        (has(p, "fortress") ? 200 : 0)) *
+        (has(p, "bulwarkPlate") ? 1.1 : 1),
+    );
   return {
     classes,
+    ultimates,
+    restriction,
+    armor,
+    pen,
+    ultCooldown,
     store,
     demo,
     hasDemoBoost,

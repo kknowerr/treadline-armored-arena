@@ -267,3 +267,192 @@ test("Enforcer stages the demo hammer and Artillery deploys the four-shot mortar
   assert.equal(b.siegeReadyAt, 0);
   assert(b.cooldowns.siege > now + 8700);
 });
+
+function duel(aClass = "soldier", bClass = "artillery") {
+  const a = makePlayer(null, aClass, 0),
+    b = makePlayer(null, bClass, 1);
+  const r = {
+    started: true,
+    snapshotSeq: 0,
+    players: new Map([
+      [a.id, a],
+      [b.id, b],
+    ]),
+  };
+  resetRound(r, true);
+  const start = Date.now();
+  const use = (p, type, age = 0, angle = 0) =>
+    action(r, p, { type, life: p.life, angle }, start + age);
+  const advance = (from, steps) => {
+    for (let i = 0; i < steps; i++) tick(r, start + from + (i * 1000) / 60);
+  };
+  return { r, a, b, start, use, advance };
+}
+
+test("cover blocks movement and a shell reflects only once; hop clears a barrier", () => {
+  const { a, b, r, use, advance } = duel("flanker");
+  a.x = 1980;
+  a.y = 2300;
+  move(a, { x: 0, y: -1, angle: -Math.PI / 2 }, b, 285);
+  assert.equal(a.y, 2300);
+  use(a, "hop");
+  for (let i = 0; i < 40; i++)
+    move(a, { x: 0, y: -1, angle: -Math.PI / 2 }, null, 285, true);
+  advance(801, 1);
+  assert(a.y < 2170);
+  // Fire between the two mirrored south/north concrete blocks.
+  a.y = 2500;
+  use(a, "shoot", 1000, -Math.PI / 2);
+  advance(1000, 12);
+  assert(r.bullets[0]?.banked);
+  assert(r.bullets[0].vy > 0);
+  advance(1200, 36);
+  assert.equal(r.bullets.length, 0);
+  assert.equal(b.hp, b.maxHp);
+});
+
+test("mine visibility is per seat and a hidden mine can be shot without a tracer ping", () => {
+  const { snapshot } = require("./combat.cjs");
+  const { a, b, r, use, advance, start } = duel("enforcer", "artillery");
+  const wire = (p) =>
+    (p.ws = {
+      readyState: 1,
+      bufferedAmount: 0,
+      send(msg) {
+        this.last = JSON.parse(msg);
+      },
+    });
+  const aw = wire(a),
+    bw = wire(b);
+  b.x = a.x + 190;
+  use(b, "mine");
+  b.y += 280;
+  snapshot(r, start + 999);
+  assert.equal(aw.last.fields.length, 1);
+  snapshot(r, start + 1000);
+  assert.equal(aw.last.fields.length, 0);
+  assert.equal(bw.last.fields.length, 1);
+  a.items = ["tracer"];
+  use(a, "shoot", 1100);
+  advance(1100, 12);
+  assert.equal(r.fields.length, 0);
+  assert.equal(a.ping, null);
+  b.x = a.x + 150;
+  b.y = a.y;
+  use(a, "shoot", 8200);
+  advance(8200, 6);
+  assert(a.ping.until > start + 10600);
+  snapshot(r, start + 8500);
+  assert(aw.last.ping);
+  assert.equal(bw.last.ping, null);
+  snapshot(r, a.ping.until);
+  assert.equal(aw.last.ping, null);
+});
+
+test("shop enforces prerequisites, prices, ammo exclusivity and active-item ownership", () => {
+  const { a, b, r, use, advance, start } = duel();
+  r.phase = "buy";
+  a.credits = 40;
+  b.credits = 20;
+  const buy = (p, item) =>
+    shopAction(r, p, { type: "buy", round: r.round, item });
+  buy(a, "apt");
+  assert.equal(a.credits, 40);
+  buy(a, "caliber");
+  buy(a, "apt");
+  buy(a, "caliber");
+  assert.deepEqual(a.items, ["apt"]);
+  assert.equal(a.credits, 31);
+  buy(a, "shrapnel");
+  buy(a, "hesh");
+  buy(b, "hesh");
+  assert(!a.items.includes("hesh"));
+  assert.equal(b.credits, 20);
+  buy(a, "gatling");
+  buy(a, "seeking");
+  r.phase = "fight";
+  use(b, "gatling");
+  assert.equal(r.fields.length, 0);
+  b.x = a.x + 240;
+  use(a, "gatling");
+  use(a, "gatling", 1);
+  use(a, "seeking");
+  advance(10, 1);
+  assert.equal(r.fields.length, 1);
+  assert.equal(r.bullets[0].kind, "turret");
+  assert.equal(a.cooldowns.gatling, start + 25000);
+  use(a, "shoot", 40);
+  assert(r.bullets.some((p) => p.seeking));
+  advance(40, 16);
+  assert(b.hp < b.maxHp);
+  assert.equal(a.cooldowns.seeking, start + 32000);
+});
+
+test("each chassis has an ultimate; the new class effects change actual combat", () => {
+  const Kit = require("./loadouts.js");
+  for (const id of Object.keys(Kit.classes)) {
+    const { a, b, r, use, start, advance } = duel(id, "soldier");
+    const type = Kit.ultimates[id][1];
+    a.items = ["vent", "reserve"];
+    a.hp -= 100;
+    b.x = a.x + 145;
+    use(a, type);
+    const hp = a.hp;
+    assert(hp > a.maxHp - 100);
+    use(a, type, 1);
+    assert.equal(a.hp, hp);
+    if (id === "artillery") {
+      assert.equal(a.siegeRounds, 4);
+      continue;
+    }
+    assert.equal(
+      a.cooldowns[type],
+      start + Kit.ultCooldown(a, Kit.ultimates[id][2]),
+    );
+    if (id === "gunner")
+      assert(Kit.interval(a, start) < Kit.classes[id].fireRate * 0.6);
+    if (id === "soldier" || id === "scout") {
+      use(a, "shoot", 10);
+      advance(10, 10);
+      assert(b.maxHp - b.hp >= Math.round(Kit.damage(a) * 1.16));
+    }
+    if (id === "flanker") {
+      advance(10, 1);
+      assert(b.hp < b.maxHp);
+      assert(r.fields.some((f) => f.mode === "firestorm"));
+    }
+  }
+});
+
+test("shrapnel splits once, HESH splashes, and both blast defenses have cooldowns", () => {
+  const { a, b, r, use, advance } = duel("soldier", "gunner");
+  a.x = 1980;
+  a.y = 2310;
+  a.items = ["shrapnel"];
+  use(a, "shoot", 0, -Math.PI / 2);
+  advance(0, 1);
+  assert.equal(r.bullets.filter((b) => b.kind === "fragment").length, 3);
+  advance(25, 14);
+  assert.equal(r.bullets.length, 0);
+  a.x = 2150;
+  a.y = 2500;
+  b.x = a.x + 170;
+  b.y = a.y;
+  r.drones = [
+    { id: "drone", hp: 55, x: b.x, y: b.y + 46, homeY: b.y, side: 1 },
+  ];
+  a.items = ["hesh"];
+  b.items = ["era"];
+  use(a, "shoot", 500);
+  advance(500, 10);
+  assert(b.hp < b.maxHp && b.cooldowns.era > Date.now());
+  assert(r.drones[0].hp < 55);
+  r.drones=[];
+  const hp = b.hp;
+  b.items = ["aps"];
+  use(a, "missile", 1500);
+  advance(1500, 20);
+  assert.equal(r.missiles.length, 0);
+  assert(b.cooldowns.aps > Date.now());
+  assert.equal(b.hp, hp);
+});

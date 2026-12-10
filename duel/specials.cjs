@@ -1,3 +1,5 @@
+const arena = require("./map.js");
+const Ballistics = require("./ballistics.cjs");
 const { randomUUID } = require("node:crypto");
 const Kit = require("./loadouts.js");
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -8,6 +10,7 @@ function zone(r, p, mode, radius, duration, now, reach = 0) {
     id: randomUUID(),
     owner: p.id,
     mode,
+    ...(mode === "mine" ? { hp: 25 } : {}),
     radius,
     born: now,
     end: now + duration,
@@ -27,7 +30,7 @@ function use(r, p, m, now, hit, emit) {
   const charge = r.fields.find((f) => f.owner === p.id && f.mode === "charge");
   if (m.type === "charge" && charge) {
     charge.end = now;
-    if (distance(charge, other) < 150) hit(r, other, 115);
+    if (distance(charge, other) < 150) hit(r, other, 115,charge.x,charge.y,true);
     emit(r, { type: "explosion", ...{ x: charge.x, y: charge.y } });
     r.fields.splice(r.fields.indexOf(charge), 1);
     return;
@@ -45,7 +48,8 @@ function use(r, p, m, now, hit, emit) {
   if ((p.siegeReadyAt || p.volleyEnd > now) && p.classId === "artillery")
     return;
   if ((p.cooldowns[m.type] || 0) > now) return;
-  p.cooldowns[m.type] = now + spec[2];
+  p.cooldowns[m.type] =
+    now + (m.type === "blitz" ? Kit.ultCooldown(p, spec[2]) : spec[2]);
   switch (m.type) {
     case "hammer": {
       const empowered = p.hammerEmpowered;
@@ -71,6 +75,7 @@ function use(r, p, m, now, hit, emit) {
       p.oilStamp = 0;
       break;
     case "hop":
+      p.takeoff = { x: p.x, y: p.y };
       p.airUntil = now + 800;
       p.landing = true;
       break;
@@ -112,7 +117,8 @@ function use(r, p, m, now, hit, emit) {
       for (let d = 16; d <= 240; d += 16) {
         const nx = Math.max(30, Math.min(4970, x + d * Math.cos(p.angle))),
           ny = Math.max(30, Math.min(4970, y + d * Math.sin(p.angle)));
-        if (Math.hypot(nx - other.x, ny - other.y) < 60) break;
+        if (!arena.clear(nx, ny) || Math.hypot(nx - other.x, ny - other.y) < 60)
+          break;
         p.x = nx;
         p.y = ny;
       }
@@ -172,8 +178,11 @@ function stepPlayer(r, p, now, hit, emit) {
       p.angle = p.bodyAngle = p.blitzAngle;
       if (now >= p.blitzStart) {
         const step = (spec.range * 1000) / spec.time / 60;
-        p.x = Math.max(30, Math.min(4970, p.x + step * Math.cos(p.blitzAngle)));
-        p.y = Math.max(30, Math.min(4970, p.y + step * Math.sin(p.blitzAngle)));
+        arena.slide(
+          p,
+          p.x + step * Math.cos(p.blitzAngle),
+          p.y + step * Math.sin(p.blitzAngle),
+        );
         if (!p.blitzHit && distance(p, other) <= 68) {
           p.blitzHit = true;
           hit(r, other, 125);
@@ -190,6 +199,7 @@ function stepPlayer(r, p, now, hit, emit) {
       speed: 450,
       guided: true,
       mini: true,
+      muzzle: { x: p.x, y: p.y },
       x: p.x + Math.cos(p.angle) * 45 - Math.sin(p.angle) * offset,
       y: p.y + Math.sin(p.angle) * 45 + Math.cos(p.angle) * offset,
       born: now,
@@ -200,7 +210,7 @@ function stepPlayer(r, p, now, hit, emit) {
   }
   if (p.siegeEnd && now >= p.siegeEnd) {
     p.siegeEnd = p.siegeReadyAt = 0;
-    p.cooldowns.siege = now + 26000;
+    p.cooldowns.siege = now + Kit.ultCooldown(p, 26000);
   }
   if (p.rushUntil > now && now >= p.oilStamp) {
     zone(r, p, "oil", 52, 2000, now, -28);
@@ -208,11 +218,30 @@ function stepPlayer(r, p, now, hit, emit) {
   }
   if (p.landing && now >= p.airUntil) {
     p.landing = false;
+    if (!arena.clear(p.x, p.y)) Object.assign(p, p.takeoff);
+    p.takeoff = null;
     if (other && distance(p, other) < 140) hit(r, other, 85);
     emit(r, { type: "explosion", x: p.x, y: p.y, radius: 140 });
   }
 }
 function stepField(r, f, p, o, now, hit) {
+  if (f.mode === "gatling") {
+    if (distance(f, o) <= f.radius && !arena.hit(f.x, f.y, o.x, o.y)) {
+      f.angle = Math.atan2(o.y - f.y, o.x - f.x);
+      if (now - f.lastTick >= 180) {
+        Ballistics.shoot(r, p, now, f, true);
+        f.lastTick = now;
+      }
+    }
+    return;
+  }
+  if (f.mode === "firestorm") {
+    if (distance(f, o) <= f.radius + 25 && now - f.lastTick >= 400) {
+      hit(r, o, 19);
+      f.lastTick = now;
+    }
+    return;
+  }
   if (f.mode === "station") {
     if (distance(f, p) <= f.radius) {
       p.stationBuff = now + 80;
@@ -234,9 +263,9 @@ function stepField(r, f, p, o, now, hit) {
       now - f.born >= 650 &&
       distance(f, o) <= Kit.demo.mine.trigger + 30
     ) {
-      hit(r, o, 82);
+      hit(r, o, 82, f.x, f.y, true);
       f.end = now;
     }
   }
 }
-module.exports = { use, stepPlayer, stepField, fireOrbital };
+module.exports = { zone, use, stepPlayer, stepField, fireOrbital };

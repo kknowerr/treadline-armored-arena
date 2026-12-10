@@ -1,3 +1,4 @@
+import { drawYard, drawRadar } from "./renderers/arena.js";
 import { friends } from "./social.js";
 import { setupSettings, keyName } from "./settings.js";
 import { showArmory } from "./armory.js";
@@ -108,6 +109,12 @@ const castRanges = {
   station: [0, 145],
   rocket: [demo.rocket.range + demo.rocket.muzzle, demo.rocket.radius],
   dash: [130, 0],
+  breach: [0, 80],
+  flashover: [0, 175],
+  deadeye: [0, 45],
+  overdrive: [0, 50],
+  seeking: [0, 50],
+  gatling: [0, 520],
 };
 function sight(type) {
   const [reach, radius] = castRanges[type] || [60, 0];
@@ -155,7 +162,16 @@ function drawSight(local, now) {
         ? dashAngle()
         : aim,
   );
-  const end = charge ? Math.hypot(charge.x - local.x, charge.y - local.y) : d;
+  let end = charge ? Math.hypot(charge.x - local.x, charge.y - local.y) : d;
+  if (["rocket", "missile"].includes(type)) {
+    const block = DuelMap.hit(
+      local.x,
+      local.y,
+      local.x + Math.cos(aim) * end,
+      local.y + Math.sin(aim) * end,
+    );
+    if (block) end *= block.t;
+  }
   ctx.strokeStyle = settings.prefs.contrast ? "#111" : "#147697";
   ctx.lineWidth = settings.prefs.contrast ? 3 : 2;
   ctx.setLineDash([8, 5]);
@@ -330,6 +346,7 @@ function updateState(m, now) {
       i,
       next.airUntil > m.serverTime ? null : other,
       speed(next, m.serverTime),
+      next.airUntil > m.serverTime,
     );
   if (!reset) {
     smoothX += predicted.x - next.x;
@@ -428,9 +445,7 @@ function info() {
     "% armor · " +
     c.passive +
     " · " +
-    Object.values(c.abilities)
-      .map((a) => a[0])
-      .join(" / ");
+    [...new Set(Object.values(c.abilities))].map((a) => a[0]).join(" / ");
 }
 info();
 for (const button of document.querySelectorAll("[data-class]")) {
@@ -496,7 +511,10 @@ function press(code) {
         ? predicted.siegeReadyAt
           ? "mortar"
           : "rocket"
-        : DuelKit.classes[predicted.classId].abilities[slot]?.[1];
+        : ["seeking", "gatling"].includes(slot) &&
+            predicted.items.includes(slot)
+          ? slot
+          : DuelKit.classes[predicted.classId].abilities[slot]?.[1];
   if (!type) return;
   if (settings.prefs.aim === "trackpad" && targeted.includes(type))
     aimRange = 360;
@@ -640,6 +658,7 @@ function inputStep(now) {
       ? null
       : latest.players.find((p) => p.id !== seat.id),
     speed(predicted, serverNow(now)),
+    predicted.airUntil > serverNow(now),
   );
   pending.push(i);
   outbox.push(i);
@@ -716,6 +735,7 @@ function render(now, elapsed) {
   }
   ctx.stroke();
   const players = interp("players").map((p) => (p.id === seat.id ? local : p));
+  drawYard(ctx, camera);
   drawTrail(players, now);
   const scene = {
     camera,
@@ -740,10 +760,18 @@ function render(now, elapsed) {
   drawSight(local, now);
   const kit = DuelKit.classes[local.classId],
     remaining = local.cooldowns || {};
-  const binds = Object.entries(kit.abilities).map(
+  const activeItems = ["seeking", "gatling"]
+    .filter((id) => local.items.includes(id))
+    .map((id) => [id, [DuelKit.store[id][0], id]]);
+  const binds = [
+    ...Object.entries(kit.abilities).filter(
+      ([slot, spec]) => slot === "ultimate" || spec !== kit.abilities.ultimate,
+    ),
+    ...activeItems,
+  ].map(
     ([slot, [name, type]]) =>
       keyName(settings.prefs.binds[slot]) +
-      " " +
+      (slot === "ultimate" ? " Ult · " : " ") +
       name +
       ((remaining[type] || 0) > scene.serverTime
         ? " (" + Math.ceil((remaining[type] - scene.serverTime) / 1000) + "s)"
@@ -781,6 +809,14 @@ function render(now, elapsed) {
     ctx.fillRect(-11, -11, 22, 22);
     ctx.restore();
   }
+  drawRadar(
+    ctx,
+    local,
+    players,
+    latest.drones || [],
+    latest.ping,
+    scene.serverTime,
+  );
 }
 function resize() {
   const scale = Math.min(devicePixelRatio || 1, 2);

@@ -337,3 +337,20 @@ summary {
   font-size: 28px;
   margin: 4px 0;
 }
+#shelf h3 {
+  grid-column: 1/-1;
+  font-size: 16px;
+  margin: 12px 0 2px;
+}
+#shelf button[data-tier="2"] {
+  border-left-color: #328a70;
+}
+#shelf button[data-tier="3"] {
+  border-left-color: #9250ad;
+}
+#shelf {
+  max-height: 48svh;
+  overflow: auto;
+  align-content: start;
+  padding: 2px 6px 3px 2px;
+}

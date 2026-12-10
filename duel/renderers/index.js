@@ -11,6 +11,24 @@ export function drawPlayerTank(ctx, p, s) {
   const x = p.x - s.camera.x,
     y = p.y - s.camera.y,
     col = s.isLocal ? "#2aa7df" : "#d95f59";
+  const aura =
+    p.overdriveUntil > s.serverTime
+      ? "#bb8828"
+      : p.breachUntil > s.serverTime
+        ? "#d67039"
+        : p.deadeyeUntil > s.serverTime
+          ? "#be4477"
+          : null;
+  if (aura) {
+    ctx.save();
+    ctx.strokeStyle = aura;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.arc(x, y, 44, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
   ctx.fillStyle = "rgba(40,40,40,.28)";
   ctx.fillRect(x - 35, y - 51, 70, 7);
   ctx.fillStyle = col;

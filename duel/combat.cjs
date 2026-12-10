@@ -1,3 +1,5 @@
+const Ballistics = require("./ballistics.cjs");
+const arena = require("./map.js");
 const crypto = require("node:crypto");
 const { move, STEP } = require("./motion.js");
 const Kit = require("./loadouts.js"),
@@ -44,6 +46,11 @@ function playerPublic(p) {
     rushUntil: p.rushUntil,
     slowUntil: p.slowUntil,
     stationBuff: p.stationBuff,
+    plateSlowUntil: p.plateSlowUntil,
+    overdriveUntil: p.overdriveUntil,
+    breachUntil: p.breachUntil,
+    deadeyeUntil: p.deadeyeUntil,
+    seekingUntil: p.seekingUntil,
     barrel: p.barrel,
     x: p.x,
     y: p.y,
@@ -67,10 +74,10 @@ function playerPublic(p) {
     lastProcessedInput: p.lastProcessedInput,
   };
 }
-function snapshot(r) {
-  broadcast(r, {
+function snapshot(r, now = Date.now()) {
+  const state = {
     type: "state",
-    serverTime: Date.now(),
+    serverTime: now,
     seq: ++r.snapshotSeq,
     started: r.started,
     phase: r.phase || "fight",
@@ -80,10 +87,23 @@ function snapshot(r) {
     bullets: r.bullets,
     missiles: r.missiles,
     grenades: r.grenades,
-    fields: r.fields,
+
     drones: r.drones || [],
     mode: r.mode,
-  });
+  };
+  for (const p of r.players.values()) {
+    if (p.ws?.readyState !== 1 || p.ws.bufferedAmount >= 65536) continue;
+    const fields = r.fields.filter(
+      (f) => f.mode !== "mine" || f.owner === p.id || now - f.born < 1000,
+    );
+    p.ws.send(
+      JSON.stringify({
+        ...state,
+        fields,
+        ping: p.ping?.until > now ? p.ping : null,
+      }),
+    );
+  }
 }
 function makePlayer(ws, classId, slot) {
   const c = CLASS[classId],
@@ -103,6 +123,14 @@ function makePlayer(ws, classId, slot) {
     rushUntil: 0,
     slowUntil: 0,
     frenzyUntil: 0,
+    breachUntil: 0,
+    deadeyeUntil: 0,
+    overdriveUntil: 0,
+    seekingUntil: 0,
+    plateSlowUntil: 0,
+    plateHits: 0,
+    tracerAt: 0,
+    ping: null,
     hammerReadied: false,
     hammerEmpowered: false,
     hammerHitAt: 0,
@@ -158,7 +186,7 @@ function killOwned(r, id) {
   r.grenades = r.grenades.filter((x) => x.owner !== id);
   r.fields = r.fields.filter((x) => x.owner !== id);
 }
-function applyDamage(r, p, amount, x, y) {
+function applyDamage(r, p, amount, x, y, blast = false) {
   const now = Date.now();
   if (
     !p.alive ||
@@ -167,6 +195,10 @@ function applyDamage(r, p, amount, x, y) {
     now < p.spawnProtectedUntil
   )
     return;
+  if (blast && Kit.has(p, "era") && !(p.cooldowns.era > now)) {
+    amount *= 0.5;
+    p.cooldowns.era = now + 8000;
+  }
   amount = Math.max(
     1,
     Math.round(
@@ -245,10 +277,12 @@ function shopAction(r, p, m) {
   )
     return;
   if (m.type === "buy" && r.phase === "buy") {
-    if (!Object.hasOwn(Kit.store, m.item) || p.items.includes(m.item)) return;
+    if (!Object.hasOwn(Kit.store, m.item) || Kit.restriction(p, m.item)) return;
     const cost = Kit.store[m.item][2];
     if (p.credits < cost) return;
     p.credits -= cost;
+    const parent = Kit.store[m.item][5];
+    if (parent) p.items = p.items.filter((id) => id !== parent);
     p.items.push(m.item);
   }
   if (m.type === "ready") {
@@ -276,9 +310,41 @@ function action(r, p, m, now = Date.now()) {
     if (p.siegeReadyAt || p.volleyEnd > now) return;
     if (m.type === "rocket") m = { ...m, type: "shoot" };
   }
+  if (m.type === "seeking" || m.type === "gatling") {
+    if (!Kit.has(p, m.type) || p.cooldowns[m.type] > now) return;
+    if (m.type === "seeking") {
+      p.seekingUntil = now + 3000;
+      p.cooldowns.seeking = now + 32000;
+    } else {
+      Special.zone(r, p, "gatling", 520, 5000, now);
+      p.cooldowns.gatling = now + 25000;
+    }
+    return;
+  }
+  const ult = Kit.ultimates[p.classId];
+  if (m.type === ult[1]) {
+    if (p.cooldowns[m.type] > now) return;
+    if (Kit.has(p, "reserve"))
+      p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.08));
+    if (["breach", "flashover", "deadeye", "overdrive"].includes(m.type)) {
+      p.cooldowns[m.type] = now + Kit.ultCooldown(p, ult[2]);
+      if (m.type === "flashover") {
+        Special.zone(r, p, "firestorm", 175, 3200, now);
+        p.rushUntil = Math.max(p.rushUntil, now + 2000);
+      } else
+        p[m.type + "Until"] =
+          now + { breach: 4000, deadeye: 4000, overdrive: 5000 }[m.type];
+      broadcast(r, { type: "ability", name: m.type, id: p.id, x: p.x, y: p.y });
+      return;
+    }
+  }
   if (m.type === "dash" && now >= (p.cooldowns.dash || 0)) {
     if (p.magneticUntil > now || p.hammerSwingUntil > now) return;
-    p.cooldowns.dash = now + (hasDemoBoost(p) ? DEMO.boost.cooldown : 6500);
+    p.cooldowns.dash =
+      now +
+      (hasDemoBoost(p) ? DEMO.boost.cooldown : 6500) *
+        (Kit.has(p, "drive") ? 0.8 : 1);
+    if (Kit.has(p, "patch")) p.hp = Math.min(p.maxHp, p.hp + 4);
     p.dashUntil = now + (hasDemoBoost(p) ? DEMO.boost.time : cfg.dashTime);
     p.dashAngle = p.angle;
     return;
@@ -293,26 +359,7 @@ function action(r, p, m, now = Date.now()) {
   ) {
     p.lastShot = now;
     p.barrel *= -1;
-    const offset = p.classId === "gunner" ? p.barrel * 12 : 0;
-    const muzzle = p.classId === "artillery" ? DEMO.rocket.muzzle : 60;
-    r.bullets.push({
-      id: crypto.randomUUID(),
-      owner: p.id,
-      classId: p.classId,
-      x: p.x + Math.cos(p.angle) * muzzle - Math.sin(p.angle) * offset,
-      y: p.y + Math.sin(p.angle) * muzzle + Math.cos(p.angle) * offset,
-      angle: p.angle,
-      travel: 0,
-      muzzle: { x: p.x, y: p.y },
-      vx: Math.cos(p.angle) * cfg.bulletSpeed,
-      vy: Math.sin(p.angle) * cfg.bulletSpeed,
-      damage: Kit.damage(p),
-      kind: p.classId === "artillery" ? "rocket" : "shell",
-      born: now,
-      life: 1800,
-      capacitor: p.classId === "tesla" && now < p.capacitorUntil,
-      ricochets: p.classId === "tesla" && now < p.capacitorUntil ? 1 : 0,
-    });
+    Ballistics.shoot(r, p, now);
     broadcast(r, { type: "shot", id: p.id });
     return;
   }
@@ -336,6 +383,7 @@ function action(r, p, m, now = Date.now()) {
         angle: p.angle,
         speed: p.guided ? 30 : 132,
         guided: p.guided,
+        muzzle: { x: p.x, y: p.y },
         born: now,
         travel: 0,
       });
@@ -403,9 +451,12 @@ function action(r, p, m, now = Date.now()) {
       broadcast(r, { type: "capacitor", id: p.id, until: p.capacitorUntil });
       return;
     }
-    if (m.type === "breakdown" && now - p.lastBreakdown >= 24000) {
+    if (
+      m.type === "breakdown" &&
+      now - p.lastBreakdown >= Kit.ultCooldown(p, 24000)
+    ) {
       p.lastBreakdown = now;
-      p.cooldowns.breakdown = now + 24000;
+      p.cooldowns.breakdown = now + Kit.ultCooldown(p, 24000);
       p.breakdownUntil = now + 8500;
       p.capacitorUntil = p.breakdownUntil;
       p.cooldowns.capacitor = p.capacitorUntil;
@@ -431,8 +482,12 @@ function tick(r, now) {
       y = near ? target.y : d.homeY;
     const dist = Math.hypot(x - d.x, y - d.y);
     if (dist > 15) {
-      d.x += ((x - d.x) / dist) * 80 * dt;
-      d.y += ((y - d.y) / dist) * 80 * dt;
+      arena.slide(
+        d,
+        d.x + ((x - d.x) / dist) * 80 * dt,
+        d.y + ((y - d.y) / dist) * 80 * dt,
+        18,
+      );
     }
     if (near && dist < 45 && now > (d.nextHit || 0)) {
       applyDamage(r, target, 8);
@@ -461,8 +516,7 @@ function tick(r, now) {
         x = clamp(p.x + Math.cos(p.dashAngle) * dashSpeed * STEP, 30, 4970),
         y = clamp(p.y + Math.sin(p.dashAngle) * dashSpeed * STEP, 30, 4970);
       if (!opponent || Math.hypot(x - opponent.x, y - opponent.y) >= 60) {
-        p.x = x;
-        p.y = y;
+        arena.slide(p, x, y);
       }
     }
     if (p.alive) Special.stepPlayer(r, p, now, applyDamage, broadcast);
@@ -470,7 +524,13 @@ function tick(r, now) {
     if (input && p.alive) {
       p.lastProcessedInput = input.seq;
       if (p.blitzEnd > now || p.stunnedUntil > now) continue;
-      move(p, input, p.airUntil > now ? null : enemy(r, p), Kit.speed(p, now));
+      move(
+        p,
+        input,
+        p.airUntil > now ? null : enemy(r, p),
+        Kit.speed(p, now),
+        p.airUntil > now,
+      );
       if (input.fire && p.classId !== "artillery")
         action(r, p, { type: "shoot", life: p.life, angle: input.angle }, now);
     }
@@ -487,127 +547,7 @@ function tick(r, now) {
       if (now >= p.breakdownUntil && p.grenadeCharges > 2) p.grenadeCharges = 2;
     }
   }
-  for (let i = r.bullets.length - 1; i >= 0; i--) {
-    const b = r.bullets[i];
-    const oldX = b.muzzle?.x ?? b.x,
-      oldY = b.muzzle?.y ?? b.y;
-    delete b.muzzle;
-    if (b.kind === "rocket") {
-      const stepSpeed = Math.min(852, Math.hypot(b.vx, b.vy) + 13.2);
-      b.vx = Math.cos(b.angle) * stepSpeed;
-      b.vy = Math.sin(b.angle) * stepSpeed;
-    }
-    b.travel += Math.hypot(b.vx, b.vy) * dt;
-    b.x += b.vx * dt;
-    b.y += b.vy * dt;
-    if (now - b.born >= b.life && b.kind !== "rocket") {
-      r.bullets.splice(i, 1);
-      continue;
-    }
-    const owner = r.players.get(b.owner),
-      o = owner && enemy(r, owner);
-    if (!owner?.alive) {
-      r.bullets.splice(i, 1);
-      continue;
-    }
-    const dx = b.x - oldX,
-      dy = b.y - oldY;
-    const stepLength = Math.hypot(dx, dy) || 1;
-    function impact(target, radius) {
-      const rx = target.x - oldX,
-        ry = target.y - oldY;
-      const along = (rx * dx + ry * dy) / stepLength;
-      const lateral = Math.abs(rx * dy - ry * dx) / stepLength;
-      if (lateral > radius) return Infinity;
-      const halfChord = Math.sqrt(radius * radius - lateral * lateral);
-      const enter = Math.max(0, along - halfChord);
-      return along + halfChord >= 0 && enter <= stepLength ? enter : Infinity;
-    }
-    let target = o?.alive ? o : null;
-    let first = target ? impact(target, 37) : Infinity;
-    for (const drone of r.drones || []) {
-      const d = impact(drone, 18);
-      if (d < first) {
-        first = d;
-        target = drone;
-      }
-    }
-    const contact = Number.isFinite(first);
-    if (contact) {
-      b.x = oldX + (dx * first) / stepLength;
-      b.y = oldY + (dy * first) / stepLength;
-    }
-    function damageDrone(drone, damage) {
-      drone.hp -= damage;
-      if (drone.hp <= 0) {
-        owner.credits++;
-        r.drones = r.drones.filter((d) => d !== drone);
-      }
-    }
-    if (
-      b.kind === "rocket" &&
-      (contact ||
-        b.travel >= DEMO.rocket.range ||
-        b.x <= 0 ||
-        b.y <= 0 ||
-        b.x >= 5000 ||
-        b.y >= 5000)
-    ) {
-      const splash = (t) => {
-        if (contact && t === target) return b.damage;
-        const d = Math.max(
-          0,
-          Math.hypot(b.x - t.x, b.y - t.y) - (t === o ? 30 : 18),
-        );
-        return d <= DEMO.rocket.radius
-          ? (b.damage / 74) * (58 - (40 * d) / DEMO.rocket.radius)
-          : 0;
-      };
-      if (o?.alive && splash(o)) applyDamage(r, o, splash(o));
-      for (const drone of r.drones || []) {
-        const damage = splash(drone);
-        if (damage) damageDrone(drone, damage);
-      }
-      broadcast(r, {
-        type: "explosion",
-        x: b.x,
-        y: b.y,
-        radius: DEMO.rocket.radius,
-      });
-      r.bullets.splice(i, 1);
-      continue;
-    }
-    if (contact && target !== o) {
-      damageDrone(target, b.damage);
-      r.bullets.splice(i, 1);
-      continue;
-    }
-    if (contact && target === o) {
-      const facing = o.angle - b.angle - Math.PI;
-      if (now < o.shieldUntil && Math.cos(facing) > 0.4) {
-        r.bullets.splice(i, 1);
-        continue;
-      }
-      const damage = applyDamage(
-        r,
-        o,
-        primaryDamage(b.damage + (b.capacitor ? 4 : 0), b.travel, b.classId) *
-          (1 - CLASS[o.classId].armor * (1 - CLASS[owner.classId].pen)),
-        b.x,
-        b.y,
-      );
-      if (owner.frenzyUntil > now && damage)
-        owner.hp = Math.min(owner.maxHp, owner.hp + Math.round(damage * 0.25));
-      if (b.ricochets > 0) {
-        b.ricochets = 0;
-        b.vx *= -1;
-        b.vy *= -1;
-        b.angle = Math.atan2(b.vy, b.vx);
-        b.x += b.vx * dt * 2;
-        b.y += b.vy * dt * 2;
-      } else r.bullets.splice(i, 1);
-    }
-  }
+  Ballistics.step(r, now, applyDamage, broadcast);
   for (let i = r.missiles.length - 1; i >= 0; i--) {
     const m = r.missiles[i],
       owner = r.players.get(m.owner),
@@ -632,11 +572,25 @@ function tick(r, now) {
     }
     if (m.mini) m.speed = 450;
     const step = m.speed * dt;
+    const origin = m.muzzle || m;
+    const wall = arena.hit(
+      origin.x,
+      origin.y,
+      m.x + Math.cos(m.angle) * step,
+      m.y + Math.sin(m.angle) * step,
+    );
+    delete m.muzzle;
+    if (Ballistics.intercept(r, o, m.x, m.y, now, broadcast) || wall) {
+      if (wall)
+        broadcast(r, { type: "explosion", x: wall.x, y: wall.y, radius: 40 });
+      r.missiles.splice(i, 1);
+      continue;
+    }
     m.x += Math.cos(m.angle) * step;
     m.y += Math.sin(m.angle) * step;
     m.travel += step;
     if (o && o.alive && Math.hypot(m.x - o.x, m.y - o.y) <= 43) {
-      applyDamage(r, o, m.mini ? 27 : 85, m.x, m.y);
+      applyDamage(r, o, m.mini ? 27 : 85, m.x, m.y, true);
       broadcast(r, {
         type: "explosion",
         x: m.x,
@@ -657,6 +611,9 @@ function tick(r, now) {
               (1 -
                 (0.5 * Math.log1p((9 * dist) / DEMO.missile.radius)) /
                   Math.log(10)),
+            m.x,
+            m.y,
+            true,
           );
       }
       broadcast(r, {
@@ -711,10 +668,13 @@ function tick(r, now) {
         target?.alive &&
         Math.hypot(target.x - f.x, target.y - f.y) <= f.radius + 30
       ) {
-        applyDamage(r, target, 100);
+        applyDamage(r, target, 100, f.x, f.y, true);
         const angle = Math.atan2(target.y - f.y, target.x - f.x);
-        target.x = clamp(target.x + 95 * Math.cos(angle), 30, 4970);
-        target.y = clamp(target.y + 95 * Math.sin(angle), 30, 4970);
+        arena.slide(
+          target,
+          target.x + 95 * Math.cos(angle),
+          target.y + 95 * Math.sin(angle),
+        );
       }
       broadcast(r, { type: "explosion", x: f.x, y: f.y, radius: f.radius });
     }
@@ -742,8 +702,11 @@ function tick(r, now) {
           tx = -ny,
           ty = nx,
           str = 1 - clamp(dist / f.radius, 0, 1);
-        o.x += tx * (162 + 108 * str) * dt - nx * (84 + 144 * str) * dt;
-        o.y += ty * (162 + 108 * str) * dt - ny * (84 + 144 * str) * dt;
+        arena.slide(
+          o,
+          o.x + tx * (162 + 108 * str) * dt - nx * (84 + 144 * str) * dt,
+          o.y + ty * (162 + 108 * str) * dt - ny * (84 + 144 * str) * dt,
+        );
       } else {
         o.electricUntil = now + 40;
         if (now - f.lastTick >= 250) {
@@ -754,21 +717,13 @@ function tick(r, now) {
     }
   }
 }
-// Provisional primary-fire curve; shared default until the balance pass.
-function primaryDamage(base, travel, cls) {
-  if (cls === "flanker")
-    return Math.round(base * (1 - 0.78 * clamp((travel - 140) / 360, 0, 1)));
-  if (cls === "scout")
-    return Math.round(base * (1 - 0.16 * clamp((travel - 380) / 650, 0, 1)));
-  return Math.round(base * (1 - 0.5 * clamp((travel - 240) / 660, 0, 1)));
-}
 module.exports = {
   snapshot,
   roomCode,
   makePlayer,
   action,
   tick,
-  primaryDamage,
+  primaryDamage: Ballistics.primaryDamage,
   shopAction,
   resetRound,
   killOwned,

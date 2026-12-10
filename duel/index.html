@@ -99,12 +99,21 @@
       <div class="card">
         <h2 id="result"></h2>
         <p id="balance"></p>
+        <label id="categoryLabel" for="category">Browse equipment</label>
+        <select id="category">
+          <option>All categories</option>
+          <option>Utility</option>
+          <option>Sustain</option>
+          <option>Munitions</option>
+          <option>Ability</option>
+        </select>
         <div id="shelf"></div>
         <button class="primary" id="ready"></button
         ><button id="leaveMatch">Leave room</button>
       </div>
     </section>
     <script src="loadouts.js"></script>
+    <script src="map.js"></script>
     <script src="motion.js"></script>
     <script type="module" src="client.js"></script>
   </body>

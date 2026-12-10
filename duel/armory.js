@@ -33,28 +33,46 @@ export function showArmory(state, self, send) {
     " this round";
   const shelf = document.getElementById("shelf");
   shelf.replaceChildren();
-  if (!finished)
-    for (const [id, [name, tier, price, desc]] of Object.entries(
-      DuelKit.store,
-    )) {
-      const b = document.createElement("button");
-      b.dataset.tier = tier;
-      b.dataset.item = id;
-      b.disabled =
-        self.ready || self.credits < price || self.items.includes(id);
-      b.innerHTML =
-        "<small>" +
-        tier +
-        "</small><b>" +
-        name +
-        "</b><span>" +
-        desc +
-        "</span><strong>" +
-        (self.items.includes(id) ? "Equipped" : price + " credits") +
-        "</strong>";
-      b.onclick = () => send({ type: "buy", item: id, round: state.round });
-      shelf.append(b);
+  const filter = document.getElementById("category");
+  filter.hidden = document.getElementById("categoryLabel").hidden = finished;
+  function fillShelf() {
+    shelf.replaceChildren();
+    for (const category of ["Utility", "Sustain", "Munitions", "Ability"]) {
+      if (filter.selectedIndex && category !== filter.value) continue;
+      const heading = document.createElement("h3");
+      heading.textContent = category;
+      shelf.append(heading);
+      const items = Object.entries(DuelKit.store)
+        .filter(([, it]) => it[4] === category)
+        .sort((a, b) => a[1][1] - b[1][1] || a[1][2] - b[1][2]);
+      for (const [id, [name, tier, price, desc]] of items) {
+        const b = document.createElement("button");
+        b.dataset.tier = tier;
+        b.dataset.item = id;
+        const reason = DuelKit.restriction(self, id);
+        b.disabled = self.ready || self.credits < price || !!reason;
+        for (const [tag, text] of [
+          ["small", "Tier " + tier],
+          ["b", name],
+          ["span", desc],
+          [
+            "strong",
+            reason && reason !== "Equipped" && reason !== "Upgraded"
+              ? price + " credits · " + reason
+              : reason || price + " credits",
+          ],
+        ]) {
+          const el = document.createElement(tag);
+          el.textContent = text;
+          b.append(el);
+        }
+        b.onclick = () => send({ type: "buy", item: id, round: state.round });
+        shelf.append(b);
+      }
     }
+  }
+  filter.onchange = fillShelf;
+  if (!finished) fillShelf();
   const ready = document.getElementById("ready");
   ready.disabled = self.ready;
   ready.textContent = self.ready

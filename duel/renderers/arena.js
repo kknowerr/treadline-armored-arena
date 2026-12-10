@@ -1,0 +1,91 @@
+// Use the simulation rectangles for both views so the drawn cover matches collisions.
+export function drawYard(ctx, camera) {
+  const { x, y, w, h } = DuelMap.bounds;
+  ctx.save();
+  ctx.translate(-camera.x, -camera.y);
+  ctx.fillStyle = "#9aa5a7";
+  ctx.fillRect(x - 1800, y - 1500, w + 3600, 1500);
+  ctx.fillRect(x - 1800, y + h, w + 3600, 1500);
+  ctx.fillRect(x - 1800, y, 1800, h);
+  ctx.fillRect(x + w, y, 1800, h);
+  ctx.strokeStyle = "#b3bdbe";
+  ctx.lineWidth = 3;
+  for (const cy of [2350, 2650]) {
+    ctx.setLineDash([18, 22]);
+    ctx.beginPath();
+    ctx.moveTo(x + 50, cy);
+    ctx.lineTo(x + w - 50, cy);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.arc(2500, 2500, 95, 0, Math.PI * 2);
+  ctx.stroke();
+  for (const sx of [2150, 2850]) {
+    ctx.strokeStyle = "#a5b3b5";
+    ctx.strokeRect(sx - 62, 2438, 124, 124);
+  }
+  for (const [a, b, width, height] of DuelMap.walls) {
+    ctx.fillStyle = "#899697";
+    ctx.fillRect(a + 3, b + 5, width, height);
+    ctx.fillStyle = "#48585c";
+    ctx.fillRect(a, b, width, height);
+    ctx.fillStyle = "#839298";
+    ctx.fillRect(a + 3, b + 3, width - 6, height - 10);
+    ctx.fillStyle = "#bdc9ca";
+    ctx.fillRect(a + 4, b + 3, width - 8, 3);
+    ctx.fillStyle = "#d5b574";
+    for (const corner of [a + 5, a + width - 18])
+      ctx.fillRect(corner, b + height - 9, 13, 4);
+  }
+  ctx.restore();
+}
+export function drawRadar(ctx, local, players, drones, ping, now) {
+  const bounds = DuelMap.bounds,
+    w = Math.min(170, innerWidth * 0.29),
+    scale = w / bounds.w,
+    h = bounds.h * scale;
+  ctx.save();
+  ctx.translate(innerWidth - w - 15, 72);
+  ctx.fillStyle = "#21343cea";
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = "#cedcdb";
+  ctx.strokeRect(0, 0, w, h);
+  ctx.fillStyle = "#73878b";
+  for (const [a, b, width, height] of DuelMap.walls)
+    ctx.fillRect(
+      (a - bounds.x) * scale,
+      (b - bounds.y) * scale,
+      Math.max(1, width * scale),
+      Math.max(1, height * scale),
+    );
+  function marker(p, color, r) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(
+      (p.x - bounds.x) * scale,
+      (p.y - bounds.y) * scale,
+      r,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fill();
+  }
+  for (const d of drones) marker(d, "#f1bd60", 2);
+  for (const p of players)
+    if (
+      p.alive &&
+      (p.id === local.id || !DuelMap.hit(local.x, local.y, p.x, p.y))
+    )
+      marker(p, p.id === local.id ? "#50cdff" : "#ff867b", 3.3);
+  if (ping?.until > now) {
+    const x = (ping.x - bounds.x) * scale,
+      y = (ping.y - bounds.y) * scale;
+    ctx.strokeStyle = "#67fbff";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x, y, 4 + (now % 600) / 100, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}

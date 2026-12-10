@@ -8,6 +8,9 @@ const defaults = {
   first: "KeyE",
   second: "KeyR",
   mode: "KeyQ",
+  ultimate: "KeyF",
+  seeking: "Digit1",
+  gatling: "Digit2",
   dash: "Space",
 };
 const names = {
@@ -20,6 +23,9 @@ const names = {
   first: "First ability",
   second: "Second ability",
   mode: "Weapon mode",
+  ultimate: "Ultimate",
+  seeking: "Guided Round System",
+  gatling: "Gatling Turret",
   dash: "Dash",
 };
 export function keyName(k) {
@@ -40,6 +46,32 @@ export function setupSettings(clear) {
     contrast: !!saved.contrast,
     binds: { ...defaults, ...saved.binds },
   };
+  const used = new Set(Object.values(saved.binds || {}));
+  for (const id of Object.keys(defaults)) {
+    if (saved.binds?.[id]) continue;
+    let key = defaults[id];
+    if (used.has(key))
+      key = [
+        "KeyG",
+        "KeyV",
+        "KeyB",
+        "KeyT",
+        "KeyY",
+        "KeyU",
+        "KeyJ",
+        "KeyK",
+        "KeyL",
+        "Digit3",
+        "Digit4",
+        "Digit5",
+        "Digit6",
+        "Digit7",
+        "Digit8",
+        "Digit9",
+      ].find((k) => !used.has(k));
+    prefs.binds[id] = key;
+    used.add(key);
+  }
   let capture = null;
   const save = () => {
     try {
