@@ -269,7 +269,7 @@ function drawHammer(ctx, p, s) {
         s.time - e.start < length,
     );
   const ready = p.hammerReadied
-    ? ease(clamp(1 - (p.hammerReadyAt - s.serverTime) / 280, 0, 1))
+    ? ease(clamp(1 - (p.hammerReadyAt - s.serverTime) / DuelKit.demo.hammer.prep, 0, 1))
     : 0;
   const powered = swing ? swing.empowered : p.hammerEmpowered,
     glow = powered ? "#fff1b1" : "#a8def3";

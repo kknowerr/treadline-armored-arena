@@ -245,16 +245,21 @@ test("Enforcer stages the demo hammer and Artillery deploys the four-shot mortar
   b.x = a.x + 150;
   use(a, "hammer", 0);
   assert(a.hammerReadied);
-  use(a, "hammer", 300);
-  tick(r, now + 330);
+  // Pressing again before the hammer is ready does nothing.
+  use(a, "hammer", 540);
+  tick(r, now + 560);
+  assert.equal(b.hp, b.maxHp);
+  assert(a.hammerReadied);
+  use(a, "hammer", 565);
+  tick(r, now + 590);
   // Artillery's 6% armor class takes 70 down to 66.
   assert.equal(b.hp, b.maxHp - 66);
   assert(b.stunnedUntil > now + 1000);
-  use(a, "frenzy", 500);
-  assert.equal(a.frenzyUntil, now + 4500);
-  use(a, "blitz", 520);
-  assert.equal(a.blitzStart, now + 1120);
-  tick(r, now + 1600);
+  use(a, "frenzy", 600);
+  assert.equal(a.frenzyUntil, now + 4600);
+  use(a, "blitz", 620);
+  assert.equal(a.blitzStart, now + 1220);
+  tick(r, now + 1690);
   assert(a.hammerEmpowered);
 
   use(b, "mine", 1700);
@@ -693,7 +698,7 @@ test("armor class sources multiply together and never reach immunity", () => {
 
 test("Capacitor Mode turns damage taken into stronger shots, then fades", () => {
   const { a, b, r, use, advance, start } = duel("soldier", "tesla");
-  b.x = a.x + 200;
+  b.x = a.x + 190;
   use(b, "capacitor");
   assert.equal(b.capacitorUntil, start + 3000);
   assert.equal(b.ampUntil, start + 5000);
@@ -900,11 +905,12 @@ test("a remote charge sticks to a nearby tank and its fuse leaves time to react"
   const { r, a, b, start, use, advance } = duel("scout", "soldier");
   const charge = (range, age = 0) =>
     action(r, a, { type: "charge", life: a.life, angle: 0, range }, start + age);
-  Object.assign(b, { x: a.x + 300, y: a.y });
-  charge(200);
+  Object.assign(b, { x: a.x + 360, y: a.y });
+  charge(205);
   assert.equal(r.fields[0].stuck, undefined);
   r.fields = [];
   a.cooldowns = {};
+  // Inside the blast circle is close enough.
   charge(215);
   assert.equal(r.fields[0].stuck, b.id);
   b.y += 200;
@@ -935,6 +941,19 @@ test("a remote charge sticks to a nearby tank and its fuse leaves time to react"
 test("the electric grenade field deals 48 damage per second", () => {
   const Kit = require("./loadouts.js");
   assert.equal(Kit.demo.grenade.electricDamage * 4, 48);
+});
+
+test("Devastating Cut reaches 197 units", () => {
+  for (const [gap, hits] of [
+    [196, true],
+    [198, false],
+  ]) {
+    const { a, b, use, advance } = duel("soldier", "flanker");
+    b.x = a.x + gap;
+    use(a, "cut");
+    advance(470, 1);
+    assert.equal(b.hp < b.maxHp, hits);
+  }
 });
 
 test("every tank has three distinct descriptors for the lobby", () => {
@@ -1050,7 +1069,7 @@ test("a deployed Artillery gains 50% armor class, and packs up by choice or time
   assert.equal(a.siegeReadyAt, 0);
   // Shots that were already placed still land.
   assert.equal(r.fields.length, 1);
-  assert(a.cooldowns.siege > start + 800);
+  assert.equal(a.cooldowns.siege, start + 20800);
   a.cooldowns.siege = 0;
   use(a, "siege", 1000);
   tick(r, start + 9800);

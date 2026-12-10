@@ -39,7 +39,7 @@ function use(r, p, m, now, hit, emit) {
   if (m.type === "hammer" && !p.hammerReadied) {
     if ((p.cooldowns.hammer || 0) <= now) {
       p.hammerReadied = true;
-      p.hammerReadyAt = now + 280;
+      p.hammerReadyAt = now + Kit.demo.hammer.prep;
     }
     return;
   }
@@ -111,7 +111,7 @@ function use(r, p, m, now, hit, emit) {
       p.cooldowns.siege = 0;
       break;
     case "charge": {
-      const { range, radius, stick } = Kit.demo.charge;
+      const { range, radius } = Kit.demo.charge;
       const placed = zone(
         r,
         p,
@@ -121,7 +121,7 @@ function use(r, p, m, now, hit, emit) {
         now,
         Math.min(range, Number.isFinite(m.range) ? Math.max(0, m.range) : 350),
       );
-      if (other.alive && distance(placed, other) <= stick)
+      if (other.alive && distance(placed, other) < radius)
         Object.assign(placed, { stuck: other.id, x: other.x, y: other.y });
       break;
     }
@@ -163,8 +163,8 @@ function use(r, p, m, now, hit, emit) {
     ...(m.type === "blink" && { from }),
   });
 }
-// Artillery picks targets on the arena map. Placed shots land on their own
-// schedule, so the tank is free as soon as the map closes.
+// Artillery picks targets from a view of the whole arena. Placed shots land on
+// their own schedule, so the tank is free as soon as it packs up.
 function queueStrike(r, p, m, now) {
   if (
     !p.siegeReadyAt ||
@@ -185,7 +185,7 @@ function queueStrike(r, p, m, now) {
 }
 function packUp(p, now) {
   p.siegeEnd = p.siegeReadyAt = p.siegeRounds = 0;
-  p.cooldowns.siege = now + Kit.ultCooldown(p, 26000);
+  p.cooldowns.siege = now + Kit.ultCooldown(p, Kit.ultimates.artillery[2]);
 }
 // The beam is instant and ignores cover, armor and falloff.
 function fireRail(r, p, other, hit, emit) {

@@ -1,4 +1,4 @@
-import { drawYard, drawGrass, drawRadar, drawStrikeMap } from "./renderers/arena.js";
+import { drawYard, drawGrass, drawRadar, drawStrikeMarks } from "./renderers/arena.js";
 import { friends } from "./social.js";
 import { setupSettings, keyName } from "./settings.js";
 import { showArmory } from "./armory.js";
@@ -108,7 +108,8 @@ const touch = setupTouch({
   },
 });
 // Phones see about as much of the arena as a computer does.
-let zoom = 1;
+let baseZoom = 1,
+  zoom = 1;
 const viewWidth = () => innerWidth / zoom,
   viewHeight = () => innerHeight / zoom;
 const targeted = ["grenade", "charge", "hop"];
@@ -206,11 +207,15 @@ function landingMark(spot, color) {
   ctx.restore();
 }
 function drawSight(local, now) {
+  const hammerReady =
+    local.hammerReadied && serverNow(now) >= local.hammerReadyAt;
   const type =
-    preview?.type ||
+    (preview?.type !== "hammer" && preview?.type) ||
+    (hammerReady && "hammer") ||
     (fire && local.classId === "artillery" && !local.siegeReadyAt && "rocket") ||
     ((aimTrace?.until || 0) > now && aimTrace.type);
-  if (!type) return;
+  // The hammer shows its reach only once it can swing.
+  if (!type || (type === "hammer" && !hammerReady)) return;
   if (type === "hop") return drawHopAim(local);
   const { d, r, charge } = sight(type),
     x = local.x - camera.x,
@@ -278,6 +283,8 @@ function stopInput() {
 }
 function showGame(active) {
   if (active !== started) {
+    overview = 0;
+    document.body.classList.remove("deployed");
     stopInput();
     frames = [];
     events = [];
@@ -533,7 +540,7 @@ function pressSlot(slot, code) {
     dashQueued = dashAngle();
     return;
   }
-  // While deployed, Artillery targets on the map instead.
+  // While deployed, clicks place Orbital Strike shots instead.
   if (slot === "fire" && predicted.siegeReadyAt) return;
   if (slot === "fire") {
     fire = true;
@@ -579,6 +586,11 @@ function releaseSlot(slot, code, cancel = false) {
   aimTrace = { type, until: performance.now() + 220 };
 }
 field.onmousedown = (e) => {
+  if (deployed()) {
+    if (e.button === 0 && !settings.dialog.open)
+      act("strike", worldPoint({ x: e.clientX, y: e.clientY }));
+    return;
+  }
   if (touch.on || settings.dialog.open || latest?.phase !== "fight") return;
   if (
     settings.prefs.aim === "trackpad" &&
@@ -590,6 +602,7 @@ field.onmousedown = (e) => {
   press("Mouse" + e.button);
 };
 field.onmousemove = (e) => {
+  if (deployed() && !touch.on) strikeCursor = { x: e.clientX, y: e.clientY };
   if (touch.on || !started || settings.dialog.open || latest?.phase !== "fight")
     return;
   if (settings.prefs.aim === "trackpad") {
@@ -619,8 +632,8 @@ field.addEventListener(
 );
 function aimAtMouse() {
   if (touch.on || settings.prefs.aim !== "mouse" || !mousePosition || !predicted) return;
-  const dx = mousePosition.x - (predicted.x - camera.x);
-  const dy = mousePosition.y - (predicted.y - camera.y);
+  const dx = mousePosition.x / zoom - (predicted.x - camera.x);
+  const dy = mousePosition.y / zoom - (predicted.y - camera.y);
   aimRange = Math.hypot(dx, dy);
   if (aimRange > 0) aim = Math.atan2(dy, dx);
   aimX = 36 * Math.cos(aim);
@@ -633,23 +646,15 @@ document.addEventListener("visibilitychange", () => {
 });
 $("autofire").onmousedown = (e) => e.preventDefault();
 $("autofire").onclick = () => settings.toggleAutofire();
-let strikeCursor = null;
-const strikeMap = $("strikeMap");
-function strikePoint(e) {
-  const box = strikeMap.getBoundingClientRect(),
-    { x, y, w, h } = DuelMap.bounds;
-  return {
-    x: x + ((e.clientX - box.left) / box.width) * w,
-    y: y + ((e.clientY - box.top) / box.height) * h,
-  };
+// While Artillery is deployed the camera pulls back over the whole arena.
+let overview = 0,
+  strikeCursor = null;
+const deployed = () => !$("strike").hidden;
+function worldPoint({ x, y }) {
+  return { x: camera.x + x / zoom, y: camera.y + y / zoom };
 }
-strikeMap.onmousemove = (e) => (strikeCursor = strikePoint(e));
-strikeMap.onmouseleave = () => (strikeCursor = null);
-strikeMap.onmousedown = (e) => {
-  if (e.button === 0) act("strike", strikePoint(e));
-};
 $("strikeClose").onclick = () => act("siege");
-function updateStrikeMap(local, players, fields, serverTime) {
+function updateStrike(local, serverTime) {
   const left = local.siegeRounds;
   const open =
     started &&
@@ -657,9 +662,11 @@ function updateStrikeMap(local, players, fields, serverTime) {
     local.alive &&
     local.siegeReadyAt > 0 &&
     serverTime < local.siegeEnd;
-  if (open && $("strike").hidden && document.pointerLockElement)
+  if (open && !deployed() && document.pointerLockElement)
     document.exitPointerLock();
+  if (!open) strikeCursor = null;
   $("strike").hidden = !open;
+  document.body.classList.toggle("deployed", open);
   if (!open) return;
   const wait = local.siegeReadyAt - serverTime;
   $("strikeInfo").textContent =
@@ -671,17 +678,30 @@ function updateStrikeMap(local, players, fields, serverTime) {
     (wait > 0
       ? "ready in " + (wait / 1000).toFixed(1) + "s"
       : Math.ceil((local.siegeEnd - serverTime) / 1000) + "s left") +
-    " · +50% armor class while deployed";
-  drawStrikeMap(
-    strikeMap,
-    local,
-    players,
-    latest.drones || [],
-    fields,
-    strikeCursor,
-    serverTime,
-    touch.on,
-  );
+    " · +50% armor class";
+}
+// Moves the camera between the tank and a view that fits the arena.
+function frameCamera(local, elapsed) {
+  const target = deployed() ? 1 : 0;
+  overview += (target - overview) * (1 - Math.exp(-elapsed / 90));
+  if (Math.abs(target - overview) < 0.002) overview = target;
+  const { x, y, w, h } = DuelMap.bounds,
+    margin = touch.on ? 10 : 58,
+    fit = Math.min(
+      baseZoom,
+      innerWidth / (w + 40),
+      (innerHeight - 2 * margin) / h,
+    );
+  zoom = baseZoom + (fit - baseZoom) * overview;
+  const middle = (tank, arena, size) =>
+    Math.max(
+      0,
+      Math.min(5000 - size, tank + (arena - tank) * overview - size / 2),
+    );
+  camera.x = middle(local.x, x + w / 2, viewWidth());
+  camera.y = middle(local.y, y + h / 2, viewHeight());
+  const scale = field.width / innerWidth;
+  ctx.setTransform(scale * zoom, 0, 0, scale * zoom, 0, 0);
 }
 function updateCountdown(serverTime) {
   const wait = latest.startsAt - serverTime,
@@ -882,11 +902,7 @@ function render(now, elapsed) {
     y: predicted.y + smoothY,
     angle: aim,
   };
-  camera.x = Math.max(0, Math.min(5000 - viewWidth(), local.x - viewWidth() / 2));
-  camera.y = Math.max(
-    0,
-    Math.min(5000 - viewHeight(), local.y - viewHeight() / 2),
-  );
+  frameCamera(local, elapsed);
   ctx.fillStyle = "#ddd";
   ctx.fillRect(0, 0, viewWidth(), viewHeight());
   ctx.beginPath();
@@ -995,7 +1011,17 @@ function render(now, elapsed) {
   updateCountdown(scene.serverTime);
   updateTouch(local, kit, activeItems, scene.serverTime);
   $("respawn").hidden = true;
-  updateStrikeMap(local, players, end.fields, scene.serverTime);
+  updateStrike(local, scene.serverTime);
+  if (deployed())
+    drawStrikeMarks(
+      ctx,
+      camera,
+      zoom,
+      local,
+      end.fields,
+      strikeCursor && worldPoint(strikeCursor),
+      scene.serverTime,
+    );
   for (const d of latest.drones || []) {
     ctx.save();
     ctx.translate(d.x - camera.x, d.y - camera.y);
@@ -1004,7 +1030,9 @@ function render(now, elapsed) {
     ctx.fillRect(-11, -11, 22, 22);
     ctx.restore();
   }
-  // The minimap keeps its size when the arena is zoomed out.
+  // The minimap keeps its size when the arena is zoomed out. The overview
+  // already shows everything it would.
+  if (deployed()) return;
   ctx.save();
   ctx.scale(1 / zoom, 1 / zoom);
   drawRadar(
@@ -1024,10 +1052,9 @@ function resize() {
   const scale = Math.min(devicePixelRatio || 1, 2);
   field.width = innerWidth * scale;
   field.height = innerHeight * scale;
-  zoom = touch.on
+  baseZoom = touch.on
     ? Math.max(0.5, Math.min(1, Math.min(innerWidth, innerHeight) / 640))
     : 1;
-  ctx.setTransform(scale * zoom, 0, 0, scale * zoom, 0, 0);
 }
 resize();
 addEventListener("resize", resize);

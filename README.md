@@ -50,12 +50,12 @@ In **Round duel**, the first player to win five rounds wins the match. Winning d
 
 | Chassis | HP | What to play around |
 | --- | ---: | --- |
-| Soldier | 500 | A steady cannon, a 105° Devastating Cut and Aegis Shield, which blocks rounds and missiles from the front. |
+| Soldier | 500 | A steady cannon, a 105° Devastating Cut that reaches 197 units and Aegis Shield, which blocks rounds and missiles from the front. |
 | Tesla | 500 | Switch grenade fields between magnetic and electric. The electric field deals 48 damage per second. Capacitor Mode adds 50% armor class for 3s. Each point of damage you would have taken adds 0.25% to your shots, up to 50%, until 2s after it ends. |
-| Enforcer | 620 | Release E once to ready Reckless Hammer and again to swing. Frenzy speeds up fire for 4s and heals you on hits for 15% of the damage dealt, rising evenly to 40% as your health drops to 1. Blitzkrieg channels, rushes and empowers the next swing. |
+| Enforcer | 620 | Release E once to ready Reckless Hammer, which takes 0.56s, and again to swing. The area it hits appears once it is ready. Frenzy speeds up fire for 4s and heals you on hits for 15% of the damage dealt, rising evenly to 40% as your health drops to 1. Blitzkrieg channels, rushes and empowers the next swing. |
 | Flanker | 430 | Build speed with Oil Rush, leave slowing oil behind, then aim a hop up to 340 units away, over cover and hazards, and deal damage on landing. Primary shots lose damage quickly at range. |
-| Artillery | 450 | Fire accelerating splash rockets, place up to three mines, or launch a volley of four slow homing missiles that steady movement can dodge. Dashing up to 0.35s before one hits cancels its damage, and up to 0.7s before halves it. Orbital Strike opens a map where you place up to four shots anywhere in the arena. |
-| Scout | 375 | Use high-velocity rounds at range, where they keep at least 60% of their damage. Place a charge, and press its ability again to light a 0.7s fuse. A charge placed within 90 units of a tank sticks to it. Blink up to 240 units, passing through cover when there is open ground behind it. |
+| Artillery | 450 | Fire accelerating splash rockets, place up to three mines, or launch a volley of four slow homing missiles that steady movement can dodge. Dashing up to 0.35s before one hits cancels its damage, and up to 0.7s before halves it. Orbital Strike pulls the camera back over the whole arena, where you place up to four shots anywhere. |
+| Scout | 375 | Use high-velocity rounds at range, where they keep at least 60% of their damage. Place a charge, and press its ability again to light a 0.7s fuse. If a tank is inside the blast circle when you place the charge, it sticks to that tank. Blink up to 240 units, passing through cover when there is open ground behind it. |
 | Gunner | 550 | Fire alternating barrels. Damage drops quickly past short range, down to 40% at long range. Incendiary Rounds slow your fire rate for 5.2s, and every eighth hit sets the target burning for 4s. Its ultimate, Unnecessary Firepower, mounts a minigun for 6.5s that spins up while you hold fire and slows the hull by 15%. Deploy a field station for healing and faster fire inside its radius. |
 
 ### Training
@@ -86,7 +86,7 @@ Hold **F** to preview your ultimate and release to cast. Tesla, Enforcer and Art
 | Tesla | Dielectric Breakdown runs Capacitor Mode for 5s, speeds up movement and grants three grenade charges. | 24s |
 | Enforcer | Blitzkrieg rushes forward, deals impact damage and empowers the next hammer swing. | 22s |
 | Flanker | Flashover sets every oil spot you have on the map on fire for 4s and starts a 2s oil rush that lays burning oil. Burning oil deals 48 damage per second and slows. | 23s |
-| Artillery | Orbital Strike roots the tank and opens the arena map. Click to place four shots, which land 0.65s after their warning appears. You gain 50% armor class while the map is open. The map closes after the fourth click, after 8s, or when you press the key again. The tank can then move at once, placed shots still land, and the cooldown starts. | 26s |
+| Artillery | Orbital Strike roots the tank and zooms out until the whole arena fits on screen, with both tanks still moving live. Click to place four shots, which land 0.65s after their warning appears. You gain 50% armor class while deployed. The camera returns after the fourth click, after 8s, or when you press the key again. The tank can then move at once, placed shots still land, and the cooldown starts. Tanks hidden in grass stay hidden. | 20s |
 | Scout | Railgun instantly fires a beam through cover for 125 damage, ignoring armor. | 12s |
 | Gunner | Unnecessary Firepower mounts a spin-up minigun for 6.5s. The hull moves 15% slower while it is mounted. | 26s |
 

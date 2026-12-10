@@ -151,55 +151,30 @@ export function drawRadar(ctx, local, players, drones, ping, now, between) {
   }
   ctx.restore();
 }
-// Numbered rings are queued shots. Solid circles are shots about to land.
-// "beside" leaves room for the text at the side of the map, not above it.
-export function drawStrikeMap(
-  canvas,
-  local,
-  players,
-  drones,
-  fields,
-  cursor,
-  now,
-  beside,
-) {
-  const bounds = DuelMap.bounds,
-    w = Math.min(
-      innerWidth - (beside ? 230 : 70),
-      ((innerHeight - (beside ? 40 : 210)) * bounds.w) / bounds.h,
-    ),
-    h = (w * bounds.h) / bounds.w,
-    ratio = Math.min(devicePixelRatio || 1, 2);
-  if (canvas.width !== Math.round(w * ratio)) {
-    canvas.width = Math.round(w * ratio);
-    canvas.height = Math.round(h * ratio);
-    canvas.style.width = w + "px";
-    canvas.style.height = h + "px";
-  }
-  const ctx = canvas.getContext("2d");
-  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-  const scale = drawMap(ctx, w, local, players, drones);
-  const radius = DuelKit.demo.orbital.radius * scale;
+// Numbered rings are queued shots. The plain ring follows the cursor.
+export function drawStrikeMarks(ctx, camera, zoom, local, fields, cursor, now) {
+  const { radius } = DuelKit.demo.orbital;
   function ring(p, label, fill) {
-    const x = (p.x - bounds.x) * scale,
-      y = (p.y - bounds.y) * scale;
-    ctx.strokeStyle = ctx.fillStyle = "#ffb27a";
-    ctx.lineWidth = 2;
+    const x = p.x - camera.x,
+      y = p.y - camera.y;
+    ctx.strokeStyle = ctx.fillStyle = "#c2551f";
+    ctx.lineWidth = 2 / zoom;
     ctx.beginPath();
     ctx.arc(x, y, radius, 0, Math.PI * 2);
     ctx.globalAlpha = fill;
     ctx.fill();
     ctx.globalAlpha = 1;
     ctx.stroke();
-    ctx.font = "bold 15px system-ui";
+    // Labels keep their size on screen.
+    ctx.font = "bold " + 18 / zoom + "px system-ui";
     ctx.textAlign = "center";
-    ctx.fillText(label, x, y + 5);
+    ctx.fillText(label, x, y + 6 / zoom);
   }
+  ctx.save();
   let waiting = 0;
   for (const f of fields)
-    if (f.mode === "orbital" && f.owner === local.id) {
-      if (f.born > now) ring(f, ++waiting, 0.15);
-      else ring(f, "", 0.45);
-    }
-  if (cursor) ring(cursor, "", 0.08);
+    if (f.mode === "orbital" && f.owner === local.id && f.born > now)
+      ring(f, ++waiting, 0.15);
+  if (cursor) ring(cursor, "", 0.1);
+  ctx.restore();
 }

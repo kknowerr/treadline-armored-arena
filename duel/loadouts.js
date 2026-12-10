@@ -33,7 +33,7 @@ const DuelKit = (() => {
     artillery: chassis(450, 180, 760, 74, 408, ["Siege", "Splash damage", "Traps"], {
       first: ["Proximity Mine", "mine", 4200],
       second: ["Mini Missile Volley", "volley", 11000],
-      mode: ["Orbital Strike", "siege", 26000],
+      mode: ["Orbital Strike", "siege", 20000],
     }),
     scout: chassis(375, 310, 97, 10, 1900, ["Long range", "Evasive", "Fragile"], {
       first: ["Remote charge", "charge", 8500],
@@ -89,17 +89,18 @@ const DuelKit = (() => {
     }[id];
   }
   const demo = {
-    cut: { reach: 328, halfAngle: (105 * Math.PI) / 360 },
+    cut: { reach: 197, halfAngle: (105 * Math.PI) / 360 },
     grenade: { electricDamage: 12, range: 620, electricRadius: 118, magneticRadius: 158 },
-    hammer: { reach: 180, halfAngle: (50 * Math.PI) / 360 },
+    // "prep" is how long the hammer takes to ready before it can swing.
+    hammer: { reach: 180, halfAngle: (50 * Math.PI) / 360, prep: 560 },
     blitz: { range: 360, channel: 600, time: 420 },
     // Share of gun damage healed during Frenzy, at full health and at 1 HP.
     lifesteal: { full: 0.15, low: 0.4 },
     // "steer" is how fast movement keys shift the landing point in the air.
     hop: { range: 340, radius: 140, ticks: 48, steer: 150, damage: 85 },
     oil: { radius: 52, damage: 6, burnDamage: 12, burnTime: 4000 },
-    // A charge placed within "stick" units of a tank attaches to it.
-    charge: { range: 390, radius: 150, stick: 90, fuse: 700, damage: 115 },
+    // A charge attaches to a tank that is inside its blast circle when placed.
+    charge: { range: 390, radius: 150, fuse: 700, damage: 115 },
     rocket: { range: 760, muzzle: 52, radius: 92 },
     mine: { trigger: 76, radius: 118 },
     // Opponents see a mine or remote charge fully, then watch it fade.
@@ -139,7 +140,7 @@ const DuelKit = (() => {
   };
   // One line per ability for the HUD, keyed by ability type.
   const describe = {
-    cut: "Wide sword sweep for 120 damage after a short wind-up",
+    cut: "Close sword sweep for 120 damage after a short wind-up",
     shield: "Blocks rounds and missiles from the front for 1.9s",
     breach: "Explosive shells with 30% more damage for 4s",
     grenade: "Throws a grenade that leaves a field where it lands",
@@ -155,8 +156,8 @@ const DuelKit = (() => {
     rocket: "Slow rocket for 74 damage with splash",
     mine: "Hidden mine for 82 damage. Up to 3 at once",
     volley: "Four slow homing missiles, 27 damage each",
-    siege: "Opens the map. Place 4 shots for 100 damage each",
-    charge: "Sticks to a tank if placed close. Press again: 115 damage after 0.7s",
+    siege: "Zooms out over the arena. Place 4 shots for 100 damage each",
+    charge: "Sticks to a tank inside its circle. Press again: 115 damage after 0.7s",
     blink: "Teleport up to 240 units, even through walls",
     railgun: "Instant beam through walls for 125 damage",
     incendiary: "Rounds can set the target on fire for 5.2s",

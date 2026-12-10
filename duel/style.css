@@ -334,25 +334,35 @@ summary {
   background: #e2f4fc;
   box-shadow: inset 0 0 0 1px #187ba7;
 }
+/* Orbital Strike pulls the camera back, so the HUD clears the arena. */
 #strike {
   position: fixed;
-  inset: 0;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 2;
-  background: #20313b66;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 6px 5px 14px;
+  background: #fffffff0;
+  border: 1px solid #adbbc2;
+  border-radius: 9px;
+  pointer-events: none;
+  white-space: nowrap;
 }
-#strike .card {
-  width: auto;
-  padding: 14px 18px;
-}
-#strike h2 {
+#strikeInfo {
   margin: 0;
 }
-#strikeMap {
-  display: block;
+#strikeClose {
+  padding: 7px 12px;
+  pointer-events: auto;
+}
+.deployed #field {
   cursor: crosshair;
-  margin-bottom: 10px;
+}
+.deployed :is(#controls, #stats, #options, #hud > button) {
+  display: none;
 }
 #autofire {
   right: 14px;
@@ -822,24 +832,33 @@ summary {
 .touch #countdown {
   font-size: 84px;
 }
-/* The map takes the full height, with its text alongside. */
-.touch #strike .card {
-  display: grid;
-  grid-template: auto 1fr auto / auto 150px;
-  gap: 4px 14px;
-  padding: 10px;
-}
-.touch #strikeMap {
-  grid-area: 1 / 1 / 4 / 2;
-  margin: 0;
-  touch-action: none;
-}
-.touch #strike h2 {
-  font-size: 20px;
+/* A sideways phone has room beside the arena, not above or below it. */
+@media (min-aspect-ratio: 17/10) {
+  .touch.deployed .health {
+    width: 112px;
+    left: 8px;
+    white-space: normal;
+  }
+  .touch.deployed .health.foe {
+    left: auto;
+    right: 8px;
+  }
+  .touch #strike {
+    left: 8px;
+    bottom: 10px;
+    transform: none;
+    display: block;
+    width: 112px;
+    padding: 8px;
+    white-space: normal;
+  }
+  .touch #strikeClose {
+    width: 100%;
+    margin-top: 8px;
+  }
 }
 .touch #strikeInfo {
-  margin: 0;
-  font-size: 13px;
+  font-size: 12px;
 }
 /* Matches are played sideways. */
 #turn {
