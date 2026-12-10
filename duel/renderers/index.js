@@ -2,6 +2,12 @@ import { drawSpecial } from "./special.js";
 import { drawSoldier } from "./soldier.js";
 import { drawTesla } from "./tesla.js";
 import { drawProjectileSet } from "./projectiles.js";
+export {
+  stepEffects,
+  resetEffects,
+  drawLowEffects,
+  drawHighEffects,
+} from "./effects.js";
 export function drawPlayerTank(ctx, p, s) {
   (p.classId === "tesla"
     ? drawTesla
@@ -12,10 +18,7 @@ export function drawPlayerTank(ctx, p, s) {
   const x = p.x - s.camera.x,
     y = p.y - s.camera.y,
     col = s.isLocal ? "#2aa7df" : "#d95f59";
-  const aura =
-    p.breachUntil > s.serverTime
-      ? "#d67039"
-      : null;
+  const aura = p.breachUntil > s.serverTime ? "#d67039" : null;
   if (aura) {
     ctx.save();
     ctx.strokeStyle = aura;
@@ -127,25 +130,6 @@ export function drawCombatEvents(ctx, events, s) {
       ctx.fillText("−" + e.amount, x, y);
       ctx.restore();
     }
-    if (e.type === "ability" && e.name === "hammer" && age < 260) {
-      ctx.save();
-      ctx.translate(e.x - s.camera.x, e.y - s.camera.y);
-      ctx.rotate(e.angle);
-      ctx.globalAlpha = 1 - age / 260;
-      ctx.strokeStyle = "#bf7422";
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      const halfAngle = DuelKit.demo.hammer.halfAngle;
-      ctx.arc(
-        0,
-        0,
-        (e.empowered ? 345 : 165) + age * 0.1,
-        -halfAngle,
-        halfAngle,
-      );
-      ctx.stroke();
-      ctx.restore();
-    }
     if (e.type === "dodge" && age < 620) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, (620 - age) / 200);
@@ -183,19 +167,28 @@ export function drawCombatEvents(ctx, events, s) {
       }
       ctx.restore();
     }
-    if (e.type === "explosion" && age < 500) {
+    if (e.type === "explosion" && age < 420) {
+      // A flash, then a shockwave that stops at the blast radius.
+      const t = Math.max(0, age) / 420,
+        size = e.radius || 65,
+        reach = size * (1 - (1 - t) ** 3);
       ctx.save();
-      ctx.globalAlpha = 1 - age / 500;
+      ctx.translate(e.x - s.camera.x, e.y - s.camera.y);
+      for (const [radius, color, alpha] of [
+        [size * 0.62 * (1 - t * 0.5), "#f08a35", 0.6],
+        [size * 0.36 * (1 - t), "#fff3c9", 0.95],
+      ]) {
+        ctx.globalAlpha = alpha * (1 - t) ** 1.5;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1 - t;
       ctx.strokeStyle = "#d9a52f";
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 2 + 6 * (1 - t);
       ctx.beginPath();
-      ctx.arc(
-        e.x - s.camera.x,
-        e.y - s.camera.y,
-        10 + (((e.radius || 65) - 10) * age) / 500,
-        0,
-        Math.PI * 2,
-      );
+      ctx.arc(0, 0, reach, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }

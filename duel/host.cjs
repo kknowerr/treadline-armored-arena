@@ -31,7 +31,7 @@ const assets = new Set([
   "tank-select.js",
   "social.js",
   "style.css",
-  ...["common", "special", "soldier", "tesla", "projectiles", "index"].map(
+  ...["common", "special", "soldier", "tesla", "projectiles", "effects", "index"].map(
     (n) => "renderers/" + n + ".js",
   ),
 ]);

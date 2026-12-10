@@ -1,6 +1,7 @@
+import { clamp, ease, OUTLINE, plate, shape, STEEL, STEEL_DARK } from "./common.js";
 export function drawProjectileSet(ctx, s) {
   const { bullets, missiles, grenades, fields, camera, time } = s;
-  for (const f of fields) field(ctx, f, camera, time, fading(f, s));
+  for (const f of fields) field(ctx, f, s, fading(f, s));
   for (const b of bullets)
     if (b.kind === "rocket") missile(ctx, b, camera, s.localId);
     else bullet(ctx, b, camera, s.localId);
@@ -144,51 +145,234 @@ function grenade(ctx, g, c) {
   ctx.fill();
   ctx.restore();
 }
-function field(ctx, f, c, t, visible) {
-  ctx.save();
-  ctx.translate(f.x - c.x, f.y - c.y);
-  const colors = {
-    firestorm: "#d56633",
-    gatling: "#547e95",
-    station: "#29aa70",
-    oil: "#43404b",
-    mine: "#d1862c",
-    charge: "#ce4951",
-  };
-  if (colors[f.mode]) {
-    ctx.fillStyle = ctx.strokeStyle = colors[f.mode];
-    ctx.beginPath();
-    ctx.arc(0, 0, f.radius, 0, Math.PI * 2);
-    ctx.globalAlpha = 0.13 * visible;
-    ctx.fill();
-    ctx.globalAlpha = 0.65 * visible;
+const ring = (ctx, r) => {
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+};
+// A tinted area with a crisp edge at the exact range.
+function area(ctx, radius, color, fill = 0.12, edge = 0.6) {
+  const visible = ctx.globalAlpha;
+  ctx.fillStyle = ctx.strokeStyle = color;
+  ring(ctx, radius);
+  ctx.globalAlpha = fill * visible;
+  ctx.fill();
+  ctx.globalAlpha = edge * visible;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.globalAlpha = visible;
+}
+// Rings that travel between two radii and fade at both ends.
+function pulse(ctx, from, to, phase, color, width = 3) {
+  const visible = ctx.globalAlpha;
+  ctx.globalAlpha = 0.6 * visible * Math.sin(phase * Math.PI);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ring(ctx, from + (to - from) * phase);
+  ctx.stroke();
+  ctx.globalAlpha = visible;
+}
+// A steady pseudo-random number for each part of a zone, so puddles and flames
+// keep their shape from frame to frame.
+const noise = (f, k) => {
+  const n = Math.sin(f.x * 12.9898 + f.y * 78.233 + k * 37.719) * 43758.5453;
+  return n - Math.floor(n);
+};
+const zones = {
+  mine(ctx, f, age, t) {
+    const { trigger } = DuelKit.demo.mine,
+      armed = clamp(age / 650, 0, 1);
+    area(ctx, f.radius, "#d1862c", 0.07, 0.25);
+    ctx.save();
+    ctx.setLineDash([9, 7]);
+    ctx.lineDashOffset = -t * 0.02;
+    ctx.strokeStyle = "#d1862c";
+    ctx.lineWidth = 2;
+    ring(ctx, trigger * ease(armed));
     ctx.stroke();
-    ctx.globalAlpha = visible;
-    ctx.fillRect(-6, -6, 12, 12);
-    if (f.mode === "gatling") {
-      ctx.rotate(f.angle || 0);
-      ctx.fillStyle = "#354752";
-      ctx.fillRect(-11, -10, 23, 20);
-      ctx.fillRect(8, -5, 18, 3);
-      ctx.fillRect(8, 2, 18, 3);
+    ctx.restore();
+    if (armed === 1) pulse(ctx, 14, trigger, (t % 1400) / 1400, "#e79a3d");
+    ctx.save();
+    ctx.rotate(0.3);
+    for (let k = 0; k < 6; k++) {
+      ctx.rotate(Math.PI / 3);
+      plate(ctx, 9, -3, 4 + 6 * ease(armed), 6, 2, STEEL_DARK);
     }
     ctx.restore();
-    return;
-  }
-  if (f.mode === "orbital") {
-    ctx.strokeStyle = "#a84925";
-    ctx.fillStyle = "#e17636";
-    ctx.globalAlpha = 0.18;
-    ctx.beginPath();
-    ctx.arc(0, 0, f.radius, 0, Math.PI * 2);
+    ring(ctx, 13);
+    ctx.fillStyle = STEEL;
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2;
     ctx.fill();
-    ctx.globalAlpha = 0.8;
-    ctx.lineWidth = 3;
-    ctx.setLineDash([8, 5]);
     ctx.stroke();
+    ring(ctx, 5.5);
+    ctx.fillStyle = armed < 1 ? "#f0c35a" : t % 700 < 350 ? "#ff5b42" : "#8f2f22";
+    ctx.fill();
+  },
+  charge(ctx, f, age, t) {
+    const left = Math.max(0, f.end - f.born - age),
+      beat = left < 3000 ? 220 : 800;
+    area(ctx, f.radius, "#ce4951", 0.08, 0.5);
+    pulse(ctx, 16, f.radius, (t % (beat * 2)) / (beat * 2), "#e0666d");
+    plate(ctx, -14, -10, 28, 20, 4, STEEL_DARK);
+    for (const x of [-11, -3, 5]) plate(ctx, x, -7, 6, 14, 2, "#ce4951");
+    ring(ctx, 3.5);
+    ctx.fillStyle = t % beat < beat / 2 ? "#fff3c9" : "#7c2a2f";
+    ctx.fill();
+  },
+  station(ctx, f, age, t) {
+    const total = f.end - f.born,
+      left = clamp(1 - age / total, 0, 1),
+      open = ease(age / 300),
+      visible = ctx.globalAlpha;
+    area(ctx, f.radius * open, "#29aa70", 0.12, 0.35);
+    for (const shift of [0, 0.5])
+      pulse(ctx, 24, f.radius, (t / 1800 + shift) % 1, "#4ccb90", 4);
+    // The bright edge runs down with the time left.
+    ctx.strokeStyle = "#29aa70";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(0, 0, f.radius, -Math.PI / 2, -Math.PI / 2 + left * Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "#43c789";
+    for (let k = 0; k < 8; k++) {
+      const rise = (t / 1600 + noise(f, k)) % 1,
+        angle = noise(f, k + 20) * Math.PI * 2,
+        d = (0.3 + 0.6 * noise(f, k + 40)) * f.radius;
+      ctx.globalAlpha = visible * 0.9 * Math.sin(rise * Math.PI);
+      ctx.save();
+      ctx.translate(Math.cos(angle) * d, Math.sin(angle) * d - rise * 26);
+      ctx.fillRect(-6, -2, 12, 4);
+      ctx.fillRect(-2, -6, 4, 12);
+      ctx.restore();
+    }
+    ctx.globalAlpha = visible;
+    for (let k = 0; k < 4; k++) {
+      ctx.rotate(Math.PI / 2);
+      plate(ctx, 10, -4, 6 + 10 * open, 8, 2, STEEL);
+    }
+    plate(ctx, -14, -14, 28, 28, 6, "#ecf7fb");
+    ctx.fillStyle = "#29aa70";
+    ctx.fillRect(-9, -3, 18, 6);
+    ctx.fillRect(-3, -9, 6, 18);
+  },
+  oil(ctx, f, age, t) {
+    const left = clamp((f.end - f.born - age) / 500, 0, 1),
+      r = f.radius * (0.55 + 0.45 * ease(age / 220)),
+      visible = ctx.globalAlpha;
+    const puddle = (scale) => {
+      const edge = Array.from({ length: 9 }, (_, k) => {
+        const angle = (k * Math.PI * 2) / 9,
+          d = r * scale * (0.86 + 0.22 * noise(f, k));
+        return [Math.cos(angle) * d, Math.sin(angle) * d];
+      });
+      // Curves through the midpoints round every corner off.
+      ctx.beginPath();
+      edge.forEach(([x, y], k) => {
+        const [nx, ny] = edge[(k + 1) % 9],
+          mid = [(x + nx) / 2, (y + ny) / 2];
+        if (k) ctx.quadraticCurveTo(x, y, ...mid);
+        else ctx.moveTo(...mid);
+      });
+      ctx.quadraticCurveTo(...edge[0], (edge[0][0] + edge[1][0]) / 2, (edge[0][1] + edge[1][1]) / 2);
+      ctx.closePath();
+    };
+    ctx.globalAlpha = 0.34 * left * visible;
+    ctx.fillStyle = "#2f2c36";
+    puddle(1);
+    ctx.fill();
+    // A slow rainbow sheen, like fuel on water.
+    ctx.globalAlpha = 0.22 * left * visible;
+    ctx.lineWidth = 3;
+    ["#7d6bb0", "#4f9aa8", "#b08a52"].forEach((color, k) => {
+      ctx.strokeStyle = color;
+      puddle(0.35 + 0.18 * k + 0.04 * Math.sin(t / 400 + k));
+      ctx.stroke();
+    });
+  },
+  firestorm(ctx, f, age, t) {
+    const left = clamp((f.end - f.born - age) / 400, 0, 1) * ctx.globalAlpha;
+    ctx.globalAlpha = left;
+    area(ctx, f.radius, "#d56633", 0.2, 0.7);
+    for (let k = 0; k < 46; k++) {
+      const angle = noise(f, k) * Math.PI * 2 + t * 0.0006,
+        d = Math.sqrt(noise(f, k + 50)) * f.radius * 0.95,
+        life = (t / 620 + noise(f, k + 90)) % 1,
+        size = 21 * Math.sin(life * Math.PI);
+      ctx.save();
+      ctx.translate(Math.cos(angle) * d, Math.sin(angle) * d - life * 16);
+      for (const [scale, color] of [
+        [1, "#e8702f"],
+        [0.5, "#ffd071"],
+      ]) {
+        const n = size * scale;
+        ctx.globalAlpha = 0.75 * left;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(0, -n * 1.5);
+        ctx.quadraticCurveTo(n, -n * 0.2, 0, n * 0.6);
+        ctx.quadraticCurveTo(-n, -n * 0.2, 0, -n * 1.5);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  },
+  gatling(ctx, f, age, t) {
+    area(ctx, f.radius, "#547e95", 0.06, 0.45);
+    for (let k = 0; k < 3; k++) {
+      ctx.save();
+      ctx.rotate((k * Math.PI * 2) / 3);
+      plate(ctx, 8, -3, 14, 6, 2, STEEL_DARK);
+      ctx.restore();
+    }
+    ctx.rotate(f.angle || 0);
+    // The turret sets lastTick each time it fires.
+    const back = f.lastTick && f.born + age - f.lastTick < 70 ? 3 : 0;
+    for (const y of [-6, 2]) plate(ctx, 6 - back, y, 24, 4, 1, STEEL);
+    plate(ctx, -13, -11, 24, 22, 5, "#547e95");
+  },
+  // The closing ring meets the target as the shell lands.
+  orbital(ctx, f, age, t) {
+    const near = clamp(age / (f.end - f.born), 0, 1);
+    area(ctx, f.radius, "#d0552a", 0.1 + 0.16 * near, 0.85);
+    ctx.strokeStyle = "#a84925";
+    ctx.lineWidth = 4;
+    ring(ctx, f.radius * (1.5 - 1.42 * near));
+    ctx.stroke();
+    ctx.save();
+    ctx.rotate(t * 0.001);
+    ctx.lineWidth = 3;
+    for (let k = 0; k < 4; k++) {
+      ctx.rotate(Math.PI / 2);
+      ctx.beginPath();
+      ctx.moveTo(f.radius - 22, 0);
+      ctx.lineTo(f.radius + 12, 0);
+      ctx.stroke();
+    }
+    ctx.restore();
+    const drop = (1 - near) * 330;
+    ctx.globalAlpha = 0.25 + 0.5 * near;
+    ctx.fillStyle = "#3a2a24";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 8 + 14 * near, 5 + 9 * near, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.translate(0, -drop);
+    shape(ctx, [[-7, -26], [7, -26], [7, -4], [0, 10], [-7, -4]], STEEL_DARK);
+    ctx.fillStyle = "#ffb443";
+    ctx.fillRect(-4, -40, 8, 12);
+  },
+};
+function field(ctx, f, s, visible) {
+  const t = s.time;
+  ctx.save();
+  ctx.translate(f.x - s.camera.x, f.y - s.camera.y);
+  ctx.globalAlpha = visible;
+  if (zones[f.mode]) {
+    zones[f.mode](ctx, f, Math.max(0, s.serverTime - f.born), t);
     ctx.restore();
     return;
   }
+
   if (f.mode === "magnetic") {
     ctx.globalAlpha = 0.12;
     ctx.fillStyle = "#c97be8";

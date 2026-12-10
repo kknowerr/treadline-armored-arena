@@ -745,7 +745,7 @@ function tick(r, now) {
       o = owner && enemy(r, owner);
     if (!o || !o.alive) continue;
     if (!["magnetic", "electric"].includes(f.mode)) {
-      Special.stepField(r, f, owner, o, now, applyDamage);
+      Special.stepField(r, f, owner, o, now, applyDamage, broadcast);
       continue;
     }
     if (o.airUntil > now) continue;

@@ -1,26 +1,53 @@
-import { drawTreads, roundedHex, eventFor, clamp, ease } from "./common.js";
+import {
+  BORE,
+  clamp,
+  drawTreads,
+  ease,
+  eventFor,
+  hatch,
+  kick,
+  muzzleFlash,
+  OUTLINE,
+  plate,
+  roundedHex,
+  STEEL,
+  STEEL_DARK,
+  STEEL_LIGHT,
+  teamPaint,
+} from "./common.js";
 const RECHARGE = 4200,
   HANDOFF = 115,
   CHAMBER = 520;
 const modeColor = (p) => (p.grenadeMode === "magnetic" ? "#c97be8" : "#70d9ef");
 export function drawTesla(ctx, p, s) {
-  const { camera, time, isLocal, keys } = s,
-    x = p.x - camera.x,
-    y = p.y - camera.y,
-    col = isLocal ? "#2aa7df" : "#d95f59",
-    dark = isLocal ? "#187ba7" : "#a94440";
-  drawTreads(ctx, p, { camera, time, isLocal, keys, color: col, dark });
-  drawLauncher(ctx, p, s, x, y);
+  const x = p.x - s.camera.x,
+    y = p.y - s.camera.y,
+    { body, dark, light } = teamPaint(s.isLocal);
+  drawTreads(ctx, p, { ...s, color: body, dark });
   drawWeapon(ctx, p, s, x, y);
   ctx.save();
   ctx.translate(x, y);
-  ctx.fillStyle = col;
-  ctx.strokeStyle = dark;
-  ctx.lineWidth = 4;
-  roundedHex(ctx, 30);
+  ctx.rotate(p.angle);
+  roundedHex(ctx, 29);
+  ctx.fillStyle = body;
   ctx.fill();
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 2;
   ctx.stroke();
+  // Coils on each side light up with the shot bonus.
+  const charge = p.ampUntil > s.serverTime ? p.capacitorAmp * 2 : 0;
+  for (const side of [-1, 1]) {
+    plate(ctx, -12, side * 18 - 4, 24, 8, 3, dark);
+    ctx.fillStyle = "#bff4ff";
+    ctx.globalAlpha = 0.35 + 0.65 * charge;
+    for (let k = -8; k < 10; k += 6) ctx.fillRect(k, side * 18 - 2.5, 3, 5);
+    ctx.globalAlpha = 1;
+  }
+  ctx.fillStyle = "#ecf7fb";
+  ctx.fillRect(20, -8, 3, 16);
+  hatch(ctx, 8, dark, light);
   ctx.restore();
+  drawLauncher(ctx, p, s, x, y);
   if (s.serverTime < p.capacitorUntil) drawCap(ctx, p, s, x, y);
   if (s.serverTime < p.breakdownUntil) drawGround(ctx, p, s, x, y);
 }
@@ -29,11 +56,14 @@ function drawWeapon(ctx, p, s, x, y) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(p.angle);
-  const gold = "#59656a",
-    goldDark = "#30383c",
-    goldLight = "#7d898f",
-    metal = "#626d72",
-    metalDark = "#252c30";
+  const shot = eventFor(s.events, "shot", p.id, t, 130);
+  ctx.translate(-4 * kick(shot, t, 130), 0);
+  muzzleFlash(ctx, shot, t, 72, 0, 13, "#70d9ef");
+  const gold = STEEL,
+    goldDark = OUTLINE,
+    goldLight = STEEL_LIGHT,
+    metal = STEEL_DARK,
+    metalDark = BORE;
   ctx.fillStyle = metalDark;
   ctx.strokeStyle = goldDark;
   ctx.lineWidth = 3;
@@ -174,15 +204,15 @@ function drawLauncher(ctx, p, s, x, y) {
   const lx = -31,
     bx = lx + 22,
     br = 6.8;
-  ctx.fillStyle = "#252c30";
-  ctx.strokeStyle = "#59656a";
+  ctx.fillStyle = BORE;
+  ctx.strokeStyle = STEEL;
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.roundRect(lx - 9, -8, 22, 16, 6);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = "#59656a";
-  ctx.strokeStyle = "#30383c";
+  ctx.fillStyle = STEEL;
+  ctx.strokeStyle = OUTLINE;
   ctx.beginPath();
   ctx.roundRect(lx + 7, -8, 20, 16, 7);
   ctx.fill();
@@ -193,18 +223,18 @@ function drawLauncher(ctx, p, s, x, y) {
   ctx.fill();
   ctx.beginPath();
   ctx.arc(bx, 0, br + 1.5, 0, Math.PI * 2);
-  ctx.fillStyle = "#59656a";
+  ctx.fillStyle = STEEL;
   ctx.fill();
-  ctx.strokeStyle = "#30383c";
+  ctx.strokeStyle = OUTLINE;
   ctx.lineWidth = 1.5;
   ctx.stroke();
   ctx.beginPath();
   ctx.arc(bx, 0, br, 0, Math.PI * 2);
-  ctx.fillStyle = "#30383c";
+  ctx.fillStyle = OUTLINE;
   ctx.fill();
   ctx.beginPath();
   ctx.arc(bx + 1.2, 0.8, br - 1.5, 0, Math.PI * 2);
-  ctx.fillStyle = "#252c30";
+  ctx.fillStyle = BORE;
   ctx.fill();
   const ev = eventFor(events, "grenade_launch", p.id, time, 800),
     launchAge = ev ? time - ev.start : 9999,
@@ -248,7 +278,7 @@ function drawLauncher(ctx, p, s, x, y) {
     ctx.translate(gx, 0);
     ctx.scale(sc, sc);
     ctx.fillStyle = "#3b4449";
-    ctx.strokeStyle = "#252c30";
+    ctx.strokeStyle = BORE;
     ctx.lineWidth = 1.4 / sc;
     ctx.beginPath();
     ctx.roundRect(-7.5, -4.5, 11, 9, 4);
@@ -270,7 +300,7 @@ function drawLauncher(ctx, p, s, x, y) {
   ctx.fill();
   ctx.beginPath();
   ctx.arc(bx, 0, br + 1.5, 0, Math.PI * 2);
-  ctx.strokeStyle = "#30383c";
+  ctx.strokeStyle = OUTLINE;
   ctx.lineWidth = 1.5;
   ctx.stroke();
   const cap = s.serverTime < p.breakdownUntil ? 3 : 2,
@@ -279,7 +309,7 @@ function drawLauncher(ctx, p, s, x, y) {
     const dx = lx - 3 + i * spacing;
     ctx.beginPath();
     ctx.arc(dx, 0, 2.7, 0, Math.PI * 2);
-    ctx.fillStyle = "#30383c";
+    ctx.fillStyle = OUTLINE;
     ctx.fill();
     if (i < p.grenadeCharges) {
       ctx.beginPath();

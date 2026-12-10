@@ -9,6 +9,10 @@ import {
   drawProjectilesAndFields,
   drawCombatEvents,
   drawDashes,
+  stepEffects,
+  resetEffects,
+  drawLowEffects,
+  drawHighEffects,
 } from "./renderers/index.js";
 
 const $ = (id) => document.getElementById(id),
@@ -337,6 +341,7 @@ function updateState(m, now) {
   if (reset) {
     treadPrints = [];
     lastPrint.clear();
+    resetEffects();
     stopInput();
     seq = Math.max(seq, self.lastProcessedInput);
     smoothX = smoothY = 0;
@@ -802,17 +807,22 @@ function render(now, elapsed) {
     players,
     localId: seat.id,
   };
+  const bullets = interp("bullets"),
+    missiles = interp("missiles");
+  stepEffects({ ...scene, bullets, missiles });
   drawProjectilesAndFields(ctx, {
     ...scene,
-    bullets: interp("bullets"),
-    missiles: interp("missiles"),
+    bullets,
+    missiles,
     grenades: interp("grenades"),
     fields: end.fields.filter((f) => !(f.born > scene.serverTime)),
   });
+  drawLowEffects(ctx, scene);
   drawDashes(ctx, scene);
   for (const p of players)
     if (p.alive)
       drawPlayerTank(ctx, p, { ...scene, isLocal: p.id === seat.id });
+  drawHighEffects(ctx, scene);
   drawGrass(ctx, camera);
   drawCombatEvents(ctx, events, scene);
   events = events.filter((e) => now - e.start < 1500);

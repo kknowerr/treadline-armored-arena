@@ -1,38 +1,45 @@
-import { drawTreads, eventFor, clamp } from "./common.js";
+import {
+  barrel,
+  clamp,
+  drawTreads,
+  ease,
+  eventFor,
+  hatch,
+  kick,
+  muzzleFlash,
+  plate,
+  shape,
+  STEEL,
+  STEEL_DARK,
+  STEEL_LIGHT,
+  sweep,
+  teamPaint,
+} from "./common.js";
 export function drawSoldier(ctx, p, s) {
-  const { camera, time, isLocal, keys, events } = s,
-    x = p.x - camera.x,
-    y = p.y - camera.y,
-    col = isLocal ? "#2aa7df" : "#d95f59",
-    dark = isLocal ? "#187ba7" : "#a94440";
-  drawTreads(ctx, p, { camera, time, isLocal, keys, color: col, dark });
+  const { time, events } = s,
+    x = p.x - s.camera.x,
+    y = p.y - s.camera.y,
+    { body, dark, light } = teamPaint(s.isLocal);
+  drawTreads(ctx, p, { ...s, color: body, dark });
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(p.angle);
-  const shot = eventFor(events, "shot", p.id, time, 160),
-    recoil = shot
-      ? Math.sin(clamp((time - shot.start) / 160, 0, 1) * Math.PI) * 5
-      : 0;
-  ctx.fillStyle = "#777";
-  ctx.fillRect(-recoil, -11, 55, 22);
-  ctx.strokeStyle = "#555";
-  ctx.lineWidth = 3;
-  ctx.strokeRect(-recoil, -11, 55, 22);
-  ctx.restore();
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.fillStyle = col;
-  ctx.strokeStyle = dark;
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.arc(0, 0, 30, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.rotate(p.angle);
-  ctx.beginPath();
-  ctx.arc(20, 0, 4, 0, Math.PI * 2);
-  ctx.fillStyle = dark;
-  ctx.fill();
+  const shot = eventFor(events, "shot", p.id, time, 220),
+    back = 7 * kick(shot, time, 220),
+    breach = p.breachUntil > s.serverTime;
+  barrel(ctx, 7 - back, 0, 48, 16);
+  plate(ctx, 46 - back, -10, 11, 20, 3, breach ? "#c96b43" : STEEL_DARK);
+  muzzleFlash(ctx, shot, time, 58 - back, 0, breach ? 24 : 17);
+  shape(
+    ctx,
+    [[-26, -17], [-19, -23], [15, -23], [27, -12], [27, 12], [15, 23], [-19, 23], [-26, 17]],
+    body,
+  );
+  for (const side of [-1, 1])
+    plate(ctx, -17, side * 17 - 4, 26, 8, 2, dark);
+  ctx.fillStyle = "#ecf7fb";
+  ctx.fillRect(17, -9, 4, 18);
+  hatch(ctx, -4, dark, light);
   ctx.restore();
   if (s.serverTime < p.shieldUntil) drawShield(ctx, p, s, x, y);
   const cut = eventFor(events, "cut", p.id, time, 900);
@@ -48,24 +55,10 @@ function drawShield(ctx, p, s, x, y) {
   ctx.translate(x, y);
   ctx.rotate(p.angle);
   ctx.globalAlpha = a;
-  ctx.fillStyle = "#187ba7";
-  ctx.strokeStyle = "#105d82";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(-10, -11, 20, 22, 4);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = "#59656a";
-  ctx.beginPath();
-  ctx.roundRect(-6, -8, 14, 16, 5);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(7, 0, 5, 0, Math.PI * 2);
-  ctx.fillStyle = "#68777e";
-  ctx.fill();
+  plate(ctx, 10, -7, 12, 14, 4, STEEL);
   ctx.fillStyle = "#bfefff";
   ctx.beginPath();
-  ctx.arc(9, 0, 2.2, 0, Math.PI * 2);
+  ctx.arc(19, 0, 3, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
   ctx.save();
@@ -86,44 +79,45 @@ function drawShield(ctx, p, s, x, y) {
   ctx.stroke();
   ctx.restore();
 }
+function drawBlade(ctx, length) {
+  plate(ctx, 22, -4, 14, 8, 3, STEEL_DARK);
+  plate(ctx, 35, -11, 6, 22, 2, STEEL);
+  shape(ctx, [[41, -6], [length - 24, -5], [length, 0], [length - 24, 5], [41, 6]], "#e6f7fd");
+  ctx.strokeStyle = STEEL_LIGHT;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(46, 0);
+  ctx.lineTo(length - 18, 0);
+  ctx.stroke();
+}
+// The sword draws back during the wind-up, then sweeps the whole area it hits.
+// The host applies damage 460ms in, halfway through the sweep.
 function drawCut(ctx, p, s, x, y, e) {
-  const age = s.time - e.start,
-    prep = clamp(age / 360, 0, 1),
-    slash = clamp((age - 360) / 330, 0, 1);
+  const { reach, halfAngle } = DuelKit.demo.cut,
+    age = Math.max(0, s.time - e.start),
+    ready = ease(age / 300),
+    slash = ease((age - 350) / 220),
+    fade = 1 - ease((age - 570) / 260),
+    turn = -halfAngle * 1.15 + 2.15 * halfAngle * slash;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(e.angle ?? p.angle);
-  if (age < 360) {
-    ctx.globalAlpha = 0.22 + 0.38 * prep;
-    ctx.fillStyle = "#dffaff";
+  if (age < 350) {
+    ctx.globalAlpha = 0.1 + 0.12 * ready;
+    ctx.fillStyle = "#bfefff";
     ctx.beginPath();
-    ctx.arc(54, 0, 2.5 + 4 * prep, 0, Math.PI * 2);
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, reach * ready, -halfAngle, halfAngle);
     ctx.fill();
-    ctx.strokeStyle = "rgba(190,240,255,.55)";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(48, -5);
-    ctx.lineTo(58, 0);
-    ctx.lineTo(48, 5);
-    ctx.stroke();
+    ctx.globalAlpha = ready;
   } else {
-    const halfAngle = DuelKit.demo.cut.halfAngle;
-    ctx.globalAlpha = 1 - slash * 0.75;
-    ctx.strokeStyle = "#bfefff";
-    ctx.lineWidth = 10 - 4 * slash;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.arc(
-      0,
-      0,
-      DuelKit.demo.cut.reach - 30,
-      -halfAngle,
-      -halfAngle + 2 * halfAngle * slash,
-    );
-    ctx.stroke();
-    ctx.globalAlpha = 0.16 * (1 - slash);
-    ctx.lineWidth = 23;
-    ctx.stroke();
+    const from = Math.max(-halfAngle, turn - 1.5);
+    const to = Math.max(-halfAngle, turn);
+    sweep(ctx, from, to, 60, reach, "#bfefff", 0.75 * fade);
+    sweep(ctx, from, to, reach - 12, reach, "#ffffff", fade);
+    ctx.globalAlpha = fade;
   }
+  ctx.rotate(turn);
+  drawBlade(ctx, 60 + (reach - 60) * ready);
   ctx.restore();
 }

@@ -261,7 +261,7 @@ function stepPlayer(r, p, now, hit, emit) {
     emit(r, { type: "explosion", x: p.x, y: p.y, radius: 140 });
   }
 }
-function stepField(r, f, p, o, now, hit) {
+function stepField(r, f, p, o, now, hit, emit) {
   if (f.mode === "gatling") {
     if (
       distance(f, o) <= f.radius &&
@@ -305,6 +305,7 @@ function stepField(r, f, p, o, now, hit) {
       distance(f, o) <= Kit.demo.mine.trigger + 30
     ) {
       hit(r, o, 82, f.x, f.y, true);
+      emit(r, { type: "explosion", x: f.x, y: f.y, radius: f.radius });
       f.end = now;
     }
   }

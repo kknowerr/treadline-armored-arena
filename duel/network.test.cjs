@@ -739,6 +739,21 @@ test("a well-timed dash cancels or halves mini missile damage", () => {
   }
 });
 
+test("a triggered mine shows its blast to both players", () => {
+  const { a, b, r, use, advance } = duel("artillery", "soldier");
+  const sent = [];
+  for (const p of [a, b])
+    p.ws = { readyState: 1, bufferedAmount: 0, send: (m) => sent.push([p, JSON.parse(m)]) };
+  b.x = a.x + 400;
+  use(a, "mine");
+  b.x = a.x + 70;
+  advance(700, 2);
+  assert.equal(b.maxHp - b.hp, Math.round(82 * 0.92));
+  const blasts = sent.filter(([, m]) => m.type === "explosion");
+  assert.deepEqual(blasts.map(([p]) => p.id).sort(), [a.id, b.id].sort());
+  assert.equal(blasts[0][1].radius, 118);
+});
+
 test("a remote charge fades for the opponent and blink tells both players its path", () => {
   const { snapshot } = require("./combat.cjs");
   const { a, b, r, use, start } = duel("scout", "soldier");
