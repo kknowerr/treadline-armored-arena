@@ -1,0 +1,268 @@
+// On-screen controls, only for phones and tablets: a movement stick, an aim stick
+// that fires while held, and a button per ability. Dragging an ability button
+// aims it. Letting go casts it, and dragging back to the middle cancels.
+const $ = (id) => document.getElementById(id);
+// True when touch is the main input. Laptops with touchscreens keep the mouse.
+const MOBILE = matchMedia("(pointer: coarse)").matches;
+const RADIUS = 52,
+  DEAD = 0.22;
+// Simple line icons, drawn in a 24-unit box.
+const icons = {
+  cut: "M4 20 18 6l2-4-4 2L4 16zM3 15l6 6",
+  shield: "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z",
+  breach: "M4 9h10l6 3-6 3H4zM8 5l2 2M8 19l2-2",
+  grenade: "M12 9a6 6 0 1 0 .1 0zM12 9V5h5M15 3v4",
+  capacitor: "M9 4v16M15 4v16M2 12h7M15 12h7",
+  breakdown: "M13 2 5 13h6l-1 9 9-12h-6z",
+  grenadeMode: "M5 9a8 8 0 0 1 14-2M19 3v4h-4M19 15a8 8 0 0 1-14 2M5 21v-4h4",
+  hammer: "M5 4h14v7H5zM12 11v10",
+  frenzy: "M12 3c4 5 6 7 6 11a6 6 0 0 1-12 0c0-2 1-4 3-5 0 2 1 3 2 3 1-3 1-6 1-9z",
+  blitz: "M3 6l6 6-6 6M10 6l6 6-6 6M17 6l5 6-5 6",
+  oil: "M12 3c4 6 6 8 6 12a6 6 0 0 1-12 0c0-4 2-6 6-12z",
+  hop: "M3 18C6 6 18 6 21 18M21 18l-5-1M21 18l1-5",
+  flashover: "M12 2v5M12 17v5M2 12h5M17 12h5M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3",
+  mine: "M12 7a5 5 0 1 0 .1 0zM12 2v5M12 17v5M2 12h5M17 12h5",
+  volley: "M4 6h9l4 2M4 11h12l4 1M4 16h9l4 2",
+  siege: "M12 4a8 8 0 1 0 .1 0zM12 1v7M12 16v7M1 12h7M16 12h7",
+  charge: "M5 9h14v11H5zM12 9V5l4-2M9 13v3M15 13v3",
+  blink: "M4 12h4M10 12h3M15 5l6 7-6 7",
+  railgun: "M2 12h20M5 8v8M10 6v12M15 8v8",
+  incendiary: "M3 14h10l5 3-5 3H3zM13 3c3 3 4 5 2 8-3 0-4-3-2-8z",
+  firepower: "M3 7h18M3 12h18M3 17h18M7 5v14",
+  station: "M9 3h6v6h6v6h-6v6H9v-6H3V9h6z",
+  seeking: "M3 18c8 0 6-12 14-12M13 2l5 4-5 4",
+  gatling: "M4 11h9v8H4zM13 13h8M13 17h8M8 11V6",
+  dash: "M4 7h9M2 12h9M4 17h9M14 5l7 7-7 7",
+};
+const captions = {
+  cut: "Cut",
+  shield: "Shield",
+  breach: "Breach",
+  grenade: "Grenade",
+  capacitor: "Capacitor",
+  breakdown: "Breakdown",
+  grenadeMode: "Mode",
+  hammer: "Hammer",
+  frenzy: "Frenzy",
+  blitz: "Blitz",
+  oil: "Oil",
+  hop: "Hop",
+  flashover: "Flashover",
+  mine: "Mine",
+  volley: "Missiles",
+  siege: "Orbital",
+  charge: "Charge",
+  blink: "Blink",
+  railgun: "Railgun",
+  incendiary: "Incendiary",
+  firepower: "Minigun",
+  station: "Station",
+  seeking: "Guided",
+  gatling: "Turret",
+  dash: "Dash",
+};
+function icon(type) {
+  const ns = "http://www.w3.org/2000/svg",
+    svg = document.createElementNS(ns, "svg"),
+    path = document.createElementNS(ns, "path");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  path.setAttribute("d", icons[type] || icons.siege);
+  svg.append(path);
+  return svg;
+}
+// Reports drags from a centre as a direction and a 0 to 1 strength.
+function track(element, { start, change, finish }) {
+  let pointer = null,
+    centre = null;
+  const read = (e) => {
+    const dx = e.clientX - centre.x,
+      dy = e.clientY - centre.y,
+      length = Math.hypot(dx, dy),
+      pull = Math.min(1, length / RADIUS);
+    return { pull, angle: Math.atan2(dy, dx), dx, dy, length };
+  };
+  element.onpointerdown = (e) => {
+    if (pointer !== null) return;
+    // Stops the browser from also sending mouse events for this touch.
+    e.preventDefault();
+    pointer = e.pointerId;
+    element.setPointerCapture(pointer);
+    centre = start(e);
+    change(read(e));
+  };
+  element.onpointermove = (e) => {
+    if (e.pointerId === pointer) change(read(e));
+  };
+  const end = (e, cancelled) => {
+    if (e.pointerId !== pointer) return;
+    pointer = null;
+    finish(cancelled);
+  };
+  element.onpointerup = (e) => end(e, false);
+  element.onpointercancel = (e) => end(e, true);
+  element.oncontextmenu = (e) => e.preventDefault();
+  return () => {
+    if (pointer === null) return;
+    pointer = null;
+    finish(true);
+  };
+}
+const middle = (element) => {
+  const box = element.getBoundingClientRect();
+  return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+};
+function tilt(stick, { pull, angle }) {
+  stick.firstElementChild.style.transform = `translate(${Math.cos(angle) * pull * RADIUS}px, ${Math.sin(angle) * pull * RADIUS}px)`;
+}
+
+export function setupTouch({ press, release, aimAt }) {
+  const layer = $("touch"),
+    moveZone = $("touchMove"),
+    moveStick = $("moveStick"),
+    aimStick = $("aimStick"),
+    pad = $("touchButtons");
+  const touch = { on: MOBILE, move: null };
+  document.body.classList.toggle("touch", MOBILE);
+
+  const rest = (stick) => {
+    stick.classList.remove("held");
+    stick.firstElementChild.style.transform = "";
+  };
+  // The movement stick appears under the thumb.
+  const dropMove = track(moveZone, {
+    start(e) {
+      const box = moveZone.getBoundingClientRect();
+      moveStick.style.left = e.clientX - box.left + "px";
+      moveStick.style.top = e.clientY - box.top + "px";
+      moveStick.classList.add("held");
+      return { x: e.clientX, y: e.clientY };
+    },
+    change(drag) {
+      tilt(moveStick, drag);
+      touch.move =
+        drag.pull < DEAD
+          ? null
+          : { x: Math.cos(drag.angle), y: Math.sin(drag.angle) };
+    },
+    finish() {
+      touch.move = null;
+      moveStick.style.left = moveStick.style.top = "";
+      rest(moveStick);
+    },
+  });
+  const dropAim = track(aimStick, {
+    start() {
+      aimStick.classList.add("held");
+      press("fire", "touch");
+      return middle(aimStick);
+    },
+    change(drag) {
+      tilt(aimStick, drag);
+      if (drag.pull >= DEAD) aimAt(drag.angle);
+    },
+    finish() {
+      release("fire", "touch");
+      rest(aimStick);
+    },
+  });
+
+  function button(spec) {
+    const b = document.createElement("button"),
+      caption = document.createElement("span"),
+      wait = document.createElement("b");
+    b.type = "button";
+    b.className = "ability " + spec.kind;
+    b.dataset.type = spec.type;
+    b.setAttribute("aria-label", spec.name);
+    caption.textContent = captions[spec.type] || spec.name;
+    b.append(icon(spec.type), caption, wait);
+    const token = "touch:" + spec.slot;
+    let dragged = false,
+      centred = false;
+    const drop = track(b, {
+      start() {
+        dragged = centred = false;
+        b.classList.add("held");
+        press(spec.slot, token);
+        return middle(b);
+      },
+      change({ length, angle }) {
+        centred = length < 16;
+        if (centred && !dragged) return;
+        dragged = true;
+        b.classList.toggle("cancel", centred);
+        if (!centred && spec.slot !== "dash")
+          aimAt(angle, Math.min(1, (length - 16) / 74));
+      },
+      finish(cancelled) {
+        b.classList.remove("held", "cancel");
+        release(spec.slot, token, cancelled || (dragged && centred));
+      },
+    });
+    return { b, wait, spec, drop, until: 0, total: 1 };
+  }
+  let buttons = [],
+    stamp = "";
+  // Buttons fan out around the aim stick, dash nearest the bottom edge.
+  // Each spot is an angle and a distance from the middle of the stick.
+  const wide = {
+      main: [217, 186, 155, 124, 93].map((a) => [a, 120]),
+      extra: [[196, 186], [176, 186]],
+    },
+    // Upright phones have no room between the sticks, so the fan goes up.
+    narrow = {
+      main: [[217, 120], [140, 120], [109, 120], [78, 120], [125, 190]],
+      extra: [[102, 190], [79, 190]],
+    };
+  function place() {
+    const spots = innerWidth < 560 ? narrow : wide,
+      used = { main: 0, extra: 0 };
+    for (const { b, spec } of buttons) {
+      const group = spec.kind === "item" ? "extra" : "main",
+        [angle, reach] = spots[group][used[group]++],
+        turn = (angle * Math.PI) / 180;
+      b.style.left = Math.cos(turn) * reach + "px";
+      b.style.top = -Math.sin(turn) * reach + "px";
+    }
+  }
+  addEventListener("resize", place);
+  return Object.assign(touch, {
+    reset() {
+      touch.move = null;
+    },
+    update(visible, specs, now) {
+      if (!touch.on) return;
+      // A hidden layer gets no "finger lifted" event, so let go here.
+      if (!visible && !layer.hidden)
+        for (const drop of [dropMove, dropAim, ...buttons.map((b) => b.drop)])
+          drop();
+      layer.hidden = !visible;
+      if (!visible) return;
+      const next = specs.map((s) => s.slot + s.type).join();
+      if (next !== stamp) {
+        stamp = next;
+        for (const { drop } of buttons) drop();
+        buttons = specs.map(button);
+        pad.replaceChildren(...buttons.map(({ b }) => b));
+        place();
+      }
+      buttons.forEach((entry, i) => {
+        const { until, badge, active } = specs[i],
+          left = Math.max(0, until - now);
+        if (Math.abs(entry.until - until) > 50) {
+          entry.until = until;
+          entry.total = Math.max(1, left);
+        }
+        const text = left ? Math.ceil(left / 1000) : (badge ?? "");
+        if (entry.wait.textContent !== String(text))
+          entry.wait.textContent = text;
+        entry.b.classList.toggle("cooling", left > 0);
+        entry.b.classList.toggle("active", !!active);
+        entry.b.style.setProperty(
+          "--left",
+          Math.round((360 * left) / entry.total) + "deg",
+        );
+      });
+    },
+  });
+}

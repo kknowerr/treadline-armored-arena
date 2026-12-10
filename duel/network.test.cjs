@@ -1028,7 +1028,7 @@ test(
     const joined = next(a, "joined"),
       state = next(a, "state");
     a.send(JSON.stringify({ type: "create", mode: "training" }));
-    const { code } = await joined,
+    const { code, id: me } = await joined,
       first = await state;
     assert(first.started && first.training);
     assert.equal(first.map, "range");
@@ -1039,6 +1039,29 @@ test(
       return (await error).detail;
     };
     assert.match(await join(), /taken/);
+    // A stick can point anywhere. Values past the edge are dropped.
+    const mine = (m) => m.players.find((p) => p.id === me);
+    const from = mine(first),
+      stick = { x: 0.6, y: -0.8, angle: 0, fire: false };
+    a.send(
+      JSON.stringify({
+        type: "inputs",
+        life: from.life,
+        samples: [
+          { ...stick, seq: 1 },
+          { ...stick, seq: 2, x: 5 },
+          { ...stick, seq: 3, y: "1" },
+          { ...stick, seq: 4 },
+        ],
+      }),
+    );
+    let to;
+    do to = mine(await next(a, "state"));
+    while (to.lastProcessedInput < 4);
+    // Two accepted steps at normal speed, in the stick's exact direction.
+    const step = (2 * 240) / 60;
+    assert(Math.abs(to.x - from.x - 0.6 * step) < 1e-6);
+    assert(Math.abs(to.y - from.y + 0.8 * step) < 1e-6);
     a.send(JSON.stringify({ type: "leave" }));
     const pong = next(a, "pong");
     a.send(JSON.stringify({ type: "ping", sent: 1 }));

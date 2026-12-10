@@ -126,6 +126,7 @@ input {
   inset: 0;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   cursor: crosshair;
 }
 #hud {
@@ -600,5 +601,207 @@ summary {
   }
   #tankTraits li + li::before {
     margin: 0 7px;
+  }
+}
+/* Phone and tablet controls */
+.touch #field,
+#touch {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#touch {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+#touch > * {
+  pointer-events: auto;
+}
+#touchMove {
+  position: absolute;
+  inset: 0 55% 0 0;
+  touch-action: none;
+}
+.stick {
+  position: absolute;
+  width: 132px;
+  height: 132px;
+  margin: -66px;
+  border: 5px solid #17486199;
+  border-radius: 50%;
+  background: #2aa7df1f;
+  touch-action: none;
+}
+.stick i {
+  position: absolute;
+  inset: 21px;
+  border: 3px solid #146386;
+  border-radius: 50%;
+  background: #2aa7dfa6;
+  box-shadow: 0 4px 0 #146386;
+}
+#moveStick {
+  left: 100px;
+  top: calc(100% - 116px);
+  pointer-events: none;
+}
+#aimStick,
+#touchButtons {
+  right: 100px;
+  bottom: 116px;
+}
+#aimStick {
+  border-color: #7c2a2799;
+  background: #da625d1f;
+}
+#aimStick i {
+  border-color: #983c38;
+  background: #da625da6;
+  box-shadow: 0 4px 0 #983c38;
+}
+.stick:not(.held) {
+  opacity: 0.8;
+}
+#touchButtons {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.ability {
+  --tone: #3d6378;
+  --edge: #22404f;
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  margin: -28px;
+  padding: 0;
+  color: white;
+  background: var(--tone);
+  border: 3px solid var(--edge);
+  border-radius: 50%;
+  box-shadow: 0 3px 0 var(--edge);
+  touch-action: none;
+}
+.ability.ultimate {
+  --tone: #e2a21c;
+  --edge: #8a5a0c;
+  width: 64px;
+  height: 64px;
+  margin: -32px;
+}
+.ability.dash {
+  --tone: #2c9c55;
+  --edge: #17592f;
+}
+.ability.item {
+  --tone: #7a5aa8;
+  --edge: #463264;
+}
+.ability svg {
+  position: absolute;
+  inset: 7px 0 0;
+  width: 26px;
+  margin: auto;
+  inset-block-end: auto;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ability span {
+  position: absolute;
+  inset: auto -14px -3px;
+  font-size: 10px;
+  line-height: 1;
+  text-shadow:
+    0 0 3px #122029,
+    0 0 3px #122029,
+    0 0 2px #122029;
+}
+.ability b {
+  position: absolute;
+  right: -5px;
+  top: -5px;
+  min-width: 20px;
+  padding: 3px;
+  font-size: 12px;
+  line-height: 1;
+  background: #16262f;
+  border-radius: 10px;
+}
+.ability b:empty {
+  display: none;
+}
+.ability.cooling::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(#0e1a21b3 var(--left), transparent 0);
+}
+.ability.cooling svg {
+  opacity: 0.4;
+}
+.ability.cooling b {
+  inset: 10px 0 auto;
+  font-size: 21px;
+  background: none;
+}
+.ability.active {
+  border-color: #fff1b1;
+  box-shadow: 0 0 0 3px #e8b23a;
+}
+.ability.held {
+  filter: brightness(1.2);
+}
+.ability.cancel {
+  filter: grayscale(1);
+}
+/* The ability list gives way to the buttons, and the rest moves to the top. */
+.touch #controls {
+  display: none;
+}
+.touch :is(#leaveGame, #autofire, #trainingToggle),
+.touch #hud:not([hidden]) ~ #options {
+  inset: 100px auto auto 14px;
+  width: 104px;
+  height: 36px;
+  padding: 0 4px;
+  font-size: 11px;
+}
+.touch #autofire {
+  left: 124px;
+}
+.touch #leaveGame {
+  top: 142px;
+}
+.touch #trainingToggle {
+  top: 142px;
+  left: 124px;
+}
+.touch #countdown {
+  font-size: 84px;
+}
+.touch #meter {
+  inset: 68px 14px auto auto;
+  transform: none;
+  text-align: right;
+  max-width: 240px;
+  padding: 4px 8px;
+  font-size: 10px;
+  white-space: normal;
+}
+@media (max-width: 599px) {
+  .touch .health {
+    font-size: 10px;
+    white-space: nowrap;
+  }
+  .touch #meter {
+    inset: 190px auto auto 14px;
+    text-align: left;
   }
 }

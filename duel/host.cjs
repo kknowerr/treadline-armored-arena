@@ -29,6 +29,7 @@ const assets = new Set([
   "armory.js",
   "training.js",
   "tank-select.js",
+  "touch.js",
   "social.js",
   "style.css",
   ...["common", "special", "soldier", "tesla", "projectiles", "effects", "index"].map(
@@ -203,8 +204,8 @@ sockets.on("connection", (ws) => {
           !Number.isSafeInteger(i.seq) ||
           i.seq <= (player.queue.at(-1)?.seq ?? player.lastProcessedInput) ||
           !Number.isFinite(i.angle) ||
-          ![-1, 0, 1].includes(i.x) ||
-          ![-1, 0, 1].includes(i.y)
+          // Sticks move in any direction. Speed does not depend on the length.
+          ![i.x, i.y].every((n) => Number.isFinite(n) && Math.abs(n) <= 1)
         )
           continue;
         if (player.queue.length >= 12) player.queue.shift();
