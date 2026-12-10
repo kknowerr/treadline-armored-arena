@@ -243,7 +243,8 @@ test("Enforcer stages the demo hammer and Artillery deploys the four-shot mortar
   assert(a.hammerReadied);
   use(a, "hammer", 300);
   tick(r, now + 330);
-  assert.equal(b.hp, b.maxHp - 70);
+  // Artillery's 6% armor class takes 70 down to 66.
+  assert.equal(b.hp, b.maxHp - 66);
   assert(b.stunnedUntil > now + 1000);
   use(a, "frenzy", 500);
   assert.equal(a.frenzyUntil, now + 4500);
@@ -272,7 +273,7 @@ test("Enforcer stages the demo hammer and Artillery deploys the four-shot mortar
   tick(r, now + 5040);
   assert.equal(a.hp, hp);
   tick(r, now + 5060);
-  assert.equal(hp - a.hp, 100);
+  assert.equal(hp - a.hp, 85);
   tick(r, now + 6500);
   assert(!r.fields.some((f) => f.mode === "orbital"));
 });
@@ -464,7 +465,7 @@ test("shrapnel splits once, HESH splashes, and both blast defenses have cooldown
   advance(1500, 200);
   assert.equal(r.missiles.length, 0);
   assert(b.cooldowns.aps > Date.now());
-  assert.equal(hp - b.hp, 3 * 27);
+  assert.equal(hp - b.hp, 3 * 22);
 });
 
 test("Soldier has no missile launcher", () => {
@@ -558,7 +559,7 @@ test("Aegis Shield stops missiles from the front but not from behind", () => {
     use(b, "shield", 1070, facing);
     advance(1070, 100);
     assert.equal(r.missiles.length, 0);
-    assert.equal(b.maxHp - b.hp, blocked ? 0 : 4 * 27);
+    assert.equal(b.maxHp - b.hp, blocked ? 0 : 4 * 25);
   }
 });
 
@@ -662,10 +663,76 @@ test("HESH ignores falloff and plate targeting pushes armor below zero", () => {
   };
   assert.equal(shot(["hesh"], 900), shot(["hesh"], 150));
   assert(shot([], 900) < shot([], 150));
-  assert.equal(shot(["apt"], 150), Math.round(18 * 1.13));
+  assert.equal(shot(["apt"], 150), Math.round(18 * (2 - 0.88 * 0.87)));
   const { a, b } = duel("soldier", "scout");
   a.items = ["apt"];
-  assert.equal(Kit.armorAgainst(b, a), -0.13);
+  // Kai's example: 25% and 20% make 40%. Soldier has 12% of its own.
+  assert.equal(Kit.penetration(a).toFixed(4), (1 - 0.88 * 0.87).toFixed(4));
+});
+
+test("armor class adds up across every source and stops at the cap", () => {
+  const Kit = require("./loadouts.js");
+  const { b } = duel("soldier", "gunner");
+  b.items = ["fidelity", "weave"];
+  assert.equal(Kit.armor(b).toFixed(2), "0.39");
+  b.items = ["bulwarkPlate", "weave", "fortress"];
+  assert.equal(Kit.armor(b).toFixed(2), "0.62");
+  b.classId = "tesla";
+  b.capacitorUntil = 10;
+  assert.equal(Kit.armor(b, 5), 0.8);
+  assert.equal(Kit.armor(b, 11).toFixed(2), "0.49");
+});
+
+test("Capacitor Mode turns damage taken into stronger shots, then fades", () => {
+  const { a, b, r, use, advance, start } = duel("soldier", "tesla");
+  b.x = a.x + 200;
+  use(b, "capacitor");
+  assert.equal(b.capacitorUntil, start + 3000);
+  assert.equal(b.ampUntil, start + 5000);
+  const shot = (age) => {
+    use(b, "shoot", age, Math.PI / 2);
+    return r.bullets.at(-1).damage;
+  };
+  const base = shot(1);
+  use(a, "cut", 2);
+  advance(463, 1);
+  // Tesla's own 5% armor leaves 114 of 120. The capacitor halves the original.
+  assert.equal(b.maxHp - b.hp, 120 * 0.45);
+  assert.equal(b.capacitorAmp.toFixed(4), (114 * 0.0033).toFixed(4));
+  assert.equal(shot(600).toFixed(4), (base * (1 + 114 * 0.0033)).toFixed(4));
+  assert(shot(4900) > base);
+  assert.equal(shot(5100), base);
+  b.lastBreakdown = 0;
+  use(b, "breakdown", 6000);
+  assert.equal(b.capacitorAmp, 0);
+  assert.equal(b.breakdownUntil, start + 11000);
+  assert.equal(b.capacitorUntil, start + 11000);
+});
+
+test("a well-timed dash cancels or halves mini missile damage", () => {
+  for (const [age, expected] of [
+    [100, 0],
+    [500, 12],
+    [900, 25],
+  ]) {
+    const { a, b, r, advance } = duel("artillery", "soldier");
+    b.x = a.x + 200;
+    const now = Date.now();
+    b.dashAt = now - age;
+    r.missiles.push({
+      id: "m",
+      owner: a.id,
+      angle: 0,
+      speed: 300,
+      mini: true,
+      x: b.x - 40,
+      y: b.y,
+      born: now,
+    });
+    tick(r, now);
+    assert.equal(r.missiles.length, 0);
+    assert.equal(b.maxHp - b.hp, expected);
+  }
 });
 
 test("a remote charge fades for the opponent and blink tells both players its path", () => {

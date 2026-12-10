@@ -71,6 +71,8 @@ function playerPublic(p) {
     shieldUntil: p.shieldUntil,
     capacitorUntil: p.capacitorUntil,
     breakdownUntil: p.breakdownUntil,
+    capacitorAmp: p.capacitorAmp,
+    ampUntil: p.ampUntil,
     grenadeMode: p.grenadeMode,
     grenadeCharges: p.grenadeCharges,
     grenadeRechargeAt: p.grenadeRechargeAt,
@@ -212,6 +214,9 @@ function makePlayer(ws, classId, slot) {
     shieldUntil: 0,
     capacitorUntil: 0,
     breakdownUntil: 0,
+    capacitorAmp: 0,
+    ampUntil: 0,
+    dashAt: 0,
     grenadeMode: "magnetic",
     grenadeCharges: 2,
     grenadeRechargeAt: 0,
@@ -226,7 +231,17 @@ function killOwned(r, id) {
   r.grenades = r.grenades.filter((x) => x.owner !== id);
   r.fields = r.fields.filter((x) => x.owner !== id);
 }
-function applyDamage(r, p, amount, x, y, blast = false) {
+// Armor class applies to all damage. "pen" comes from the shooter's primary
+// weapon, and a piercing hit skips armor entirely.
+function applyDamage(
+  r,
+  p,
+  amount,
+  x,
+  y,
+  blast = false,
+  { pen = 0, pierce = false } = {},
+) {
   const now = Date.now();
   if (
     !p.alive ||
@@ -239,18 +254,13 @@ function applyDamage(r, p, amount, x, y, blast = false) {
     amount *= 0.5;
     p.cooldowns.era = now + 8000;
   }
-  amount = Math.max(
-    1,
-    Math.round(
-      amount *
-        (p.classId === "enforcer" && p.hp < p.maxHp / 3 ? 0.85 : 1) *
-        (p.siegeReadyAt ? DEMO.orbital.guard : 1) *
-        (Kit.has(p, "weave") ? 0.86 : 1) *
-        (Kit.has(p, "fortress") ? 0.9 : 1),
-    ),
-  );
-  if (p.classId === "tesla" && now < p.capacitorUntil)
-    amount = Math.round(amount * 0.65);
+  const taken = (armor) => amount * (pierce ? 1 : 1 - armor + pen);
+  if (p.capacitorUntil > now) {
+    const { max, perPoint } = DEMO.capacitor,
+      without = Kit.armor({ ...p, capacitorUntil: 0 }, now);
+    p.capacitorAmp = Math.min(max, p.capacitorAmp + taken(without) * perPoint);
+  }
+  amount = Math.max(1, Math.round(taken(Kit.armor(p, now))));
   const damage = Math.min(p.hp, amount);
   p.hp -= damage;
   broadcast(r, { type: "damage", id: p.id, amount, x: x ?? p.x, y: y ?? p.y });
@@ -346,6 +356,12 @@ function shopAction(r, p, m) {
   }
 }
 
+// A bonus that is still running carries over when the capacitor restarts.
+function chargeCapacitor(p, time, now) {
+  if (p.ampUntil <= now) p.capacitorAmp = 0;
+  p.capacitorUntil = now + time;
+  p.ampUntil = p.capacitorUntil + DEMO.capacitor.linger;
+}
 function dash(p, angle, now) {
   if (startDash(p, angle, now) && Kit.has(p, "patch"))
     p.hp = Math.min(p.maxHp, p.hp + 4);
@@ -457,7 +473,7 @@ function action(r, p, m, now = Date.now()) {
         dy = ty - p.y,
         dist = Math.max(1, Math.hypot(dx, dy)),
         d = Math.min(DEMO.grenade.range, dist),
-        flight = 500 + 440 * (d / DEMO.grenade.range);
+        flight = 330 + 290 * (d / DEMO.grenade.range);
       r.grenades.push({
         id: crypto.randomUUID(),
         owner: p.id,
@@ -478,7 +494,7 @@ function action(r, p, m, now = Date.now()) {
     if (m.type === "capacitor" && now - p.lastCapacitor >= 7000) {
       p.lastCapacitor = now;
       p.cooldowns.capacitor = now + 7000;
-      p.capacitorUntil = now + 3200;
+      chargeCapacitor(p, DEMO.capacitor.time, now);
       broadcast(r, { type: "capacitor", id: p.id, until: p.capacitorUntil });
       return;
     }
@@ -488,8 +504,8 @@ function action(r, p, m, now = Date.now()) {
     ) {
       p.lastBreakdown = now;
       p.cooldowns.breakdown = now + Kit.ultCooldown(p, 24000);
-      p.breakdownUntil = now + 8500;
-      p.capacitorUntil = p.breakdownUntil;
+      p.breakdownUntil = now + DEMO.capacitor.breakdown;
+      chargeCapacitor(p, DEMO.capacitor.breakdown, now);
       p.cooldowns.capacitor = p.capacitorUntil;
       p.grenadeCharges = 3;
       p.grenadeRechargeAt = 0;
@@ -640,8 +656,15 @@ function tick(r, now) {
     m.x += Math.cos(m.angle) * step;
     m.y += Math.sin(m.angle) * step;
     if (o && o.alive && Math.hypot(m.x - o.x, m.y - o.y) <= 43) {
-      if (!shielded(o, m, now))
-        applyDamage(r, o, DEMO.miniMissile.damage, m.x, m.y, true);
+      if (!shielded(o, m, now)) {
+        const { damage, dodge, graze } = DEMO.miniMissile,
+          since = now - o.dashAt,
+          half = since <= graze;
+        if (half)
+          broadcast(r, { type: "dodge", x: o.x, y: o.y, full: since <= dodge });
+        if (since > dodge)
+          applyDamage(r, o, half ? damage / 2 : damage, m.x, m.y, true);
+      }
       broadcast(r, {
         type: "explosion",
         x: m.x,

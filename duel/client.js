@@ -597,7 +597,7 @@ function updateStrikeMap(local, players, fields, serverTime) {
     (wait > 0
       ? "ready in " + (wait / 1000).toFixed(1) + "s"
       : Math.ceil((local.siegeEnd - serverTime) / 1000) + "s left") +
-    " · you take 50% less damage while deployed";
+    " · +50% armor class while deployed";
   drawStrikeMap(
     strikeMap,
     local,
@@ -862,6 +862,9 @@ function render(now, elapsed) {
         ? [local.hammerEmpowered ? "Hammer empowered" : "Hammer readied"]
         : []),
       ...(local.stunnedUntil > scene.serverTime ? ["Stunned"] : []),
+      ...(local.ampUntil > scene.serverTime
+        ? ["Shots +" + Math.round(local.capacitorAmp * 100) + "%"]
+        : []),
       ...(opponent && DuelMap.hidden(local, opponent) ? ["Hidden in grass"] : []),
     ].join(" · "),
     rows,

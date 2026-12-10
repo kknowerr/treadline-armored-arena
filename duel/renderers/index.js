@@ -146,6 +146,21 @@ export function drawCombatEvents(ctx, events, s) {
       ctx.stroke();
       ctx.restore();
     }
+    if (e.type === "dodge" && age < 620) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, (620 - age) / 200);
+      ctx.font = "bold 14px system-ui";
+      ctx.textAlign = "center";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#fff";
+      ctx.fillStyle = "#1f6f4c";
+      const x = e.x - s.camera.x,
+        y = e.y - s.camera.y + 62 + age * 0.04,
+        text = e.full ? "Dodged" : "Half damage";
+      ctx.strokeText(text, x, y);
+      ctx.fillText(text, x, y);
+      ctx.restore();
+    }
     if (e.type === "ability" && e.name === "blink" && age < 800)
       drawBlink(ctx, e, age / 800, s);
     if (e.type === "rail" && age < 380) {

@@ -17,6 +17,7 @@ function startDash(p, angle, now) {
   p.cooldowns.dash = now + dashKit.dashCooldown(p);
   p.dashTicks = dashKit.classes[p.classId].dash.ticks;
   p.dashAngle = angle;
+  p.dashAt = now;
   return true;
 }
 // A dash launches hard and eases out. Steering resumes when it ends.

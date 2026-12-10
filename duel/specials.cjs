@@ -192,7 +192,7 @@ function fireRail(r, p, other, hit, emit) {
     along <= spec.range &&
     Math.abs(dy * cos - dx * sin) <= 30 + spec.width / 2
   )
-    hit(r, other, spec.damage);
+    hit(r, other, spec.damage, other.x, other.y, false, { pierce: true });
 }
 
 function stepPlayer(r, p, now, hit, emit) {

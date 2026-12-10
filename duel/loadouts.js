@@ -58,11 +58,11 @@ const DuelKit = (() => {
   // Dash distance, armor penetration, passive.
   const bases = {
     soldier: [330, 0.12, "Balanced plating"],
-    tesla: [330, 0.08, "Capacitor armor · 35% damage reduction while charged"],
+    tesla: [330, 0.08, "Capacitor · damage taken while charged powers up shots"],
     enforcer: [
       330,
       0.16,
-      "Last stand · 15% damage reduction below one-third health",
+      "Last stand · 15% more armor class below one-third health",
     ],
     flanker: [340, 0.05, "Extended dash"],
     artillery: [330, 0.38, "Piercing payload"],
@@ -71,7 +71,7 @@ const DuelKit = (() => {
       0.24,
       "Long-range ballistics · retain at least 60% shot damage",
     ],
-    gunner: [190, 0.15, "Reinforced hull · 18% armor"],
+    gunner: [190, 0.15, "Reinforced hull · 18% armor class"],
   };
   for (const [id, c] of Object.entries(classes)) {
     const demoChassis = ["soldier", "tesla", "artillery", "enforcer"].includes(id);
@@ -101,8 +101,27 @@ const DuelKit = (() => {
     conceal: { shown: 1000, fade: 1000 },
     seeking: { range: 900, cone: Math.PI / 4, turn: 0.075 },
     rail: { range: 1800, width: 16, damage: 125 },
-    miniMissile: { speed: 300, turn: 0.04, life: 2200, damage: 27 },
-    // "guard" is the share of damage Artillery takes while deployed.
+    // A dash started within "dodge" ms of the hit cancels it, and one started
+    // within "graze" ms halves it.
+    miniMissile: {
+      speed: 300,
+      turn: 0.04,
+      life: 2200,
+      damage: 27,
+      dodge: 350,
+      graze: 700,
+    },
+    // "perPoint" is the shot bonus for each point of damage Tesla would have
+    // taken without the capacitor. It lasts "linger" ms past the armor.
+    capacitor: {
+      armor: 0.5,
+      time: 3000,
+      breakdown: 5000,
+      perPoint: 0.0033,
+      max: 0.5,
+      linger: 2000,
+    },
+    // "guard" is the armor class Artillery gains while deployed.
     orbital: {
       radius: 125,
       rounds: 4,
@@ -119,8 +138,8 @@ const DuelKit = (() => {
     shield: "Blocks rounds and missiles from the front for 1.9s",
     breach: "Explosive shells with 30% more damage for 4s",
     grenade: "Throws a grenade that leaves a field where it lands",
-    capacitor: "Take 35% less damage for 3.2s",
-    breakdown: "8.5s of capacitor armor, faster movement and 3 grenades",
+    capacitor: "+50% armor class for 3s. Damage taken boosts your shots by up to 50%",
+    breakdown: "5s of Capacitor Mode, faster movement and 3 grenades",
     grenadeMode: "Switches fields between pulling and damaging",
     hammer: "Press to ready, press again to swing for 70 damage and a stun",
     frenzy: "Fire faster and heal on hits for 4s",
@@ -156,16 +175,16 @@ const DuelKit = (() => {
       "Plate Fidelity",
       1,
       2,
-      "+7 percentage points of armor against rounds",
+      "Increase armor class by 7%",
       "Sustain",
     ],
     plating: ["Hull Plating", 2, 5, "+85 maximum health", "Sustain"],
-    weave: ["Reactive Weave", 3, 8, "Reduce incoming damage by 14%", "Sustain"],
+    weave: ["Reactive Weave", 3, 8, "Increase armor class by 14%", "Sustain"],
     bulwarkPlate: [
       "Bulwark",
       3,
       7,
-      "20 points of armor, +10% health, −5% speed. Replaces Plate Fidelity.",
+      "Increase armor class by 20%. +10% health, −5% speed. Replaces Plate Fidelity.",
       "Sustain",
       "fidelity",
     ],
@@ -187,7 +206,7 @@ const DuelKit = (() => {
       "Fortress Hull",
       3,
       12,
-      "+200 health and reduce incoming damage by 10%",
+      "+200 health. Increase armor class by 10%",
       "Sustain",
     ],
     sleeve: ["Barrel Sleeve", 1, 2, "+8% primary damage", "Munitions"],
@@ -196,7 +215,7 @@ const DuelKit = (() => {
       "Enhanced Caliber",
       1,
       2,
-      "Removes 5 points of the target’s armor, even below zero",
+      "Increase armor penetration by 5%",
       "Munitions",
     ],
     velocity: [
@@ -225,7 +244,7 @@ const DuelKit = (() => {
       "Advanced Plate Targeting",
       3,
       7,
-      "Removes 13 points of armor, even below zero. Repeated hits slow by 7% for 2s. Replaces Enhanced Caliber.",
+      "Increase armor penetration by 13%. Repeated hits slow by 7% for 2s. Replaces Enhanced Caliber.",
       "Munitions",
       "caliber",
     ],
@@ -290,14 +309,26 @@ const DuelKit = (() => {
       return "Ammo slot occupied";
     return "";
   }
-  const armor = (p) =>
-    classes[p.classId].armor +
-    (has(p, "bulwarkPlate") ? 0.2 : has(p, "fidelity") ? 0.07 : 0);
-  // A tank's own penetration ignores a share of the target's armor. Items then
-  // remove flat points, so armor can go negative and add damage.
-  const armorAgainst = (target, shooter) =>
-    armor(target) * (1 - classes[shooter.classId].pen) -
-    (has(shooter, "apt") ? 0.13 : has(shooter, "caliber") ? 0.05 : 0);
+  // Armor class is the share of damage a tank ignores. Every source adds up.
+  // The cap keeps a full build from becoming immune.
+  const MAX_ARMOR = 0.8;
+  const armor = (p, now = 0) =>
+    Math.min(
+      MAX_ARMOR,
+      classes[p.classId].armor +
+        (has(p, "bulwarkPlate") ? 0.2 : has(p, "fidelity") ? 0.07 : 0) +
+        (has(p, "weave") ? 0.14 : 0) +
+        (has(p, "fortress") ? 0.1 : 0) +
+        (p.classId === "enforcer" && p.hp < p.maxHp / 3 ? 0.15 : 0) +
+        (p.siegeReadyAt ? demo.orbital.guard : 0) +
+        (p.capacitorUntil > now ? demo.capacitor.armor : 0),
+    );
+  // Penetration sources multiply together like Deadlock's shred. The total is
+  // then subtracted from armor class, which can go negative and add damage.
+  const penetration = (p) =>
+    1 -
+    (1 - classes[p.classId].pen) *
+      (1 - (has(p, "apt") ? 0.13 : has(p, "caliber") ? 0.05 : 0));
   const ultCooldown = (p, ms) => Math.round(ms * (has(p, "vent") ? 0.8 : 1));
   const dashCooldown = (p) =>
     classes[p.classId].dash.cooldown * (has(p, "drive") ? 0.8 : 1);
@@ -353,7 +384,7 @@ const DuelKit = (() => {
     roundCredits,
     fits,
     armor,
-    armorAgainst,
+    penetration,
     ultCooldown,
     store,
     describe,
