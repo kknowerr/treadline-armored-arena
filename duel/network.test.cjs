@@ -573,3 +573,24 @@ test("Gunner damage falls off harder with range than before", () => {
   assert(primaryDamage(14, 600, "gunner") <= 8);
   assert.equal(primaryDamage(14, 1200, "gunner"), 6);
 });
+
+test("the page links to files by build so cached scripts cannot go stale", async (t) => {
+  const proc = spawn(process.execPath, [require.resolve("./host.cjs")], {
+    env: { ...process.env, PORT: "0", HOST: "127.0.0.1" },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  t.after(() => proc.kill());
+  const [log] = await once(proc.stdout, "data");
+  const base =
+    "http://127.0.0.1:" + String(log).match(/localhost:(\d+)/)[1] + "/";
+  const page = await (await fetch(base)).text();
+  const links = [...page.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(links.length, 5);
+  for (const link of links) {
+    assert.match(link, /^v\/[0-9a-f]{12}\//);
+    assert.equal((await fetch(base + link)).status, 200);
+  }
+  const nested = links[0].replace(/[^/]+$/, "renderers/index.js");
+  assert.equal((await fetch(base + nested)).status, 200);
+  assert.equal((await fetch(base + links[0].replace(/[^/]+$/, "host.cjs"))).status, 404);
+});

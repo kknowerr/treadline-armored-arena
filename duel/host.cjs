@@ -1,3 +1,4 @@
+const { createHash } = require("node:crypto");
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -31,8 +32,20 @@ const assets = new Set([
     (n) => "renderers/" + n + ".js",
   ),
 ]);
+// Cloudflare lets browsers keep scripts for hours. The page therefore links to
+// a folder named after the current files, so a normal refresh gets every change.
+function buildId() {
+  const hash = createHash("sha256");
+  for (const name of assets)
+    hash.update(name + fs.statSync(path.join(__dirname, name)).mtimeMs);
+  return hash.digest("hex").slice(0, 12);
+}
 const server = http.createServer((req, res) => {
-  const name = req.url.split("?")[0].slice(1) || "index.html";
+  const name =
+    req.url
+      .split("?")[0]
+      .slice(1)
+      .replace(/^v\/[0-9a-f]{12}\//, "") || "index.html";
   if (name === "healthz") {
     res.writeHead(200, { "Content-Type": "text/plain" });
     return res.end("ready");
@@ -49,6 +62,13 @@ const server = http.createServer((req, res) => {
         : "text/html",
     "Cache-Control": "no-cache",
   });
+  if (name === "index.html") {
+    const page = fs.readFileSync(path.join(__dirname, name), "utf8");
+    const prefix = "v/" + buildId() + "/";
+    return res.end(
+      page.replace(/(src|href)="(?=[\w/]+\.(?:js|css)")/g, `$1="${prefix}`),
+    );
+  }
   fs.createReadStream(path.join(__dirname, name)).pipe(res);
 });
 const sockets = new WebSocketServer({
