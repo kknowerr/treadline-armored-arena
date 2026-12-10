@@ -10,15 +10,22 @@ const {
   action,
   tick,
   killOwned,
+  shopAction,
+  resetRound,
 } = require("./combat.cjs");
+const contacts = require("./contacts.cjs");
 const rooms = new Map(),
   grace = 30000;
 const assets = new Set([
   "index.html",
   "client.js",
   "motion.js",
+  "loadouts.js",
+  "settings.js",
+  "armory.js",
+  "social.js",
   "style.css",
-  ...["common", "soldier", "tesla", "projectiles", "index"].map(
+  ...["common", "special", "soldier", "tesla", "projectiles", "index"].map(
     (n) => "renderers/" + n + ".js",
   ),
 ]);
@@ -79,6 +86,7 @@ sockets.on("connection", (ws) => {
       return;
     }
     if (!m || typeof m !== "object") return;
+    if (contacts.handle(ws, m, player ? room : null)) return;
     const error = (detail) => send(ws, { type: "error", detail });
     if (m.type === "ping") return send(ws, { type: "pong", sent: m.sent });
     if (!player) {
@@ -92,6 +100,9 @@ sockets.on("connection", (ws) => {
           code,
           players: new Map(),
           started: false,
+          mode: m.mode === "relay" ? "relay" : "duel",
+          round: 1,
+          phase: "fight",
           bullets: [],
           missiles: [],
           grenades: [],
@@ -115,10 +126,13 @@ sockets.on("connection", (ws) => {
           : 0;
         player = makePlayer(
           ws,
-          m.classId === "tesla" ? "tesla" : "soldier",
+          Object.hasOwn(require("./loadouts.js").classes, m.classId)
+            ? m.classId
+            : "soldier",
           slot,
         );
         room.players.set(player.id, player);
+        if (room.players.size === 2) resetRound(room, true);
       }
       player.queue.length = 0;
       player.expires = 0;
@@ -131,6 +145,7 @@ sockets.on("connection", (ws) => {
       room.started =
         room.players.size === 2 &&
         [...room.players.values()].every((p) => p.ws?.readyState === 1);
+      if (ws.contact) contacts.handle(ws, { type: "friendRefresh" }, room);
       snapshot(room);
       return;
     }
@@ -141,6 +156,11 @@ sockets.on("connection", (ws) => {
       room = null;
       return;
     }
+    if (m.type === "buy" || m.type === "ready") {
+      shopAction(room, player, m);
+      return;
+    }
+    if (room.phase !== "fight") return;
     if (!room.started || m.life !== player.life || !player.alive) return;
     if (m.type === "inputs") {
       if (!Array.isArray(m.samples) || m.samples.length > 8) return;
@@ -166,6 +186,7 @@ sockets.on("connection", (ws) => {
     } else if (m.type !== "shoot") action(room, player, m);
   });
   ws.on("close", () => {
+    contacts.disconnect(ws);
     if (!player || player.ws !== ws) return;
     player.ws = null;
     player.expires = Date.now() + grace;

@@ -1,11 +1,9 @@
 const crypto = require("node:crypto");
 const { move, STEP } = require("./motion.js");
-const RESPAWN_MS = 5000,
-  SPAWN_PROTECTION_MS = 1200;
-const CLASS = {
-  soldier: { hp: 500, speed: 240, fireRate: 210, damage: 18, bulletSpeed: 600 },
-  tesla: { hp: 500, speed: 240, fireRate: 115, damage: 9, bulletSpeed: 780 },
-};
+const Kit = require("./loadouts.js"),
+  Special = require("./specials.cjs");
+const CLASS = Kit.classes,
+  WINS = 5;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const broadcast = (r, o) => {
   const msg = JSON.stringify(o);
@@ -22,6 +20,17 @@ function playerPublic(p) {
   return {
     id: p.id,
     classId: p.classId,
+    credits: p.credits,
+    wins: p.wins,
+    ready: p.ready,
+    items: p.items,
+    cooldowns: p.cooldowns,
+    frenzyUntil: p.frenzyUntil,
+    airUntil: p.airUntil,
+    rushUntil: p.rushUntil,
+    slowUntil: p.slowUntil,
+    stationBuff: p.stationBuff,
+    barrel: p.barrel,
     x: p.x,
     y: p.y,
     angle: p.angle,
@@ -50,11 +59,16 @@ function snapshot(r) {
     serverTime: Date.now(),
     seq: ++r.snapshotSeq,
     started: r.started,
+    phase: r.phase || "fight",
+    round: r.round || 1,
+    winner: r.winner,
     players: [...r.players.values()].map(playerPublic),
     bullets: r.bullets,
     missiles: r.missiles,
     grenades: r.grenades,
     fields: r.fields,
+    drones: r.drones || [],
+    mode: r.mode,
   });
 }
 function makePlayer(ws, classId, slot) {
@@ -66,6 +80,17 @@ function makePlayer(ws, classId, slot) {
     token: crypto.randomUUID(),
     queue: [],
     life: 1,
+    credits: 0,
+    wins: 0,
+    ready: false,
+    items: [],
+    cooldowns: {},
+    airUntil: 0,
+    rushUntil: 0,
+    slowUntil: 0,
+    frenzyUntil: 0,
+    stationBuff: 0,
+    barrel: 1,
     ws,
     classId,
     x,
@@ -107,7 +132,22 @@ function killOwned(r, id) {
 }
 function applyDamage(r, p, amount, x, y) {
   const now = Date.now();
-  if (!p.alive || now < p.spawnProtectedUntil) return;
+  if (
+    !p.alive ||
+    r.phase === "buy" ||
+    r.phase === "finished" ||
+    now < p.spawnProtectedUntil
+  )
+    return;
+  amount = Math.max(
+    1,
+    Math.round(
+      amount *
+        (p.classId === "enforcer" && p.hp < p.maxHp / 3 ? 0.85 : 1) *
+        (Kit.has(p, "weave") ? 0.86 : 1) *
+        (Kit.has(p, "fortress") ? 0.9 : 1),
+    ),
+  );
   if (p.classId === "tesla" && now < p.capacitorUntil)
     amount = Math.round(amount * 0.65);
   p.hp = Math.max(0, p.hp - amount);
@@ -116,75 +156,119 @@ function applyDamage(r, p, amount, x, y) {
     p.alive = false;
     p.cutAt = 0;
     p.queue.length = 0;
-    p.respawnAt = now + RESPAWN_MS;
-    p.input = {
-      up: false,
-      down: false,
-      left: false,
-      right: false,
-      seq: p.input.seq,
+    const winner = enemy(r, p);
+    winner.wins++;
+    winner.credits += 3;
+    p.credits += 1;
+    r.winner = winner.id;
+    r.phase = winner.wins >= WINS ? "finished" : "buy";
+    for (const tank of r.players.values()) {
+      tank.ready = false;
+      tank.queue.length = 0;
+    }
+    broadcast(r, { type: "death", id: p.id });
+  }
+}
+function resetRound(r, fresh = false) {
+  r.drones =
+    r.mode === "relay"
+      ? [-1, 1].map((side, i) => ({
+          id: i,
+          x: 2500,
+          y: 2500 + side * 160,
+          side,
+          hp: 55,
+          homeY: 2500 + side * 160,
+        }))
+      : [];
+  r.phase = "fight";
+  r.round = fresh ? 1 : (r.round || 1) + 1;
+  r.winner = null;
+  for (const key of ["fields", "grenades", "missiles", "bullets"]) r[key] = [];
+  for (const p of r.players.values()) {
+    const keep = {
+      id: p.id,
+      token: p.token,
+      life: p.life + 1,
+      lastProcessedInput: p.lastProcessedInput,
+      credits: fresh ? 0 : p.credits,
+      wins: fresh ? 0 : p.wins,
+      items: fresh ? [] : p.items,
     };
-    p.shieldUntil = p.capacitorUntil = p.breakdownUntil = 0;
-    p.guided = false;
-    broadcast(r, { type: "death", id: p.id, respawnAt: p.respawnAt });
+    Object.assign(
+      p,
+      makePlayer(p.ws, p.classId, p.spawnX > 2500 ? 1 : 0),
+      keep,
+    );
+    p.maxHp = p.hp = Kit.health(p);
+    p.landing = false;
+    p.dashUntil = 0;
+    p.oilHit = p.oilStamp = p.cutAt = 0;
   }
 }
-function respawn(r, p, now) {
-  const cfg = CLASS[p.classId];
-  p.life++;
-  p.queue.length = 0;
-  p.alive = true;
-  p.hp = cfg.hp;
-  p.x = p.spawnX;
-  p.y = p.spawnY;
-  p.angle = p.bodyAngle = p.spawnX < 2500 ? 0 : Math.PI;
-  p.respawnAt = 0;
-  p.spawnProtectedUntil = now + SPAWN_PROTECTION_MS;
-  p.shieldUntil = p.capacitorUntil = p.breakdownUntil = 0;
-  p.guided = false;
-  p.lastShot =
-    p.lastMissile =
-    p.lastCut =
-    p.lastShield =
-    p.lastCapacitor =
-    p.lastBreakdown =
-      0;
-  if (p.classId === "tesla") {
-    p.grenadeCharges = 2;
-    p.grenadeRechargeAt = 0;
-    p.grenadeMode = "magnetic";
+function shopAction(r, p, m) {
+  if (
+    !r.started ||
+    m.round !== r.round ||
+    !["buy", "finished"].includes(r.phase) ||
+    p.ready
+  )
+    return;
+  if (m.type === "buy" && r.phase === "buy") {
+    if (!Object.hasOwn(Kit.store, m.item) || p.items.includes(m.item)) return;
+    const cost = Kit.store[m.item][2];
+    if (p.credits < cost) return;
+    p.credits -= cost;
+    p.items.push(m.item);
   }
-  broadcast(r, {
-    type: "respawn",
-    id: p.id,
-    x: p.x,
-    y: p.y,
-    hp: p.hp,
-    protectedUntil: p.spawnProtectedUntil,
-  });
+  if (m.type === "ready") {
+    p.ready = true;
+    if ([...r.players.values()].every((t) => t.ready))
+      resetRound(r, r.phase === "finished");
+  }
 }
+
 function action(r, p, m) {
-  if (!r.started || !p.alive || m.life !== p.life) return;
+  if (
+    !r.started ||
+    (r.phase && r.phase !== "fight") ||
+    !p.alive ||
+    m.life !== p.life
+  )
+    return;
   const now = Date.now(),
     cfg = CLASS[p.classId];
   if (Number.isFinite(m.angle)) p.angle = m.angle;
+  if (m.type === "rocket" && p.classId === "artillery")
+    m = { ...m, type: "shoot" };
+  if (m.type === "dash" && now >= (p.cooldowns.dash || 0)) {
+    p.cooldowns.dash = now + 6500;
+    p.dashUntil = now + cfg.dashTime;
+    p.dashAngle = p.angle;
+    return;
+  }
+
   if (
     m.type === "shoot" &&
-    now >= p.shieldUntil &&
-    now - p.lastShot >= cfg.fireRate
+    (now >= p.shieldUntil || p.classId === "gunner") &&
+    now - p.lastShot >= Kit.interval(p, now)
   ) {
     p.lastShot = now;
+    p.barrel *= -1;
+    const offset = p.classId === "gunner" ? p.barrel * 12 : 0;
     r.bullets.push({
       id: crypto.randomUUID(),
       owner: p.id,
       classId: p.classId,
-      x: p.x + Math.cos(p.angle) * 60,
-      y: p.y + Math.sin(p.angle) * 60,
+      x: p.x + Math.cos(p.angle) * 60 - Math.sin(p.angle) * offset,
+      y: p.y + Math.sin(p.angle) * 60 + Math.cos(p.angle) * offset,
       angle: p.angle,
       travel: 0,
+      muzzle: { x: p.x, y: p.y },
       vx: Math.cos(p.angle) * cfg.bulletSpeed,
       vy: Math.sin(p.angle) * cfg.bulletSpeed,
-      damage: cfg.damage,
+      damage: Kit.damage(p),
+      kind: p.classId === "artillery" ? "rocket" : "shell",
       born: now,
       life: 1800,
       capacitor: p.classId === "tesla" && now < p.capacitorUntil,
@@ -231,7 +315,7 @@ function action(r, p, m) {
       broadcast(r, { type: "shield", id: p.id, duration: 1940 });
       return;
     }
-  } else {
+  } else if (p.classId === "tesla") {
     if (m.type === "grenadeMode") {
       p.grenadeMode = m.value === "electric" ? "electric" : "magnetic";
       return;
@@ -285,10 +369,32 @@ function action(r, p, m) {
       broadcast(r, { type: "breakdown", id: p.id, until: p.breakdownUntil });
       return;
     }
-  }
+  } else Special.use(r, p, m, now, applyDamage, broadcast);
 }
 function tick(r, now) {
+  if (r.phase && r.phase !== "fight") return;
   const dt = STEP;
+  for (const d of r.drones || []) {
+    const target = [...r.players.values()]
+      .filter((p) => p.alive)
+      .sort(
+        (a, b) =>
+          Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y),
+      )[0];
+    const near = target && Math.hypot(target.x - d.x, target.y - d.y) < 310;
+    const x = near ? target.x : 2500 + 90 * Math.sin(now / 1800 + d.side),
+      y = near ? target.y : d.homeY;
+    const dist = Math.hypot(x - d.x, y - d.y);
+    if (dist > 15) {
+      d.x += ((x - d.x) / dist) * 80 * dt;
+      d.y += ((y - d.y) / dist) * 80 * dt;
+    }
+    if (near && dist < 45 && now > (d.nextHit || 0)) {
+      applyDamage(r, target, 8);
+      d.nextHit = now + 900;
+    }
+  }
+
   for (const p of r.players.values()) {
     if (p.cutAt && now >= p.cutAt) {
       p.cutAt = 0;
@@ -301,15 +407,19 @@ function tick(r, now) {
     }
   }
   for (const p of r.players.values()) {
-    if (!p.alive && p.respawnAt && now >= p.respawnAt) respawn(r, p, now);
+    if (p.alive && p.dashUntil > now) {
+      const opponent = enemy(r, p),
+        x = clamp(p.x + Math.cos(p.dashAngle) * 720 * STEP, 30, 4970),
+        y = clamp(p.y + Math.sin(p.dashAngle) * 720 * STEP, 30, 4970);
+      if (!opponent || Math.hypot(x - opponent.x, y - opponent.y) >= 60) {
+        p.x = x;
+        p.y = y;
+      }
+    }
+    if (p.alive) Special.stepPlayer(r, p, now, applyDamage, broadcast);
     const input = p.queue.shift();
     if (input && p.alive) {
-      move(
-        p,
-        input,
-        enemy(r, p),
-        CLASS[p.classId].speed * (now < p.breakdownUntil ? 1.15 : 1),
-      );
+      move(p, input, p.airUntil > now ? null : enemy(r, p), Kit.speed(p, now));
       p.lastProcessedInput = input.seq;
       if (input.fire)
         action(r, p, { type: "shoot", life: p.life, angle: input.angle });
@@ -329,10 +439,13 @@ function tick(r, now) {
   }
   for (let i = r.bullets.length - 1; i >= 0; i--) {
     const b = r.bullets[i];
+    const oldX = b.muzzle?.x ?? b.x,
+      oldY = b.muzzle?.y ?? b.y;
+    delete b.muzzle;
     b.travel += Math.hypot(b.vx, b.vy) * dt;
     b.x += b.vx * dt;
     b.y += b.vy * dt;
-    if (now - b.born >= b.life) {
+    if (now - b.born >= b.life && b.kind !== "rocket") {
       r.bullets.splice(i, 1);
       continue;
     }
@@ -342,7 +455,60 @@ function tick(r, now) {
       r.bullets.splice(i, 1);
       continue;
     }
-    if (o && o.alive && Math.hypot(b.x - o.x, b.y - o.y) <= 37) {
+    const dx = b.x - oldX,
+      dy = b.y - oldY;
+    const stepLength = Math.hypot(dx, dy) || 1;
+    function impact(target, radius) {
+      const rx = target.x - oldX,
+        ry = target.y - oldY;
+      const along = (rx * dx + ry * dy) / stepLength;
+      const lateral = Math.abs(rx * dy - ry * dx) / stepLength;
+      if (lateral > radius) return Infinity;
+      const halfChord = Math.sqrt(radius * radius - lateral * lateral);
+      const enter = Math.max(0, along - halfChord);
+      return along + halfChord >= 0 && enter <= stepLength ? enter : Infinity;
+    }
+    let target = o?.alive ? o : null;
+    let first = target ? impact(target, 37) : Infinity;
+    for (const drone of r.drones || []) {
+      const d = impact(drone, 18);
+      if (d < first) {
+        first = d;
+        target = drone;
+      }
+    }
+    const contact = Number.isFinite(first);
+    if (contact) {
+      b.x = oldX + (dx * first) / stepLength;
+      b.y = oldY + (dy * first) / stepLength;
+    }
+    function damageDrone(drone, damage) {
+      drone.hp -= damage;
+      if (drone.hp <= 0) {
+        owner.credits++;
+        r.drones = r.drones.filter((d) => d !== drone);
+      }
+    }
+    if (b.kind === "rocket" && (contact || now - b.born >= b.life)) {
+      const splash = (t) => {
+        const d = Math.hypot(b.x - t.x, b.y - t.y);
+        return d < 125 ? b.damage * (1 - (0.55 * d) / 125) : 0;
+      };
+      if (o?.alive && splash(o)) applyDamage(r, o, splash(o));
+      for (const drone of r.drones || []) {
+        const damage = splash(drone);
+        if (damage) damageDrone(drone, damage);
+      }
+      broadcast(r, { type: "explosion", x: b.x, y: b.y, radius: 125 });
+      r.bullets.splice(i, 1);
+      continue;
+    }
+    if (contact && target !== o) {
+      damageDrone(target, b.damage);
+      r.bullets.splice(i, 1);
+      continue;
+    }
+    if (contact && target === o) {
       const facing = o.angle - b.angle - Math.PI;
       if (now < o.shieldUntil && Math.cos(facing) > 0.4) {
         r.bullets.splice(i, 1);
@@ -351,7 +517,8 @@ function tick(r, now) {
       applyDamage(
         r,
         o,
-        primaryDamage(b.damage + (b.capacitor ? 4 : 0), b.travel),
+        primaryDamage(b.damage + (b.capacitor ? 4 : 0), b.travel, b.classId) *
+          (1 - CLASS[o.classId].armor * (1 - CLASS[owner.classId].pen)),
         b.x,
         b.y,
       );
@@ -392,12 +559,17 @@ function tick(r, now) {
     m.travel += step;
     if (o && o.alive && Math.hypot(m.x - o.x, m.y - o.y) <= 43) {
       applyDamage(r, o, 85, m.x, m.y);
-      broadcast(r, { type: "explosion", x: m.x, y: m.y, radius: 68 });
+      broadcast(r, { type: "explosion", x: m.x, y: m.y, radius: 98 });
       r.missiles.splice(i, 1);
       continue;
     }
     if (m.travel >= 620) {
-      broadcast(r, { type: "explosion", x: m.x, y: m.y, radius: 68 });
+      if (o?.alive) {
+        const dist = Math.hypot(m.x - o.x, m.y - o.y);
+        if (dist < 98)
+          applyDamage(r, o, Math.round(85 * (1 - (0.6 * dist) / 98)));
+      }
+      broadcast(r, { type: "explosion", x: m.x, y: m.y, radius: 98 });
       r.missiles.splice(i, 1);
     }
   }
@@ -441,6 +613,11 @@ function tick(r, now) {
     const owner = r.players.get(f.owner),
       o = owner && enemy(r, owner);
     if (!o || !o.alive) continue;
+    if (!["magnetic", "electric"].includes(f.mode)) {
+      Special.stepField(r, f, owner, o, now, applyDamage);
+      continue;
+    }
+    if (o.airUntil > now) continue;
     const dx = o.x - f.x,
       dy = o.y - f.y,
       dist = Math.hypot(dx, dy);
@@ -461,7 +638,11 @@ function tick(r, now) {
   }
 }
 // Provisional primary-fire curve; shared default until the balance pass.
-function primaryDamage(base, travel) {
+function primaryDamage(base, travel, cls) {
+  if (cls === "flanker")
+    return Math.round(base * (1 - 0.78 * clamp((travel - 140) / 360, 0, 1)));
+  if (cls === "scout")
+    return Math.round(base * (1 - 0.16 * clamp((travel - 380) / 650, 0, 1)));
   return Math.round(base * (1 - 0.5 * clamp((travel - 240) / 660, 0, 1)));
 }
 module.exports = {
@@ -471,5 +652,7 @@ module.exports = {
   action,
   tick,
   primaryDamage,
+  shopAction,
+  resetRound,
   killOwned,
 };

@@ -214,3 +214,126 @@ progress {
   transform: translateX(-50%);
   font-size: 22px;
 }
+.card {
+  width: min(700px, 100%);
+}
+#classes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 6px;
+}
+#classes button {
+  padding: 7px;
+}
+#classes canvas {
+  height: 66px;
+  width: 87px;
+}
+#rules {
+  margin-bottom: 12px;
+}
+select {
+  font: inherit;
+  padding: 8px;
+  border: 1px solid #a5b7bd;
+  border-radius: 6px;
+  background: white;
+}
+#options {
+  position: fixed;
+  right: 14px;
+  bottom: 61px;
+  font-size: 12px;
+  z-index: 4;
+}
+dialog {
+  width: min(440px, 96vw);
+  border: 2px solid #95aab5;
+  border-radius: 12px;
+  color: #243844;
+}
+dialog::backdrop {
+  background: #15273399;
+}
+#bindings,
+#shelf {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 12px 0;
+}
+#bindings button {
+  font-size: 13px;
+  text-align: left;
+}
+#armory {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  background: #20313b99;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  overflow: auto;
+}
+#armory .card {
+  max-height: 94vh;
+  overflow: auto;
+}
+#shelf button {
+  text-align: left;
+  border-left: 4px solid #87969b;
+}
+#shelf small,
+#shelf span,
+#shelf strong {
+  display: block;
+  font-size: 12px;
+  margin: 4px 0;
+}
+#shelf button[data-tier="Legendary"] {
+  border-left-color: #da9b20;
+}
+#shelf button[data-tier="Rare"] {
+  border-left-color: #995dca;
+}
+#shelf button[data-tier="Uncommon"] {
+  border-left-color: #45a36a;
+}
+#shelf button:disabled {
+  opacity: 0.65;
+}
+#leaveMatch {
+  margin-top: 6px;
+}
+.contrast #hud > div {
+  background: white;
+  color: black;
+  border: 2px solid #17252d;
+}
+#controls {
+  line-height: 1.55;
+}
+#social {
+  border-top: 1px solid #c5ced2;
+  margin-top: 15px;
+  padding-top: 10px;
+}
+summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+#friendList > div {
+  margin: 6px 0;
+  font-size: 13px;
+}
+#social button {
+  font-size: 12px;
+}
+#classInfo {
+  min-height: 36px;
+}
+#result {
+  font-size: 28px;
+  margin: 4px 0;
+}

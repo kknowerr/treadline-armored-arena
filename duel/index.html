@@ -17,16 +17,13 @@
         <div id="setup">
           <h1>Online duel</h1>
           <p>Choose a tank and invite a second player.</p>
-          <div id="classes">
-            <button data-class="soldier" aria-pressed="true">
-              <canvas width="145" height="110"></canvas><b>Soldier</b
-              ><small>Missiles · Blade · Aegis</small>
-            </button>
-            <button data-class="tesla" aria-pressed="false">
-              <canvas width="145" height="110"></canvas><b>Tesla</b
-              ><small>Salvo · Capacitor · Breakdown</small>
-            </button>
-          </div>
+          <div id="classes"></div>
+          <p id="classInfo"></p>
+          <label for="rules">Game mode</label
+          ><select id="rules">
+            <option value="duel">Round duel</option>
+            <option value="relay">Relay hunt · neutral drones</option>
+          </select>
           <button id="create" class="primary" disabled>Create room</button>
           <form id="joinForm">
             <label for="code">Room code</label>
@@ -54,6 +51,18 @@
             Copy invite link</button
           ><button id="leaveWait">Leave room</button>
         </div>
+        <details id="social">
+          <summary>Friends</summary>
+          <p>Your friend code <b id="ownCode"></b></p>
+          <input
+            id="friendCode"
+            maxlength="12"
+            placeholder="Friend code"
+            aria-label="Friend code"
+          /><button id="requestFriend" disabled>Add friend</button>
+          <div id="friendList"></div>
+          <p id="friendStatus" role="status"></p>
+        </details>
         <p id="status" role="status"></p>
       </section>
     </main>
@@ -69,6 +78,33 @@
       <button id="leaveGame">Leave duel</button>
       <div id="respawn" hidden></div>
     </div>
+    <button id="options" aria-label="Settings">⚙ Settings</button>
+    <dialog id="settings">
+      <h2>Settings</h2>
+      <label for="aimMode">Aim controls</label
+      ><select id="aimMode">
+        <option value="trackpad">Trackpad · tank-centered</option>
+        <option value="mouse">Mouse · point to aim</option>
+      </select>
+      <label
+        ><input type="checkbox" id="contrast" /> High-contrast sights and
+        HUD</label
+      >
+      <h3>Key bindings</h3>
+      <div id="bindings"></div>
+      <button id="restore">Default bindings</button>
+      <button id="closeSettings">Done</button>
+    </dialog>
+    <section id="armory" hidden>
+      <div class="card">
+        <h2 id="result"></h2>
+        <p id="balance"></p>
+        <div id="shelf"></div>
+        <button class="primary" id="ready"></button
+        ><button id="leaveMatch">Leave room</button>
+      </div>
+    </section>
+    <script src="loadouts.js"></script>
     <script src="motion.js"></script>
     <script type="module" src="client.js"></script>
   </body>

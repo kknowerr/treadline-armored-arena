@@ -1,0 +1,120 @@
+// Browser-held secret identifies a player across reconnects. Only the short public code is shared.
+const { createHash } = require("node:crypto");
+const fs = require("node:fs"),
+  path = require("node:path");
+const file =
+  process.env.TREADLINE_FRIENDS_FILE ||
+  path.join(__dirname, "..", ".treadline-friends.json");
+const players = new Map(
+  (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : []).map(
+    (p) => [
+      p.id,
+      { id: p.id, friends: new Set(p.friends), requests: new Set(p.requests) },
+    ],
+  ),
+);
+function save() {
+  const requestedBy = new Set(
+    [...players.values()].flatMap((p) => [...p.requests]),
+  );
+  const data = [...players.values()]
+    .filter((p) => p.friends.size || p.requests.size || requestedBy.has(p.id))
+    .map((p) => ({
+      id: p.id,
+      friends: [...p.friends],
+      requests: [...p.requests],
+    }));
+  try {
+    fs.writeFileSync(file + ".tmp", JSON.stringify(data), { mode: 0o600 });
+    fs.renameSync(file + ".tmp", file);
+  } catch (e) {
+    console.error("Could not save friends:", e.message);
+  }
+}
+
+const send = (p, m) => {
+  if (p?.socket?.readyState === 1) p.socket.send(JSON.stringify(m));
+};
+function sync(p) {
+  send(p, {
+    type: "contacts",
+    id: p.id,
+    friends: [...p.friends].map((id) => ({
+      id,
+      online: !!players.get(id)?.socket,
+    })),
+    requests: [...p.requests],
+  });
+}
+function handle(ws, m, room) {
+  if (m.type === "identify") {
+    if (
+      ws.contact ||
+      typeof m.secret !== "string" ||
+      !/^[a-f0-9]{32}$/.test(m.secret)
+    )
+      return true;
+    const id = createHash("sha256").update(m.secret).digest("hex").slice(0, 12);
+    let p = players.get(id);
+    if (!p) {
+      p = { id, friends: new Set(), requests: new Set() };
+      players.set(id, p);
+    }
+    ws.contact = p;
+    p.socket = ws;
+    sync(p);
+    for (const f of p.friends) sync(players.get(f));
+    return true;
+  }
+  if (m.type === "friendRefresh") {
+    if (ws.contact) sync(ws.contact);
+    return true;
+  }
+  if (
+    !["friendRequest", "friendAccept", "friendRemove", "friendInvite"].includes(
+      m.type,
+    )
+  )
+    return false;
+  const p = ws.contact,
+    q = players.get(String(m.id).trim().toLowerCase());
+  if (!p || p.socket !== ws) return true;
+  if (!q || q === p) {
+    send(p, { type: "socialStatus", detail: "No player found for that code." });
+    return true;
+  }
+  if (m.type === "friendRequest" && !p.friends.has(q.id)) {
+    q.requests.add(p.id);
+    send(p, { type: "socialStatus", detail: "Friend request sent." });
+  }
+  if (m.type === "friendAccept" && p.requests.delete(q.id)) {
+    q.requests.delete(p.id);
+    p.friends.add(q.id);
+    q.friends.add(p.id);
+  }
+  if (m.type === "friendRemove") {
+    p.friends.delete(q.id);
+    q.friends.delete(p.id);
+    p.requests.delete(q.id);
+    q.requests.delete(p.id);
+  }
+  if (
+    m.type === "friendInvite" &&
+    p.friends.has(q.id) &&
+    room &&
+    !room.started &&
+    room.players.size === 1
+  )
+    send(q, { type: "friendInvite", id: p.id, code: room.code });
+  if (m.type !== "friendInvite") save();
+  sync(p);
+  sync(q);
+  return true;
+}
+function disconnect(ws) {
+  const p = ws.contact;
+  if (p?.socket !== ws) return;
+  p.socket = null;
+  for (const f of p.friends) sync(players.get(f));
+}
+module.exports = { handle, disconnect };

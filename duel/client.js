@@ -1,3 +1,6 @@
+import { friends } from "./social.js";
+import { setupSettings, keyName } from "./settings.js";
+import { showArmory } from "./armory.js";
 import {
   drawPlayerTank,
   drawProjectilesAndFields,
@@ -42,9 +45,134 @@ const send = (m) => {
   ws.send(JSON.stringify(m));
   return true;
 };
+let mousePosition = null;
+const lastPrint = new Map();
+let treadPrints = [];
+function drawTrail(players, now) {
+  for (const p of players) {
+    const last = lastPrint.get(p.id);
+    if (
+      !last ||
+      last.life !== p.life ||
+      Math.hypot(last.x - p.x, last.y - p.y) >= 17
+    ) {
+      lastPrint.set(p.id, { x: p.x, y: p.y, life: p.life });
+      if (
+        last &&
+        last.life === p.life &&
+        p.alive &&
+        !(p.airUntil > serverNow(now)) &&
+        Math.hypot(last.x - p.x, last.y - p.y) < 90
+      )
+        treadPrints.push({ x: p.x, y: p.y, angle: p.bodyAngle, at: now });
+    }
+  }
+  treadPrints = treadPrints.filter((mark) => now - mark.at < 4500);
+  ctx.save();
+  ctx.fillStyle = "#555d60";
+  for (const mark of treadPrints) {
+    ctx.save();
+    ctx.globalAlpha = 0.28 * (1 - (now - mark.at) / 4500);
+    ctx.translate(mark.x - camera.x, mark.y - camera.y);
+    ctx.rotate(mark.angle || 0);
+    for (const y of [-25, 17]) ctx.fillRect(-3, y, 6, 9);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+let preview = null,
+  aimRange = 360,
+  aimTrace = null;
+const settings = setupSettings(stopInput);
+const castRanges = {
+  missile: [665, 98],
+  cut: [166, 0],
+  shield: [0, 50],
+  grenade: [430, 150],
+  capacitor: [0, 43],
+  breakdown: [0, 50],
+  melee: [145, 0],
+  frenzy: [0, 43],
+  oil: [-28, 52],
+  hop: [0, 140],
+  rail: [1540, 0],
+  mine: [175, 130],
+  charge: [390, 150],
+  blink: [240, 0],
+  bulwark: [0, 50],
+  station: [0, 145],
+  rocket: [771, 125],
+  dash: [130, 0],
+};
+function sight(type) {
+  const [reach, radius] = castRanges[type] || [60, 0];
+  const charge =
+    type === "charge" &&
+    latest?.fields.find((f) => f.mode === "charge" && f.owner === seat.id);
+  return {
+    d: charge
+      ? 0
+      : ["grenade", "charge"].includes(type)
+        ? Math.min(reach, aimRange)
+        : type === "dash"
+          ? DuelKit.classes[predicted.classId].dashTime * 0.72
+          : reach,
+    r:
+      type === "grenade"
+        ? predicted.grenadeMode === "magnetic"
+          ? 158
+          : 100
+        : radius,
+    charge,
+  };
+}
+function drawSight(local, now) {
+  const type = preview?.type || ((aimTrace?.until || 0) > now && aimTrace.type);
+  if (!type) return;
+  const { d, r, charge } = sight(type),
+    x = local.x - camera.x,
+    y = local.y - camera.y;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(charge ? Math.atan2(charge.y - local.y, charge.x - local.x) : aim);
+  const end = charge ? Math.hypot(charge.x - local.x, charge.y - local.y) : d;
+  ctx.strokeStyle = settings.prefs.contrast ? "#111" : "#147697";
+  ctx.lineWidth = settings.prefs.contrast ? 3 : 2;
+  ctx.setLineDash([8, 5]);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(end, 0);
+  ctx.stroke();
+  ctx.beginPath();
+  if (type === "cut" || type === "melee") {
+    ctx.moveTo(0, 0);
+    const halfAngle = type === "melee" ? Math.acos(0.15) : Math.PI / 2;
+    ctx.arc(0, 0, end, -halfAngle, halfAngle);
+    ctx.closePath();
+  } else if (type === "bulwark" || type === "shield") {
+    ctx.arc(0, 0, r, -Math.acos(0.4), Math.acos(0.4));
+  } else ctx.arc(end, 0, r || 7, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+  if (end > 450) {
+    ctx.save();
+    ctx.font = "bold 13px system-ui";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#173c50";
+    ctx.fillText(
+      Math.round(end) + " range" + (r ? " · " + r + " blast" : ""),
+      x,
+      y + 62,
+    );
+    ctx.restore();
+  }
+}
+const social = friends(send);
 function stopInput() {
   for (const key of Object.keys(keys)) delete keys[key];
   fire = false;
+  preview = null;
+  aimTrace = null;
   outbox = [];
   pending = [];
   debt = 0;
@@ -57,6 +185,7 @@ function showGame(active) {
     smoothX = smoothY = 0;
   }
   started = active;
+  if (!active) $("armory").hidden = true;
   field.hidden = $("hud").hidden = !active;
   $("lobby").hidden = active;
   if (!active && document.pointerLockElement === field)
@@ -85,6 +214,7 @@ function connect() {
   );
   ws.onopen = () => {
     retry = 400;
+    social.identify();
     $("net").textContent = "Connected";
     lifecycleBusy = !!seat;
     buttons();
@@ -92,6 +222,7 @@ function connect() {
     else $("status").textContent = "";
   };
   ws.onclose = () => {
+    social.disconnected();
     stopInput();
     showGame(false);
     buttons();
@@ -105,6 +236,7 @@ function connect() {
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data),
       now = performance.now();
+    if (social.receive(m, seat)) return;
     if (m.type === "pong") {
       ping = Math.round(now - m.sent);
       $("stats").textContent =
@@ -147,7 +279,7 @@ function connect() {
   };
 }
 function speed(p, serverTime) {
-  return serverTime < p.breakdownUntil ? 276 : 240;
+  return DuelKit.speed(p, serverTime);
 }
 function updateState(m, now) {
   const self = m.players.find((p) => p.id === seat.id);
@@ -159,6 +291,8 @@ function updateState(m, now) {
     self.alive !== predicted.alive;
   showGame(m.started);
   if (reset) {
+    treadPrints = [];
+    lastPrint.clear();
     stopInput();
     seq = Math.max(seq, self.lastProcessedInput);
     smoothX = smoothY = 0;
@@ -169,14 +303,25 @@ function updateState(m, now) {
   pending = pending.filter((i) => i.seq > self.lastProcessedInput);
   const next = { ...self },
     other = m.players.find((p) => p.id !== seat.id);
-  for (const i of pending) move(next, i, other, speed(next, m.serverTime));
+  for (const i of pending)
+    move(
+      next,
+      i,
+      next.airUntil > m.serverTime ? null : other,
+      speed(next, m.serverTime),
+    );
   if (!reset) {
     smoothX += predicted.x - next.x;
     smoothY += predicted.y - next.y;
   }
   if (Math.hypot(smoothX, smoothY) > 90) smoothX = smoothY = 0;
   predicted = next;
+  if (m.phase !== "fight" && latest?.phase !== m.phase) {
+    stopInput();
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
   latest = { ...m, arrival: now };
+  showArmory(m, self, send);
   frames.push(latest);
   if (frames.length > 10) frames.shift();
   $("meLabel").textContent =
@@ -201,7 +346,12 @@ function enter(type) {
     $("status").textContent = "Enter a four-character room code.";
     return;
   }
-  lifecycleBusy = send({ type, code, classId: selected });
+  lifecycleBusy = send({
+    type,
+    code,
+    classId: selected,
+    mode: $("rules").value,
+  });
   buttons();
 }
 $("create").onclick = () => enter("create");
@@ -221,13 +371,51 @@ $("copy").onclick = async () => {
 function leave() {
   send({ type: "leave" });
   forget();
+  send({ type: "friendRefresh" });
   $("status").textContent = "";
   buttons();
 }
 $("leaveWait").onclick = $("leaveGame").onclick = leave;
+$("leaveMatch").onclick = leave;
+$("classes").innerHTML = Object.entries(DuelKit.classes)
+  .map(
+    ([id, c]) =>
+      '<button data-class="' +
+      id +
+      '" aria-pressed="' +
+      (id === selected) +
+      '"><canvas width="145" height="110"></canvas><b>' +
+      id[0].toUpperCase() +
+      id.slice(1) +
+      "</b><small>" +
+      c.role +
+      "</small></button>",
+  )
+  .join("");
+function info() {
+  const c = DuelKit.classes[selected];
+  $("classInfo").textContent =
+    c.hp +
+    " HP · " +
+    c.speed +
+    " speed · " +
+    c.dashTime +
+    " ms dash · " +
+    Math.round(100 * c.pen) +
+    "% penetration · " +
+    Math.round(c.armor * 100) +
+    "% armor · " +
+    c.passive +
+    " · " +
+    Object.values(c.abilities)
+      .map((a) => a[0])
+      .join(" / ");
+}
+info();
 for (const button of document.querySelectorAll("[data-class]")) {
   button.onclick = () => {
     selected = button.dataset.class;
+    info();
     for (const b of document.querySelectorAll("[data-class]"))
       b.setAttribute("aria-pressed", b === button);
   };
@@ -262,25 +450,82 @@ function act(type, extra = {}) {
     send({ type, life: predicted.life, angle: aim, ...extra });
 }
 field.oncontextmenu = (e) => e.preventDefault();
+function press(code) {
+  if (
+    !started ||
+    latest?.phase !== "fight" ||
+    settings.dialog.open ||
+    !predicted?.alive
+  )
+    return;
+  const slot = settings.action(code);
+  if (!slot) return;
+  if (["up", "down", "right", "left"].includes(slot)) {
+    keys[slot] = true;
+    return;
+  }
+  if (slot === "fire" && predicted.classId !== "artillery") {
+    fire = true;
+    return;
+  }
+  const type =
+    slot === "dash"
+      ? "dash"
+      : slot === "fire"
+        ? "rocket"
+        : DuelKit.classes[predicted.classId].abilities[slot]?.[1];
+  if (!type) return;
+  if (settings.prefs.aim === "trackpad" && ["grenade", "charge"].includes(type))
+    aimRange = 360;
+  if (type === "guided") {
+    act(type, { value: !predicted.guided });
+    return;
+  }
+  if (type === "grenadeMode") {
+    act(type, {
+      value: predicted.grenadeMode === "magnetic" ? "electric" : "magnetic",
+    });
+    return;
+  }
+  preview = { code, type };
+}
+function release(code) {
+  const slot = settings.action(code);
+  delete keys[slot];
+  if (slot === "fire") fire = false;
+  if (preview?.code !== code) return;
+  const type = preview.type;
+  preview = null;
+  if (
+    !started ||
+    latest?.phase !== "fight" ||
+    settings.dialog.open ||
+    !predicted?.alive
+  )
+    return;
+  aimAtMouse();
+  const d = sight(type).d;
+  act(type, {
+    range: d,
+    x: predicted.x + d * Math.cos(aim),
+    y: predicted.y + d * Math.sin(aim),
+  });
+  aimTrace = { type, until: performance.now() + 220 };
+}
 field.onmousedown = (e) => {
-  if (!started || !predicted?.alive) return;
-  if (document.pointerLockElement !== field)
+  if (settings.dialog.open || latest?.phase !== "fight") return;
+  if (
+    settings.prefs.aim === "trackpad" &&
+    document.pointerLockElement !== field
+  )
     try {
       field.requestPointerLock?.()?.catch(() => {});
     } catch {}
-  if (e.button === 0) fire = true;
-  if (e.button === 2) {
-    if (predicted.classId === "soldier") act("missile");
-    else
-      act("grenade", {
-        x: predicted.x + 360 * Math.cos(aim),
-        y: predicted.y + 360 * Math.sin(aim),
-      });
-  }
+  press("Mouse" + e.button);
 };
 field.onmousemove = (e) => {
-  if (!started) return;
-  if (document.pointerLockElement === field) {
+  if (!started || settings.dialog.open || latest?.phase !== "fight") return;
+  if (settings.prefs.aim === "trackpad") {
     const x = aimX + e.movementX,
       y = aimY + e.movementY,
       l = Math.hypot(x, y);
@@ -290,58 +535,89 @@ field.onmousemove = (e) => {
     aimY = y * scale;
     aim = Math.atan2(y, x);
   } else if (predicted) {
-    aim = Math.atan2(
-      e.clientY - (predicted.y - camera.y),
-      e.clientX - (predicted.x - camera.x),
-    );
-    aimX = 36 * Math.cos(aim);
-    aimY = 36 * Math.sin(aim);
+    mousePosition = { x: e.clientX, y: e.clientY };
+    aimAtMouse();
   }
 };
-addEventListener("mouseup", () => {
-  fire = false;
-});
+field.addEventListener(
+  "wheel",
+  (event) => {
+    if (
+      settings.prefs.aim !== "trackpad" ||
+      !["grenade", "charge"].includes(preview?.type)
+    )
+      return;
+    event.preventDefault();
+    const max = castRanges[preview.type][0];
+    aimRange = Math.max(0, Math.min(max, aimRange - event.deltaY));
+  },
+  { passive: false },
+);
+function aimAtMouse() {
+  if (settings.prefs.aim !== "mouse" || !mousePosition || !predicted) return;
+  const dx = mousePosition.x - (predicted.x - camera.x);
+  const dy = mousePosition.y - (predicted.y - camera.y);
+  aimRange = Math.hypot(dx, dy);
+  if (aimRange > 0) aim = Math.atan2(dy, dx);
+  aimX = 36 * Math.cos(aim);
+  aimY = 36 * Math.sin(aim);
+}
+addEventListener("mouseup", (e) => release("Mouse" + e.button));
 addEventListener("blur", stopInput);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) stopInput();
 });
+let wasLocked = false;
 document.addEventListener("pointerlockchange", () => {
-  if (document.pointerLockElement !== field) fire = false;
+  const locked = document.pointerLockElement === field;
+  if (
+    wasLocked &&
+    !locked &&
+    started &&
+    latest?.phase === "fight" &&
+    document.hasFocus() &&
+    !settings.dialog.open
+  )
+    settings.open();
+  wasLocked = locked;
 });
 addEventListener("keydown", (e) => {
-  if (!started || e.ctrlKey || e.metaKey || e.altKey) return;
-  const k = e.key.toLowerCase();
-  keys[k] = true;
-  if (e.repeat || !predicted?.alive) return;
-  if (predicted.classId === "soldier") {
-    if (k === "e") act("cut");
-    if (k === "r") act("shield");
-    if (k === "y") act("guided", { value: !predicted.guided });
-  } else {
-    if (k === "e") act("capacitor");
-    if (k === "r") act("breakdown");
-    if (k === "q")
-      act("grenadeMode", {
-        value: predicted.grenadeMode === "magnetic" ? "electric" : "magnetic",
-      });
-  }
+  if (
+    !started ||
+    settings.dialog.open ||
+    e.repeat ||
+    e.ctrlKey ||
+    e.metaKey ||
+    e.altKey ||
+    !settings.action(e.code)
+  )
+    return;
+  e.preventDefault();
+  press(e.code);
 });
-addEventListener("keyup", (e) => {
-  delete keys[e.key.toLowerCase()];
-});
+addEventListener("keyup", (e) => release(e.code));
 function inputStep(now) {
-  if (!predicted.alive || pending.length >= 120) return;
+  if (
+    !predicted.alive ||
+    latest.phase !== "fight" ||
+    settings.dialog.open ||
+    pending.length >= 120
+  )
+    return;
+  aimAtMouse();
   const i = {
     seq: ++seq,
-    x: (keys.d ? 1 : 0) - (keys.a ? 1 : 0),
-    y: (keys.s ? 1 : 0) - (keys.w ? 1 : 0),
+    x: (keys.right ? 1 : 0) - (keys.left ? 1 : 0),
+    y: (keys.down ? 1 : 0) - (keys.up ? 1 : 0),
     angle: aim,
     fire,
   };
   move(
     predicted,
     i,
-    latest.players.find((p) => p.id !== seat.id),
+    predicted.airUntil > serverNow(now)
+      ? null
+      : latest.players.find((p) => p.id !== seat.id),
     speed(predicted, serverNow(now)),
   );
   pending.push(i);
@@ -353,7 +629,7 @@ function inputStep(now) {
     outbox = [];
   if (
     fire &&
-    now - lastShot >= (predicted.classId === "soldier" ? 210 : 115) &&
+    now - lastShot >= DuelKit.interval(predicted, serverNow(now)) &&
     serverNow(now) >= predicted.shieldUntil
   ) {
     lastShot = now;
@@ -419,6 +695,7 @@ function render(now, elapsed) {
   }
   ctx.stroke();
   const players = interp("players").map((p) => (p.id === seat.id ? local : p));
+  drawTrail(players, now);
   const scene = {
     camera,
     time: now,
@@ -439,16 +716,42 @@ function render(now, elapsed) {
       drawPlayerTank(ctx, p, { ...scene, isLocal: p.id === seat.id });
   drawCombatEvents(ctx, events, scene);
   events = events.filter((e) => now - e.start < 1500);
+  drawSight(local, now);
+  const kit = DuelKit.classes[local.classId],
+    remaining = local.cooldowns || {};
+  const binds = Object.entries(kit.abilities).map(
+    ([slot, [name, type]]) =>
+      keyName(settings.prefs.binds[slot]) +
+      " " +
+      name +
+      ((remaining[type] || 0) > scene.serverTime
+        ? " (" + Math.ceil((remaining[type] - scene.serverTime) / 1000) + "s)"
+        : ""),
+  );
+  const opponent = latest.players.find((p) => p.id !== seat.id);
   $("controls").textContent =
-    local.classId === "soldier"
-      ? "WASD move · Click fire · RMB missile · E cut · R shield · Y guidance"
-      : "WASD move · Click fire · RMB salvo · Q grenade mode · E capacitor · R breakdown";
-  $("respawn").hidden = local.alive;
-  if (!local.alive)
-    $("respawn").textContent =
-      "Respawn in " +
-      Math.max(1, Math.ceil((local.respawnAt - scene.serverTime) / 1000)) +
-      "s";
+    "R" +
+    latest.round +
+    " · " +
+    local.wins +
+    "–" +
+    (opponent?.wins || 0) +
+    " · " +
+    local.credits +
+    " credits · " +
+    binds.join(" · ") +
+    " · " +
+    keyName(settings.prefs.binds.dash) +
+    " Dash";
+  $("respawn").hidden = true;
+  for (const d of latest.drones || []) {
+    ctx.save();
+    ctx.translate(d.x - camera.x, d.y - camera.y);
+    ctx.rotate(now * 0.002);
+    ctx.fillStyle = "#e3a839";
+    ctx.fillRect(-11, -11, 22, 22);
+    ctx.restore();
+  }
 }
 function resize() {
   const scale = Math.min(devicePixelRatio || 1, 2);

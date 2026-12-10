@@ -1,7 +1,8 @@
 export function drawProjectileSet(ctx, s) {
   const { bullets, missiles, grenades, fields, camera, time } = s;
   for (const f of fields) field(ctx, f, camera, time);
-  for (const b of bullets) bullet(ctx, b, camera);
+  for (const b of bullets)
+    (b.kind === "rocket" ? missile : bullet)(ctx, b, camera);
   for (const m of missiles) missile(ctx, m, camera);
   for (const g of grenades) grenade(ctx, g, camera);
 }
@@ -98,6 +99,25 @@ function grenade(ctx, g, c) {
 function field(ctx, f, c, t) {
   ctx.save();
   ctx.translate(f.x - c.x, f.y - c.y);
+  const colors = {
+    station: "#29aa70",
+    oil: "#43404b",
+    mine: "#d1862c",
+    charge: "#ce4951",
+  };
+  if (colors[f.mode]) {
+    ctx.fillStyle = ctx.strokeStyle = colors[f.mode];
+    ctx.beginPath();
+    ctx.arc(0, 0, f.radius, 0, Math.PI * 2);
+    ctx.globalAlpha = 0.13;
+    ctx.fill();
+    ctx.globalAlpha = 0.65;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.fillRect(-6, -6, 12, 12);
+    ctx.restore();
+    return;
+  }
   if (f.mode === "magnetic") {
     ctx.globalAlpha = 0.12;
     ctx.fillStyle = "#c97be8";

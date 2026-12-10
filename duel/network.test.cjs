@@ -3,7 +3,14 @@ const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
 const { once } = require("node:events");
 const { WebSocket } = require("ws");
-const { makePlayer, action, tick, primaryDamage } = require("./combat.cjs");
+const {
+  makePlayer,
+  action,
+  tick,
+  shopAction,
+  primaryDamage,
+  resetRound,
+} = require("./combat.cjs");
 const { move } = require("./motion.js");
 
 test("authoritative primary damage falls off to a bounded floor", () => {
@@ -18,6 +25,8 @@ test("collision and movement are shared; shot damage and respawn stay authoritat
     b = makePlayer(null, "tesla", 1);
   const r = {
     started: true,
+    round: 1,
+    phase: "fight",
     players: new Map([
       [a.id, a],
       [b.id, b],
@@ -38,7 +47,19 @@ test("collision and movement are shared; shot damage and respawn stay authoritat
   for (let i = 0; i < 25; i++) tick(r, now + i * 17);
   assert.equal(a.lastProcessedInput, 1);
   assert.equal(b.alive, false);
-  tick(r, b.respawnAt + 1);
+  assert.equal(r.phase, "buy");
+  assert.equal(a.credits, 3);
+  assert.equal(b.credits, 1);
+  shopAction(r, b, { type: "buy", item: "fortress", round: 1 });
+  assert.equal(b.items.length, 0);
+  shopAction(r, a, { type: "buy", item: "sleeve", round: 1 });
+  assert.equal(a.credits, 1);
+  shopAction(r, a, { type: "buy", item: "sleeve", round: 1 });
+  assert.equal(a.credits, 1);
+  for (const p of [a, b]) shopAction(r, p, { type: "ready", round: 1 });
+  assert.equal(r.round, 2);
+  assert.equal(r.phase, "fight");
+  assert.deepEqual(a.items, ["sleeve"]);
   assert.equal(b.life, 2);
   assert.equal(b.hp, 500);
   action(r, b, { type: "grenade", life: 1, x: a.x, y: a.y });
@@ -114,3 +135,91 @@ test(
     );
   },
 );
+
+test("each new chassis has a working kit and server-owned ability cooldowns", () => {
+  const Kit = require("./loadouts.js");
+  for (const id of ["enforcer", "flanker", "artillery", "scout", "gunner"]) {
+    const p = makePlayer(null, id, 0),
+      o = makePlayer(null, "soldier", 1);
+    const r = {
+      round: 1,
+      phase: "fight",
+      started: true,
+      players: new Map([
+        [p.id, p],
+        [o.id, o],
+      ]),
+      bullets: [],
+      missiles: [],
+      grenades: [],
+      fields: [],
+    };
+    o.x = p.x + 110;
+    for (const spec of Object.values(Kit.classes[id].abilities)) {
+      action(r, p, { type: spec[1], angle: 0, life: p.life, range: 100 });
+      assert(p.cooldowns[spec[1]] > Date.now(), spec[1]);
+    }
+    assert.equal(p.hp, Kit.classes[id].hp);
+    if (id === "scout") {
+      action(r, p, { type: "charge", life: p.life });
+      assert(o.hp < 500);
+    }
+    if (id === "gunner") {
+      assert(p.shieldUntil > Date.now());
+      assert.equal(r.fields[0].mode, "station");
+    }
+    if (id === "flanker") {
+      tick(r, Date.now() + 10);
+      assert(r.fields.some((f) => f.mode === "oil"));
+      assert(p.airUntil > Date.now());
+    }
+    if (id === "enforcer") assert(o.hp < 500 && p.frenzyUntil > Date.now());
+    if (id === "artillery") {
+      assert(r.bullets.some((b) => b.kind === "rail"));
+      assert(r.fields.some((f) => f.mode === "mine"));
+    }
+  }
+});
+
+test("Relay drones pay once for rocket splash; a rematch resets both builds", () => {
+  const a = makePlayer(null, "artillery", 0),
+    b = makePlayer(null, "enforcer", 1);
+  const r = {
+    started: true,
+    mode: "relay",
+    players: new Map([
+      [a.id, a],
+      [b.id, b],
+    ]),
+  };
+  resetRound(r, true);
+  assert.equal(r.drones.length, 2);
+  for (const d of r.drones) {
+    d.x = a.x + 12;
+    d.y = a.y;
+  }
+  action(r, a, { type: "rocket", life: a.life, angle: 0 });
+  tick(r, Date.now());
+  assert.equal(a.credits, 2);
+  assert.equal(r.drones.length, 0);
+  tick(r, Date.now());
+  assert.equal(a.credits, 2);
+  r.phase = "buy";
+  a.credits = 12;
+  shopAction(r, a, { type: "buy", item: "fortress", round: r.round });
+  for (const p of [a, b]) shopAction(r, p, { type: "ready", round: r.round });
+  assert.equal(a.hp, 650);
+  assert.equal(a.credits, 0);
+  a.wins = 4;
+  b.hp = 1;
+  b.x = a.x + 70;
+  action(r, a, { type: "rocket", life: a.life, angle: 0 });
+  tick(r, Date.now());
+  assert.equal(r.phase, "finished");
+  for (const p of [a, b]) shopAction(r, p, { type: "ready", round: r.round });
+  assert.equal(r.round, 1);
+  assert.equal(a.wins, 0);
+  assert.equal(a.hp, 450);
+  assert.deepEqual(a.items, []);
+  assert.equal(a.credits, 0);
+});

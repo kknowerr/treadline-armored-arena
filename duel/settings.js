@@ -1,0 +1,162 @@
+const defaults = {
+  up: "KeyW",
+  down: "KeyS",
+  left: "KeyA",
+  right: "KeyD",
+  fire: "Mouse0",
+  secondary: "Mouse2",
+  first: "KeyE",
+  second: "KeyR",
+  mode: "KeyQ",
+  dash: "Space",
+};
+const names = {
+  up: "Move up",
+  down: "Move down",
+  left: "Move left",
+  right: "Move right",
+  fire: "Primary fire",
+  secondary: "Secondary weapon",
+  first: "First ability",
+  second: "Second ability",
+  mode: "Weapon mode",
+  dash: "Dash",
+};
+export function keyName(k) {
+  return (
+    { Mouse0: "LMB", Mouse1: "MMB", Mouse2: "RMB", Space: "Space" }[k] ||
+    k.replace(/^Key|^Digit/, "")
+  );
+}
+export function setupSettings(clear) {
+  const dialog = document.querySelector("#settings"),
+    get = (id) => document.getElementById(id);
+  let saved = {};
+  try {
+    saved = JSON.parse(localStorage.duelControls || "{}") || {};
+  } catch {}
+  const prefs = {
+    aim: saved.aim === "mouse" ? "mouse" : "trackpad",
+    contrast: !!saved.contrast,
+    binds: { ...defaults, ...saved.binds },
+  };
+  let capture = null;
+  const save = () => {
+    try {
+      localStorage.duelControls = JSON.stringify(prefs);
+    } catch {}
+  };
+  function refresh() {
+    get("aimMode").value = prefs.aim;
+    get("contrast").checked = prefs.contrast;
+    document.body.classList.toggle("contrast", prefs.contrast);
+    get("bindings").replaceChildren(
+      ...Object.entries(names).map(([id, label]) => {
+        const b = document.createElement("button");
+        b.textContent =
+          label +
+          " · " +
+          (capture === id ? "Press a key or button" : keyName(prefs.binds[id]));
+        b.onclick = () => {
+          capture = id;
+          refresh();
+        };
+        return b;
+      }),
+    );
+  }
+  function open() {
+    if (dialog.open) return;
+    clear();
+    if (document.pointerLockElement) document.exitPointerLock();
+    refresh();
+    dialog.showModal();
+  }
+  function bind(code) {
+    const other = Object.keys(defaults).find((id) => prefs.binds[id] === code);
+    if (other) prefs.binds[other] = prefs.binds[capture];
+    prefs.binds[capture] = code;
+    capture = null;
+    save();
+    refresh();
+  }
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.code === "Escape") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (e.repeat) return;
+        if (capture) {
+          capture = null;
+          refresh();
+        } else if (dialog.open) dialog.close();
+        else open();
+        return;
+      }
+      if (dialog.open && capture) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!e.repeat) bind(e.code);
+      }
+    },
+    true,
+  );
+  dialog.addEventListener("mousedown", (e) => {
+    if (capture) {
+      e.preventDefault();
+      e.stopPropagation();
+      bind("Mouse" + e.button);
+      const swallow = (ev) => {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+      };
+      if (e.button === 0) {
+        dialog.addEventListener("click", swallow, {
+          once: true,
+          capture: true,
+        });
+        window.addEventListener(
+          "mouseup",
+          () => {
+            setTimeout(
+              () => dialog.removeEventListener("click", swallow, true),
+              0,
+            );
+          },
+          { once: true },
+        );
+      }
+    }
+  });
+  dialog.oncontextmenu = (e) => e.preventDefault();
+  dialog.onclose = () => {
+    capture = null;
+    clear();
+  };
+  get("closeSettings").onclick = () => dialog.close();
+  get("options").onclick = open;
+  get("aimMode").onchange = (e) => {
+    prefs.aim = e.target.value;
+    save();
+  };
+  get("contrast").onchange = (e) => {
+    prefs.contrast = e.target.checked;
+    save();
+    refresh();
+  };
+  get("restore").onclick = () => {
+    prefs.binds = { ...defaults };
+    capture = null;
+    save();
+    refresh();
+  };
+  refresh();
+  return {
+    prefs,
+    open,
+    dialog,
+    action: (code) =>
+      Object.keys(defaults).find((id) => prefs.binds[id] === code),
+  };
+}
