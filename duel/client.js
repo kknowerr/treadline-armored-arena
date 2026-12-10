@@ -2,6 +2,7 @@ import { drawYard, drawRadar, drawStrikeMap } from "./renderers/arena.js";
 import { friends } from "./social.js";
 import { setupSettings, keyName } from "./settings.js";
 import { showArmory } from "./armory.js";
+import { setupTankSelect } from "./tank-select.js";
 import { setupTraining, toggleTraining, updateTraining } from "./training.js";
 import {
   drawPlayerTank,
@@ -422,71 +423,7 @@ function leave() {
 }
 $("leaveWait").onclick = $("leaveGame").onclick = leave;
 $("leaveMatch").onclick = leave;
-$("classes").innerHTML = Object.entries(DuelKit.classes)
-  .map(
-    ([id, c]) =>
-      '<button data-class="' +
-      id +
-      '" aria-pressed="' +
-      (id === selected) +
-      '"><canvas width="145" height="110"></canvas><b>' +
-      id[0].toUpperCase() +
-      id.slice(1) +
-      "</b><small>" +
-      c.role +
-      "</small></button>",
-  )
-  .join("");
-function info() {
-  const c = DuelKit.classes[selected];
-  $("classInfo").textContent =
-    c.hp +
-    " HP · " +
-    c.speed +
-    " speed · " +
-    c.dash.distance +
-    " dash · " +
-    Math.round(100 * c.pen) +
-    "% penetration · " +
-    Math.round(c.armor * 100) +
-    "% armor · " +
-    c.passive +
-    " · " +
-    [...new Set(Object.values(c.abilities))].map((a) => a[0]).join(" / ");
-}
-info();
-for (const button of document.querySelectorAll("[data-class]")) {
-  button.onclick = () => {
-    selected = button.dataset.class;
-    info();
-    for (const b of document.querySelectorAll("[data-class]"))
-      b.setAttribute("aria-pressed", b === button);
-  };
-  const c = button.querySelector("canvas");
-  drawPlayerTank(
-    c.getContext("2d"),
-    {
-      x: 72,
-      y: 64,
-      bodyAngle: -0.2,
-      angle: -0.2,
-      classId: button.dataset.class,
-      hp: 500,
-      maxHp: 500,
-      lastMissile: 0,
-      grenadeMode: "magnetic",
-      grenadeCharges: 2,
-    },
-    {
-      camera: { x: 0, y: 0 },
-      time: 0,
-      serverTime: Date.now(),
-      keys: {},
-      isLocal: true,
-      events: [],
-    },
-  );
-}
+setupTankSelect(selected, (id) => (selected = id));
 const serverNow = (now) => latest.serverTime + now - latest.arrival;
 // Each round opens with a countdown before anyone can move or fire.
 const counting = (now) => serverNow(now) < latest.startsAt;

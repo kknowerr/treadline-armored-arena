@@ -8,6 +8,7 @@ export function drawPlayerTank(ctx, p, s) {
     : p.classId === "soldier"
       ? drawSoldier
       : drawSpecial)(ctx, p, s);
+  if (s.portrait) return;
   const x = p.x - s.camera.x,
     y = p.y - s.camera.y,
     col = s.isLocal ? "#2aa7df" : "#d95f59";

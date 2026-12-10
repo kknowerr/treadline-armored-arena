@@ -581,6 +581,12 @@ test("nobody can act or move until the round countdown ends", () => {
   assert.equal(b.maxHp - b.hp, 125);
 });
 
+test("every tank has three distinct descriptors for the lobby", () => {
+  const Kit = require("./loadouts.js");
+  for (const [id, c] of Object.entries(Kit.classes))
+    assert.equal(new Set(c.traits).size, 3, id);
+});
+
 test("every ability on the HUD has a description", () => {
   const Kit = require("./loadouts.js");
   assert(Kit.classes.gunner.hp < Kit.classes.enforcer.hp);

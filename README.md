@@ -1,6 +1,6 @@
 # Treadline online duel
 
-Two players share one room. Choose one of seven tanks, create a room, and send the invite link. Your opponent opens it, chooses a tank and clicks **Join room**. A four-character code also works when both players open the same host.
+Two players share one room. Pick one of seven tanks from the carousel with the arrows, a swipe or the arrow keys. Each tank shows three descriptors of how it plays. Then create a room and send the invite link. Your opponent opens it, chooses a tank and clicks **Join room**. A four-character code also works when both players open the same host.
 
 ## Host on a desktop
 

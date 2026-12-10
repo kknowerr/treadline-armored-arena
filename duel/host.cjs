@@ -28,6 +28,7 @@ const assets = new Set([
   "settings.js",
   "armory.js",
   "training.js",
+  "tank-select.js",
   "social.js",
   "style.css",
   ...["common", "special", "soldier", "tesla", "projectiles", "index"].map(

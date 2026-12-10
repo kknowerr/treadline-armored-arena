@@ -6,41 +6,42 @@ const DuelKit = (() => {
     fireRate,
     damage,
     bulletSpeed,
-    role,
+    traits,
     abilities,
-  ) => ({ hp, speed, fireRate, damage, bulletSpeed, role, abilities });
+  ) => ({ hp, speed, fireRate, damage, bulletSpeed, traits, abilities });
+  // The three traits are the descriptors shown under each tank in the lobby.
   const classes = {
-    soldier: chassis(500, 240, 210, 18, 1420, "Balanced assault", {
+    soldier: chassis(500, 240, 210, 18, 1420, ["Versatile", "Shielded", "Burst damage"], {
       secondary: ["Missile Launcher", "missile", 1100],
       first: ["Devastating Cut", "cut", 3000],
       second: ["Aegis Shield", "shield", 5000],
       mode: ["Guidance", "guided"],
     }),
-    tesla: chassis(500, 240, 115, 9, 1560, "Electrical control", {
+    tesla: chassis(500, 240, 115, 9, 1560, ["Area control", "Adaptive", "Resilient"], {
       secondary: ["Charged Salvo", "grenade"],
       first: ["Capacitor Mode", "capacitor", 7000],
       second: ["Dielectric Breakdown", "breakdown", 24000],
       mode: ["Grenade mode", "grenadeMode"],
     }),
-    enforcer: chassis(620, 215, 470, 31, 1660, "Heavy brawler", {
+    enforcer: chassis(620, 215, 470, 31, 1660, ["Brawler", "Stuns", "Self-healing"], {
       first: ["Reckless Hammer", "hammer", 5200],
       second: ["Frenzy", "frenzy", 9000],
       mode: ["Blitzkrieg", "blitz", 22000],
     }),
-    flanker: chassis(430, 285, 100, 15, 1200, "Close-range skirmisher", {
+    flanker: chassis(430, 285, 100, 15, 1200, ["Close range", "Hit and run", "Slows"], {
       first: ["Oil rush", "oil", 9500],
       second: ["Impact hop", "hop", 8000],
     }),
-    artillery: chassis(450, 180, 760, 74, 408, "Splash damage", {
+    artillery: chassis(450, 180, 760, 74, 408, ["Siege", "Splash damage", "Traps"], {
       first: ["Proximity Mine", "mine", 4200],
       second: ["Mini Missile Volley", "volley", 8500],
       mode: ["Orbital Strike", "siege", 26000],
     }),
-    scout: chassis(375, 310, 95, 13, 1900, "Mobile glass cannon", {
+    scout: chassis(375, 310, 95, 13, 1900, ["Long range", "Evasive", "Fragile"], {
       first: ["Remote charge", "charge", 8500],
       second: ["Blink", "blink", 6500],
     }),
-    gunner: chassis(580, 155, 125, 14, 1370, "Armored support", {
+    gunner: chassis(580, 155, 125, 14, 1370, ["Sustained fire", "Armored", "Field support"], {
       first: ["Incendiary Rounds", "incendiary", 11000],
       second: ["Field station", "station", 15000],
     }),
