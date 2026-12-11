@@ -481,7 +481,7 @@ test("shrapnel splits once, HESH splashes, and both blast defenses have cooldown
   advance(1500, 200);
   assert.equal(r.missiles.length, 0);
   assert(b.cooldowns.aps > Date.now());
-  assert.equal(hp - b.hp, 3 * 22);
+  assert.equal(hp - b.hp, 3 * 23);
 });
 
 test("Soldier has no missile launcher", () => {
@@ -700,7 +700,7 @@ test("armor class sources multiply together and never reach immunity", () => {
   const left = (...shares) => shares.reduce((n, share) => n * (1 - share), 1);
   const near = (actual, expected) => assert(Math.abs(actual - expected) < 1e-9);
   b.items = ["fidelity", "weave"];
-  near(Kit.armor(b), 1 - left(0.18, 0.07, 0.14));
+  near(Kit.armor(b), 1 - left(0.15, 0.07, 0.14));
   b.classId = "tesla";
   b.items = ["bulwarkPlate", "weave", "fortress"];
   near(Kit.armor(b), 1 - left(0.05, 0.2, 0.14, 0.1));
@@ -1404,7 +1404,7 @@ test("dash items change distance, stored dashes and contact", () => {
   const through = dashFrom(["smash"], 200);
   assert(Math.abs(through.moved - 379.5) < 1);
   // Damage lands once, after armor.
-  assert.equal(through.b.maxHp - through.b.hp, Math.round(40 * 0.82));
+  assert.equal(through.b.maxHp - through.b.hp, Math.round(40 * 0.85));
 
   const p = makePlayer(null, "soldier", 0),
     full = 5000;

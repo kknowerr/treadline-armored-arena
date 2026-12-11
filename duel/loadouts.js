@@ -30,7 +30,7 @@ const DuelKit = (() => {
       first: ["Oil rush", "oil", 9500],
       second: ["Impact hop", "hop", 7000],
     }),
-    artillery: chassis(450, 180, 760, 74, 408, ["Siege", "Splash damage", "Traps"], {
+    artillery: chassis(450, 215, 760, 74, 408, ["Siege", "Splash damage", "Traps"], {
       first: ["Proximity Mine", "mine", 4200],
       second: ["Mini Missile Volley", "volley", 11000],
       mode: ["Orbital Strike", "siege", 20000],
@@ -39,7 +39,7 @@ const DuelKit = (() => {
       first: ["Remote charge", "charge", 8500],
       second: ["Blink", "blink", 7500],
     }),
-    gunner: chassis(550, 170, 133, 14, 1500, ["Sustained fire", "Armored", "Field support"], {
+    gunner: chassis(550, 200, 133, 14, 1500, ["Sustained fire", "Armored", "Field support"], {
       first: ["Incendiary Rounds", "incendiary", 11000],
       second: ["Field station", "station", 15000],
     }),
@@ -69,7 +69,7 @@ const DuelKit = (() => {
       280,
       "Long-range ballistics · retain at least 60% shot damage",
     ],
-    gunner: [190, "Reinforced hull · 18% armor class"],
+    gunner: [240, "Reinforced hull · 15% armor class"],
   };
   for (const [id, c] of Object.entries(classes)) {
     const demoChassis = ["soldier", "tesla", "artillery", "enforcer"].includes(id);
@@ -80,7 +80,7 @@ const DuelKit = (() => {
     [c.dash.distance, c.passive] = bases[id];
     c.armor = {
       enforcer: 0.15,
-      gunner: 0.18,
+      gunner: 0.15,
       soldier: 0.08,
       artillery: 0.06,
       tesla: 0.05,
