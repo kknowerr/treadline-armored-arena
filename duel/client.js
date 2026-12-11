@@ -470,12 +470,6 @@ function connect() {
     if (started && m.id === seat.id && ["ability","breakdown","shield","capacitor","grenade_launch"].includes(m.type)) play("ability");
     if (started && m.type === "damage")
       play(m.id === seat.id ? "hurt" : "hit");
-    if (started && m.type === "wall") {
-      const [x, y, w, h] = DuelMap.blocks[m.block];
-      Object.assign(m, { x: x + w / 2, y: y + h / 2 });
-      if (predicted && Math.hypot(m.x - predicted.x, m.y - predicted.y) < 900)
-        play("crumble");
-    }
     if (started && m.type === "death")
       announceDeath(m, now);
     if (started && !(m.type === "shot" && m.id === seat.id))
@@ -563,6 +557,20 @@ function simulate(p, input, others, serverTime) {
   if (!p.hopTicks)
     move(p, input, obstacles(p, others, serverTime), speed(p, serverTime));
 }
+// Rebuilds the walls when a piece breaks off, and throws debris from the spot.
+function updateCover(m, now) {
+  if (cover?.map === m.map && cover.walls.code === m.walls) return;
+  const before = cover?.map === m.map && cover.walls,
+    walls = DuelMap.wallsFrom(m.map, m.walls, before);
+  cover = { map: m.map, walls };
+  if (!before || !started) return;
+  for (const spots of DuelMap.broken(before, walls)) {
+    const [x, y] = spots[spots.length >> 1];
+    events.push({ type: "wall", spots, start: now });
+    if (spots.length > 5 && predicted && Math.hypot(x - predicted.x, y - predicted.y) < 900)
+      play("crumble");
+  }
+}
 function updateState(m, now) {
   const self = m.players.find((p) => p.id === seat.id);
   if (!self) return;
@@ -573,9 +581,7 @@ function updateState(m, now) {
     self.alive !== predicted.alive;
   showGame(m.started);
   if (!m.started) showWaiting(m, self);
-  // Rebuilt only when a segment changes.
-  if (!cover || cover.map !== m.map || cover.walls.stages !== m.walls)
-    cover = { map: m.map, walls: DuelMap.wallsFrom(m.map, m.walls) };
+  updateCover(m, now);
   DuelMap.use(m.map, cover.walls);
   if (reset) {
     treadPrints = [];

@@ -2106,58 +2106,91 @@ test("a bot's level changes how soon it fires, and stays through a new round", (
   assert.equal(bot.botLevel, "hard");
 });
 
-test("walls wear down by gun, break in pieces and open the way", () => {
+// How many pieces of a room's cover are gone.
+const missing = (r) =>
+  (r.walls?.shapes || []).reduce(
+    (n, { gone }) => n + (gone ? gone.reduce((a, b) => a + b, 0) : 0),
+    0,
+  );
+
+test("guns chip at cover, explosives carve holes, and the border holds", () => {
   const Kit = require("./loadouts.js"),
-    Walls = require("./walls.cjs"),
-    { wall } = Kit.demo;
-  const perShot = {};
+    Walls = require("./walls.cjs");
+  // Pieces gone after two seconds of fire at one spot.
+  const dug = {};
   for (const id of Object.keys(Kit.classes)) {
-    const { a, r, start } = duel(id, "soldier");
+    const { a, b, r, start } = duel(id, "soldier");
     r.map = "yard";
     arena.use("yard");
-    const [x, y, w, h, block] = arena.blocks.find(([, , w, h]) => h > w);
-    Object.assign(a, { x: x - 90, y: y + h / 2, angle: 0 });
-    action(r, a, { type: "shoot", life: a.life, angle: 0 }, start);
-    for (let i = 0; i < 40; i++) tick(r, start + i * 17);
-    perShot[id] = wall.hp - r.walls.hp[block];
-    assert(perShot[id] > 0, id);
+    const { x, y, h } = arena.shapes.find((s) => s.cover.h > 200).cover;
+    for (let i = 0; i < 120; i++) {
+      Object.assign(a, { x: x - 100, y: y + h / 2 });
+      Object.assign(b, { x: 3300, y: 1950 });
+      action(r, a, { type: "shoot", life: a.life, angle: 0 }, start + i * 17);
+      tick(r, start + i * 17);
+    }
+    dug[id] = missing(r);
     // Cover in other rooms is untouched.
     arena.use("yard");
-    assert.equal(arena.walls.length, arena.blocks.length + 4);
+    assert(arena.shapes.every((s) => !s.gone));
   }
-  assert(perShot.artillery > 4 * perShot.enforcer);
-  assert(perShot.enforcer > 3 * perShot.soldier);
-  assert(perShot.soldier > 2 * perShot.gunner);
-  assert(perShot.gunner > perShot.scout);
+  assert(dug.artillery > 20, JSON.stringify(dug));
+  assert(dug.enforcer > dug.soldier && dug.soldier > 0, JSON.stringify(dug));
+  for (const id of ["scout", "tesla", "gunner", "flanker"])
+    assert(dug[id] <= 3, JSON.stringify(dug));
 
-  const { a, r, start } = duel("soldier", "scout");
-  r.map = "yard";
+  const r = { map: "yard", players: new Map() };
   arena.use("yard");
-  const [x, y, w, h, block] = arena.blocks.find(([, , w, h]) => h > w),
-    events = [],
-    hit = (amount) => Walls.strike(r, block, amount, (_, e) => events.push(e));
-  assert(!arena.clear(x + w / 2, y + h / 2));
-  hit(wall.hp / 2);
-  assert.equal(r.walls.stages[block], "1");
-  hit(wall.hp / 4);
-  assert.equal(r.walls.stages[block], "2");
-  assert.equal(events.length, 0);
-  hit(wall.hp);
-  assert.equal(r.walls.stages[block], "3");
-  assert.deepEqual(events, [{ type: "wall", block }]);
-  arena.use(r.map, r.walls);
-  assert.equal(arena.hit(x - 5, y + h / 2, x + w - 1, y + h / 2), null);
+  const { id, x, y, w, h } = arena.shapes.find((s) => s.cover.h > 200).cover,
+    middle = y + h / 2,
+    through = () => !arena.hit(x - 5, middle, x + w - 0.01, middle);
+  Walls.crater(r, { x, y: middle }, 40);
+  assert(r.walls.shapes[id].gone);
+  assert(!through());
+  // Only the spot that was hit is missing.
+  assert(arena.hit(x - 5, y + 20, x + w, y + 20).x < x + 1);
+  Walls.crater(r, { x: x + 40, y: middle }, 60);
+  assert(through());
+  for (let at = x - 30; at <= x + w + 30; at += 5) assert(arena.clear(at, middle));
   // The browser rebuilds the same walls from what the host sends.
-  assert.deepEqual(arena.wallsFrom("yard", r.walls.stages).standing, r.walls.standing);
-  // The border has no number, so nothing can break it.
-  const border = arena.hit(1600, 2500, 1400, 2500);
-  assert.equal(border.block, undefined);
-  Walls.area(r, { x: 1500, y: 2500 }, 60, 9999, () => {});
-  assert(arena.hit(1600, 2500, 1400, 2500));
-  // A new round starts with whole walls.
-  resetRound(r);
-  arena.use(r.map, r.walls);
-  assert.equal(arena.walls.length, arena.blocks.length + 4);
+  const copy = arena.wallsFrom("yard", r.walls.code);
+  assert.deepEqual(copy.standing, r.walls.standing);
+  Walls.crater(r, { x, y: y + 20 }, 20);
+  const next = arena.wallsFrom("yard", r.walls.code, copy);
+  assert.deepEqual(next.standing, r.walls.standing);
+  assert(arena.broken(copy, next)[0].length > 2);
+  assert.equal(arena.broken(next, arena.wallsFrom("yard", "", next)).length, 0);
+
+  const border = arena.walls.slice(0, 4);
+  Walls.crater(r, { x: 1500, y: 2500 }, 200);
+  assert.equal(arena.hit(1600, 2500, 1400, 2500).block, undefined);
+  assert.deepEqual(arena.walls.slice(0, 4), border);
+
+  const room = duel("soldier", "scout").r;
+  room.walls = r.walls;
+  resetRound(room);
+  assert.equal(missing(room), 0);
+});
+
+test("the Railgun bores through cover, and the hammer and sword dent it", () => {
+  const Walls = require("./walls.cjs"),
+    r = { map: "yard", players: new Map() };
+  arena.use("yard");
+  const { x, y, w, h } = arena.shapes.find((s) => s.cover.h > 200).cover,
+    p = { x: x - 100, y: y + h / 2 },
+    through = () => !arena.hit(x - 5, p.y, x + w - 0.01, p.y);
+  Walls.beam(r, p, 0, 1800, 14);
+  assert(through());
+  assert(!arena.clear(x + w / 2, p.y));
+  for (const swing of ["slash", "smash"]) {
+    r.walls = null;
+    arena.use("yard");
+    Walls[swing](r, p, 0, 216, 0.6, swing === "slash" ? 12 : 46);
+    assert(missing(r) > 10, swing);
+    assert(!through(), swing);
+    // Nothing behind the tank is touched.
+    assert(r.walls.shapes.every((s) => !s.gone || s.cover.x > p.x));
+  }
 });
 
 test("broken cover returns in free-for-all, but not on top of a tank", () => {
@@ -2166,15 +2199,18 @@ test("broken cover returns in free-for-all, but not on top of a tank", () => {
   const { r, tanks } = brawl(["soldier", "scout"]),
     [a] = tanks;
   arena.use("field");
-  const [x, y, w, h, block] = arena.blocks[0];
-  Walls.strike(r, block, 9999, () => {});
+  const { x, y, w, h } = arena.shapes[0].cover;
+  Walls.crater(r, { x: x + w / 2, y: y + h / 2 }, 60);
+  const lost = missing(r);
+  assert(lost > 50);
   Object.assign(a, { x: x + w / 2, y: y + h / 2 });
   const back = Date.now() + regrow + 50;
   Walls.regrow(r, back);
-  assert.equal(r.walls.stages[block], "3");
-  a.x -= 300;
+  assert.equal(missing(r), lost);
+  a.x -= 400;
   Walls.regrow(r, back);
-  assert.equal(r.walls.stages[block], "0");
+  assert.equal(missing(r), 0);
+  assert.equal(r.walls.code, "");
 });
 
 test("a remote charge destroys a tank below 20% health, whatever its armor", () => {

@@ -93,12 +93,15 @@ function burst(e) {
     spark(e.x, e.y, angle + 2, size * (2 + 2 * Math.random()));
   }
 }
-// A wall segment falling apart.
-function crumble(e) {
-  for (let i = 0; i < 9; i++) {
-    const angle = Math.random() * Math.PI * 2;
-    smoke(e.x + spread(22), e.y + spread(22), angle, 30 + spread(25), 15, 800, "#7d8a8d", 0.5);
-    spark(e.x, e.y, angle, 130 + spread(80), "#c3cccd");
+// Pieces of wall breaking off. Big holes also throw up dust.
+function crumble({ spots }) {
+  const every = Math.ceil(spots.length / 14);
+  for (let i = 0; i < spots.length; i += every) {
+    const [x, y] = spots[i],
+      angle = Math.random() * Math.PI * 2;
+    spark(x, y, angle, 70 + spread(50), "#c3cccd");
+    if (spots.length > 5)
+      smoke(x, y, angle, 25 + spread(20), 11, 700, "#7d8a8d", 0.45);
   }
 }
 function ignite(p, color) {

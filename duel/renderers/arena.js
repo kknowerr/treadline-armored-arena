@@ -33,96 +33,128 @@ const noise = (seed) => {
   const n = Math.sin(seed * 127.1) * 43758.5453;
   return n - Math.floor(n);
 };
-// Which sides of each standing segment are open, worked out once per change.
-const edges = new WeakMap();
-function openSides(walls) {
-  if (!edges.has(walls)) {
-    const solid = (x, y) =>
-      walls.some(([a, b, w, h]) => x > a && x < a + w && y > b && y < b + h);
-    edges.set(
-      walls,
-      walls.map(([a, b, w, h, block]) =>
-        block === undefined
-          ? [1, 1, 1, 1]
-          : [
-              !solid(a - 2, b + h / 2),
-              !solid(a + w + 2, b + h / 2),
-              !solid(a + w / 2, b - 2),
-              !solid(a + w / 2, b + h + 2),
-            ].map(Number),
-      ),
-    );
+// The outline of a wall after damage. Broken edges are rounded off, and the
+// wall's own corners stay square.
+function outline({ cover: { x, y, cols, rows, cw, ch }, gone }) {
+  const path = new Path2D();
+  if (!gone) {
+    path.rect(x, y, cols * cw, rows * ch);
+    return path;
   }
-  return edges.get(walls);
+  const solid = (c, r) =>
+      c >= 0 && r >= 0 && c < cols && r < rows && !gone[r * cols + c],
+    wide = cols + 1,
+    // Open edges, clockwise around the solid pieces: start corner to end corners.
+    from = new Map(),
+    edge = (a, b) => from.set(a, [...(from.get(a) || []), b]);
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      if (!solid(c, r)) continue;
+      const a = r * wide + c;
+      if (!solid(c, r - 1)) edge(a, a + 1);
+      if (!solid(c + 1, r)) edge(a + 1, a + 1 + wide);
+      if (!solid(c, r + 1)) edge(a + 1 + wide, a + wide);
+      if (!solid(c - 1, r)) edge(a + wide, a);
+    }
+  const spot = (a) => [x + (a % wide) * cw, y + Math.floor(a / wide) * ch],
+    corners = new Set([0, cols, rows * wide, rows * wide + cols]),
+    half = (a, b) => {
+      const [ax, ay] = spot(a),
+        [bx, by] = spot(b);
+      return [(ax + bx) / 2, (ay + by) / 2];
+    },
+    // Where two pieces only touch at a corner, turning right keeps them apart.
+    right = new Map([[1, wide], [wide, -1], [-1, -wide], [-wide, 1]]),
+    take = (a, step) => {
+      const ends = from.get(a),
+        at = Math.max(0, ends.indexOf(a + right.get(step)));
+      const [end] = ends.splice(at, 1);
+      if (!ends.length) from.delete(a);
+      return end;
+    };
+  while (from.size) {
+    const first = from.keys().next().value,
+      second = take(first, 1);
+    let a = first,
+      b = second;
+    path.moveTo(...half(a, b));
+    do {
+      const next = b === first && !from.has(b) ? second : take(b, b - a);
+      if (corners.has(b)) path.lineTo(...spot(b));
+      if (next - b === b - a || corners.has(b)) path.lineTo(...half(b, next));
+      else path.quadraticCurveTo(...spot(b), ...half(b, next));
+      [a, b] = [b, next];
+    } while (a !== first || b !== second);
+    path.closePath();
+  }
+  return path;
 }
-function drawWalls(ctx) {
-  const { walls, blocks, stages } = DuelMap,
-    open = openSides(walls);
-  for (let i = 0; i < blocks.length; i++)
-    if (stages[i] === "3") drawRubble(ctx, blocks[i]);
-  ctx.fillStyle = "#899697";
-  for (const [a, b, w, h] of walls) ctx.fillRect(a + 3, b + 5, w, h);
-  ctx.fillStyle = "#48585c";
-  for (const [a, b, w, h] of walls) ctx.fillRect(a, b, w, h);
-  for (const [i, [a, b, w, h, block]] of walls.entries()) {
-    const [left, right, top, bottom] = open[i],
-      stage = Number(stages[block] || 0),
-      x = a + 3 * left,
-      y = b + 3 * top,
-      width = w - 3 * (left + right),
-      height = h - 3 * top - 7 * bottom;
-    ctx.fillStyle = ["#839298", "#7b898e", "#6d797d"][stage];
-    ctx.fillRect(x, y, width, height);
-    ctx.fillStyle = "#bdc9ca";
-    if (top) ctx.fillRect(x, y, width, 3);
-    ctx.fillStyle = "#d5b574";
-    if (bottom && left) ctx.fillRect(a + 5, b + h - 9, 13, 4);
-    if (bottom && right) ctx.fillRect(a + w - 18, b + h - 9, 13, 4);
-    if (stage) drawCracks(ctx, a, b, w, h, block, stage);
+// Each wall's drawing, worked out again only when a piece breaks off.
+const looks = new WeakMap();
+function lookOf(shape) {
+  if (looks.has(shape)) return looks.get(shape);
+  const { cover, gone } = shape,
+    { id, x, y, w, h, cols, rows, cw, ch } = cover,
+    look = {
+      body: outline(shape),
+      top: new Path2D(),
+      foot: new Path2D(),
+      bolts: new Path2D(),
+      rubble: new Path2D(),
+    };
+  for (let c = 0; c < cols; c++) {
+    if (!gone?.[c]) look.top.rect(x + c * cw, y + 3, cw + 0.5, 3);
+    if (!gone?.[(rows - 1) * cols + c])
+      look.foot.rect(x + c * cw, y + h - 7, cw + 0.5, 7);
   }
-}
-// Cracked segments split from the middle. Crumbling ones also lose chunks.
-function drawCracks(ctx, a, b, w, h, block, stage) {
-  const cx = a + w * (0.35 + 0.3 * noise(block + 1)),
-    cy = b + h * (0.35 + 0.3 * noise(block + 2));
-  ctx.strokeStyle = "#38474b";
-  ctx.lineWidth = stage === 2 ? 3 : 2;
-  ctx.beginPath();
-  const arms = stage === 2 ? 6 : 3;
-  for (let i = 0; i < arms; i++) {
-    const angle = ((i + 0.8 * noise(block * 9 + i)) * Math.PI * 2) / arms,
-      along = (f, turn) => [
-        Math.max(a + 2, Math.min(a + w - 2, cx + Math.cos(angle + turn) * w * f)),
-        Math.max(b + 2, Math.min(b + h - 2, cy + Math.sin(angle + turn) * h * f)),
-      ];
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(...along(0.25, 0.4));
-    ctx.lineTo(...along(0.6, -0.1));
-  }
-  ctx.stroke();
-  if (stage < 2) return;
-  ctx.fillStyle = "#48585c";
-  for (let i = 0; i < 4; i++) {
-    const size = 7 + 7 * noise(block * 5 + i);
-    ctx.fillRect(
-      a + 4 + (w - size - 8) * noise(block * 3 + i),
-      b + 4 + (h - size - 8) * noise(block * 7 + i),
+  for (const [c, left] of [[0, x + 5], [cols - 1, x + w - 18]])
+    if (!gone?.[(rows - 1) * cols + c]) look.bolts.rect(left, y + h - 9, 13, 4);
+  gone?.forEach((broken, i) => {
+    const seed = id * 997 + i;
+    if (!broken || noise(seed) < 0.6) return;
+    const size = 2 + 5 * noise(seed + 0.3);
+    look.rubble.rect(
+      x + ((i % cols) + noise(seed + 0.5)) * cw - size / 2,
+      y + (Math.floor(i / cols) + noise(seed + 0.7)) * ch - size / 2,
       size,
       size * 0.8,
     );
-  }
+  });
+  looks.set(shape, look);
+  return look;
 }
-// Flat debris that tanks drive over.
-function drawRubble(ctx, [a, b, w, h, block]) {
-  for (let i = 0; i < 8; i++) {
-    const size = 4 + 8 * noise(block * 11 + i);
-    ctx.fillStyle = i % 2 ? "#a3aeb0" : "#8d999b";
-    ctx.fillRect(
-      a + (w - size) * noise(block * 13 + i),
-      b + (h - size) * noise(block * 17 + i),
-      size,
-      size * 0.7,
-    );
+function drawWalls(ctx) {
+  const all = DuelMap.shapes.map(lookOf),
+    border = DuelMap.walls.slice(0, 4);
+  ctx.fillStyle = "#929fa1";
+  for (const { rubble } of all) ctx.fill(rubble);
+  ctx.fillStyle = "#899697";
+  for (const [a, b, w, h] of border) ctx.fillRect(a + 3, b + 5, w, h);
+  ctx.translate(3, 5);
+  for (const { body } of all) ctx.fill(body);
+  ctx.translate(-3, -5);
+  for (const [a, b, w, h] of border) {
+    ctx.fillStyle = "#48585c";
+    ctx.fillRect(a, b, w, h);
+    ctx.fillStyle = "#839298";
+    ctx.fillRect(a + 3, b + 3, w - 6, h - 10);
+    ctx.fillStyle = "#bdc9ca";
+    ctx.fillRect(a + 4, b + 3, w - 8, 3);
+  }
+  ctx.lineWidth = 4;
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#48585c";
+  for (const { body, top, foot, bolts } of all) {
+    for (const [color, part] of [
+      ["#839298", body],
+      ["#bdc9ca", top],
+      ["#48585c", foot],
+      ["#d5b574", bolts],
+    ]) {
+      ctx.fillStyle = color;
+      ctx.fill(part);
+    }
+    ctx.stroke(body);
   }
 }
 // Use the simulation rectangles for both views so the drawn cover matches collisions.

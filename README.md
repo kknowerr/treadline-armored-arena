@@ -104,7 +104,7 @@ The readout at the top shows damage dealt and taken, damage per second and how l
 
 ### Arena and ultimates
 
-**Cover can be destroyed.** Walls are built from segments that crack, crumble and then break, leaving a gap to shoot and drive through. The outer wall never breaks. Every round starts with whole walls. In free-for-all a broken segment returns after 45 seconds, once no tank is in the way. Artillery breaks a segment with two rockets and Enforcer with nine hits, while light guns like Scout's barely scratch it. Hammers, mines, charges, the sword, missiles and the Railgun damage walls too. The numbers are under `wall` in `duel/loadouts.js`.
+**Cover can be destroyed.** Walls wear away bit by bit where they are hit, and you can shoot or drive through any hole that is big enough. The outer wall never breaks. Most guns only chip at cover. Rockets, missiles, mines, charges, hammers, hops and Orbital Strike carve round holes, the sword peels off a strip, and the Railgun bores a straight tunnel. Every round starts with whole walls. In free-for-all broken pieces return after 45 seconds, once no tank is near that wall. The numbers are under `wall` in `duel/loadouts.js`.
 
 The duel yard has a clear center lane and mirrored cover on both flanks. Gun rounds stop at the first wall or tank they touch. Explosive rounds detonate on contact, and shrapnel splits into three short-lived fragments. The minimap shows cover, neutral drones, your tank and opponents in direct line of sight. Tracer hits mark the last impact location in cyan for 2.5 seconds.
 

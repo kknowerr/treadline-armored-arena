@@ -81,68 +81,123 @@ const DuelMap = (() => {
     [1860, 2060, 0, 0],
   ]).map(([x, y]) => ({ x, y }));
   const maps = { yard, range, field };
-  // Cover is cut into segments that break one at a time: [x, y, w, h, number].
-  // The border has no number and can't be damaged.
-  const { hp: HP, size: SIZE } = kit.demo.wall;
+  // Cover is a grid of small pieces that can be carved away. "covers" holds each
+  // wall's grid. The border has none and can't be damaged.
+  const { cell: CELL } = kit.demo.wall;
   for (const m of Object.values(maps)) {
-    m.blocks = [];
-    for (const [x, y, w, h] of m.walls.slice(4)) {
-      const cols = Math.max(1, Math.floor(w / SIZE)),
-        rows = Math.max(1, Math.floor(h / SIZE));
-      for (let row = 0; row < rows; row++)
-        for (let col = 0; col < cols; col++)
-          m.blocks.push([
-            x + (w * col) / cols,
-            y + (h * row) / rows,
-            w / cols,
-            h / rows,
-            m.blocks.length,
-          ]);
-    }
     m.border = m.walls.slice(0, 4);
-    m.walls = [...m.border, ...m.blocks];
+    m.covers = m.walls.slice(4).map(([x, y, w, h], id) => {
+      const cols = Math.round(w / CELL),
+        rows = Math.round(h / CELL);
+      return { id, x, y, w, h, cols, rows, cw: w / cols, ch: h / rows };
+    });
+    m.shapes = m.covers.map((cover) => ({ cover, gone: null, rects: null, code: "" }));
   }
-  // A room's own walls: the health of every segment, and what still stands.
+  // A room's own walls. Each shape says which pieces of one wall are gone.
+  // "code" is the same thing as text, which the host sends to browsers.
   function freshWalls(name) {
     const m = maps[name] || maps.yard;
-    return { map: m, hp: m.blocks.map(() => HP), standing: m.walls, stages: "" };
+    return collect({ map: m, shapes: [...m.shapes] });
   }
-  // 0 intact, 1 cracked, 2 crumbling, 3 gone.
-  const stageOf = (hp) => (hp <= 0 ? 3 : hp <= HP / 3 ? 2 : hp <= (2 * HP) / 3 ? 1 : 0);
-  // Returns whether the segment still stands.
-  function wear(walls, block, amount) {
-    const before = stageOf(walls.hp[block]);
-    walls.hp[block] -= amount;
-    const stage = stageOf(walls.hp[block]);
-    if (stage !== before) walls.stages = walls.hp.map(stageOf).join("");
-    if (stage === 3) stand(walls, (i) => walls.hp[i] > 0);
-    return stage < 3;
-  }
-  function mend(walls, block) {
-    walls.hp[block] = HP;
-    walls.stages = walls.hp.map(stageOf).join("");
-    stand(walls, (i) => walls.hp[i] > 0);
-  }
-  function stand(walls, up) {
-    const { border, blocks } = walls.map;
-    walls.standing = [...border, ...blocks.filter(([, , , , i]) => up(i))];
-  }
-  // The browser rebuilds a room's walls from the stages the host sends.
-  function wallsFrom(name, stages) {
-    const walls = freshWalls(name);
-    if (stages) {
-      walls.stages = stages;
-      stand(walls, (i) => stages[i] !== "3");
-    }
+  // What collisions check: the box around each wall, then its remaining parts.
+  function collect(walls) {
+    const { border } = walls.map,
+      damaged = walls.shapes.some((s) => s.gone);
+    walls.groups = [
+      ...border,
+      ...walls.shapes.map(({ cover: { id, x, y, w, h }, rects }) => [x, y, w, h, id, rects]),
+    ];
+    walls.standing = walls.groups.flatMap((g) => g[5] || [g]);
+    walls.code = damaged ? walls.shapes.map((s) => s.code).join(".") : "";
     return walls;
+  }
+  const DIGITS = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_";
+  function shapeOf(cover, gone) {
+    if (!gone?.some(Boolean)) return whole(cover);
+    let code = "";
+    for (let i = 0; i < gone.length; i += 6) {
+      let n = 0;
+      for (let k = 0; k < 6; k++) n = n * 2 + (gone[i + k] ? 1 : 0);
+      code += DIGITS[n];
+    }
+    return { cover, gone, rects: boxes(cover, gone), code };
+  }
+  const whole = (cover) => ({ cover, gone: null, rects: null, code: "" });
+  // The standing pieces as few boxes: runs along each row, joined downwards.
+  function boxes({ x, y, cols, rows, cw, ch, id }, gone) {
+    const done = [];
+    let above = new Map();
+    for (let row = 0; row < rows; row++) {
+      const here = new Map();
+      for (let col = 0; col < cols; col++) {
+        if (gone[row * cols + col]) continue;
+        const from = col;
+        while (col + 1 < cols && !gone[row * cols + col + 1]) col++;
+        const key = from + "," + col;
+        let box = above.get(key);
+        if (box) box[3] += ch;
+        else {
+          box = [x + from * cw, y + row * ch, (col + 1 - from) * cw, ch, id];
+          done.push(box);
+        }
+        here.set(key, box);
+      }
+      above = here;
+    }
+    return done;
+  }
+  // Takes pieces away from one wall, or puts them back.
+  function carve(walls, id, cells, back = false) {
+    const { cover, gone } = walls.shapes[id],
+      next = gone ? gone.slice() : new Uint8Array(cover.cols * cover.rows);
+    for (const i of cells) next[i] = back ? 0 : 1;
+    walls.shapes[id] = shapeOf(cover, next);
+    collect(walls);
+  }
+  // The browser rebuilds a room's walls from the host's text. Walls that did not
+  // change keep their shape from "before".
+  function wallsFrom(name, code, before) {
+    const walls = freshWalls(name);
+    if (!code) return walls;
+    code.split(".").forEach((text, id) => {
+      const old = before?.map === walls.map && before.shapes[id],
+        { cover } = walls.shapes[id];
+      if (!text) return;
+      if (old?.code === text) {
+        walls.shapes[id] = old;
+        return;
+      }
+      const gone = new Uint8Array(cover.cols * cover.rows);
+      for (let i = 0; i < gone.length; i++)
+        gone[i] = (DIGITS.indexOf(text[Math.floor(i / 6)]) >> (5 - (i % 6))) & 1;
+      walls.shapes[id] = shapeOf(cover, gone);
+    });
+    return collect(walls);
+  }
+  const middle = ({ x, y, cols, cw, ch }, i) => [
+    x + ((i % cols) + 0.5) * cw,
+    y + (Math.floor(i / cols) + 0.5) * ch,
+  ];
+  // Where pieces broke off between two versions of the same map, by wall.
+  function broken(before, after) {
+    return after.shapes.flatMap((shape, id) => {
+      const old = before.shapes[id];
+      if (shape === old || !shape.gone) return [];
+      const spots = [];
+      shape.gone.forEach((gone, i) => {
+        if (gone && !old.gone?.[i]) spots.push(middle(shape.cover, i));
+      });
+      return spots.length ? [spots] : [];
+    });
   }
   // The host runs rooms on different maps, so each tick and action picks one.
   function use(name, walls) {
     map.name = Object.hasOwn(maps, name) ? name : "yard";
     map.bounds = maps[map.name].bounds;
-    map.blocks = maps[map.name].blocks;
-    map.walls = walls?.standing || maps[map.name].walls;
-    map.stages = walls?.stages || "";
+    const current = walls || (maps[map.name].intact ||= freshWalls(map.name));
+    map.walls = current.standing;
+    map.groups = current.groups;
+    map.shapes = current.shapes;
     map.grass = maps[map.name].grass;
     map.target = maps[map.name].target;
     map.spawns = maps[map.name].spawns;
@@ -156,12 +211,15 @@ const DuelMap = (() => {
       y <= bounds.y + bounds.h - r
     );
   }
+  const near = ([a, b, w, h], x, y, r) =>
+    x > a - r && x < a + w + r && y > b - r && y < b + h + r;
   function clear(x, y, r = 30) {
     return (
       inside(x, y, r) &&
-      !map.walls.some(
-        ([a, b, w, h]) =>
-          x > a - r && x < a + w + r && y > b - r && y < b + h + r,
+      !map.groups.some(
+        (group) =>
+          near(group, x, y, r) &&
+          (!group[5] || group[5].some((box) => near(box, x, y, r))),
       )
     );
   }
@@ -182,39 +240,44 @@ const DuelMap = (() => {
     if (clear(x, p.y, r)) p.x = x;
     if (clear(p.x, y, r)) p.y = y;
   }
-  const crosses = (wall, x, y, ex, ey) => !!surface([wall], x, y, ex, ey);
-  // First surface touched by a segment, with its normal and block number.
-  const hit = (x, y, ex, ey) => surface(map.walls, x, y, ex, ey);
-  function surface(walls, x, y, ex, ey) {
+  // First surface touched by a segment, with its normal and wall number. The
+  // border has no number.
+  function hit(x, y, ex, ey) {
     let best = null;
-    for (const [a, b, w, h, block] of walls) {
-      const dx = ex - x,
-        dy = ey - y;
-      if ((!dx && (x < a || x > a + w)) || (!dy && (y < b || y > b + h)))
-        continue;
-      const tx1 = dx ? (a - x) / dx : -Infinity,
-        tx2 = dx ? (a + w - x) / dx : Infinity;
-      const ty1 = dy ? (b - y) / dy : -Infinity,
-        ty2 = dy ? (b + h - y) / dy : Infinity;
-      const tx = Math.min(tx1, tx2),
-        ty = Math.min(ty1, ty2),
-        t = Math.max(0, tx, ty);
-      if (
-        t > 1 ||
-        t > Math.min(Math.max(tx1, tx2), Math.max(ty1, ty2)) ||
-        (best && t >= best.t)
-      )
-        continue;
-      best = {
-        block,
-        t,
-        x: x + dx * t,
-        y: y + dy * t,
-        nx: tx >= ty ? -Math.sign(dx) : 0,
-        ny: tx < ty ? -Math.sign(dy) : 0,
-      };
+    for (const group of map.groups) {
+      const found = touch(group, x, y, ex, ey);
+      if (!found || (best && found.t >= best.t)) continue;
+      if (!group[5]) best = found;
+      else
+        for (const box of group[5]) {
+          const part = touch(box, x, y, ex, ey);
+          if (part && (!best || part.t < best.t)) best = part;
+        }
     }
     return best;
+  }
+  function touch([a, b, w, h, block], x, y, ex, ey) {
+    const dx = ex - x,
+      dy = ey - y;
+    if ((!dx && (x < a || x > a + w)) || (!dy && (y < b || y > b + h)))
+      return null;
+    const tx1 = dx ? (a - x) / dx : -Infinity,
+      tx2 = dx ? (a + w - x) / dx : Infinity;
+    const ty1 = dy ? (b - y) / dy : -Infinity,
+      ty2 = dy ? (b + h - y) / dy : Infinity;
+    const tx = Math.min(tx1, tx2),
+      ty = Math.min(ty1, ty2),
+      t = Math.max(0, tx, ty);
+    if (t > 1 || t > Math.min(Math.max(tx1, tx2), Math.max(ty1, ty2)))
+      return null;
+    return {
+      block,
+      t,
+      x: x + dx * t,
+      y: y + dy * t,
+      nx: tx >= ty ? -Math.sign(dx) : 0,
+      ny: tx < ty ? -Math.sign(dy) : 0,
+    };
   }
   const map = {
     use,
@@ -223,11 +286,11 @@ const DuelMap = (() => {
     hidden,
     slide,
     hit,
-    crosses,
     freshWalls,
     wallsFrom,
-    wear,
-    mend,
+    carve,
+    broken,
+    middle,
   };
   use("yard");
   return map;

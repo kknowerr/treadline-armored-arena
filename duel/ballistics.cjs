@@ -288,7 +288,7 @@ function step(r, now, hit, emit) {
         if (n > 0) damage(obj, n, true);
       }
       // After the damage above, so a wall still shields whoever is behind it.
-      Walls.round(r, b, atWall ? wall.block : undefined, radius, emit);
+      Walls.round(r, b, atWall && wall);
       emit(r, { type: "explosion", x: b.x, y: b.y, radius });
       continue;
     }
@@ -299,7 +299,7 @@ function step(r, now, hit, emit) {
     )
       continue;
     if (target) damage(target, amount);
-    if (atWall) Walls.round(r, b, wall.block, 0, emit);
+    if (atWall) Walls.round(r, b, wall);
     // Rounds never ricochet: they stop at the first tank or wall they touch.
     if (b.kind === "shrapnel") {
       const spread = wall && !target ? Math.atan2(wall.ny, wall.nx) : b.angle;

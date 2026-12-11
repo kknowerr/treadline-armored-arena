@@ -103,16 +103,17 @@ const DuelKit = (() => {
       killPay: 2,
       deathPay: 1,
     },
-    // Cover is built from segments at least "size" long, so a tank fits through
-    // the gap one leaves, with "hp" each. A round
-    // does its damage times the gun's share. "splash" is how hard a blast hits
-    // segments beside the one it lands on.
+    // Cover wears away in small pieces about "cell" wide, where it is hit. Guns
+    // chip at the pieces within "chip" of the impact, and each takes "tough"
+    // damage. Leftover bits smaller than "crumb" pieces fall apart.
     wall: {
-      hp: 400,
-      size: 80,
-      splash: 0.6,
-      // Free-for-all has no rounds, so broken segments return after this long.
+      cell: 10,
+      tough: 50,
+      chip: 18,
+      crumb: 6,
+      // Free-for-all has no rounds, so broken cover returns after this long.
       regrow: 45000,
+      // Share of a round's damage that goes into the wall.
       guns: {
         scout: 0.2,
         tesla: 0.3,
@@ -123,16 +124,20 @@ const DuelKit = (() => {
         artillery: 3,
       },
       // These replace the gun's share.
-      rounds: { minigun: 0.8, fragment: 0.6, hesh: 1.3, breach: 2, rocket: 3 },
-      abilities: {
-        missile: 70,
-        hop: 120,
-        cut: 130,
-        mine: 220,
-        hammer: 220,
-        charge: 320,
-        orbital: 400,
-        railgun: 400,
+      rounds: { minigun: 0.8, fragment: 0.6, hesh: 1.3 },
+      // How far from the blast these carve a hole at once. The sword peels this
+      // much off along its swing, and the Railgun bores this far to each side.
+      craters: {
+        railgun: 14,
+        cut: 12,
+        breach: 18,
+        missile: 20,
+        rocket: 40,
+        hop: 42,
+        hammer: 46,
+        mine: 60,
+        charge: 80,
+        orbital: 90,
       },
     },
     // Eight Incendiary hits set a tank on fire: 20 damage per second for 4s.

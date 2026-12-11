@@ -12,7 +12,7 @@ const CLASS = Kit.classes,
   COUNTDOWN = 3000,
   INTRO = 3000;
 const DEMO = Kit.demo;
-const WALL = DEMO.wall.abilities;
+const CRATERS = DEMO.wall.craters;
 // How far teammates start from the middle lane, by team size.
 const LANES = { 1: [0], 2: [-85, 85], 3: [-150, 0, 150] };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -185,8 +185,8 @@ function snapshot(r, now = Date.now()) {
     botLevel: r.botLevel,
     rematchAt: r.rematchAt,
     map: r.map,
-    // One digit per wall segment, or empty while nothing is damaged.
-    walls: r.walls?.stages || "",
+    // Which pieces of cover are gone, or empty while all of it stands.
+    walls: r.walls?.code || "",
     training: r.training?.view,
   };
   for (const p of r.players.values()) {
@@ -841,14 +841,13 @@ function tick(r, now) {
           hitBy(p)(r, o, 120);
       }
       if (p.alive)
-        Walls.sweep(
+        Walls.slash(
           r,
           p,
           p.cutAngle,
           DEMO.cut.reach,
           DEMO.cut.halfAngle,
-          WALL.cut,
-          broadcast,
+          CRATERS.cut,
         );
     }
   }
@@ -938,7 +937,7 @@ function tick(r, now) {
     ) {
       if (wall)
         broadcast(r, { type: "explosion", x: wall.x, y: wall.y, radius: 40 });
-      if (wall) Walls.strike(r, wall.block, WALL.missile, broadcast);
+      if (wall) Walls.crater(r, wall, CRATERS.missile);
       r.missiles.splice(i, 1);
       continue;
     }
@@ -1035,7 +1034,7 @@ function tick(r, now) {
           target.y + 95 * Math.sin(angle),
         );
       }
-      Walls.area(r, f, f.radius, WALL.orbital, broadcast);
+      Walls.crater(r, f, CRATERS.orbital);
       broadcast(r, { type: "explosion", x: f.x, y: f.y, radius: f.radius });
     }
     if (now >= f.end || !r.players.get(f.owner)?.alive) {

@@ -66,7 +66,7 @@ function drivable(a, b) {
       return false;
   return true;
 }
-// Which wall segments block each cell of a map, worked out once.
+// Which walls can block each cell of a map, worked out once.
 const grids = new Map();
 function gridOf() {
   if (!grids.has(arena.name)) {
@@ -80,12 +80,13 @@ function gridOf() {
       blockers = Array.from({ length: cols * rows }, (_, i) => {
         const c = at(i);
         return arena.inside(c.x, c.y, 32)
-          ? arena.blocks
+          ? arena.shapes
+              .map((s) => s.cover)
               .filter(
-                ([a, b, w, h]) =>
-                  c.x > a - 32 && c.x < a + w + 32 && c.y > b - 32 && c.y < b + h + 32,
+                ({ x, y, w, h }) =>
+                  c.x > x - 32 && c.x < x + w + 32 && c.y > y - 32 && c.y < y + h + 32,
               )
-              .map(([, , , , block]) => block)
+              .map(({ id }) => id)
           : null;
       });
     grids.set(arena.name, { cols, rows, at, blockers, x, y });
@@ -96,8 +97,12 @@ function gridOf() {
 function waypoint(from, goal) {
   if (drivable(from, goal)) return goal;
   const { cols, rows, at, blockers, x, y } = gridOf(),
-    { stages } = arena,
-    free = (i) => !!blockers[i]?.every((block) => stages[block] === "3");
+    // Only cells beside damaged walls need a real look.
+    free = (i) =>
+      !!blockers[i] &&
+      (!blockers[i].length ||
+        (blockers[i].every((id) => arena.shapes[id].gone) &&
+          arena.clear(at(i).x, at(i).y, 32)));
   const cell = (p) => {
     const cx = Math.max(0, Math.min(cols - 1, Math.floor((p.x - x) / CELL))),
       cy = Math.max(0, Math.min(rows - 1, Math.floor((p.y - y) / CELL)));
