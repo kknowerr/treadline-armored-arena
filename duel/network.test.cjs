@@ -289,7 +289,8 @@ test("Enforcer stages the demo hammer and Artillery deploys the four-shot mortar
   tick(r, now + 5040);
   assert.equal(a.hp, hp);
   tick(r, now + 5060);
-  assert.equal(hp - a.hp, 85);
+  // Enforcer's 9% armor class takes 100 down to 91.
+  assert.equal(hp - a.hp, 91);
   tick(r, now + 6500);
   assert(!r.fields.some((f) => f.mode === "orbital"));
 });
@@ -956,10 +957,10 @@ test("the electric grenade field deals 48 damage per second", () => {
   assert.equal(Kit.demo.grenade.electricDamage * 4, 48);
 });
 
-test("Devastating Cut reaches 197 units", () => {
+test("Devastating Cut reaches 266 units", () => {
   for (const [gap, hits] of [
-    [196, true],
-    [198, false],
+    [265, true],
+    [267, false],
   ]) {
     const { a, b, use, advance } = duel("soldier", "flanker");
     b.x = a.x + gap;
@@ -1959,6 +1960,13 @@ test("the host fills a 2v2 with bots and a friend can take one over", { timeout:
   a.send({ type: "bot", remove: bots()[0].id });
   await a.until((c) => c.state.players.length === 2);
   assert.equal(a.state.started, false);
+  // Only the host sets the level, and it must be a real one.
+  assert.equal(a.state.botLevel, "normal");
+  b.send({ type: "bot", level: "easy" });
+  a.send({ type: "bot", level: "toString" });
+  a.send({ type: "bot", level: "hard" });
+  await a.until((c) => c.state.botLevel !== "normal");
+  assert.equal(a.state.botLevel, "hard");
   a.send({ type: "bot", remove: b.joined.id });
   a.send({ type: "bot", fill: true });
   await a.until((c) => c.state.started);
@@ -2016,4 +2024,81 @@ test("match records count effective healing and damage and survive the buy phase
   assert.equal(a.kills,1);assert.equal(a.matchStats.healed,4);
   resetRound(r,true);
   assert.equal(a.kills,0);assert.equal(b.matchStats.taken,0);
+});
+
+test("Reckless Hammer keeps its reach and 75 degree arc after Blitzkrieg, but stuns longer", () => {
+  for (const empowered of [false, true])
+    for (const [gap, degrees, hits] of [
+      [245, 0, true],
+      [247, 0, false],
+      [150, 37, true],
+      [150, 38, false],
+    ]) {
+      const { a, b, use, advance, start } = duel("enforcer", "soldier");
+      const at = (degrees * Math.PI) / 180;
+      b.x = a.x + gap * Math.cos(at);
+      b.y = a.y + gap * Math.sin(at);
+      a.hammerReadied = true;
+      a.hammerReadyAt = 0;
+      a.hammerEmpowered = empowered;
+      use(a, "hammer");
+      advance(20, 1);
+      assert.equal(b.hp < b.maxHp, hits, [empowered, gap, degrees].join());
+      if (hits) assert.equal(b.stunnedUntil, start + 20 + (empowered ? 1400 : 800));
+    }
+});
+
+test("Incendiary Rounds don't slow the Gunner's fire", () => {
+  const Kit = require("./loadouts.js"),
+    p = makePlayer(null, "gunner", 0);
+  const before = Kit.interval(p, 1000);
+  p.incendiaryUntil = 5000;
+  assert.equal(Kit.interval(p, 1000), before);
+});
+
+test("only kills made by an ultimate count toward Ultimate Abuser", () => {
+  const kills = (aClass, act) => {
+    const d = duel(aClass, "soldier");
+    d.b.x = d.a.x + 150;
+    d.b.y = d.a.y;
+    d.b.hp = 1;
+    act(d);
+    assert.equal(d.b.alive, false, aClass);
+    return d.a.matchStats.ultKills;
+  };
+  const firing = (setup) => (d) => {
+    setup?.(d);
+    d.use(d.a, "shoot", 10);
+    d.advance(10, 30);
+  };
+  assert.equal(kills("scout", firing()), 0);
+  assert.equal(kills("scout", ({ a, use }) => use(a, "railgun")), 1);
+  assert.equal(kills("soldier", firing(({ a, use }) => use(a, "breach"))), 1);
+  assert.equal(kills("tesla", firing()), 0);
+  assert.equal(
+    kills("tesla", firing(({ a, start }) => (a.breakdownUntil = start + 60000))),
+    1,
+  );
+});
+
+test("a bot's level changes how soon it fires, and stays through a new round", () => {
+  const Bots = require("./bots.cjs");
+  const firstShot = (level) => {
+    const { r, tanks } = brawl(["soldier", "scout"]),
+      [bot, foe] = tanks;
+    Object.assign(bot, { bot: true, botLevel: level, x: 1000, y: 1500, angle: 0 });
+    Object.assign(foe, { x: 1300, y: 1500, spawnProtectedUntil: 0 });
+    for (let i = 0; i < 200; i++) {
+      Bots.step(r, r.startsAt + 1 + i * 17);
+      if (bot.queue[0].fire) return i * 17;
+    }
+    return Infinity;
+  };
+  const [easy, normal, hard] = ["easy", "normal", "hard"].map(firstShot);
+  assert(hard >= 200 && hard < normal && normal < easy, [hard, normal, easy].join());
+  const r = { players: new Map(), botLevel: "hard", mode: "duel", teamSize: 1 };
+  const bot = Bots.makeBot(r, 0);
+  r.players.set(bot.id, bot);
+  resetRound(r, true);
+  assert.equal(bot.botLevel, "hard");
 });

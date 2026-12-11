@@ -215,7 +215,7 @@ function fireRail(r, p, hit, emit) {
       along <= spec.range &&
       Math.abs(dy * cos - dx * sin) <= 30 + spec.width / 2
     )
-      hit(r, t, spec.damage, t.x, t.y, false, { pierce: true });
+      hit(r, t, spec.damage, t.x, t.y, false, { pierce: true, ult: true });
   }
 }
 
@@ -240,11 +240,11 @@ function stepPlayer(r, p, now, hit, emit) {
     for (const t of enemies(r, p)) {
       const angle = Math.atan2(t.y - p.y, t.x - p.x) - p.hammerAngle;
       if (
-        distance(p, t) > spec.reach * (empowered ? 2 : 1) + 30 ||
+        distance(p, t) > spec.reach + 30 ||
         Math.cos(angle) < Math.cos(spec.halfAngle)
       )
         continue;
-      hit(r, t, 70);
+      hit(r, t, 70, t.x, t.y, false, { ult: empowered });
       t.stunnedUntil = now + (empowered ? 1400 : 800);
       t.dashTicks = 0;
     }
@@ -274,7 +274,7 @@ function stepPlayer(r, p, now, hit, emit) {
         const struck = !p.blitzHit && nearest(enemies(r, p), p);
         if (struck && distance(p, struck) <= 68) {
           p.blitzHit = true;
-          hit(r, struck, 125);
+          hit(r, struck, 125, struck.x, struck.y, false, { ult: true });
         }
       }
     }
@@ -360,7 +360,9 @@ function stepField(r, f, p, now, hit, emit) {
     for (const o of caught) {
       o.slowUntil = now + 220;
       if (now - (o.oilHit || 0) >= 250) {
-        hit(r, o, f.burning ? Kit.demo.oil.burnDamage : Kit.demo.oil.damage);
+        hit(r, o, f.burning ? Kit.demo.oil.burnDamage : Kit.demo.oil.damage, o.x, o.y, false, {
+          ult: !!f.burning,
+        });
         o.oilHit = now;
       }
     }

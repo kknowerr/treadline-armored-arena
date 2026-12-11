@@ -79,7 +79,7 @@ const DuelKit = (() => {
     };
     [c.dash.distance, c.passive] = bases[id];
     c.armor = {
-      enforcer: 0.15,
+      enforcer: 0.09,
       gunner: 0.15,
       soldier: 0.08,
       artillery: 0.06,
@@ -121,10 +121,10 @@ const DuelKit = (() => {
       ramp: 1,
       tick: 500,
     },
-    cut: { reach: 197, halfAngle: (105 * Math.PI) / 360 },
+    cut: { reach: 266, halfAngle: (105 * Math.PI) / 360 },
     grenade: { electricDamage: 12, range: 620, electricRadius: 118, magneticRadius: 158 },
     // "prep" is how long the hammer takes to ready before it can swing.
-    hammer: { reach: 180, halfAngle: (50 * Math.PI) / 360, prep: 560 },
+    hammer: { reach: 216, halfAngle: (75 * Math.PI) / 360, prep: 560 },
     // Blitzkrieg locks on to a tank it can see within "lock". It follows the
     // target freely while channeling and turns up to "turn" per step after that.
     blitz: { range: 360, channel: 600, time: 420, lock: 428, turn: 0.04 },
@@ -187,7 +187,7 @@ const DuelKit = (() => {
     grenadeMode: "Switches fields between pulling and damaging",
     hammer: "Press to ready, press again to swing for 70 damage and a stun",
     frenzy: "Fire faster for 4s. Hits heal 15% of damage, up to 40% at low health",
-    blitz: "Charge for 125 damage and empower the next hammer. Locks on to a tank in range",
+    blitz: "Charge for 125 damage. Your next hammer stuns for longer. Locks on to a tank in range",
     oil: "Speed boost for 2.2s that leaves slowing oil behind",
     hop: "Aim where to land, over cover too, for 85 damage. Steer in the air",
     flashover: "Sets all your oil on fire for 4s. 2s speed boost that lays more",
@@ -495,8 +495,7 @@ const DuelKit = (() => {
       (has(p, "feeder") ? 0.88 : 1) *
       (has(p, "turbine") ? 0.86 : 1) *
       (now < p.frenzyUntil ? 0.78 : 1) *
-      (now < p.stationBuff ? 0.72 : 1) *
-      (p.classId === "gunner" && now < p.incendiaryUntil ? 1.18 : 1)
+      (now < p.stationBuff ? 0.72 : 1)
     );
   }
   const damage = (p) =>

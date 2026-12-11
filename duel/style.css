@@ -1108,8 +1108,16 @@ summary {
 #lineup.teams .seat canvas {
   width: 70px;
 }
+#botLevelRow {
+  margin: 0;
+}
+#botLevelRow select {
+  margin-left: 4px;
+}
 .seatButtons {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
   gap: 8px;
   margin-bottom: 10px;
@@ -1271,6 +1279,9 @@ button.primary {color:#fff8e6;background:linear-gradient(105deg,#243f35,#345747)
 #hud #board .you {color:#a6edc5;}
 #scoreToggle {pointer-events:auto;position:absolute;top:calc(var(--bars,36px) + 66px);left:14px;padding:5px 9px;font-size:12px;}
 #liveReport {pointer-events:auto;position:absolute;z-index:5;top:50%;left:50%;transform:translate(-50%,-50%);width:min(680px,96vw);padding:15px;max-height:78dvh;overflow:auto;}
+#closeBoard {color:#1c302a;}
+/* Keeps the phone buttons from sitting on top of the open scoreboard. */
+.touch:has(#liveReport:not([hidden])) :is(#options,#touchButtons) {visibility:hidden;}
 .reportTop {display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
 .reportTop h2 {margin:0;color:var(--paper);font: bold 26px Georgia,serif;}
 .tableScroll {overflow:auto;}
@@ -1299,11 +1310,13 @@ button.primary {color:#fff8e6;background:linear-gradient(105deg,#243f35,#345747)
 .touch .shopActions {background:#eee5cb;}
 .contrast #hud :is(.health,#controls,#stats,#board,#clock,#liveReport,#scoreToggle) {background:#121913;color:white;border:2px solid white;}
 @media (prefers-reduced-motion:reduce) {button,.health progress::-webkit-progress-value {transition:none;}}
-#victoryHonors {max-width:min(780px,94vw);max-height:42dvh;overflow:auto;text-align:left;}
+#victoryHonors {width:min(780px,94vw);max-height:42dvh;overflow:auto;text-align:left;}
 #victoryHonors .tableScroll {display:none;}
 #victoryHonors .honors {margin:0;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));}
 #victoryHonors .honors article {font-size:14px;}
 #roundEnd:has(#victoryHonors:not([hidden])) h2 {font-size:clamp(30px,8vh,68px);}
 @media (max-height:480px) {
-  #victoryHonors {max-height:32dvh;}
+  #victoryHonors {max-height:46dvh;}
+  #victoryHonors .honors article {padding:5px 10px;gap:1px;font-size:13px;}
+  #roundEnd:has(#victoryHonors:not([hidden])) p {margin:4px 0;}
 }

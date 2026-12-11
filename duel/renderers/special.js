@@ -298,7 +298,7 @@ function drawHammer(ctx, p, s) {
   ctx.globalAlpha = p.hammerReadied ? 1 : 0.75;
   if (swing) {
     const { reach, halfAngle } = DuelKit.demo.hammer,
-      range = reach * (powered ? 2 : 1),
+      range = reach,
       age = Math.max(0, s.time - swing.start),
       t = 1 - (1 - clamp(age / 150, 0, 1)) ** 3,
       fade = 1 - ease(clamp((age - 150) / (length - 150), 0, 1));

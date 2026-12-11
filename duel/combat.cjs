@@ -180,6 +180,7 @@ function snapshot(r, now = Date.now()) {
     teamSize: r.teamSize || 1,
     live: !!r.live,
     host: hostOf(r)?.id,
+    botLevel: r.botLevel,
     rematchAt: r.rematchAt,
     map: r.map,
     training: r.training?.view,
@@ -324,7 +325,8 @@ function killOwned(r, id) {
   r.fields = r.fields.filter((x) => x.owner !== id);
 }
 // Armor class applies to all damage. "pen" comes from the shooter's primary
-// weapon, and a piercing hit skips armor entirely.
+// weapon, and a piercing hit skips armor entirely. "ult" marks damage from an
+// ultimate, so the match report can count the kills it makes.
 function applyDamage(
   r,
   p,
@@ -332,7 +334,7 @@ function applyDamage(
   x,
   y,
   blast = false,
-  { pen = 0, pierce = false, by = null } = {},
+  { pen = 0, pierce = false, by = null, ult = false } = {},
 ) {
   const now = Date.now();
   if (
@@ -368,6 +370,9 @@ function applyDamage(
     p.cutAt = 0;
     p.queue.length = 0;
     broadcast(r, { type: "death", id: p.id, by: by?.id });
+    // Dielectric Breakdown deals no damage itself, so any kill during it counts.
+    if (by && by.team !== p.team && (ult || by.breakdownUntil > now))
+      by.matchStats.ultKills++;
     if (r.mode === "ffa") scoreKill(r, p, by, now);
     else {
       p.deaths++;
@@ -1005,7 +1010,7 @@ function tick(r, now) {
       for (const target of owner ? enemies(r, owner) : []) {
         if (Math.hypot(target.x - f.x, target.y - f.y) > f.radius + 30)
           continue;
-        hitBy(owner)(r, target, 100, f.x, f.y, true);
+        hitBy(owner)(r, target, 100, f.x, f.y, true, { ult: true });
         const angle = Math.atan2(target.y - f.y, target.x - f.x);
         arena.slide(
           target,

@@ -8,10 +8,21 @@ const { unseen, blitzTarget } = require("./motion.js");
 const { enemies } = require("./ballistics.cjs");
 
 const SIGHT = 1000, // about what fits on a screen
-  REACTION = 380,
-  THINK = 120,
-  TURN = 0.14, // radians per step
   CELL = 50;
+// Difficulty changes only how well a bot plays. Every level has the same tanks,
+// damage, credits and view of the arena.
+const LEVELS = {
+  // reaction: ms before it answers a tank it has just seen
+  // think: ms between decisions
+  // turn: how far it can swing its aim, in radians per step
+  // sway: aim error while tracking, and the extra when it has just seen you
+  // lead: how much of your movement it allows for when it shoots
+  // dodge, kit: chance to dash a missile, and to use an ability each decision
+  easy: { reaction: 800, think: 240, turn: 0.06, sway: [0.2, 0.16], lead: 0.4, dodge: 0.1, kit: 0.3 },
+  normal: { reaction: 380, think: 120, turn: 0.14, sway: [0.11, 0.08], lead: 1, dodge: 0.5, kit: 0.6 },
+  hard: { reaction: 200, think: 70, turn: 0.22, sway: [0.045, 0.05], lead: 1, dodge: 0.9, kit: 0.95 },
+};
+const skill = (p) => LEVELS[p.botLevel] || LEVELS.normal;
 const NAMES = ["Rusty", "Bolt", "Diesel", "Sprocket", "Gasket", "Turret", "Rivet", "Clutch"];
 // How far from its target each tank likes to fight, and what it buys.
 const STYLE = {
@@ -37,6 +48,7 @@ function makeBot(r, team) {
     },
     bot = makePlayer(null, unused(Object.keys(Kit.classes), "classId"), team);
   bot.bot = true;
+  bot.botLevel = r.botLevel;
   bot.name = unused(NAMES.map((n) => "Bot " + n), "name");
   return bot;
 }
@@ -126,7 +138,7 @@ function openPoint() {
 function newMind(p, now) {
   return {
     life: p.life,
-    thinkAt: now + Math.random() * THINK,
+    thinkAt: now + Math.random() * skill(p).think,
     strafe: Math.random() < 0.5 ? -1 : 1,
     strafeUntil: 0,
     wobble: Math.random() * 6,
@@ -242,7 +254,7 @@ function dodge(r, p, mind, now) {
     const d = gap(m, p);
     if (d > m.speed * 0.3 || Math.cos(toward(m, p) - m.angle) < 0.8) continue;
     mind.dodged.add(m.id);
-    if (Math.random() < 0.5) mind.dash = m.angle + (Math.PI / 2) * mind.strafe;
+    if (Math.random() < skill(p).dodge) mind.dash = m.angle + (Math.PI / 2) * mind.strafe;
     return;
   }
 }
@@ -250,7 +262,7 @@ function dodge(r, p, mind, now) {
 function useKit(r, p, mind, now, aim) {
   const t = mind.target,
     d = t ? gap(p, t) : Infinity,
-    clear = t && open(p, t) && now - mind.noticed > REACTION,
+    clear = t && open(p, t) && now - mind.noticed > skill(p).reaction,
     hurt = now - mind.hurtAt < 600,
     low = p.hp < p.maxHp * 0.45,
     ult = Kit.ultimates[p.classId][1],
@@ -288,8 +300,7 @@ function useKit(r, p, mind, now, aim) {
     }
     case "enforcer":
       if (p.hammerReadied) {
-        const reach = Kit.demo.hammer.reach * (p.hammerEmpowered ? 2 : 1);
-        if (now >= p.hammerReadyAt && clear && d < reach) return use("hammer");
+        if (now >= p.hammerReadyAt && clear && d < Kit.demo.hammer.reach) return use("hammer");
       } else if (can("hammer") && d < 420) return use("hammer");
       if (can("blitz") && clear && d > 170 && blitzTarget(p, [t], r.fields, now))
         return use("blitz");
@@ -351,6 +362,7 @@ function shell(r, p, mind, now) {
 function drive(r, p, now) {
   if (p.mind?.life !== p.life) p.mind = newMind(p, now);
   const mind = p.mind,
+    { reaction, think, turn, sway: [least, extra], lead: leads, kit } = skill(p),
     visible = watch(r, p, mind, now);
   if (p.hp < mind.hp) mind.hurtAt = now;
   mind.hp = p.hp;
@@ -360,33 +372,33 @@ function drive(r, p, now) {
     d = t ? gap(p, t) : 0,
     artillery = p.classId === "artillery",
     speed = p.firepowerUntil > now ? 1000 : Kit.classes[p.classId].bulletSpeed,
-    spot = t && lead(mind, t, Math.min(1.1, d / speed)),
+    spot = t && lead(mind, t, leads * Math.min(1.1, d / speed)),
     steady = Math.max(0, 1 - (now - mind.noticed) / 2500),
     // The aim sways across the target and settles the longer it tracks it.
     sway = Math.sin(now / 310 + mind.wobble) + 0.6 * Math.sin(now / 127 + 2 * mind.wobble),
-    error = (0.11 + 0.08 * steady) * sway,
+    error = (least + extra * steady) * sway,
     wanted = spot ? toward(p, spot) + error : (mind.heading ?? p.angle);
-  const aim = p.angle + Math.max(-TURN, Math.min(TURN, turnTo(p.angle, wanted)));
+  const aim = p.angle + Math.max(-turn, Math.min(turn, turnTo(p.angle, wanted)));
   // It shoots when it thinks it is on target, sway and all.
   const onTarget = !!t && Math.abs(turnTo(aim, wanted)) < Math.atan2(40, Math.max(d, 1)) + 0.03;
   const fire =
     !!t &&
-    now - mind.noticed > REACTION &&
+    now - mind.noticed > reaction &&
     t.spawnProtectedUntil <= now &&
     onTarget &&
     d < (artillery ? Kit.demo.rocket.range : SIGHT) &&
     open(p, t);
 
   if (now >= mind.thinkAt) {
-    mind.thinkAt = now + THINK;
-    mind.stuck = gap(p, mind) < 8 && mind.heading !== null ? mind.stuck + 3 : 0;
+    mind.thinkAt = now + think;
+    mind.stuck = gap(p, mind) < think / 15 && mind.heading !== null ? mind.stuck + 3 : 0;
     mind.x = p.x;
     mind.y = p.y;
     chooseTarget(p, mind, visible, now);
     mind.heading = steer(r, p, mind, now);
     dodge(r, p, mind, now);
     if (p.siegeReadyAt) shell(r, p, mind, now);
-    else if (Math.random() < 0.6) useKit(r, p, mind, now, aim);
+    else if (Math.random() < kit) useKit(r, p, mind, now, aim);
   }
   p.queue = [
     {
@@ -418,4 +430,4 @@ function step(r, now) {
     } else if (now >= r.startsAt) drive(r, p, now);
   }
 }
-module.exports = { makeBot, step };
+module.exports = { makeBot, step, LEVELS };

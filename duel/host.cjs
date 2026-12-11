@@ -182,6 +182,10 @@ function botCommand(room, player, m) {
     room.live = true;
     resetRound(room, true);
   }
+  if (Object.hasOwn(Bots.LEVELS, m.level)) {
+    room.botLevel = m.level;
+    for (const p of seated(room)) if (p.bot) p.botLevel = m.level;
+  }
   const bot = room.players.get(m.remove);
   if (bot?.bot) room.players.delete(bot.id);
   const add = m.fill === true ? seats(room) : m.add === true ? 1 : 0;
@@ -275,6 +279,7 @@ sockets.on("connection", (ws) => {
           live: false,
           teamSize: { "2v2": 2, "3v3": 3 }[m.mode] || 1,
           mode: ["relay", "training", "ffa"].includes(m.mode) ? m.mode : "duel",
+          botLevel: Object.hasOwn(Bots.LEVELS, m.botLevel) ? m.botLevel : "normal",
           map: { training: "range", ffa: "field" }[m.mode] || "yard",
           round: 1,
           phase: "fight",

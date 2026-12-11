@@ -203,7 +203,7 @@ function step(r, now, hit, emit) {
           b.x,
           b.y,
           blast,
-          { pen: Kit.penetration(owner), by: owner },
+          { pen: Kit.penetration(owner), by: owner, ult: b.breach || b.miniGun },
         );
         if (dealt && owner.frenzyUntil > now)
           heal(owner,owner,Math.round(dealt * Kit.lifesteal(owner)));

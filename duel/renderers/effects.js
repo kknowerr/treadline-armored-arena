@@ -114,7 +114,7 @@ function react(e, s) {
         flame(x, y, p.angle + spread(0.5), 110 + spread(60), 8, 380);
       }
   else if (e.type === "ability" && e.name === "hammer") {
-    const reach = DuelKit.demo.hammer.reach * (e.empowered ? 2 : 1);
+    const reach = DuelKit.demo.hammer.reach;
     for (let i = 0; i < (e.empowered ? 18 : 10); i++) {
       const angle = e.angle + spread(DuelKit.demo.hammer.halfAngle),
         d = reach * (0.6 + 0.35 * Math.random());

@@ -35,7 +35,7 @@ const honors = [
   ["Sponge", "taken", "damage taken"],
   ["Light Treads", "peak", "units/s top driving speed"],
   ["No Geneva Convention Here", "dps", "damage/s"],
-  ["Ultimate Abuser", "ultimates", "ultimates used"],
+  ["Ultimate Abuser", "ultKills", "ultimate kills"],
   ["Red Cross", "healed", "HP restored"],
   ["Scrapper", "kills", "kills"],
 ];
@@ -51,7 +51,7 @@ export function matchReport(box, players, self, finished) {
   const stamp = JSON.stringify([self.id,finished,data]);
   if (stamp === box.dataset.stamp) return;
   box.dataset.stamp = stamp;
-  const columns = [["Tank",null],["K","kills"],["D","deaths"],["Dealt","dealt"],["Taken","taken"],["DPS","dps"],["Heals","healed"],["Speed","peak"],["Ults","ultimates"]];
+  const columns = [["Tank",null],["K","kills"],["D","deaths"],["Dealt","dealt"],["Taken","taken"],["DPS","dps"],["Heals","healed"],["Speed","peak"],["Ults","ultimates"],["Ult kills","ultKills"]];
   const table = document.createElement("table");
   const head = table.createTHead().insertRow();
   columns.forEach(([name]) => head.append(element("th",name)));

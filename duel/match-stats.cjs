@@ -1,5 +1,5 @@
 function freshStats() {
-  return { dealt: 0, taken: 0, healed: 0, peak: 0, ultimates: 0, ticks: 0 };
+  return { dealt: 0, taken: 0, healed: 0, peak: 0, ultimates: 0, ultKills: 0, ticks: 0 };
 }
 function heal(source, target, amount) {
   const restored = Math.max(0, Math.min(amount, target.maxHp - target.hp));
@@ -7,7 +7,7 @@ function heal(source, target, amount) {
   source.matchStats.healed += restored;
 }
 function publicStats(p) {
-  const { dealt, taken, healed, peak, ultimates, ticks } = p.matchStats;
-  return { dealt, taken, healed, peak, ultimates, dps: Math.round(dealt * 600 / Math.max(1, ticks)) / 10 };
+  const { dealt, taken, healed, peak, ultimates, ultKills, ticks } = p.matchStats;
+  return { dealt, taken, healed, peak, ultimates, ultKills, dps: Math.round(dealt * 600 / Math.max(1, ticks)) / 10 };
 }
 module.exports = { freshStats, heal, publicStats };

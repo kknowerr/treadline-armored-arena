@@ -162,9 +162,7 @@ function sight(type) {
       ? 0
       : targeted.includes(type)
         ? Math.min(reach, aimRange)
-        : type === "hammer" && predicted.hammerEmpowered
-          ? reach + demo.hammer.reach
-          : reach,
+        : reach,
     r:
       type === "grenade"
         ? predicted.grenadeMode === "magnetic"
@@ -628,17 +626,27 @@ const hostSeats = {
   add: (team) => send({ type: "bot", add: true, team }),
   remove: (id) => send({ type: "bot", remove: id }),
 };
+$("botLevel").value = localStorage.duelBots || "normal";
+if (!$("botLevel").value) $("botLevel").value = "normal";
+$("botLevel").onchange = () => {
+  const level = $("botLevel").value;
+  try {
+    localStorage.duelBots = level;
+  } catch {}
+  send({ type: "bot", level });
+};
 function showWaiting(m, self) {
   const size = m.mode === "ffa" ? demo.ffa.seats : 2 * m.teamSize,
     open = size - m.players.length,
     mine = m.players.filter((p) => p.team === self.team).length,
     isHost = m.host === seat.id && !m.live,
     seats = isHost && m.mode !== "relay" ? hostSeats : null;
+  $("botLevelRow").hidden = !seats;
   $("fillBots").hidden = !seats || open < 1;
   $("startMatch").hidden = !isHost || m.mode !== "ffa";
   $("startMatch").disabled = m.players.length < 2;
   if (m.mode === "ffa") {
-    showLineup($("lineup"), m.players, seat.id, size, seats);
+    showLineup($("lineup"), m.players, seat.id, size, seats, m.botLevel);
     $("switchTeam").hidden = true;
     $("inviteHelp").textContent =
       `Up to ${size} tanks can play. Friends can join with this link at any time, and take over a bot if the room is full.`;
@@ -650,7 +658,7 @@ function showWaiting(m, self) {
           : "Start when everyone is in.";
     return;
   }
-  showMatchup($("lineup"), m.players, seat.id, m.teamSize, seats);
+  showMatchup($("lineup"), m.players, seat.id, m.teamSize, seats, m.botLevel);
   $("switchTeam").hidden =
     m.live || m.teamSize === 1 || m.players.length - mine >= m.teamSize;
   $("inviteHelp").textContent =
@@ -717,6 +725,7 @@ function enter(type) {
     classId: selected,
     name: $("playerName").value,
     mode: $("rules").value,
+    botLevel: $("botLevel").value,
   });
   buttons();
 }
