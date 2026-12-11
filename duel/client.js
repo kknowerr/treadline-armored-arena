@@ -694,6 +694,8 @@ function showRoundEnd(m, self, now) {
       "You destroyed " + self.kills + " and were destroyed " +
       (self.deaths === 1 ? "once" : self.deaths + " times");
   }
+  $("victoryHonors").hidden = !finished;
+  if (finished) matchReport($("victoryHonors"),m.players,self,true);
   $("roundSkip").textContent = finished ? "Continue" : "Open shop";
   play(won ? "win" : "lose");
 }
