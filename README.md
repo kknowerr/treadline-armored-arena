@@ -44,7 +44,7 @@ The build runs as a single Node web service with WebSocket upgrades on `/play`. 
 
 Type a name before you create or join a room. It can be up to 16 characters, and the browser remembers it. The waiting room shows your tank and the open seat. Once both players are in, the match opens with both tanks side by side for three seconds, then the usual countdown. During play, each tank shows its player's name above its class.
 
-In **Round duel**, the first player to win five rounds wins the match. Both players earn 2 credits for round 1, and each later round pays 1 more than the last. A player who has lost two or more rounds in a row also gets 1 extra credit for each of those losses, starting with the second. Each round ends with a screen showing who won, the score and the credits you earned. The shop opens after 3 seconds, or when you select **Open shop**. Between rounds, you can switch tanks. Your equipment and credits carry over, and equipment the new tank cannot use is refunded. You can also buy an upgrade or save your credits, then select **Ready for next round**. Both players must be ready. Browse 31 items across Utility, Sustain, Munitions and Ability. Tier 1 costs 2 credits, Tier 2 costs 4–5, and Tier 3 costs 7–12. Bulwark, Advanced Plate Targeting, Smash & Dash and Double Dash replace their purchased prerequisites. Their listed prices are the additional cost. Shrapnel and HESH occupy the same ammo slot. Items apply for the rest of that match. A rematch resets both inventories and balances.
+In a **1v1 duel**, the first player to win five rounds wins the match. Both players earn 2 credits for round 1, and each later round pays 1 more than the last. A player who has lost two or more rounds in a row also gets 1 extra credit for each of those losses, starting with the second. Each round ends with a screen showing who won, the score and the credits you earned. The shop opens after 3 seconds, or when you select **Open shop**. Between rounds, you can switch tanks. Your equipment and credits carry over, and equipment the new tank cannot use is refunded. You can also buy an upgrade or save your credits, then select **Ready for next round**. Both players must be ready. Browse 31 items across Utility, Sustain, Munitions and Ability. Tier 1 costs 2 credits, Tier 2 costs 4–5, and Tier 3 costs 7–12. Bulwark, Advanced Plate Targeting, Smash & Dash and Double Dash replace their purchased prerequisites. Their listed prices are the additional cost. Shrapnel and HESH occupy the same ammo slot. Items apply for the rest of that match. A rematch resets both inventories and balances.
 
 **Armor class** is the share of damage a tank ignores, so 10% armor class means 10% less damage from weapons and abilities. Armor sources multiply together like resists in Deadlock, so 20% and 10% make 28% and no build becomes immune. **Armor penetration** comes only from items and applies to primary weapons. Its sources combine the same way, and the total is subtracted from the target's armor class. If that goes below zero, the target takes extra damage.
 
@@ -52,9 +52,18 @@ Ultimates stay locked for the first 5 seconds of every round. A round lasts 3 mi
 
 - The safe circle shrinks from the whole arena to a 150-unit radius over 45 seconds. It holds there for 15 seconds, then closes completely over another 15.
 - Outside it, you take 10 damage per second at first, and 1 more per second for every second the storm has lasted. Armor doesn't reduce it.
-- If the storm would destroy both tanks at the same moment, the one with the larger share of its health left wins.
+- If the storm would destroy several tanks at the same moment, the ones with the smallest share of their health left go first.
 
 The clock stops while a player is disconnected. Training has no clock or storm.
+
+**2v2 and 3v3 team duels** use the same rounds, shop and storm. Your team is blue and the other is red.
+
+- New players fill the smaller team. Anyone can **Switch team** in the waiting room while the other side has an open seat.
+- A round lasts until one team has no tanks left. Destroyed players watch a teammate until the next round.
+- Every player is paid each round, as in a 1v1. The first team to win five rounds takes the match.
+- Nothing you do hurts a teammate, and your rounds pass through them. Teammates still block each other's way. They share a Gunner's field station.
+- You always see your teammates and their mines. You don't see enemies that only a teammate can see.
+- If someone leaves, the match goes on as long as both teams have a player. Whoever takes the seat joins in the next round, with the credits paid so far.
 
 **Relay hunt** uses the same rounds and shop. Two neutral drones patrol the middle of the arena, chase tanks that approach and deal contact damage. Destroying one earns 1 credit, so contesting the drones changes what you can afford after the round.
 

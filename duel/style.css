@@ -1132,3 +1132,8 @@ summary {
 .health .out {
   opacity: 0.45;
 }
+/* On phones these buttons would cover the tank cards before a match. */
+.touch #versus:not([hidden]) ~ #leaveGame,
+.touch #hud:has(#versus:not([hidden])) ~ #options {
+  visibility: hidden;
+}
