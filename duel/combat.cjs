@@ -32,7 +32,10 @@ function playerPublic(p) {
     classId: p.classId,
     lossStreak: p.lossStreak,
     credits: p.credits,
+    bot: p.bot,
     wins: p.wins,
+    kills: p.kills,
+    deaths: p.deaths,
     ready: p.ready,
     items: p.items,
     cooldowns: p.cooldowns,
@@ -97,12 +100,41 @@ function playerPublic(p) {
 // Grass, smoke and Saboflage hide a tank for real: its position never reaches
 // the opponent's browser.
 const tanks = (r) => [...r.players.values()];
+const connected = (p) => p.bot || p.ws?.readyState === 1;
+// The player who has been here longest runs the waiting room.
+const hostOf = (r) => tanks(r).find((p) => !p.bot);
 const others = (r, p) => tanks(r).filter((t) => t !== p);
 // A destroyed tank watches through its first living teammate.
 const eyes = (r, p) =>
   p.alive ? p : tanks(r).find((t) => t.alive && t.team === p.team) || p;
+// In free-for-all, nothing farther away than this is sent: it is off screen.
+const FAR = 1700;
+const near = (r, viewer, o) =>
+  r.mode !== "ffa" ||
+  viewer.siegeReadyAt > 0 ||
+  Math.hypot(o.x - viewer.x, o.y - viewer.y) < FAR;
 function seenBy(r, viewer, p, now) {
   const state = playerPublic(p);
+  if (r.mode === "ffa" && p !== viewer) {
+    if (p.alive && near(r, viewer, p) && !unseen(p, viewer, r.fields, now))
+      return state;
+    // Just enough for the scoreboard.
+    const { id, name, bot, team, classId, kills, deaths, alive, life, ready } =
+      state;
+    return {
+      id,
+      name,
+      bot,
+      team,
+      classId,
+      kills,
+      deaths,
+      alive,
+      life,
+      ready,
+      hidden: true,
+    };
+  }
   if (
     p.team === viewer.team ||
     !p.alive ||
@@ -144,6 +176,8 @@ function snapshot(r, now = Date.now()) {
     mode: r.mode,
     teamSize: r.teamSize || 1,
     live: !!r.live,
+    host: hostOf(r)?.id,
+    rematchAt: r.rematchAt,
     map: r.map,
     training: r.training?.view,
   };
@@ -154,17 +188,24 @@ function snapshot(r, now = Date.now()) {
       ours = (id) => r.players.get(id)?.team === p.team;
     const fields = r.fields.filter(
       (f) =>
+        near(r, viewer, f) &&
         // A charge stuck to a hidden tank must not give its position away.
-        (ours(f.owner) && !players.some((o) => o.id === f.stuck && o.hidden)) ||
-        (f.stuck && ours(f.stuck)) ||
-        (f.boomAt && !f.stuck) ||
-        (["mine", "charge"].includes(f.mode)
-          ? !f.stuck && now - f.born < shown + fade
-          : f.born <= now),
+        ((ours(f.owner) &&
+          !players.some((o) => o.id === f.stuck && o.hidden)) ||
+          (f.stuck && ours(f.stuck)) ||
+          (f.boomAt && !f.stuck) ||
+          (["mine", "charge"].includes(f.mode)
+            ? !f.stuck && now - f.born < shown + fade
+            : f.born <= now)),
     );
     p.ws.send(
       JSON.stringify({
         ...state,
+        ...(r.mode === "ffa" && {
+          bullets: r.bullets.filter((b) => near(r, viewer, b)),
+          missiles: r.missiles.filter((m) => near(r, viewer, m)),
+          grenades: r.grenades.filter((g) => near(r, viewer, g)),
+        }),
         players,
         fields,
         ping: p.ping?.until > now ? p.ping : null,
@@ -188,6 +229,8 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1) {
     name: "Player",
     credits: 0,
     wins: 0,
+    kills: 0,
+    deaths: 0,
     lossStreak: 0,
     ready: false,
     items: [],
@@ -237,6 +280,7 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1) {
     burnStacks: 0,
     burnUntil: 0,
     burnTick: 0,
+    burnBy: null,
     barrel: 1,
     ws,
     classId,
@@ -284,7 +328,7 @@ function applyDamage(
   x,
   y,
   blast = false,
-  { pen = 0, pierce = false } = {},
+  { pen = 0, pierce = false, by = null } = {},
 ) {
   const now = Date.now();
   if (
@@ -317,10 +361,82 @@ function applyDamage(
     p.alive = false;
     p.cutAt = 0;
     p.queue.length = 0;
-    broadcast(r, { type: "death", id: p.id });
-    checkRound(r);
+    broadcast(r, { type: "death", id: p.id, by: by?.id });
+    if (r.mode === "ffa") scoreKill(r, p, by, now);
+    else checkRound(r);
   }
   return damage;
+}
+// Damage dealt by this tank, so free-for-all can credit the kill.
+const hitBy =
+  (owner) =>
+  (r, p, amount, x, y, blast, options) =>
+    applyDamage(r, p, amount, x, y, blast, { ...options, by: owner });
+function scoreKill(r, p, by, now) {
+  const { kills, killPay, deathPay } = DEMO.ffa;
+  p.deaths++;
+  p.credits += deathPay;
+  leaveField(p, now);
+  if (!by || by === p) return;
+  by.kills++;
+  by.credits += killPay;
+  if (by.kills >= kills) finishFfa(r, now);
+}
+// Takes a tank out of the arena until its player is ready to come back.
+function leaveField(p, now) {
+  p.alive = p.ready = false;
+  p.cutAt = p.hp = p.queue.length = 0;
+  p.respawnAt = now + DEMO.ffa.respawn;
+}
+function finishFfa(r, now) {
+  r.phase = "finished";
+  r.winner = Kit.standings(tanks(r))[0].team;
+  r.rematchAt = now + DEMO.ffa.rematch;
+  for (const p of tanks(r)) {
+    p.ready = false;
+    p.queue.length = 0;
+  }
+}
+// The open spawn farthest from any living tank.
+function openSpawn(r) {
+  const living = tanks(r).filter((t) => t.alive),
+    room = (s) =>
+      Math.min(9999, ...living.map((t) => Math.hypot(t.x - s.x, t.y - s.y)));
+  return arena.spawns
+    .map((s) => ({ ...s, room: room(s) + Math.random() }))
+    .sort((a, b) => b.room - a.room)[0];
+}
+function enterField(r, p, now, keep) {
+  arena.use(r.map);
+  p.alive = false;
+  const { x, y } = openSpawn(r),
+    angle = Math.atan2(2500 - y, 2500 - x);
+  respawn(p, {
+    ...keep,
+    x,
+    y,
+    spawnX: x,
+    spawnY: y,
+    angle,
+    bodyAngle: angle,
+    spawnProtectedUntil: now + DEMO.ffa.protect,
+  });
+}
+// Runs the free-for-all clock and brings destroyed tanks back.
+function stepFfa(r, now) {
+  if (r.phase === "finished") {
+    if (now >= r.rematchAt) resetRound(r, true);
+    return;
+  }
+  if (now >= r.startsAt + DEMO.ffa.time) return finishFfa(r, now);
+  for (const p of tanks(r)) {
+    const { respawn: wait, idle } = DEMO.ffa,
+      due = p.ready ? p.respawnAt : p.respawnAt + idle - wait;
+    if (p.alive || !connected(p) || now < due) continue;
+    // Cooldowns carry over, so being destroyed never refreshes an ultimate.
+    const { credits, items, kills, deaths, cooldowns } = p;
+    enterField(r, p, now, { credits, items, kills, deaths, cooldowns });
+  }
 }
 // A round lasts until one team has no tanks left.
 function checkRound(r) {
@@ -352,11 +468,18 @@ function resetRound(r, fresh = false) {
       : [];
   r.phase = "fight";
   // A new match first shows who is playing which tank.
-  r.startsAt = Date.now() + COUNTDOWN + (fresh ? INTRO : 0);
+  r.startsAt =
+    Date.now() + COUNTDOWN + (fresh && r.mode !== "ffa" ? INTRO : 0);
   r.pausedAt = r.stormTick = 0;
   r.round = fresh ? 1 : (r.round || 1) + 1;
   r.winner = null;
   for (const key of ["fields", "grenades", "missiles", "bullets"]) r[key] = [];
+  if (r.mode === "ffa") {
+    r.rematchAt = 0;
+    for (const p of tanks(r)) p.alive = false;
+    for (const p of tanks(r)) enterField(r, p, r.startsAt);
+    return;
+  }
   for (const p of r.players.values()) {
     respawn(p, {
       credits: fresh ? 0 : p.credits,
@@ -380,15 +503,18 @@ function respawn(p, keep) {
   p.landing = false;
   p.oilHit = p.oilStamp = p.cutAt = 0;
 }
+// Free-for-all players shop while their tank is out.
+const shopping = (r, p) =>
+  r.phase === "buy" || (r.mode === "ffa" && r.phase === "fight" && !p.alive);
 function shopAction(r, p, m) {
   if (
     !r.started ||
     m.round !== r.round ||
-    !["buy", "finished"].includes(r.phase) ||
+    !(r.phase === "finished" || shopping(r, p)) ||
     p.ready
   )
     return;
-  if (m.type === "buy" && r.phase === "buy") {
+  if (m.type === "buy" && shopping(r, p)) {
     if (!Object.hasOwn(Kit.store, m.item) || Kit.restriction(p, m.item)) return;
     const cost = Kit.store[m.item][2];
     if (p.credits < cost) return;
@@ -411,7 +537,8 @@ function shopAction(r, p, m) {
   }
 }
 function checkReady(r) {
-  if (["buy", "finished"].includes(r.phase) && tanks(r).every((t) => t.ready))
+  const here = tanks(r).filter((t) => r.mode !== "ffa" || connected(t));
+  if (["buy", "finished"].includes(r.phase) && here.every((t) => t.ready))
     resetRound(r, r.phase === "finished");
 }
 
@@ -438,6 +565,8 @@ function action(r, p, m, now = Date.now()) {
   )
     return;
   if (Number.isFinite(m.angle)) p.angle = m.angle;
+  // Attacking ends spawn protection. Dashing away does not.
+  if (m.type !== "dash") p.spawnProtectedUntil = 0;
   if (p.blitzEnd > now) return;
   if (p.classId === "artillery") {
     if (m.type === "strike") return Special.queueStrike(r, p, m, now);
@@ -479,7 +608,7 @@ function action(r, p, m, now = Date.now()) {
         Special.igniteOil(r, p, now);
         p.rushUntil = Math.max(p.rushUntil, now + 2000);
       } else if (m.type === "railgun") {
-        Special.fireRail(r, p, applyDamage, broadcast);
+        Special.fireRail(r, p, hitBy(p), broadcast);
       } else p.breachUntil = now + 4000;
       broadcast(r, { type: "ability", name: m.type, id: p.id, x: p.x, y: p.y });
       return;
@@ -584,7 +713,7 @@ function action(r, p, m, now = Date.now()) {
       broadcast(r, { type: "breakdown", id: p.id, until: p.breakdownUntil });
       return;
     }
-  } else Special.use(r, p, m, now, applyDamage, broadcast);
+  } else Special.use(r, p, m, now, hitBy(p), broadcast);
 }
 // Aegis Shield stops missiles that arrive from the front.
 const shielded = (p, m, now) =>
@@ -593,7 +722,7 @@ const shielded = (p, m, now) =>
 // Every tank takes the same storm damage, ignoring armor. If it would destroy
 // several at once, the one with the smallest share of its health left goes first.
 function stepStorm(r, now) {
-  const storm = r.training ? null : Kit.storm(r.startsAt, now),
+  const storm = r.training || r.mode === "ffa" ? null : Kit.storm(r.startsAt, now),
     { tick } = DEMO.storm;
   if (!storm || now - (r.stormTick || 0) < tick) return;
   r.stormTick = now;
@@ -616,6 +745,7 @@ function unpause(r, now) {
   r.pausedAt = 0;
 }
 function tick(r, now) {
+  if (r.mode === "ffa") stepFfa(r, now);
   if ((r.phase && r.phase !== "fight") || now < r.startsAt) return;
   arena.use(r.map);
   const dt = STEP;
@@ -650,7 +780,7 @@ function tick(r, now) {
     if (p.alive && burnAt <= Math.min(now, p.burnUntil || 0)) {
       // Stepping by the interval keeps the rate exact between simulation steps.
       p.burnTick = now - burnAt < 100 ? burnAt : now;
-      applyDamage(r, p, burn.damage, p.x, p.y);
+      hitBy(r.players.get(p.burnBy))(r, p, burn.damage, p.x, p.y);
     }
     if (p.alive && p.classId === "gunner") {
       // Stop firing while stunned or when inputs stop arriving.
@@ -680,7 +810,7 @@ function tick(r, now) {
           Math.hypot(o.x - p.x, o.y - p.y) <= DEMO.cut.reach &&
           Math.cos(a) >= Math.cos(DEMO.cut.halfAngle)
         )
-          applyDamage(r, o, 120);
+          hitBy(p)(r, o, 120);
       }
     }
   }
@@ -695,13 +825,13 @@ function tick(r, now) {
       for (const t of p.dashTouch)
         if (t.team !== p.team && !p.dashHits.has(t)) {
           p.dashHits.add(t);
-          applyDamage(r, t, DEMO.smash.damage);
+          hitBy(p)(r, t, DEMO.smash.damage);
         }
       p.dashTouch.clear();
       hopStep(p, input || { x: 0, y: 0 }, others(r, p));
     }
     if (p.landing) p.airUntil = now + p.hopTicks * STEP * 1000;
-    if (p.alive) Special.stepPlayer(r, p, now, applyDamage, broadcast);
+    if (p.alive) Special.stepPlayer(r, p, now, hitBy(p), broadcast);
     if (input && p.alive) {
       p.lastProcessedInput = input.seq;
       p.input = input;
@@ -785,7 +915,14 @@ function tick(r, now) {
             full: since <= dodge,
           });
         if (since > dodge)
-          applyDamage(r, struck, half ? damage / 2 : damage, m.x, m.y, true);
+          hitBy(owner)(
+            r,
+            struck,
+            half ? damage / 2 : damage,
+            m.x,
+            m.y,
+            true,
+          );
       }
       broadcast(r, {
         type: "explosion",
@@ -847,7 +984,7 @@ function tick(r, now) {
       for (const target of owner ? enemies(r, owner) : []) {
         if (Math.hypot(target.x - f.x, target.y - f.y) > f.radius + 30)
           continue;
-        applyDamage(r, target, 100, f.x, f.y, true);
+        hitBy(owner)(r, target, 100, f.x, f.y, true);
         const angle = Math.atan2(target.y - f.y, target.x - f.x);
         arena.slide(
           target,
@@ -863,7 +1000,7 @@ function tick(r, now) {
     }
     const owner = r.players.get(f.owner);
     if (!["magnetic", "electric"].includes(f.mode)) {
-      Special.stepField(r, f, owner, now, applyDamage, broadcast);
+      Special.stepField(r, f, owner, now, hitBy(owner), broadcast);
       continue;
     }
     const shocks = f.mode === "electric" && now - f.lastTick >= 250;
@@ -890,7 +1027,7 @@ function tick(r, now) {
         o.electricUntil = now + 40;
         if (shocks) {
           f.lastTick = now;
-          applyDamage(r, o, DEMO.grenade.electricDamage, o.x, o.y);
+          hitBy(owner)(r, o, DEMO.grenade.electricDamage, o.x, o.y);
         }
       }
     }
@@ -912,4 +1049,7 @@ module.exports = {
   applyDamage,
   checkRound,
   checkReady,
+  leaveField,
+  connected,
+  hostOf,
 };

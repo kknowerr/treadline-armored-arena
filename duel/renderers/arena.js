@@ -22,6 +22,7 @@ function drawLanes(ctx, x, w) {
   ctx.beginPath();
   ctx.arc(2500, 2500, 95, 0, Math.PI * 2);
   ctx.stroke();
+  if (DuelMap.spawns) return;
   for (const sx of [2150, 2850]) {
     ctx.strokeStyle = "#a5b3b5";
     ctx.strokeRect(sx - 62, 2438, 124, 124);

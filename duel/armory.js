@@ -1,13 +1,30 @@
-export function showArmory(state, self, send) {
-  const panel = document.getElementById("armory");
-  if (!state.started || state.phase === "fight") {
+import { showBoard } from "./board.js";
+
+export function showArmory(state, self, send, destroyedBy) {
+  const panel = document.getElementById("armory"),
+    ffa = state.mode === "ffa",
+    // Free-for-all opens the shop while your tank is out.
+    out = ffa && state.phase === "fight" && !self.alive;
+  if (!state.started || (state.phase === "fight" && !out)) {
     panel.hidden = true;
     panel.dataset.stamp = "";
     return;
   }
   const other = state.players.find((p) => p.team !== self.team),
     finished = state.phase === "finished",
-    waiting = state.players.filter((p) => !p.ready).length;
+    waiting = state.players.filter((p) => !p.ready).length,
+    seconds = ffa
+      ? Math.max(
+          0,
+          Math.ceil(
+            ((finished ? state.rematchAt : self.respawnAt) - state.serverTime) /
+              1000,
+          ),
+        )
+      : 0;
+  document.getElementById("standings").hidden = !ffa;
+  if (ffa)
+    showBoard(document.getElementById("standings"), state.players, self);
   const stamp = JSON.stringify([
     state.round,
     state.phase,
@@ -19,6 +36,8 @@ export function showArmory(state, self, send) {
     self.ready,
     other?.wins,
     waiting,
+    seconds,
+    self.kills,
   ]);
   if (!panel.hidden && panel.dataset.stamp === stamp) return;
   panel.hidden = false;
@@ -39,9 +58,22 @@ export function showArmory(state, self, send) {
     (finished
       ? ""
       : "  ·  next round pays " + DuelKit.roundCredits(state.round + 1));
+  if (ffa) {
+    const { killPay, deathPay, kills } = DuelKit.demo.ffa;
+    document.getElementById("result").textContent = finished
+      ? "Match over"
+      : destroyedBy
+        ? "Destroyed by " + destroyedBy
+        : "Destroyed";
+    document.getElementById("balance").textContent = finished
+      ? `Next match in ${seconds}s, or once everyone is ready. Equipment and credits start over.`
+      : `${self.credits} credits  ·  +${killPay} per kill, +${deathPay} when destroyed  ·  first to ${kills} kills wins`;
+  }
   document.getElementById("tankLabel").textContent = finished
     ? "Tank for the next match"
-    : "Tank for the next round";
+    : ffa
+      ? "Return in this tank"
+      : "Tank for the next round";
   document.getElementById("tanks").replaceChildren(
     ...Object.entries(DuelKit.classes).map(([id, c]) => {
       const b = document.createElement("button");
@@ -103,5 +135,11 @@ export function showArmory(state, self, send) {
     : finished
       ? "Play another match"
       : "Ready for next round";
+  if (out) {
+    ready.disabled = self.ready;
+    ready.textContent = self.ready
+      ? "Returning" + (seconds ? " in " + seconds + "s…" : "…")
+      : "Return to the fight" + (seconds ? " in " + seconds + "s" : "");
+  }
   ready.onclick = () => send({ type: "ready", round: state.round });
 }

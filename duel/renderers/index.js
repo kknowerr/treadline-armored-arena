@@ -23,6 +23,17 @@ export function drawPlayerTank(ctx, p, s) {
   const x = p.x - s.camera.x,
     y = p.y - s.camera.y,
     col = s.isLocal ? "#2aa7df" : "#d95f59";
+  // Just back in the arena, and safe until it attacks.
+  if (p.spawnProtectedUntil > s.serverTime) {
+    ctx.save();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 4;
+    ctx.globalAlpha = 0.55 + 0.35 * Math.sin(s.time / 90);
+    ctx.beginPath();
+    ctx.arc(x, y, 50, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
   const aura = p.breachUntil > s.serverTime ? "#d67039" : null;
   if (aura) {
     ctx.save();

@@ -24,7 +24,8 @@ import {
   drawSmoke,
 } from "./renderers/index.js";
 import { play } from "./sound.js";
-import { showMatchup } from "./matchup.js";
+import { showMatchup, showLineup } from "./matchup.js";
+import { showBoard } from "./board.js";
 
 const $ = (id) => document.getElementById(id),
   field = $("field"),
@@ -100,6 +101,7 @@ function drawTrail(players, now) {
   }
   ctx.restore();
 }
+const ffa = () => latest?.mode === "ffa";
 let preview = null,
   aimRange = 360,
   aimTrace = null;
@@ -328,6 +330,7 @@ function showGame(active) {
     stopInput();
     frames = [];
     events = [];
+    feed = [];
     smoothX = smoothY = 0;
   }
   started = active;
@@ -426,14 +429,43 @@ function connect() {
     if (started && m.type === "damage")
       play(m.id === seat.id ? "hurt" : "hit");
     if (started && m.type === "death")
-      play(
-        latest?.players.find((p) => p.id === m.id)?.team === myTeam()
-          ? "death"
-          : "kill",
-      );
+      announceDeath(m, now);
     if (started && !(m.type === "shot" && m.id === seat.id))
       events.push({ ...m, start: now });
   };
+}
+// In free-for-all the kill sound is for your own kills, and a feed names both.
+let feed = [];
+function announceDeath(m, now) {
+  const tank = (id) => latest?.players.find((p) => p.id === id),
+    out = tank(m.id),
+    by = tank(m.by);
+  if (!ffa()) return play(out?.team === myTeam() ? "death" : "kill");
+  if (m.id === seat.id) play("death");
+  else if (m.by === seat.id) play("kill");
+  if (m.id === seat.id) destroyedBy = by?.name || "";
+  feed.push({ by, out, until: now + 5000 });
+}
+let destroyedBy = "";
+function showFeed(now) {
+  feed = feed.filter((f) => f.until > now).slice(-4);
+  const stamp = feed.map((f) => f.until).join();
+  if ($("feed").dataset.stamp === stamp) return;
+  $("feed").dataset.stamp = stamp;
+  $("feed").replaceChildren(
+    ...feed.map(({ by, out }) => {
+      const row = document.createElement("div"),
+        name = (p) => {
+          const b = document.createElement("b");
+          b.textContent = p?.name || "Someone";
+          b.className = p?.id === seat.id ? "you" : "";
+          return b;
+        };
+      row.append(...(by ? [name(by), " destroyed "] : []), name(out));
+      if (!by) row.append(" was destroyed");
+      return row;
+    }),
+  );
 }
 function speed(p, serverTime) {
   return DuelKit.speed(p, serverTime);
@@ -488,7 +520,7 @@ function updateState(m, now) {
     showRoundEnd(m, self, now);
   latest = { ...m, arrival: now };
   if (m.phase === "fight" || now >= roundEndUntil) hideRoundEnd();
-  if ($("roundEnd").hidden) showArmory(m, self, send);
+  if ($("roundEnd").hidden) showArmory(m, self, send, destroyedBy);
   updateTraining(
     m,
     self,
@@ -506,9 +538,15 @@ function updateState(m, now) {
 let barsHeight = 36;
 function showBars(m, self) {
   const mates = m.players.filter((p) => p.team === self.team && p !== self);
+  $("board").hidden = m.mode !== "ffa";
+  $("theirs").hidden = m.mode === "ffa";
+  if (m.mode === "ffa") showBoard($("board"), m.players, self, 5);
   for (const [box, tanks] of [
     [$("ours"), [self, ...mates]],
-    [$("theirs"), m.players.filter((p) => p.team !== self.team)],
+    [
+      $("theirs"),
+      m.mode === "ffa" ? [] : m.players.filter((p) => p.team !== self.team),
+    ],
   ]) {
     const resized = box.children.length !== tanks.length;
     while (box.children.length > tanks.length) box.lastChild.remove();
@@ -536,21 +574,45 @@ function showBars(m, self) {
     });
     if (!resized) continue;
     document.body.classList.toggle("teams", m.teamSize > 1);
-    barsHeight = Math.max($("ours").offsetHeight, $("theirs").offsetHeight);
+    barsHeight = $("ours").offsetHeight;
     document.body.style.setProperty("--bars", barsHeight + "px");
   }
 }
 // The waiting room: who is in, and how many seats are still open.
+const hostSeats = {
+  add: (team) => send({ type: "bot", add: true, team }),
+  remove: (id) => send({ type: "bot", remove: id }),
+};
 function showWaiting(m, self) {
-  const open = 2 * m.teamSize - m.players.length,
-    mine = m.players.filter((p) => p.team === self.team).length;
-  showMatchup($("lineup"), m.players, seat.id, m.teamSize);
+  const size = m.mode === "ffa" ? demo.ffa.seats : 2 * m.teamSize,
+    open = size - m.players.length,
+    mine = m.players.filter((p) => p.team === self.team).length,
+    isHost = m.host === seat.id && !m.live,
+    seats = isHost && m.mode !== "relay" ? hostSeats : null;
+  $("fillBots").hidden = !seats || open < 1;
+  $("startMatch").hidden = !isHost || m.mode !== "ffa";
+  $("startMatch").disabled = m.players.length < 2;
+  if (m.mode === "ffa") {
+    showLineup($("lineup"), m.players, seat.id, size, seats);
+    $("switchTeam").hidden = true;
+    $("inviteHelp").textContent =
+      `Up to ${size} tanks can play. Friends can join with this link at any time, and take over a bot if the room is full.`;
+    if (!m.live)
+      $("status").textContent = !isHost
+        ? "Waiting for the host to start…"
+        : m.players.length < 2
+          ? "Invite someone or add a bot to start."
+          : "Start when everyone is in.";
+    return;
+  }
+  showMatchup($("lineup"), m.players, seat.id, m.teamSize, seats);
   $("switchTeam").hidden =
     m.live || m.teamSize === 1 || m.players.length - mine >= m.teamSize;
   $("inviteHelp").textContent =
-    m.teamSize === 1
-      ? "Send this link to your opponent. The duel starts when both players join."
-      : `Send this link to the other players. The match starts when all ${2 * m.teamSize} have joined.`;
+    (m.teamSize === 1
+      ? "Send this link to your opponent. The duel starts when both seats are filled."
+      : `Send this link to the other players. The match starts when all ${size} seats are filled.`) +
+    (seats ? " Bots can fill any seat." : "");
   if (!m.live && open > 0)
     $("status").textContent =
       open === 1 ? "Waiting for one more player…" : `Waiting for ${open} more players…`;
@@ -562,6 +624,7 @@ function showRoundEnd(m, self, now) {
     other = m.players.find((p) => p.team !== self.team),
     finished = m.phase === "finished";
   roundEndUntil = now + (finished ? 4000 : 3000);
+  const place = DuelKit.standings(m.players).indexOf(self) + 1;
   $("roundEnd").hidden = false;
   $("roundEnd").className = won ? "won" : "lost";
   $("roundResult").textContent =
@@ -577,6 +640,13 @@ function showRoundEnd(m, self, now) {
   $("roundPay").textContent = finished
     ? ""
     : "+" + DuelKit.roundCredits(m.round, self.lossStreak) + " credits";
+  if (m.mode === "ffa") {
+    $("roundResult").textContent = won ? "You win" : DuelKit.ordinal(place) + " place";
+    $("roundScore").textContent =
+      (won ? "" : m.players.find((p) => p.team === m.winner)?.name + " wins · ") +
+      "You destroyed " + self.kills + " and were destroyed " +
+      (self.deaths === 1 ? "once" : self.deaths + " times");
+  }
   $("roundSkip").textContent = finished ? "Continue" : "Open shop";
   play(won ? "win" : "lose");
 }
@@ -639,6 +709,8 @@ $("leaveWait").onclick =
     leave;
 $("leaveMatch").onclick = leave;
 $("switchTeam").onclick = () => send({ type: "team" });
+$("fillBots").onclick = () => send({ type: "bot", fill: true });
+$("startMatch").onclick = () => send({ type: "start" });
 setupTankSelect(selected, (id) => (selected = id));
 const serverNow = (now) => latest.serverTime + now - latest.arrival;
 // Each round opens with a countdown before anyone can move or fire.
@@ -854,7 +926,7 @@ function updateCountdown(serverTime) {
 // Time left in the round, then how long until the storm closes.
 let stormSeen = false;
 function updateClock(local, serverTime, storm) {
-  const { time } = demo.round,
+  const { time } = ffa() ? demo.ffa : demo.round,
     { shrink, wait, close } = demo.storm,
     show = latest.phase === "fight" && latest.startsAt > 0 && !latest.training,
     left = storm
@@ -1147,7 +1219,7 @@ function render(now, elapsed) {
   }
   drawGrass(ctx, camera);
   drawSmoke(ctx, { ...scene, fields: end.fields });
-  const storm = latest.training
+  const storm = latest.training || ffa()
     ? null
     : DuelKit.storm(latest.phase === "fight" && latest.startsAt, scene.serverTime);
   if (storm) drawStorm(ctx, camera, storm, now, zoom);
@@ -1200,8 +1272,12 @@ function render(now, elapsed) {
       ...(latest.training
         ? ["Training"]
         : [
-            "Round " + latest.round,
-            local.wins + "–" + (foes[0]?.wins || 0),
+            ffa()
+              ? "First to " + demo.ffa.kills
+              : "Round " + latest.round,
+            ffa()
+              ? local.kills + (local.kills === 1 ? " kill" : " kills")
+              : local.wins + "–" + (foes[0]?.wins || 0),
             local.credits + " credits",
           ]),
       ...(local.hammerReadied
@@ -1228,7 +1304,10 @@ function render(now, elapsed) {
       ...(foes.length &&
       local.alive &&
       foes.every(
-        (p) => !p.alive || unseen(local, p, end.fields, scene.serverTime),
+        (p) =>
+          !p.alive ||
+          !Number.isFinite(p.x) ||
+          unseen(local, p, end.fields, scene.serverTime),
       )
         ? ["Hidden"]
         : []),
@@ -1236,6 +1315,7 @@ function render(now, elapsed) {
     rows,
   );
   updateCountdown(scene.serverTime);
+  showFeed(now);
   updateClock(local, scene.serverTime, storm);
   updateTouch(local, kit, activeItems, scene.serverTime);
   $("respawn").hidden = watched === local || latest.phase !== "fight";
@@ -1274,7 +1354,7 @@ function render(now, elapsed) {
     scene.serverTime,
     touch.on,
     storm,
-    barsHeight + 36,
+    (ffa() ? $("board").offsetHeight : barsHeight) + 36,
   );
   ctx.restore();
 }

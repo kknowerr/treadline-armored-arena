@@ -1108,12 +1108,19 @@ summary {
 #lineup.teams .seat canvas {
   width: 70px;
 }
-#switchTeam {
-  display: block;
-  margin: 0 auto 10px;
+.seatButtons {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 10px;
 }
-#switchTeam[hidden] {
+.seatButtons [hidden] {
   display: none;
+}
+.seat button {
+  margin-top: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
 }
 .teams .health {
   padding: 5px 9px;
@@ -1136,4 +1143,79 @@ summary {
 .touch #versus:not([hidden]) ~ #leaveGame,
 .touch #hud:has(#versus:not([hidden])) ~ #options {
   visibility: hidden;
+}
+/* Free-for-all scoreboard and kill feed */
+.board {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.board :is(th, td) {
+  padding: 2px 6px;
+  text-align: right;
+}
+.board :is(th, td):nth-child(2) {
+  width: 100%;
+  text-align: left;
+}
+.board .you {
+  color: #14597a;
+  font-weight: bold;
+}
+.board .out {
+  opacity: 0.55;
+}
+#board {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: min(220px, 30vw);
+  font-size: 12px;
+  background: #fffffff0;
+  border: 1px solid #adbbc2;
+  border-radius: 7px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+#board td:nth-child(2) {
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#standings {
+  width: 100%;
+  margin: 8px 0 14px;
+}
+#feed {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  font-size: 13px;
+  white-space: nowrap;
+}
+#feed div {
+  width: fit-content;
+  margin: 0 auto 3px;
+  padding: 2px 9px;
+  background: #ffffffd9;
+  border-radius: 6px;
+}
+#feed .you {
+  color: #14597a;
+}
+.touch #board {
+  width: 150px;
+  font-size: 10px;
+}
+.touch #board :is(th, td) {
+  padding: 1px 4px;
+}
+.touch #feed {
+  top: 134px;
+  font-size: 11px;
+}
+.deployed :is(#board, #feed) {
+  display: none;
 }

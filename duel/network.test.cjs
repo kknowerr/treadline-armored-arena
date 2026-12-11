@@ -1704,7 +1704,8 @@ test("teammates are always visible, and a destroyed player sees what a teammate 
   assert(seen(us[0], them[0]));
 });
 
-test("a 2v2 room fills both teams, survives a leaver and seats a late joiner", { timeout: 15000 }, async (t) => {
+// Runs a host on a free port and opens players on it.
+async function liveHost(t) {
   const proc = spawn(process.execPath, [require.resolve("./host.cjs")], {
     env: { ...process.env, PORT: "0", HOST: "127.0.0.1", TREADLINE_FRIENDS_FILE: require("node:path").join(require("node:os").tmpdir(), "treadline-team-test.json") },
     stdio: ["ignore", "pipe", "inherit"],
@@ -1738,6 +1739,10 @@ test("a 2v2 room fills both teams, survives a leaver and seats a late joiner", {
     await c.until((c) => c.joined);
     return c;
   };
+  return { open, join };
+}
+test("a 2v2 room fills both teams, survives a leaver and seats a late joiner", { timeout: 15000 }, async (t) => {
+  const { open, join } = await liveHost(t);
   const a = await open();
   a.send({ type: "create", mode: "2v2", classId: "soldier" });
   await a.until((c) => c.joined);
@@ -1773,4 +1778,222 @@ test("a 2v2 room fills both teams, survives a leaver and seats a late joiner", {
   // With a whole team gone, the match stops.
   e.send({ type: "leave" });
   await a.until((c) => !c.state.started && !c.state.live);
+});
+
+// A free-for-all in progress, without a network.
+function brawl(classes) {
+  const r = {
+    started: true,
+    live: true,
+    mode: "ffa",
+    map: "field",
+    teamSize: 1,
+    round: 1,
+    phase: "fight",
+    snapshotSeq: 0,
+    players: new Map(),
+    bullets: [],
+    missiles: [],
+    fields: [],
+    grenades: [],
+  };
+  const tanks = classes.map((classId, i) => {
+    const p = makePlayer({ readyState: 1, bufferedAmount: 0, send() {} }, classId, i);
+    r.players.set(p.id, p);
+    return p;
+  });
+  resetRound(r, true);
+  return { r, tanks };
+}
+
+test("free-for-all pays and scores kills, and tanks come back with their gear", () => {
+  const { applyDamage } = require("./combat.cjs"),
+    { ffa } = require("./loadouts.js").demo;
+  const { r, tanks } = brawl(["soldier", "scout", "tesla"]),
+    [a, b, c] = tanks;
+  arena.use("field");
+  assert.equal(new Set(tanks.map((p) => p.x + "," + p.y)).size, 3);
+  for (const p of tanks) assert(arena.clear(p.x, p.y));
+  for (const s of arena.spawns) assert(arena.clear(s.x, s.y, 40), JSON.stringify(s));
+  const now = Math.max(Date.now(), r.startsAt) + 5000;
+  for (const p of tanks) p.spawnProtectedUntil = 0;
+  const kill = (p, by) => applyDamage(r, p, 9999, 0, 0, false, { pierce: true, by });
+  b.cooldowns.railgun = now + 60000;
+  kill(b, a);
+  assert.deepEqual([a.kills, a.credits, b.deaths, b.credits], [1, ffa.killPay, 1, ffa.deathPay]);
+  assert.equal(r.phase, "fight");
+  // The shop is open only to the tank that is out.
+  a.credits = b.credits = 2;
+  for (const p of [a, b]) shopAction(r, p, { type: "buy", item: "treads", round: 1 });
+  assert.deepEqual([a.items, b.items], [[], ["treads"]]);
+  shopAction(r, b, { type: "ready", round: 1 });
+  tick(r, b.respawnAt - 1);
+  assert.equal(b.alive, false);
+  tick(r, b.respawnAt + 1);
+  assert.equal(b.alive, true);
+  assert.deepEqual([b.items, b.deaths, b.hp], [["treads"], 1, b.maxHp]);
+  assert(b.cooldowns.railgun > now);
+  assert(Math.hypot(b.x - a.x, b.y - a.y) > 600);
+  // Nobody scores for a tank that destroys itself.
+  kill(c, c);
+  assert.deepEqual([c.kills, c.deaths], [0, 1]);
+  a.kills = ffa.kills - 1;
+  b.spawnProtectedUntil = 0;
+  kill(b, a);
+  assert.equal(r.phase, "finished");
+  assert.equal(r.winner, a.team);
+  tick(r, r.rematchAt + 1);
+  assert.equal(r.phase, "fight");
+  assert(tanks.every((p) => p.alive && !p.kills && !p.credits && !p.items.length));
+});
+
+test("a new free-for-all tank is safe until it attacks, and the clock ends the match", () => {
+  const { applyDamage } = require("./combat.cjs"),
+    { ffa } = require("./loadouts.js").demo;
+  const { r, tanks } = brawl(["soldier", "scout"]),
+    [a, b] = tanks;
+  const real = Date.now;
+  try {
+    const at = r.startsAt + 100;
+    Date.now = () => at;
+    applyDamage(r, a, 50);
+    assert.equal(a.hp, a.maxHp);
+    action(r, a, { type: "shoot", life: a.life, angle: 0 }, at);
+    applyDamage(r, a, 50);
+    assert(a.hp < a.maxHp);
+  } finally {
+    Date.now = real;
+  }
+  b.kills = 2;
+  tick(r, r.startsAt + ffa.time + 1);
+  assert.deepEqual([r.phase, r.winner], ["finished", b.team]);
+});
+
+test("free-for-all sends only what is near and visible", () => {
+  const { snapshot } = require("./combat.cjs");
+  const { r, tanks } = brawl(["soldier", "scout"]),
+    [a, b] = tanks;
+  let sent;
+  a.ws.send = (m) => (sent = JSON.parse(m));
+  Object.assign(a, { x: 1000, y: 1500 });
+  Object.assign(b, { x: 3900, y: 3400 });
+  snapshot(r);
+  const far = sent.players.find((p) => p.id === b.id);
+  assert.equal(far.hidden, true);
+  assert.equal(far.x, undefined);
+  assert.equal(far.name, b.name);
+  Object.assign(b, { x: 1150, y: 1500 });
+  snapshot(r);
+  assert.equal(sent.players.find((p) => p.id === b.id).x, 1150);
+});
+
+test("bots fight a whole match with every kind of tank and obey the rules", () => {
+  const Bots = require("./bots.cjs"),
+    Kit = require("./loadouts.js"),
+    real = Date.now;
+  let clock = real();
+  Date.now = () => clock;
+  try {
+    const { r, tanks } = brawl(Object.keys(Kit.classes));
+    const used = new Set();
+    for (const p of tanks) {
+      p.bot = true;
+      p.ws = null;
+    }
+    tanks[0].ws = {
+      readyState: 1,
+      bufferedAmount: 0,
+      send(raw) {
+        const m = JSON.parse(raw);
+        if (m.type !== "state") used.add(m.name || m.type);
+      },
+    };
+    for (let i = 0; i < 60 * 480 && r.phase === "fight"; i++) {
+      clock += 1000 / 60;
+      Bots.step(r, clock);
+      tick(r, clock);
+      for (const p of tanks)
+        if (p.alive && !p.hopTicks) assert(arena.inside(p.x, p.y, 29));
+    }
+    const kills = tanks.reduce((sum, p) => sum + p.kills, 0);
+    assert(kills >= 15, "kills: " + kills);
+    assert(tanks.some((p) => p.items.length));
+    assert(used.size >= 12, [...used].join());
+  } finally {
+    Date.now = real;
+  }
+});
+
+test("bots don't react to a tank they can't see", () => {
+  const Bots = require("./bots.cjs");
+  const { r, tanks } = brawl(["soldier", "scout"]),
+    [bot, foe] = tanks;
+  bot.bot = true;
+  Object.assign(bot, { x: 1000, y: 1500 });
+  Object.assign(foe, { x: 1300, y: 1500, cloakUntil: Infinity });
+  foe.x = 1350;
+  const at = r.startsAt + 1;
+  for (let i = 0; i < 60; i++) Bots.step(r, at + i * 17);
+  assert.equal(bot.mind.target, null);
+  assert.equal(bot.queue[0].fire, false);
+  foe.cloakUntil = 0;
+  for (let i = 60; i < 120; i++) Bots.step(r, at + i * 17);
+  assert.equal(bot.mind.target, foe);
+});
+
+test("the host fills a 2v2 with bots and a friend can take one over", { timeout: 15000 }, async (t) => {
+  const { open, join } = await liveHost(t);
+  const a = await open();
+  a.send({ type: "create", mode: "2v2", classId: "soldier" });
+  await a.until((c) => c.state);
+  const { code } = a.joined,
+    bots = () => a.state.players.filter((p) => p.bot);
+  const b = await join(code);
+  await b.until((c) => c.state?.players.length === 2);
+  assert.equal(b.state.host, a.joined.id);
+  // Only the host controls bots.
+  b.send({ type: "bot", fill: true });
+  a.send({ type: "bot", add: true, team: 0 });
+  await a.until((c) => c.state.players.length === 3);
+  assert.deepEqual(bots().map((p) => p.team), [0]);
+  a.send({ type: "bot", remove: bots()[0].id });
+  await a.until((c) => c.state.players.length === 2);
+  assert.equal(a.state.started, false);
+  a.send({ type: "bot", remove: b.joined.id });
+  a.send({ type: "bot", fill: true });
+  await a.until((c) => c.state.started);
+  assert.deepEqual(a.state.players.map((p) => p.team).sort(), [0, 0, 1, 1]);
+  const c = await join(code);
+  await c.until((c) => c.state?.started);
+  assert.equal(c.state.players.length, 4);
+  assert.equal(c.state.players.filter((p) => p.bot).length, 1);
+  const d = await join(code),
+    e = await open();
+  e.send({ type: "join", code });
+  await e.until((c) => /taken/.test(c.error?.detail));
+  await d.until((c) => c.state && !c.state.players.some((p) => p.bot));
+});
+
+test("the host starts a free-for-all, and it keeps going as people come and go", { timeout: 15000 }, async (t) => {
+  const { open, join } = await liveHost(t);
+  const a = await open();
+  a.send({ type: "create", mode: "ffa", classId: "soldier" });
+  await a.until((c) => c.state);
+  a.send({ type: "start" });
+  const b = await join(a.joined.code);
+  await a.until((c) => c.state.players.length === 2);
+  b.send({ type: "start" });
+  a.send({ type: "bot", add: true });
+  await a.until((c) => c.state.players.length === 3);
+  assert.equal(a.state.started, false);
+  a.send({ type: "start" });
+  await a.until((c) => c.state.started);
+  assert.equal(a.state.map, "field");
+  const late = await join(a.joined.code);
+  await late.until((c) => c.state?.players.find((p) => p.id === c.joined.id).alive);
+  assert.equal(new Set(a.state.players.map((p) => p.team)).size, a.state.players.length);
+  b.ws.close();
+  late.send({ type: "leave" });
+  await a.until((c) => c.state.players.length === 3);
+  assert.equal(a.state.started, true);
 });

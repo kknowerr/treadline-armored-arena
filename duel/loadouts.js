@@ -89,6 +89,20 @@ const DuelKit = (() => {
     }[id];
   }
   const demo = {
+    // Free-for-all: the first to "kills" wins, or whoever leads after "time".
+    // A destroyed tank returns after "respawn", or "idle" if its player is
+    // still shopping, and can't be hurt for "protect" or until it attacks.
+    ffa: {
+      seats: 8,
+      kills: 15,
+      time: 480000,
+      respawn: 3000,
+      idle: 20000,
+      protect: 2000,
+      rematch: 25000,
+      killPay: 2,
+      deathPay: 1,
+    },
     // Eight Incendiary hits set a tank on fire: 20 damage per second for 4s.
     burn: { hits: 8, time: 4000, tick: 500, damage: 10 },
     // Ultimates unlock "ultLock" ms into a round. After "time" the storm starts.
@@ -441,6 +455,11 @@ const DuelKit = (() => {
           : s.start - (s.start - s.hold) * Math.min(1, age / s.shrink);
     return { x: s.x, y: s.y, r, age, dps: s.damage + (s.ramp * age) / 1000 };
   }
+  // Free-for-all standings: most kills, then fewest deaths.
+  const standings = (players) =>
+    [...players].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+  const ordinal = (n) =>
+    n + ((n % 100 > 10 && n % 100 < 14 ? 0 : { 1: "st", 2: "nd", 3: "rd" }[n % 10]) || "th");
   const outside = (p, s) => Math.hypot(p.x - s.x, p.y - s.y) > s.r;
   const ultLocked = (startsAt, now) =>
     startsAt > 0 && now < startsAt + demo.round.ultLock;
@@ -498,6 +517,8 @@ const DuelKit = (() => {
     roundCredits,
     actives,
     storm,
+    standings,
+    ordinal,
     outside,
     ultLocked,
     dashDistance,

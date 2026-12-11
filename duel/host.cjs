@@ -18,9 +18,13 @@ const {
   respawn,
   checkRound,
   checkReady,
+  leaveField,
+  connected,
+  hostOf,
 } = require("./combat.cjs");
 const Kit = require("./loadouts.js");
 const Training = require("./training.cjs");
+const Bots = require("./bots.cjs");
 const contacts = require("./contacts.cjs");
 const rooms = new Map(),
   grace = 30000;
@@ -37,6 +41,7 @@ const assets = new Set([
   "tank-select.js",
   "touch.js",
   "matchup.js",
+  "board.js",
   "sound.js",
   "manifest.webmanifest",
   "social.js",
@@ -90,7 +95,9 @@ const sockets = new WebSocketServer({
   server,
   path: "/play",
   maxPayload: 4096,
-  perMessageDeflate: false,
+  // Snapshots repeat most of the last one, so compression saves nearly all of
+  // the upload that larger rooms need.
+  perMessageDeflate: { threshold: 1024, zlibDeflateOptions: { level: 3 } },
 });
 const send = (ws, m) => {
   if (ws?.readyState === 1) ws.send(JSON.stringify(m));
@@ -106,17 +113,29 @@ function playerName(raw) {
 }
 const seated = (room) => [...room.players.values()];
 const teamOf = (room, team) => seated(room).filter((p) => p.team === team);
-// A match starts once every seat is taken. It then carries on short-handed for
+const seats = (room) =>
+  room.mode === "ffa" ? Kit.demo.ffa.seats : 2 * room.teamSize;
+// A duel starts once every seat is taken. It then carries on short-handed for
 // as long as both teams have someone, and waits while anyone is disconnected.
+// Free-for-all starts when the host says so, needs only two tanks and never
+// waits for anyone who disconnects.
 function refresh(room) {
+  if (room.mode === "ffa") {
+    if (seated(room).length < 2) room.live = false;
+    const here = seated(room).filter(connected);
+    room.started =
+      room.live && here.length >= 2 && here.some((p) => !p.bot);
+    if (room.started) unpause(room, Date.now());
+    else pause(room, Date.now());
+    return;
+  }
   const manned = [0, 1].every((team) => teamOf(room, team).length);
   if (!manned) room.live = false;
-  else if (!room.live && seated(room).length === 2 * room.teamSize) {
+  else if (!room.live && seated(room).length === seats(room)) {
     room.live = true;
     if (room.mode !== "training") resetRound(room, true);
   }
-  room.started =
-    room.live && seated(room).every((p) => p.bot || p.ws?.readyState === 1);
+  room.started = room.live && seated(room).every(connected);
   if (room.started) unpause(room, Date.now());
   else pause(room, Date.now());
 }
@@ -130,6 +149,11 @@ function seat(room, player, team) {
 // Someone who fills a seat during a match plays from the next round, with the
 // credits their team has been paid so far.
 function joinLate(room, player) {
+  if (room.mode === "ffa") {
+    leaveField(player, 0);
+    player.ready = true;
+    return;
+  }
   const mate = teamOf(room, player.team).find((p) => p !== player);
   player.wins = mate.wins;
   player.lossStreak = mate.lossStreak;
@@ -138,6 +162,63 @@ function joinLate(room, player) {
     player.credits += Kit.roundCredits(round);
   player.alive = false;
   player.hp = 0;
+}
+// An open team seat, or the smaller team's. Everyone in free-for-all is a team.
+function openTeam(room) {
+  if (room.mode === "ffa")
+    return [...Array(seats(room)).keys()].find((id) => !teamOf(room, id).length);
+  return teamOf(room, 1).length < teamOf(room, 0).length ? 1 : 0;
+}
+// Lets the host fill empty seats with bots before the match starts.
+function botCommand(room, player, m) {
+  if (
+    room.live ||
+    player !== hostOf(room) ||
+    ["relay", "training"].includes(room.mode)
+  )
+    return;
+  if (m.type === "start") {
+    if (room.mode !== "ffa" || seated(room).length < 2) return;
+    room.live = true;
+    resetRound(room, true);
+  }
+  const bot = room.players.get(m.remove);
+  if (bot?.bot) room.players.delete(bot.id);
+  const add = m.fill === true ? seats(room) : m.add === true ? 1 : 0;
+  for (let i = 0; i < add && seated(room).length < seats(room); i++) {
+    const chosen =
+        room.mode !== "ffa" &&
+        [0, 1].includes(m.team) &&
+        teamOf(room, m.team).length < room.teamSize,
+      team = chosen ? m.team : openTeam(room),
+      tank = Bots.makeBot(room, team);
+    seat(room, tank, team);
+    respawn(tank);
+    room.players.set(tank.id, tank);
+  }
+  refresh(room);
+  snapshot(room);
+}
+// Someone who joins a full room takes over a bot: its tank, team and credits.
+// A destroyed bot goes first, so nobody has to take over in the middle of a
+// fight if they can avoid it.
+function takeOver(room, ws, m) {
+  const bots = seated(room).filter((p) => p.bot),
+    player = bots.find((p) => !p.alive) || bots[0];
+  player.bot = false;
+  player.ws = ws;
+  player.mind = null;
+  player.ready = false;
+  player.name = playerName(m.name);
+  if (Object.hasOwn(Kit.classes, m.classId) && !player.alive) {
+    // Through the shop's own rules, so unusable equipment is refunded.
+    shopAction(room, player, {
+      type: "tank",
+      classId: m.classId,
+      round: room.round,
+    });
+  }
+  return player;
 }
 function tellWaiting(room, detail) {
   for (const p of seated(room)) {
@@ -151,7 +232,7 @@ function detach(room, player) {
   if (!seated(room).some((p) => !p.bot)) rooms.delete(room.code);
   refresh(room);
   if (room.live) {
-    checkRound(room);
+    if (room.mode !== "ffa") checkRound(room);
     checkReady(room);
   }
   if (!room.started)
@@ -193,8 +274,8 @@ sockets.on("connection", (ws) => {
           started: false,
           live: false,
           teamSize: { "2v2": 2, "3v3": 3 }[m.mode] || 1,
-          mode: ["relay", "training"].includes(m.mode) ? m.mode : "duel",
-          map: m.mode === "training" ? "range" : "yard",
+          mode: ["relay", "training", "ffa"].includes(m.mode) ? m.mode : "duel",
+          map: { training: "range", ffa: "field" }[m.mode] || "yard",
           round: 1,
           phase: "fight",
           bullets: [],
@@ -213,12 +294,18 @@ sockets.on("connection", (ws) => {
         const previous = player.ws;
         player.ws = ws;
         if (previous && previous !== ws) previous.close();
-      } else {
-        if (room.players.size >= 2 * room.teamSize)
+      } else if (room.players.size >= seats(room) && room.live) {
+        if (room.training || !seated(room).some((p) => p.bot))
           return error("Every seat in this room is taken.");
+        player = takeOver(room, ws, m);
+      } else {
+        if (room.players.size >= seats(room)) {
+          const bot = seated(room).findLast((p) => p.bot);
+          if (!bot) return error("Every seat in this room is taken.");
+          room.players.delete(bot.id);
+        }
         // New players fill the smaller team.
-        const team =
-          teamOf(room, 1).length < teamOf(room, 0).length ? 1 : 0;
+        const team = openTeam(room);
         player = makePlayer(
           ws,
           Object.hasOwn(Kit.classes, m.classId)
@@ -255,9 +342,18 @@ sockets.on("connection", (ws) => {
     }
     if (m.type === "team") {
       const team = 1 - player.team;
-      if (room.live || teamOf(room, team).length >= room.teamSize) return;
+      if (
+        room.live ||
+        room.mode === "ffa" ||
+        teamOf(room, team).length >= room.teamSize
+      )
+        return;
       seat(room, player, team);
       snapshot(room);
+      return;
+    }
+    if (["bot", "start"].includes(m.type)) {
+      botCommand(room, player, m);
       return;
     }
     if (["buy", "ready", "tank"].includes(m.type)) {
@@ -299,11 +395,17 @@ sockets.on("connection", (ws) => {
     if (!player || player.ws !== ws) return;
     player.ws = null;
     player.expires = Date.now() + grace;
+    if (room.mode === "ffa" && player.alive) {
+      // Nobody gets a kill for a dropped connection.
+      leaveField(player, 0);
+      player.ready = true;
+    }
     refresh(room);
-    tellWaiting(
-      room,
-      "A player disconnected. Holding their seat for 30 seconds.",
-    );
+    if (!room.started)
+      tellWaiting(
+        room,
+        "A player disconnected. Holding their seat for 30 seconds.",
+      );
   });
 });
 let then = performance.now(),
@@ -322,6 +424,7 @@ setInterval(() => {
         if (!p.ws && p.expires <= wall) detach(room, p);
       if (room.started) {
         Training.step(room, wall);
+        Bots.step(room, wall);
         tick(room, wall);
       }
       if (frame % (room.started ? 3 : 60) === 0) snapshot(room);

@@ -202,7 +202,7 @@ function step(r, now, hit, emit) {
           b.x,
           b.y,
           blast,
-          { pen: Kit.penetration(owner) },
+          { pen: Kit.penetration(owner), by: owner },
         );
         if (dealt && owner.frenzyUntil > now)
           owner.hp = Math.min(owner.maxHp, owner.hp + Math.round(dealt * Kit.lifesteal(owner)));
@@ -214,6 +214,7 @@ function step(r, now, hit, emit) {
             // Hitting a burning tank extends the fire without skipping a tick.
             if (!(foe.burnUntil > now)) foe.burnTick = now;
             foe.burnUntil = now + time;
+            foe.burnBy = owner.id;
             emit(r, { type: "ignite", id: foe.id, x: foe.x, y: foe.y });
           }
         }

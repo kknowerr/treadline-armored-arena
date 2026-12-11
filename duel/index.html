@@ -51,6 +51,7 @@
             <option value="duel">1v1 duel</option>
             <option value="2v2">2v2 team duel</option>
             <option value="3v3">3v3 team duel</option>
+            <option value="ffa">Free-for-all · up to 8 players</option>
             <option value="relay">Relay hunt · neutral drones</option>
             <option value="training">Training · test tanks and items alone</option>
           </select>
@@ -71,7 +72,11 @@
         <div id="waiting" hidden>
           <h1>Room <span id="roomName"></span></h1>
           <div id="lineup" class="matchup"></div>
-          <button id="switchTeam" hidden>Switch team</button>
+          <div class="seatButtons">
+            <button id="switchTeam" hidden>Switch team</button>
+            <button id="fillBots" hidden>Fill with bots</button>
+            <button id="startMatch" class="primary" hidden>Start match</button>
+          </div>
           <p id="inviteHelp"></p>
           <input id="invite" readonly aria-label="Invitation link" /><button
             id="copy"
@@ -105,6 +110,8 @@
     <div id="hud" hidden>
       <div class="health" id="ours"></div>
       <div class="health foe" id="theirs"></div>
+      <table id="board" class="board" hidden></table>
+      <div id="feed" role="log"></div>
       <div id="controls"></div>
       <div id="stats"></div>
       <div id="clock" hidden><b></b><span></span></div>
@@ -182,6 +189,7 @@
       <div class="card">
         <h2 id="result"></h2>
         <p id="balance"></p>
+        <table id="standings" class="board" hidden></table>
         <h3 id="tankLabel"></h3>
         <div id="tanks"></div>
         <label id="categoryLabel" for="category">Browse equipment</label>
