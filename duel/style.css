@@ -1231,3 +1231,71 @@ summary {
   padding: 6px 0;
   background: #fff;
 }
+
+/* Brass, enamel and ruled paper carry the tank cards' palette into the interface. */
+:root { --enamel:#142622; --plate:#243b35; --paper:#f1e9d2; --brass:#f2bd66; --mint:#95dfba; }
+#lobby {
+  background: radial-gradient(ellipse at 52% 16%,#48635488,transparent 60%),
+    repeating-linear-gradient(135deg,#223932 0 1px,transparent 1px 26px),#14241f;
+}
+#lobby .card,#armory .card,dialog#settings {
+  background:linear-gradient(125deg,#fff9e9,#e9dfc3); color:#1c302a;
+  border:1px solid #85795b; border-top:5px solid #ac813d; border-radius:5px;
+  box-shadow:0 20px 64px #07171265, inset 0 0 0 3px #faf2dc;
+}
+.brand { font:900 italic 23px/1 system-ui,sans-serif; letter-spacing:-1.4px; }
+.brand::before {content:"";display:inline-block;width:21px;height:15px;margin-right:8px; background:repeating-linear-gradient(115deg,#957033 0 4px,transparent 4px 7px);}
+#lobby h1,#result {font: bold clamp(30px,5vw,46px)/1.04 Georgia,serif;letter-spacing:-1.8px;}
+button {transition:background-color .15s,box-shadow .15s,filter .15s; }
+button:enabled:hover {filter:brightness(1.07);}
+button:enabled:active:not([data-class]) {translate:0 1px;}
+button.primary {color:#fff8e6;background:linear-gradient(105deg,#243f35,#345747);border-color:#23382d;border-radius:4px;box-shadow:inset 0 -2px #14231c;}
+#hud :is(.health,#controls,#stats,#board,#scoreToggle,#liveReport,#clock:not(.storm,.danger)) {
+  background:linear-gradient(140deg,#294038f5,#14241fec);color:#f7efdc;border:1px solid #637867;
+  box-shadow:0 4px 13px #11271e35;border-radius:4px;
+}
+#hud .health {border-left:4px solid #8fd9b2;}
+#hud .health.foe {border-left:1px solid #637867;border-right:4px solid #ef997c;}
+.health b,#stats {font-family:ui-monospace,monospace; font-variant-numeric:tabular-nums;}
+.health progress {appearance:none;border:0;background:#081b18;border-radius:6px;overflow:hidden;}
+.health progress::-webkit-progress-bar {background:#081b18;}
+.health progress::-webkit-progress-value {background:linear-gradient(90deg,#47a28a,#a3edc2);transition:width .18s ease-out;}
+.health.foe progress::-webkit-progress-value {background:linear-gradient(90deg,#b65449,#ffa887);}
+.health progress::-moz-progress-bar {background:#8fd9b2;}
+.health.foe progress::-moz-progress-bar {background:#ef997c;}
+#controls {max-width:min(78vw,860px);}
+#controls strong {display:block;color:var(--brass);font-size:12px;margin-bottom:4px;}
+.skillChip {display:inline-flex;align-items:center;gap:5px;margin:2px 7px 2px 0;}
+.skillChip kbd {color:#17241d;background:#e9dfbd;padding:1px 5px;border-radius:3px;font-weight:bold;}
+#controls .cooling {opacity:.72;}
+#hud #board .you {color:#a6edc5;}
+#scoreToggle {pointer-events:auto;position:absolute;top:calc(var(--bars,36px) + 66px);left:14px;padding:5px 9px;font-size:12px;}
+#liveReport {pointer-events:auto;position:absolute;z-index:5;top:50%;left:50%;transform:translate(-50%,-50%);width:min(680px,96vw);padding:15px;max-height:78dvh;overflow:auto;}
+.reportTop {display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.reportTop h2 {margin:0;color:var(--paper);font: bold 26px Georgia,serif;}
+.tableScroll {overflow:auto;}
+.tableScroll table {width:100%;border-collapse:collapse;text-align:right;font:12px/1.4 ui-monospace,monospace;font-variant-numeric:tabular-nums;}
+.tableScroll :is(th,td) {padding:6px 5px;white-space:nowrap;border-bottom:1px solid #81918466;}
+.tableScroll :first-child:is(th,td) {text-align:left;}
+.tableScroll .self {background:#88b79838;font-weight:700;}
+#armory {background:#0d1d18b8;backdrop-filter:blur(4px);}
+#armory .card {width:min(840px,100%);}
+#shelf {grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:9px;scrollbar-color:#778878 #e5dfcc;}
+#shelf button,#receipt {--reward:#9fc7ad;}
+#shelf [data-tier="2"],#receipt[data-tier="2"] {--reward:#72c9d6;}
+#shelf [data-tier="3"],#receipt[data-tier="3"] {--reward:#efbf69;}
+#shelf button {position:relative;display:grid;align-content:start;border:1px solid #40554c;border-left:4px solid var(--reward);border-radius:4px;background:linear-gradient(135deg,#364d40,#192922);color:#fff6df;padding:12px;}
+#shelf button small,#shelf button strong {color:var(--reward);font:700 11px ui-monospace,monospace;}
+#shelf button b {font:bold 18px/1.13 Georgia,serif;}
+#shelf button span {color:#e0e6d9;}
+#shelf button:disabled {opacity:.82;}
+#shelf h3 {font:bold 22px Georgia,serif;border-bottom:1px solid #a4997a;padding-bottom:4px;}
+#receipt {position:sticky;top:0;z-index:2;border-left:4px solid var(--reward);background:#20342b;color:#fff3d6;padding:10px 14px;font-weight:bold;margin:8px 0;}
+.honors {display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:7px;margin:14px 0;}
+.honors article {display:grid;gap:4px;padding:10px 12px;background:#263c32;color:var(--paper);border-top:2px solid var(--brass);}
+.honors small {color:#ffca78;font-weight:bold;} .honors span {font-size:12px;}
+#roundEnd h2 {font-family:Georgia,serif;border-radius:3px;}
+.touch #scoreToggle {inset:auto 8px 5px auto;z-index:2;}
+.touch .shopActions {background:#eee5cb;}
+.contrast #hud :is(.health,#controls,#stats,#board,#clock,#liveReport,#scoreToggle) {background:#121913;color:white;border:2px solid white;}
+@media (prefers-reduced-motion:reduce) {button,.health progress::-webkit-progress-value {transition:none;}}

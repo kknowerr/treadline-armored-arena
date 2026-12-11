@@ -1,4 +1,5 @@
 const { randomUUID } = require("node:crypto");
+const { heal } = require("./match-stats.cjs");
 const Kit = require("./loadouts.js");
 const arena = require("./map.js");
 const { STEP, unseen } = require("./motion.js");
@@ -205,7 +206,7 @@ function step(r, now, hit, emit) {
           { pen: Kit.penetration(owner), by: owner },
         );
         if (dealt && owner.frenzyUntil > now)
-          owner.hp = Math.min(owner.maxHp, owner.hp + Math.round(dealt * Kit.lifesteal(owner)));
+          heal(owner,owner,Math.round(dealt * Kit.lifesteal(owner)));
         if (dealt && b.incendiary) {
           foe.burnStacks = (foe.burnStacks || 0) + 1;
           const { hits, time } = Kit.demo.burn;

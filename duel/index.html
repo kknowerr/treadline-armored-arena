@@ -21,7 +21,7 @@
           ><span id="net">Connecting…</span>
         </div>
         <div id="setup">
-          <h1>Online duel</h1>
+          <h1>Tank hangar</h1>
           <p>Choose a tank and invite the other players.</p>
           <p id="homeScreenTip" hidden>
             To play full screen on iPhone, tap Share, then Add to Home Screen,
@@ -113,6 +113,8 @@
       <table id="board" class="board" hidden></table>
       <div id="feed" role="log"></div>
       <div id="controls"></div>
+      <button id="scoreToggle" aria-expanded="false" aria-controls="liveReport" title="Hold Tab during combat">Scoreboard</button>
+      <section id="liveReport" hidden aria-label="Match scoreboard"><div class="reportTop"><h2>Match stats</h2><button id="closeBoard">Close</button></div><div id="liveRows"></div></section>
       <div id="stats"></div>
       <div id="clock" hidden><b></b><span></span></div>
       <div id="countdown" role="status" hidden></div>
@@ -189,6 +191,8 @@
       <div class="card">
         <h2 id="result"></h2>
         <p id="balance"></p>
+        <section id="finalReport" hidden aria-label="Match results"></section>
+        <div id="receipt" role="status" hidden></div>
         <table id="standings" class="board" hidden></table>
         <h3 id="tankLabel"></h3>
         <div id="tanks"></div>

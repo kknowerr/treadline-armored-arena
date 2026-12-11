@@ -1,3 +1,4 @@
+const { heal } = require("./match-stats.cjs");
 const arena = require("./map.js");
 const Ballistics = require("./ballistics.cjs");
 const { randomUUID } = require("node:crypto");
@@ -49,6 +50,7 @@ function use(r, p, m, now, hit, emit) {
   if ((p.siegeReadyAt || p.volleyEnd > now) && p.classId === "artillery")
     return;
   if ((p.cooldowns[m.type] || 0) > now) return;
+  if (m.type === Kit.ultimates[p.classId][1]) p.matchStats.ultimates++;
   p.cooldowns[m.type] =
     now +
     (["blitz", "firepower"].includes(m.type)
@@ -347,7 +349,7 @@ function stepField(r, f, p, now, hit, emit) {
     for (const t of r.players.values()) {
       if (!t.alive || t.team !== p.team || distance(f, t) > f.radius) continue;
       t.stationBuff = now + 80;
-      if (heals) t.hp = Math.min(t.maxHp, t.hp + 6);
+      if (heals) heal(p,t,6);
     }
     return;
   }

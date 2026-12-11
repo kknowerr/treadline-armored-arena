@@ -1997,3 +1997,23 @@ test("the host starts a free-for-all, and it keeps going as people come and go",
   await a.until((c) => c.state.players.length === 3);
   assert.equal(a.state.started, true);
 });
+
+test("match records count effective healing and damage and survive the buy phase", () => {
+  const {applyDamage} = require("./combat.cjs");
+  const {heal,publicStats} = require("./match-stats.cjs");
+  const a=makePlayer(null,"gunner",0), b=makePlayer(null,"scout",1);
+  const r={started:true,phase:"fight",round:1,players:new Map([[a.id,a],[b.id,b]])};
+  a.hp-=4;
+  heal(a,a,20); heal(a,a,20);
+  b.hp=10;
+  applyDamage(r,b,500,0,0,false,{by:a});
+  assert.equal(a.kills,1); assert.equal(b.deaths,1);
+  assert.equal(a.matchStats.dealt,10); assert.equal(b.matchStats.taken,10);
+  assert.equal(a.matchStats.healed,4);
+  a.matchStats.ticks=120;
+  assert.equal(publicStats(a).dps,5);
+  resetRound(r);
+  assert.equal(a.kills,1);assert.equal(a.matchStats.healed,4);
+  resetRound(r,true);
+  assert.equal(a.kills,0);assert.equal(b.matchStats.taken,0);
+});

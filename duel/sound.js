@@ -94,3 +94,16 @@ export function play(name) {
   }
   sounds[name]();
 }
+
+sounds.menu = () => tone(0,.065,340,560,.10);
+sounds.chassis = () => { noise(0,.09,840,220,.17); tone(.05,.11,270,405,.15); };
+sounds.ability = () => { tone(0,.12,180,480,.13); tone(.07,.12,480,640,.12); };
+sounds.cannon = () => { noise(0,.09,1700,180,.18); tone(0,.10,108,46,.21); };
+export function purchaseSound(price) {
+  if (!volume || audio?.state !== "running") return;
+  const notes = [392,494,587,740,880,1175,1480];
+  const count = Math.min(notes.length,2 + Math.floor(price / 2));
+  noise(0,.08,1800,320,.22);
+  for (let i=0;i<count;i++) tone(i*.058,.16 + i*.022,notes[i],notes[i],.16);
+  if (price >= 7) tone(.03,.4,98,196,.18,"sine");
+}

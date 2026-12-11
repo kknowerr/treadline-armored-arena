@@ -23,9 +23,9 @@ import {
   drawHighEffects,
   drawSmoke,
 } from "./renderers/index.js";
-import { play } from "./sound.js";
+import { play, purchaseSound } from "./sound.js";
 import { showMatchup, showLineup } from "./matchup.js";
-import { showBoard } from "./board.js";
+import { matchReport, showBoard } from "./board.js";
 
 const $ = (id) => document.getElementById(id),
   field = $("field"),
@@ -323,8 +323,48 @@ function stopInput() {
   pending = [];
   debt = 0;
 }
+function scoreboard(open) {
+  $("liveReport").hidden = !open;
+  $("scoreToggle").setAttribute("aria-expanded", String(open));
+  if (open && latest && seat) matchReport($("liveRows"),latest.players,seat,false);
+}
+$("scoreToggle").onclick = () => scoreboard($("liveReport").hidden);
+$("closeBoard").onclick = () => scoreboard(false);
+let peeking = false;
+addEventListener("keydown", e => {
+  if (e.code !== "Tab" || !started || latest?.phase !== "fight" || settings.dialog.open ||
+    !$("training").hidden || !$("strike").hidden || !$("armory").hidden ||
+    (document.activeElement !== document.body && document.activeElement !== field && !document.pointerLockElement)) return;
+  e.preventDefault();
+  if (!e.repeat && $("liveReport").hidden) { peeking = true; scoreboard(true); }
+});
+function endPeek() { if (peeking) scoreboard(false); peeking = false; }
+addEventListener("keyup", e => { if (e.code === "Tab") endPeek(); });
+addEventListener("blur", endPeek);
+let receiptTimer;
+function receipt(id, balance) {
+  const [name,tier,price] = DuelKit.store[id];
+  purchaseSound(price);
+  const box = $("receipt");
+  box.textContent = name + " equipped · −" + price + " credits · " + balance + " left";
+  box.dataset.tier = tier;
+  box.hidden = false;
+  box.getAnimations().forEach(a => a.cancel());
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    box.animate([{transform:"translateY(7px)",opacity:.3},{transform:"translateY(0)",opacity:1}],{duration:200+price*26,easing:"ease-out"});
+    box.animate([{boxShadow:"inset 0 0 "+(8+price*3)+"px var(--reward)"},{boxShadow:"inset 0 0 0 transparent"}],{duration:300+price*60});
+  }
+  clearTimeout(receiptTimer);
+  receiptTimer = setTimeout(()=>box.hidden=true,2200);
+}
+document.addEventListener("click",e => {
+  const b=e.target.closest("button");
+  if(b && !b.disabled && !b.dataset.item) play(b.closest("#tankSelect, #tanks") ? "chassis" : "menu");
+});
 function showGame(active) {
   if (active !== started) {
+    scoreboard(false);
+    $("receipt").hidden=true;
     overview = 0;
     document.body.classList.remove("deployed");
     stopInput();
@@ -426,6 +466,9 @@ function connect() {
       updateState(m, now);
       return;
     }
+    if (m.type === "purchased") { receipt(m.item,m.credits); return; }
+    if (started && m.id === seat.id && m.type === "shot") play("cannon");
+    if (started && m.id === seat.id && ["ability","breakdown","shield","capacitor","grenade_launch"].includes(m.type)) play("ability");
     if (started && m.type === "damage")
       play(m.id === seat.id ? "hurt" : "hit");
     if (started && m.type === "death")
@@ -533,6 +576,8 @@ function updateState(m, now) {
   frames.push(latest);
   if (frames.length > 10) frames.shift();
   if (m.started) showBars(m, self);
+  if (m.phase !== "fight") scoreboard(false);
+  else if (!$("liveReport").hidden) matchReport($("liveRows"),m.players,self,false);
 }
 // One health bar per tank, yours first.
 let barsHeight = 36;
@@ -1017,10 +1062,13 @@ function updateControls(summary, rows) {
   if (stamp === controlsStamp) return;
   controlsStamp = stamp;
   if (!describe) {
-    $("controls").textContent = [
-      summary,
-      ...rows.map((r) => r.key + " " + r.name + status(r)),
-    ].join(" · ");
+    const title = document.createElement("strong");
+    title.textContent = summary;
+    $("controls").replaceChildren(title,...rows.map(r=>{
+      const chip=document.createElement("span"), key=document.createElement("kbd");
+      key.textContent=r.key; chip.className=r.wait || r.locked ? "skillChip cooling" : "skillChip";
+      chip.append(key,r.name+status(r)); return chip;
+    }));
     return;
   }
   $("controls").replaceChildren(
@@ -1117,6 +1165,8 @@ function blended(a, b, q) {
   const result = { ...b, x: a.x + (b.x - a.x) * q, y: a.y + (b.y - a.y) * q };
   if (Number.isFinite(b.trackTravel))
     result.trackTravel = a.trackTravel + (b.trackTravel - a.trackTravel) * q;
+  if (Number.isFinite(a.miniAngle) && Number.isFinite(b.miniAngle))
+    result.miniAngle = a.miniAngle + (b.miniAngle - a.miniAngle) * q;
   for (const k of ["angle", "bodyAngle"])
     if (Number.isFinite(a[k]) && Number.isFinite(b[k]))
       result[k] =
@@ -1155,7 +1205,11 @@ function render(now, elapsed) {
   // The host sends no position for a hidden tank.
   const players = interp("players")
     .filter((p) => !p.hidden)
-    .map((p) => (p.id === seat.id ? local : p));
+    .map((p) => {
+      if (p.id !== seat.id) return p;
+      local.miniAngle = p.miniAngle;
+      return local;
+    });
   // Once your tank is destroyed, you watch a teammate until the round ends.
   const watched =
     (!local.alive &&

@@ -158,3 +158,7 @@ Refresh or reconnect in the same tab within 30 seconds to reclaim your seat. Lea
 ### Multiplayer checks
 
 The host simulates combat at 60 steps per second and sends 20 snapshots per second during play. The browser predicts local movement and interpolates remote movement. The host checks bullet travel between simulation steps, applies damage falloff and armor, confirms hits and validates purchases. Run `npm test` for the combat and network checks. The earlier farming sandbox is available in `Treadline.html` and through `node server.cjs`.
+
+### Match scoreboard and honors
+
+Open **Scoreboard** during combat or hold **Tab** in the arena. The final report ranks tanks by kills and shows damage dealt and taken, damage per second of time alive in combat, effective healing, highest driving speed and ultimate activations. Light Treads measures actual driving speed, including movement buffs and excluding teleports and dashes. Healing counts only HP restored. Players can earn several honors, and positive ties share the award. Garbage Can on Wheels goes to anyone who leads no category.

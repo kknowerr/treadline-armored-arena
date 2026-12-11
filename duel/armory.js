@@ -1,4 +1,4 @@
-import { showBoard } from "./board.js";
+import { matchReport, showBoard } from "./board.js";
 
 export function showArmory(state, self, send, destroyedBy) {
   const panel = document.getElementById("armory"),
@@ -22,8 +22,11 @@ export function showArmory(state, self, send, destroyedBy) {
           ),
         )
       : 0;
-  document.getElementById("standings").hidden = !ffa;
-  if (ffa)
+  const report = document.getElementById("finalReport");
+  report.hidden = !finished;
+  if (finished) matchReport(report, state.players, self, true);
+  document.getElementById("standings").hidden = !ffa || finished;
+  if (ffa && !finished)
     showBoard(
       document.getElementById("standings"),
       state.players,
@@ -79,7 +82,7 @@ export function showArmory(state, self, send, destroyedBy) {
   if (ffa) {
     const { killPay, deathPay, kills } = DuelKit.demo.ffa;
     document.getElementById("result").textContent = finished
-      ? "Match over"
+      ? won ? "Victory" : "Match complete"
       : destroyedBy
         ? "Destroyed by " + destroyedBy
         : "Destroyed";

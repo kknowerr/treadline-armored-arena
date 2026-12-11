@@ -1,3 +1,4 @@
+const { freshStats, heal, publicStats } = require("./match-stats.cjs");
 const Ballistics = require("./ballistics.cjs");
 const arena = require("./map.js");
 const crypto = require("node:crypto");
@@ -36,6 +37,7 @@ function playerPublic(p) {
     wins: p.wins,
     kills: p.kills,
     deaths: p.deaths,
+    matchStats: publicStats(p),
     ready: p.ready,
     items: p.items,
     cooldowns: p.cooldowns,
@@ -71,7 +73,7 @@ function playerPublic(p) {
     incendiaryUntil: p.incendiaryUntil,
     firepowerStart: p.firepowerStart,
     firepowerUntil: p.firepowerUntil,
-    miniSpin: p.miniSpin || 0,
+    miniSpin: p.miniSpin || 0, miniAngle:p.miniAngle,
     burnStacks: p.burnStacks || 0,
     burnUntil: p.burnUntil || 0,
     barrel: p.barrel,
@@ -132,6 +134,7 @@ function seenBy(r, viewer, p, now) {
       alive,
       life,
       ready,
+      matchStats: state.matchStats,
       hidden: true,
     };
   }
@@ -231,6 +234,7 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1) {
     wins: 0,
     kills: 0,
     deaths: 0,
+    matchStats: freshStats(),
     lossStreak: 0,
     ready: false,
     items: [],
@@ -275,7 +279,7 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1) {
     incendiaryUntil: 0,
     firepowerStart: 0,
     firepowerUntil: 0,
-    miniSpin: 0,
+    miniSpin: 0, miniAngle:0,
     miniLastShot: 0,
     burnStacks: 0,
     burnUntil: 0,
@@ -351,6 +355,8 @@ function applyDamage(
   amount = Math.max(1, Math.round(taken(Kit.armor(p, now))));
   const damage = Math.min(p.hp, amount);
   p.hp -= damage;
+  p.matchStats.taken += damage;
+  if (by && by.team !== p.team) by.matchStats.dealt += damage;
   p.cloakUntil = 0;
   broadcast(r, { type: "damage", id: p.id, amount, x: x ?? p.x, y: y ?? p.y });
   if (r.training) {
@@ -363,7 +369,11 @@ function applyDamage(
     p.queue.length = 0;
     broadcast(r, { type: "death", id: p.id, by: by?.id });
     if (r.mode === "ffa") scoreKill(r, p, by, now);
-    else checkRound(r);
+    else {
+      p.deaths++;
+      if (by && by.team !== p.team) by.kills++;
+      checkRound(r);
+    }
   }
   return damage;
 }
@@ -434,8 +444,8 @@ function stepFfa(r, now) {
       due = p.ready ? p.respawnAt : p.respawnAt + idle - wait;
     if (p.alive || !connected(p) || now < due) continue;
     // Cooldowns carry over, so being destroyed never refreshes an ultimate.
-    const { credits, items, kills, deaths, cooldowns } = p;
-    enterField(r, p, now, { credits, items, kills, deaths, cooldowns });
+    const { credits, items, kills, deaths, cooldowns, matchStats } = p;
+    enterField(r, p, now, { credits, items, kills, deaths, cooldowns, matchStats });
   }
 }
 // A round lasts until one team has no tanks left.
@@ -484,6 +494,8 @@ function resetRound(r, fresh = false) {
     respawn(p, {
       credits: fresh ? 0 : p.credits,
       wins: fresh ? 0 : p.wins,
+      kills: fresh ? 0 : p.kills, deaths: fresh ? 0 : p.deaths,
+      matchStats: fresh ? freshStats() : p.matchStats,
       lossStreak: fresh ? 0 : p.lossStreak,
       items: fresh ? [] : p.items,
     });
@@ -522,6 +534,7 @@ function shopAction(r, p, m) {
     const parent = Kit.store[m.item][5];
     if (parent) p.items = p.items.filter((id) => id !== parent);
     p.items.push(m.item);
+    if (p.ws?.readyState === 1) p.ws.send(JSON.stringify({ type: "purchased", item: m.item, credits: p.credits }));
   }
   if (m.type === "tank" && Object.hasOwn(CLASS, m.classId)) {
     p.classId = m.classId;
@@ -551,7 +564,7 @@ function chargeCapacitor(p, time, now) {
 function dash(p, angle, now) {
   if (!startDash(p, angle, now)) return;
   p.dashHits.clear();
-  if (Kit.has(p, "patch")) p.hp = Math.min(p.maxHp, p.hp + 4);
+  if (Kit.has(p, "patch")) heal(p,p,4);
 }
 function action(r, p, m, now = Date.now()) {
   arena.use(r.map);
@@ -601,8 +614,9 @@ function action(r, p, m, now = Date.now()) {
   if (m.type === ult[1]) {
     if (p.cooldowns[m.type] > now || Kit.ultLocked(r.startsAt, now)) return;
     if (Kit.has(p, "reserve"))
-      p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.08));
+      heal(p,p,Math.round(p.maxHp * 0.08));
     if (["breach", "flashover", "railgun"].includes(m.type)) {
+      p.matchStats.ultimates++;
       p.cooldowns[m.type] = now + Kit.ultCooldown(p, ult[2]);
       if (m.type === "flashover") {
         Special.igniteOil(r, p, now);
@@ -703,6 +717,7 @@ function action(r, p, m, now = Date.now()) {
       m.type === "breakdown" &&
       now - p.lastBreakdown >= Kit.ultCooldown(p, 24000)
     ) {
+      p.matchStats.ultimates++;
       p.lastBreakdown = now;
       p.cooldowns.breakdown = now + Kit.ultCooldown(p, 24000);
       p.breakdownUntil = now + DEMO.capacitor.breakdown;
@@ -749,6 +764,7 @@ function tick(r, now) {
   if ((r.phase && r.phase !== "fight") || now < r.startsAt) return;
   arena.use(r.map);
   const dt = STEP;
+  for (const p of tanks(r)) if (p.alive) p.matchStats.ticks++;
   for (const d of r.drones || []) {
     const target = [...r.players.values()]
       .filter((p) => p.alive)
@@ -791,6 +807,7 @@ function tick(r, now) {
           p.stunnedUntil <= now &&
           now - (p.inputAt || 0) < 150;
       p.miniSpin = clamp((p.miniSpin || 0) + (firing ? 0.085 : -0.045), 0, 1);
+      p.miniAngle += p.miniSpin * STEP * 20;
       if (
         firing &&
         now - p.firepowerStart >= 900 &&
@@ -838,8 +855,12 @@ function tick(r, now) {
       p.inputAt = now;
       if (p.blitzEnd > now || p.stunnedUntil > now) continue;
       // A hop moves the tank by itself, toward its landing point.
-      if (!p.hopTicks) 
+      if (!p.hopTicks) {
+        const previousTravel = p.trackTravel || 0;
         move(p, input, obstacles(p, others(r, p), now), Kit.speed(p, now));
+        const speed = Math.round(((p.trackTravel || 0) - previousTravel) / STEP);
+        p.matchStats.peak = Math.max(p.matchStats.peak, speed);
+      }
       if (input.fire && p.classId !== "artillery")
         action(r, p, { type: "shoot", life: p.life, angle: input.angle }, now);
     }
