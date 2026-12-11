@@ -2,7 +2,13 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"
+    />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="manifest" href="manifest.webmanifest" />
     <title>Treadline · Online Duel</title>
     <link rel="stylesheet" href="style.css" />
   </head>
@@ -16,7 +22,11 @@
         </div>
         <div id="setup">
           <h1>Online duel</h1>
-          <p>Choose a tank and invite a second player.</p>
+          <p>Choose a tank and invite the other players.</p>
+          <p id="homeScreenTip" hidden>
+            To play full screen on iPhone, tap Share, then Add to Home Screen,
+            and open Treadline from there.
+          </p>
           <div id="tankSelect">
             <div id="classes" role="radiogroup" aria-label="Tank"></div>
             <button id="tankPrev" type="button" aria-label="Previous tank">
@@ -28,9 +38,20 @@
             <dl id="tankStats"></dl>
             <p id="classInfo"></p>
           </div>
+          <label for="playerName">Your name</label>
+          <input
+            id="playerName"
+            maxlength="16"
+            placeholder="Player"
+            autocomplete="off"
+            spellcheck="false"
+          />
           <label for="rules">Game mode</label
           ><select id="rules">
-            <option value="duel">Round duel</option>
+            <option value="duel">1v1 duel</option>
+            <option value="2v2">2v2 team duel</option>
+            <option value="3v3">3v3 team duel</option>
+            <option value="ffa">Free-for-all · up to 8 players</option>
             <option value="relay">Relay hunt · neutral drones</option>
             <option value="training">Training · test tanks and items alone</option>
           </select>
@@ -50,10 +71,13 @@
         </div>
         <div id="waiting" hidden>
           <h1>Room <span id="roomName"></span></h1>
-          <p>
-            Send this link to your opponent. The duel starts when both players
-            join.
-          </p>
+          <div id="lineup" class="matchup"></div>
+          <div class="seatButtons">
+            <button id="switchTeam" hidden>Switch team</button>
+            <button id="fillBots" hidden>Fill with bots</button>
+            <button id="startMatch" class="primary" hidden>Start match</button>
+          </div>
+          <p id="inviteHelp"></p>
           <input id="invite" readonly aria-label="Invitation link" /><button
             id="copy"
             class="primary"
@@ -76,21 +100,37 @@
         <p id="status" role="status"></p>
       </section>
     </main>
+    <div id="touch" hidden>
+      <div id="touchMove">
+        <div id="moveStick" class="stick"><i></i></div>
+      </div>
+      <div id="aimStick" class="stick" aria-label="Aim and fire"><i></i></div>
+      <div id="touchButtons"></div>
+    </div>
     <div id="hud" hidden>
-      <div class="health">
-        <b id="meLabel"></b><progress id="meHp"></progress>
-      </div>
-      <div class="health foe">
-        <b id="foeLabel"></b><progress id="foeHp"></progress>
-      </div>
+      <div class="health" id="ours"></div>
+      <div class="health foe" id="theirs"></div>
+      <table id="board" class="board" hidden></table>
+      <div id="feed" role="log"></div>
       <div id="controls"></div>
       <div id="stats"></div>
+      <div id="clock" hidden><b></b><span></span></div>
       <div id="countdown" role="status" hidden></div>
+      <div id="versus" class="matchup" hidden></div>
       <div id="meter" hidden></div>
       <button id="trainingToggle" hidden></button>
       <button id="autofire"></button>
       <button id="leaveGame">Leave duel</button>
       <div id="respawn" hidden></div>
+    </div>
+    <div id="turn">
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <rect x="17" y="8" width="14" height="26" rx="3" />
+        <path d="M37 14a17 17 0 0 1-6 25M31 39l1-6M31 39l6 1" />
+      </svg>
+      <h2>Turn your phone sideways</h2>
+      <p>If the screen doesn't turn, switch off rotation lock.</p>
+      <button id="leaveTurn">Leave match</button>
     </div>
     <button id="options" aria-label="Settings">⚙ Settings</button>
     <dialog id="settings">
@@ -113,18 +153,16 @@
         ><input type="checkbox" id="describe" /> Ability descriptions on the
         HUD</label
       >
+      <label for="volume">Sound effects · <span id="volumeText"></span></label>
+      <input type="range" id="volume" min="0" max="100" step="5" />
       <h3>Key bindings</h3>
       <div id="bindings"></div>
       <button id="restore">Default bindings</button>
       <button id="closeSettings">Done</button>
     </dialog>
-    <section id="strike" hidden aria-label="Orbital Strike map">
-      <div class="card">
-        <h2>Orbital Strike</h2>
-        <p id="strikeInfo"></p>
-        <canvas id="strikeMap"></canvas>
-        <button id="strikeClose">Pack up</button>
-      </div>
+    <section id="strike" hidden aria-label="Orbital Strike">
+      <p id="strikeInfo"></p>
+      <button id="strikeClose">Pack up</button>
     </section>
     <aside id="training" hidden aria-label="Training panel">
       <div class="top">
@@ -141,10 +179,17 @@
       <button id="trainClear">Remove all items</button>
       <div id="trainItems"></div>
     </aside>
+    <section id="roundEnd" hidden role="status">
+      <h2 id="roundResult"></h2>
+      <p id="roundScore"></p>
+      <p id="roundPay"></p>
+      <button id="roundSkip"></button>
+    </section>
     <section id="armory" hidden>
       <div class="card">
         <h2 id="result"></h2>
         <p id="balance"></p>
+        <table id="standings" class="board" hidden></table>
         <h3 id="tankLabel"></h3>
         <div id="tanks"></div>
         <label id="categoryLabel" for="category">Browse equipment</label>
@@ -156,8 +201,10 @@
           <option>Ability</option>
         </select>
         <div id="shelf"></div>
-        <button class="primary" id="ready"></button
-        ><button id="leaveMatch">Leave room</button>
+        <div class="shopActions">
+          <button class="primary" id="ready"></button
+          ><button id="leaveMatch">Leave room</button>
+        </div>
       </div>
     </section>
     <script src="loadouts.js"></script>

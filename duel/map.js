@@ -45,7 +45,40 @@ const DuelMap = (() => {
     [1880, 2290, 230, 160],
     [2360, 2600, 230, 160],
   ];
-  const maps = { yard, range };
+  // Free-for-all: a wider arena, with spawns spread around it.
+  const mirrored = (boxes) =>
+    boxes.flatMap(([x, y, w, h]) =>
+      [...new Set([x, 5000 - x - w])].flatMap((left) =>
+        [...new Set([y, 5000 - y - h])].map((top) => [left, top, w, h]),
+      ),
+    );
+  const field = { bounds: { x: 900, y: 1400, w: 3200, h: 2200 } };
+  field.walls = [
+    ...frame(field.bounds),
+    ...mirrored([
+      [1250, 1720, 240, 70],
+      [1650, 1950, 75, 260],
+      [2080, 1600, 75, 240],
+      [1200, 2180, 90, 180],
+      [1960, 2270, 220, 70],
+      [1520, 2430, 75, 140],
+      [2380, 2030, 240, 70],
+      [2440, 2440, 120, 120],
+    ]),
+  ];
+  field.grass = mirrored([
+    [1500, 1480, 240, 170],
+    [2390, 1720, 220, 170],
+    [1000, 2410, 180, 180],
+    [1780, 2420, 180, 160],
+  ]);
+  field.spawns = mirrored([
+    [1020, 1520, 0, 0],
+    [1900, 1500, 0, 0],
+    [1040, 2060, 0, 0],
+    [1860, 2060, 0, 0],
+  ]).map(([x, y]) => ({ x, y }));
+  const maps = { yard, range, field };
   // The host runs rooms on different maps, so each tick and action picks one.
   function use(name) {
     map.name = Object.hasOwn(maps, name) ? name : "yard";
@@ -53,6 +86,7 @@ const DuelMap = (() => {
     map.walls = maps[map.name].walls;
     map.grass = maps[map.name].grass;
     map.target = maps[map.name].target;
+    map.spawns = maps[map.name].spawns;
   }
   function inside(x, y, r = 30) {
     const { bounds } = map;

@@ -2,6 +2,7 @@
 const { createHash } = require("node:crypto");
 const fs = require("node:fs"),
   path = require("node:path");
+const Kit = require("./loadouts.js");
 const file =
   process.env.TREADLINE_FRIENDS_FILE ||
   path.join(__dirname, "..", ".treadline-friends.json");
@@ -45,6 +46,15 @@ function sync(p) {
     })),
     requests: [...p.requests],
   });
+}
+// Whether an invited friend would get a seat, perhaps a bot's.
+function canJoin(room) {
+  const seated = [...room.players.values()];
+  if (room.training) return false;
+  if (seated.some((p) => p.bot)) return true;
+  return room.mode === "ffa"
+    ? seated.length < Kit.demo.ffa.seats
+    : !room.started && seated.length < 2 * room.teamSize;
 }
 function handle(ws, m, room) {
   if (m.type === "identify") {
@@ -102,8 +112,7 @@ function handle(ws, m, room) {
     m.type === "friendInvite" &&
     p.friends.has(q.id) &&
     room &&
-    !room.started &&
-    room.players.size === 1
+    canJoin(room)
   )
     send(q, { type: "friendInvite", id: p.id, code: room.code });
   if (m.type !== "friendInvite") save();

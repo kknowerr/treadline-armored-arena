@@ -126,6 +126,7 @@ input {
   inset: 0;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   cursor: crosshair;
 }
 #hud {
@@ -176,7 +177,7 @@ progress {
   max-width: 70vw;
 }
 #stats {
-  top: 68px;
+  top: calc(var(--bars, 36px) + 32px);
   left: 14px;
 }
 #leaveGame {
@@ -185,10 +186,11 @@ progress {
   pointer-events: auto;
 }
 #respawn {
-  top: 45%;
+  bottom: 24%;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 22px;
+  font-size: 18px;
+  white-space: nowrap;
 }
 .card {
   width: min(700px, 100%);
@@ -333,25 +335,35 @@ summary {
   background: #e2f4fc;
   box-shadow: inset 0 0 0 1px #187ba7;
 }
+/* Orbital Strike pulls the camera back, so the HUD clears the arena. */
 #strike {
   position: fixed;
-  inset: 0;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 2;
-  background: #20313b66;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 6px 5px 14px;
+  background: #fffffff0;
+  border: 1px solid #adbbc2;
+  border-radius: 9px;
+  pointer-events: none;
+  white-space: nowrap;
 }
-#strike .card {
-  width: auto;
-  padding: 14px 18px;
-}
-#strike h2 {
+#strikeInfo {
   margin: 0;
 }
-#strikeMap {
-  display: block;
+#strikeClose {
+  padding: 7px 12px;
+  pointer-events: auto;
+}
+.deployed #field {
   cursor: crosshair;
-  margin-bottom: 10px;
+}
+.deployed :is(#controls, #stats, #options, #hud > button) {
+  display: none;
 }
 #autofire {
   right: 14px;
@@ -601,4 +613,621 @@ summary {
   #tankTraits li + li::before {
     margin: 0 7px;
   }
+}
+/* Phone and tablet controls */
+.touch {
+  touch-action: pan-x pan-y;
+  overscroll-behavior: none;
+}
+.ability[data-tone="magnetic"] {
+  --tone: #9b4fc0;
+  --edge: #55256d;
+}
+.ability[data-tone="electric"] {
+  --tone: #1f94ad;
+  --edge: #0f5262;
+}
+.touch #field,
+#touch {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#touch {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+#touch > * {
+  pointer-events: auto;
+}
+#touchMove {
+  position: absolute;
+  inset: 0 55% 0 0;
+  touch-action: none;
+}
+.stick {
+  position: absolute;
+  width: 132px;
+  height: 132px;
+  margin: -66px;
+  border: 5px solid #17486199;
+  border-radius: 50%;
+  background: #2aa7df1f;
+  touch-action: none;
+}
+.stick i {
+  position: absolute;
+  inset: 21px;
+  border: 3px solid #146386;
+  border-radius: 50%;
+  background: #2aa7dfa6;
+  box-shadow: 0 4px 0 #146386;
+}
+#moveStick {
+  left: 100px;
+  top: calc(100% - 92px);
+  pointer-events: none;
+}
+#aimStick,
+#touchButtons {
+  right: 100px;
+  bottom: 101px;
+}
+#aimStick {
+  border-color: #7c2a2799;
+  background: #da625d1f;
+}
+#aimStick i {
+  border-color: #983c38;
+  background: #da625da6;
+  box-shadow: 0 4px 0 #983c38;
+}
+.stick:not(.held) {
+  opacity: 0.8;
+}
+#touchButtons {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.ability {
+  --tone: #3d6378;
+  --edge: #22404f;
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  margin: -28px;
+  padding: 0;
+  color: white;
+  background: var(--tone);
+  border: 3px solid var(--edge);
+  border-radius: 50%;
+  box-shadow: 0 3px 0 var(--edge);
+  touch-action: none;
+}
+.ability.ultimate {
+  --tone: #e2a21c;
+  --edge: #8a5a0c;
+  width: 64px;
+  height: 64px;
+  margin: -32px;
+}
+.ability.dash {
+  --tone: #2c9c55;
+  --edge: #17592f;
+}
+.ability.item {
+  --tone: #7a5aa8;
+  --edge: #463264;
+}
+.ability svg {
+  position: absolute;
+  inset: 7px 0 0;
+  width: 26px;
+  margin: auto;
+  inset-block-end: auto;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ability span {
+  position: absolute;
+  inset: auto -14px -3px;
+  font-size: 10px;
+  line-height: 1;
+  text-shadow:
+    0 0 3px #122029,
+    0 0 3px #122029,
+    0 0 2px #122029;
+}
+.ability b {
+  position: absolute;
+  right: -5px;
+  top: -5px;
+  min-width: 20px;
+  padding: 3px;
+  font-size: 12px;
+  line-height: 1;
+  background: #16262f;
+  border-radius: 10px;
+}
+.ability b:empty {
+  display: none;
+}
+.ability.cooling::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(#0e1a21b3 var(--left), transparent 0);
+}
+.ability.cooling svg {
+  opacity: 0.4;
+}
+.ability.cooling b {
+  inset: 10px 0 auto;
+  font-size: 21px;
+  background: none;
+}
+.ability.active {
+  border-color: #fff1b1;
+  box-shadow: 0 0 0 3px #e8b23a;
+}
+.ability.held {
+  filter: brightness(1.2);
+}
+.ability.cancel {
+  filter: grayscale(1);
+}
+/* The ability list gives way to the buttons, and the rest moves to the top. */
+.touch #controls {
+  display: none;
+}
+/* Sideways phones can have as little as 300px of height. */
+.touch .health {
+  box-sizing: border-box;
+  width: min(240px, 32vw);
+  padding: 5px 9px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.touch .health b {
+  margin-bottom: 1px;
+}
+.touch :is(#leaveGame, #autofire, #trainingToggle),
+.touch #hud:not([hidden]) ~ #options {
+  z-index: 1;
+  inset: calc(var(--bars, 36px) + 22px) auto auto 14px;
+  width: 98px;
+  height: 32px;
+  padding: 0 4px;
+  font-size: 11px;
+}
+.touch #autofire {
+  left: 116px;
+}
+.touch #leaveGame {
+  top: calc(var(--bars, 36px) + 58px);
+}
+.touch #trainingToggle {
+  top: calc(var(--bars, 36px) + 58px);
+  left: 116px;
+}
+.touch #stats,
+.touch #meter {
+  inset: auto auto 10px 178px;
+  padding: 4px 8px;
+  font-size: 10px;
+}
+.touch #meter {
+  bottom: 38px;
+  transform: none;
+  text-align: left;
+  white-space: nowrap;
+}
+.touch #countdown {
+  font-size: 84px;
+}
+/* A sideways phone has room beside the arena, not above or below it. */
+@media (min-aspect-ratio: 17/10) {
+  .touch.deployed .health {
+    width: 112px;
+    left: 8px;
+    white-space: normal;
+  }
+  .touch.deployed .health.foe {
+    left: auto;
+    right: 8px;
+  }
+  .touch #strike {
+    left: 8px;
+    bottom: 10px;
+    transform: none;
+    display: block;
+    width: 112px;
+    padding: 8px;
+    white-space: normal;
+  }
+  .touch #strikeClose {
+    width: 100%;
+    margin-top: 8px;
+  }
+}
+.touch #strikeInfo {
+  font-size: 12px;
+}
+/* Matches are played sideways. */
+#turn {
+  display: none;
+}
+@media (orientation: portrait) {
+  .touch #hud:not([hidden]) ~ #turn {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    padding: 24px;
+    text-align: center;
+    color: white;
+    background: #16262ff5;
+  }
+}
+#turn svg {
+  width: 110px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#turn p {
+  color: #c9d6dd;
+}
+#turn button {
+  color: #243844;
+}
+/* Both players' tanks, in the waiting room and before a match */
+#playerName {
+  width: 100%;
+}
+.matchup {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 12px;
+  margin: 12px 0 16px;
+}
+.matchup > i {
+  align-self: center;
+  font-size: 20px;
+  font-weight: bold;
+  color: #51656e;
+}
+.seat {
+  --team: #2aa7df;
+  flex: 0 1 190px;
+  min-width: 0;
+  padding: 8px 10px 12px;
+  text-align: center;
+  background: #fafcfd;
+  border: 2px solid var(--team);
+  border-radius: 10px;
+}
+.seat.foe {
+  --team: #d95f59;
+}
+.seat.empty {
+  display: grid;
+  align-content: center;
+  --team: #acbcc5;
+  border-style: dashed;
+}
+.seat canvas {
+  display: block;
+  width: 110px;
+  max-width: 100%;
+  margin: 0 auto;
+}
+.seat b,
+.seat span,
+.seat small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.seat b {
+  font-size: 18px;
+}
+#versus {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 10px;
+  gap: 26px;
+  align-items: center;
+  background: #dfe5e7e6;
+}
+#versus:not([hidden]) ~ #autofire {
+  visibility: hidden;
+}
+#versus > i {
+  font-size: 44px;
+}
+#versus .seat {
+  flex-basis: 240px;
+}
+#versus .seat canvas {
+  width: min(170px, 38vh);
+}
+/* Round result, shown before the shop opens */
+#roundEnd {
+  --result: #187ba7;
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  color: #fff;
+  background: linear-gradient(transparent, #14222bd9 30% 70%, transparent);
+  text-align: center;
+}
+#roundEnd.lost {
+  --result: #c2403a;
+}
+#roundEnd h2 {
+  margin: 0;
+  padding: 4px 44px;
+  font-size: min(84px, 17vh);
+  letter-spacing: -2px;
+  text-transform: uppercase;
+  background: var(--result);
+  border-radius: 10px;
+  animation: round-end 0.35s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+#roundEnd p {
+  margin: 0;
+  font-size: 24px;
+  font-weight: bold;
+  color: #fff;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#roundEnd button {
+  margin-top: 8px;
+  color: #243844;
+}
+@keyframes round-end {
+  from {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #roundEnd h2 {
+    animation: none;
+  }
+}
+#volume {
+  width: 100%;
+  padding: 0;
+}
+/* Round clock, at the top of the screen */
+#clock {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 14px;
+  text-align: center;
+  background: #fffffff0;
+  border: 1px solid #adbbc2;
+  border-radius: 7px;
+}
+#clock b {
+  display: block;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+#clock span {
+  font-size: 12px;
+  font-weight: bold;
+  white-space: nowrap;
+}
+#clock.soon {
+  color: #b4471f;
+}
+#clock.storm {
+  color: #fff;
+  background: #6b34a0f0;
+  border-color: #4c2177;
+}
+#clock.danger {
+  color: #fff;
+  background: #c2403af0;
+  border-color: #8f2a25;
+}
+.deployed #clock {
+  display: none;
+}
+/* The minimap sits at the top on phones. */
+.touch #clock {
+  top: 104px;
+  padding: 2px 10px;
+}
+.touch #clock b {
+  display: inline;
+  font-size: 16px;
+}
+.touch #clock span:not(:empty) {
+  margin-left: 8px;
+}
+.touch #clock {
+  white-space: nowrap;
+}
+/* Team matches: one compact bar per tank, and smaller cards side by side */
+.side {
+  display: flex;
+  gap: 10px;
+  flex: 0 1 190px;
+  min-width: 0;
+}
+#versus .side {
+  flex-basis: 240px;
+}
+.side .seat {
+  flex: 1;
+}
+.matchup.teams .side {
+  flex: 1 1 0;
+  justify-content: center;
+}
+.matchup.teams .seat {
+  flex: 0 1 170px;
+}
+.matchup.teams .seat small {
+  display: none;
+}
+.matchup.teams .seat b {
+  font-size: 15px;
+}
+#lineup.teams {
+  flex-direction: column;
+  align-items: center;
+}
+#lineup.teams .side {
+  width: 100%;
+}
+#lineup.teams .seat canvas {
+  width: 70px;
+}
+.seatButtons {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.seatButtons [hidden] {
+  display: none;
+}
+.seat button {
+  margin-top: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.teams .health {
+  padding: 5px 9px;
+  font-size: 11px;
+}
+.teams .health > div + div {
+  margin-top: 3px;
+}
+.teams .health b {
+  margin-bottom: 0;
+}
+.teams .health progress {
+  display: block;
+  height: 8px;
+}
+.health .out {
+  opacity: 0.45;
+}
+/* On phones these buttons would cover the tank cards before a match. */
+.touch #versus:not([hidden]) ~ #leaveGame,
+.touch #hud:has(#versus:not([hidden])) ~ #options {
+  visibility: hidden;
+}
+/* Free-for-all scoreboard and kill feed */
+.board {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.board :is(th, td) {
+  padding: 2px 6px;
+  text-align: right;
+}
+.board :is(th, td):nth-child(2) {
+  width: 100%;
+  text-align: left;
+}
+.board .you {
+  color: #14597a;
+  font-weight: bold;
+}
+.board .out {
+  opacity: 0.55;
+}
+#board {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: min(220px, 30vw);
+  font-size: 12px;
+  background: #fffffff0;
+  border: 1px solid #adbbc2;
+  border-radius: 7px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+#board td:nth-child(2) {
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#standings {
+  width: 100%;
+  margin: 8px 0 14px;
+}
+#feed {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  font-size: 13px;
+  white-space: nowrap;
+}
+#feed div {
+  width: fit-content;
+  margin: 0 auto 3px;
+  padding: 2px 9px;
+  background: #ffffffd9;
+  border-radius: 6px;
+}
+#feed .you {
+  color: #14597a;
+}
+.touch #board {
+  width: 150px;
+  font-size: 10px;
+}
+.touch #board :is(th, td) {
+  padding: 1px 4px;
+}
+.touch #feed {
+  top: 134px;
+  font-size: 11px;
+}
+.deployed :is(#board, #feed) {
+  display: none;
+}
+#lineup.everyone .side {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+}
+.touch .shopActions {
+  display: flex;
+  gap: 8px;
+  position: sticky;
+  bottom: -26px;
+  padding: 6px 0;
+  background: #fff;
 }

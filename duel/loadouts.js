@@ -11,35 +11,35 @@ const DuelKit = (() => {
   ) => ({ hp, speed, fireRate, damage, bulletSpeed, traits, abilities });
   // The three traits are the descriptors shown under each tank in the lobby.
   const classes = {
-    soldier: chassis(500, 240, 210, 18, 1420, ["Versatile", "Shielded", "Burst damage"], {
-      first: ["Devastating Cut", "cut", 3000],
-      second: ["Aegis Shield", "shield", 5000],
+    soldier: chassis(500, 240, 198, 18, 1420, ["Versatile", "Shielded", "Burst damage"], {
+      first: ["Devastating Cut", "cut", 3500],
+      second: ["Aegis Shield", "shield", 6000],
     }),
-    tesla: chassis(500, 240, 115, 9, 1560, ["Area control", "Adaptive", "Resilient"], {
+    tesla: chassis(500, 240, 110, 9, 1560, ["Area control", "Adaptive", "Resilient"], {
       secondary: ["Charged Salvo", "grenade"],
       first: ["Capacitor Mode", "capacitor", 7000],
       second: ["Dielectric Breakdown", "breakdown", 24000],
       mode: ["Grenade mode", "grenadeMode"],
     }),
-    enforcer: chassis(620, 215, 470, 31, 1660, ["Brawler", "Stuns", "Self-healing"], {
+    enforcer: chassis(620, 215, 483, 31, 1660, ["Brawler", "Stuns", "Self-healing"], {
       first: ["Reckless Hammer", "hammer", 5200],
-      second: ["Frenzy", "frenzy", 9000],
+      second: ["Frenzy", "frenzy", 10000],
       mode: ["Blitzkrieg", "blitz", 22000],
     }),
-    flanker: chassis(430, 285, 100, 15, 1200, ["Close range", "Hit and run", "Slows"], {
+    flanker: chassis(430, 285, 100, 11, 1200, ["Close range", "Hit and run", "Slows"], {
       first: ["Oil rush", "oil", 9500],
-      second: ["Impact hop", "hop", 8000],
+      second: ["Impact hop", "hop", 7000],
     }),
-    artillery: chassis(450, 180, 760, 74, 408, ["Siege", "Splash damage", "Traps"], {
+    artillery: chassis(450, 215, 760, 74, 408, ["Siege", "Splash damage", "Traps"], {
       first: ["Proximity Mine", "mine", 4200],
       second: ["Mini Missile Volley", "volley", 11000],
-      mode: ["Orbital Strike", "siege", 26000],
+      mode: ["Orbital Strike", "siege", 20000],
     }),
-    scout: chassis(375, 310, 95, 13, 1900, ["Long range", "Evasive", "Fragile"], {
+    scout: chassis(375, 310, 97, 10, 1900, ["Long range", "Evasive", "Fragile"], {
       first: ["Remote charge", "charge", 8500],
-      second: ["Blink", "blink", 6500],
+      second: ["Blink", "blink", 7500],
     }),
-    gunner: chassis(550, 170, 125, 14, 1370, ["Sustained fire", "Armored", "Field support"], {
+    gunner: chassis(550, 200, 133, 14, 1500, ["Sustained fire", "Armored", "Field support"], {
       first: ["Incendiary Rounds", "incendiary", 11000],
       second: ["Field station", "station", 15000],
     }),
@@ -47,7 +47,7 @@ const DuelKit = (() => {
   const ultimates = {
     soldier: ["Breach salvos", "breach", 26000],
     flanker: ["Flashover", "flashover", 23000],
-    scout: ["Railgun", "railgun", 12000],
+    scout: ["Railgun", "railgun", 15000],
     gunner: ["Unnecessary Firepower", "firepower", 26000],
     tesla: classes.tesla.abilities.second,
     artillery: classes.artillery.abilities.mode,
@@ -69,7 +69,7 @@ const DuelKit = (() => {
       280,
       "Long-range ballistics · retain at least 60% shot damage",
     ],
-    gunner: [190, "Reinforced hull · 18% armor class"],
+    gunner: [240, "Reinforced hull · 15% armor class"],
   };
   for (const [id, c] of Object.entries(classes)) {
     const demoChassis = ["soldier", "tesla", "artillery", "enforcer"].includes(id);
@@ -80,7 +80,7 @@ const DuelKit = (() => {
     [c.dash.distance, c.passive] = bases[id];
     c.armor = {
       enforcer: 0.15,
-      gunner: 0.18,
+      gunner: 0.15,
       soldier: 0.08,
       artillery: 0.06,
       tesla: 0.05,
@@ -89,22 +89,68 @@ const DuelKit = (() => {
     }[id];
   }
   const demo = {
-    cut: { reach: 328, halfAngle: (105 * Math.PI) / 360 },
-    grenade: { range: 620, electricRadius: 118, magneticRadius: 158 },
-    hammer: { reach: 180, halfAngle: (50 * Math.PI) / 360 },
-    blitz: { range: 360, channel: 600, time: 420 },
+    // Free-for-all: the first to "kills" wins, or whoever leads after "time".
+    // A destroyed tank returns after "respawn", or "idle" if its player is
+    // still shopping, and can't be hurt for "protect" or until it attacks.
+    ffa: {
+      seats: 8,
+      kills: 15,
+      time: 480000,
+      respawn: 3000,
+      idle: 20000,
+      protect: 2000,
+      rematch: 25000,
+      killPay: 2,
+      deathPay: 1,
+    },
+    // Eight Incendiary hits set a tank on fire: 20 damage per second for 4s.
+    burn: { hits: 8, time: 4000, tick: 500, damage: 10 },
+    // Ultimates unlock "ultLock" ms into a round. After "time" the storm starts.
+    round: { ultLock: 5000, time: 180000 },
+    // The circle shrinks from "start" to "hold", waits, then closes. Damage per
+    // second outside it begins at "damage" and grows by "ramp" every second.
+    storm: {
+      x: 2500,
+      y: 2500,
+      start: 1200,
+      hold: 150,
+      shrink: 45000,
+      wait: 15000,
+      close: 15000,
+      damage: 10,
+      ramp: 1,
+      tick: 500,
+    },
+    cut: { reach: 197, halfAngle: (105 * Math.PI) / 360 },
+    grenade: { electricDamage: 12, range: 620, electricRadius: 118, magneticRadius: 158 },
+    // "prep" is how long the hammer takes to ready before it can swing.
+    hammer: { reach: 180, halfAngle: (50 * Math.PI) / 360, prep: 560 },
+    // Blitzkrieg locks on to a tank it can see within "lock". It follows the
+    // target freely while channeling and turns up to "turn" per step after that.
+    blitz: { range: 360, channel: 600, time: 420, lock: 428, turn: 0.04 },
+    // Share of gun damage healed during Frenzy, at full health and at 1 HP.
+    lifesteal: { full: 0.15, low: 0.4 },
+    // "steer" is how fast movement keys shift the landing point in the air.
+    hop: { range: 340, radius: 140, ticks: 48, steer: 150, damage: 85 },
+    oil: { radius: 52, damage: 6, burnDamage: 12, burnTime: 4000 },
+    // A charge attaches to a tank that is inside its blast circle when placed.
+    charge: { range: 390, radius: 150, fuse: 700, damage: 115 },
     rocket: { range: 760, muzzle: 52, radius: 92 },
     mine: { trigger: 76, radius: 118 },
     // Opponents see a mine or remote charge fully, then watch it fade.
     conceal: { shown: 1000, fade: 1000 },
+    smoke: { radius: 170, time: 3000, cooldown: 10000 },
+    saboflage: { time: 4000, cooldown: 25000, reveal: 300 },
+    hermes: { perHit: 0.005, max: 0.15, time: 3000 },
+    smash: { damage: 40 },
     seeking: { range: 900, cone: Math.PI / 4, turn: 0.075 },
     rail: { range: 1800, width: 16, damage: 125 },
     // A dash started within "dodge" ms of the hit cancels it, and one started
     // within "graze" ms halves it.
     miniMissile: {
-      speed: 300,
+      speed: 375,
       turn: 0.04,
-      life: 2200,
+      life: 1760,
       damage: 27,
       dodge: 350,
       graze: 700,
@@ -132,7 +178,7 @@ const DuelKit = (() => {
   };
   // One line per ability for the HUD, keyed by ability type.
   const describe = {
-    cut: "Wide sword sweep for 120 damage after a short wind-up",
+    cut: "Close sword sweep for 120 damage after a short wind-up",
     shield: "Blocks rounds and missiles from the front for 1.9s",
     breach: "Explosive shells with 30% more damage for 4s",
     grenade: "Throws a grenade that leaves a field where it lands",
@@ -140,16 +186,16 @@ const DuelKit = (() => {
     breakdown: "5s of Capacitor Mode, faster movement and 3 grenades",
     grenadeMode: "Switches fields between pulling and damaging",
     hammer: "Press to ready, press again to swing for 70 damage and a stun",
-    frenzy: "Fire faster and heal on hits for 4s",
-    blitz: "Charge forward for 125 damage and empower the next hammer",
+    frenzy: "Fire faster for 4s. Hits heal 15% of damage, up to 40% at low health",
+    blitz: "Charge for 125 damage and empower the next hammer. Locks on to a tank in range",
     oil: "Speed boost for 2.2s that leaves slowing oil behind",
-    hop: "Jump over cover and land for 85 damage",
-    flashover: "Burning area for 3.2s and a 2s speed boost",
+    hop: "Aim where to land, over cover too, for 85 damage. Steer in the air",
+    flashover: "Sets all your oil on fire for 4s. 2s speed boost that lays more",
     rocket: "Slow rocket for 74 damage with splash",
     mine: "Hidden mine for 82 damage. Up to 3 at once",
-    volley: "Four slow homing missiles, 27 damage each",
-    siege: "Opens the map. Place 4 shots for 100 damage each",
-    charge: "Place a charge, then press again for 115 damage",
+    volley: "Four homing missiles, 27 damage each",
+    siege: "Zooms out over the arena. Place 4 shots for 100 damage each",
+    charge: "Sticks to a tank inside its circle. Press again: 115 damage after 0.7s",
     blink: "Teleport up to 240 units, even through walls",
     railgun: "Instant beam through walls for 125 damage",
     incendiary: "Rounds can set the target on fire for 5.2s",
@@ -157,11 +203,51 @@ const DuelKit = (() => {
     firepower: "Minigun for 6.5s. Hold fire to spin it up",
     seeking: "Your shots curve toward targets for 3s",
     gatling: "Deploys a turret for 5s",
+    smoke: "3s cloud around you that blocks sight from outside",
+    saboflage: "Invisible for 4s, until hit or within 300 units of the enemy",
   };
   // Name, tier, price, tooltip, category, optional prerequisite.
   const store = {
     treads: ["Light Treads", 1, 2, "+6% movement speed", "Utility"],
-    drive: ["Dash Coupler", 2, 4, "Dash recharges 20% faster", "Utility"],
+    drive: ["Dash Coupler", 1, 2, "Dash recharges 10% faster", "Utility"],
+    smoke: [
+      "Smoke Canisters",
+      2,
+      5,
+      "Active · 3s smoke cloud around you. Tanks outside can't see in · 10s cooldown",
+      "Utility",
+    ],
+    hermes: [
+      "Hermes Rounds",
+      2,
+      5,
+      "Each gun hit adds 0.5% movement speed, up to 15%. Lost 3s after your last hit",
+      "Utility",
+    ],
+    sprint: ["Sprint Drive", 2, 4, "Dashes go 15% further", "Utility"],
+    smash: [
+      "Smash & Dash",
+      3,
+      7,
+      "Dashes pass through tanks and deal 40 damage on contact. Keeps the 15% distance. Replaces Sprint Drive.",
+      "Utility",
+      "sprint",
+    ],
+    double: [
+      "Double Dash",
+      3,
+      7,
+      "Store two dashes. Dash recharges 13% faster. Replaces Dash Coupler.",
+      "Utility",
+      "drive",
+    ],
+    saboflage: [
+      "Saboflage",
+      3,
+      9,
+      "Active · invisible for 4s. A hit ends it, and enemies within 300 units still see you · 25s cooldown",
+      "Utility",
+    ],
     turbine: [
       "Assault Turbine",
       3,
@@ -284,8 +370,11 @@ const DuelKit = (() => {
     ],
     vent: ["Cycle Vent", 3, 8, "Ultimate cooldown is 20% shorter", "Ability"],
   };
-  // Both players earn the same amount, and later rounds pay more.
-  const roundCredits = (round) => 3 + round;
+  // Shop items with their own key.
+  const actives = ["seeking", "gatling", "smoke", "saboflage"];
+  // Later rounds pay more. Losing two or more rounds in a row adds a credit.
+  const roundCredits = (round, lossStreak = 0) =>
+    1 + round + (lossStreak >= 2 ? 1 : 0);
   const fits = (classId, id) =>
     classId !== "artillery" ||
     !["hesh", "shrapnel", "velocity", "seeking"].includes(id);
@@ -326,16 +415,62 @@ const DuelKit = (() => {
   // class, which can go negative and add damage.
   const penetration = (p) =>
     combine([has(p, "caliber") ? 0.05 : 0, has(p, "apt") ? 0.13 : 0]);
+  const lifesteal = (p) => {
+    const { full, low } = demo.lifesteal;
+    return full + ((low - full) * (p.maxHp - p.hp)) / Math.max(1, p.maxHp - 1);
+  };
   const ultCooldown = (p, ms) => Math.round(ms * (has(p, "vent") ? 0.8 : 1));
   const dashCooldown = (p) =>
-    classes[p.classId].dash.cooldown * (has(p, "drive") ? 0.8 : 1);
+    classes[p.classId].dash.cooldown *
+    (has(p, "double") ? 0.87 : has(p, "drive") ? 0.9 : 1);
+  const dashDistance = (p) =>
+    classes[p.classId].dash.distance *
+    (has(p, "sprint") || has(p, "smash") ? 1.15 : 1);
+  // Dashes recharge one at a time. "cooldowns.dash" is when the next one is
+  // ready, so every other stored dash is ready one full cooldown later.
+  const dashStore = (p) => (has(p, "double") ? 2 : 1);
+  const dashFullAt = (p) =>
+    (p.cooldowns?.dash || 0) + (dashStore(p) - 1) * dashCooldown(p);
+  const dashesReady = (p, now) =>
+    (p.cooldowns?.dash || 0) > now
+      ? 0
+      : Math.max(
+          1,
+          dashStore(p) - Math.ceil(Math.max(0, dashFullAt(p) - now) / dashCooldown(p)),
+        );
+  const hermesBonus = (p, now) =>
+    p.hermesUntil > now
+      ? Math.min(demo.hermes.max, p.hermesStacks * demo.hermes.perHit)
+      : 0;
+  // The sudden-death circle at this moment, or null before it starts. Rooms
+  // without a round start, such as training, never get one.
+  function storm(startsAt, now) {
+    const s = demo.storm,
+      age = now - startsAt - demo.round.time;
+    if (!startsAt || age < 0) return null;
+    const closing = (age - s.shrink - s.wait) / s.close,
+      r =
+        closing > 0
+          ? s.hold * Math.max(0, 1 - closing)
+          : s.start - (s.start - s.hold) * Math.min(1, age / s.shrink);
+    return { x: s.x, y: s.y, r, age, dps: s.damage + (s.ramp * age) / 1000 };
+  }
+  // Free-for-all standings: most kills, then fewest deaths.
+  const standings = (players) =>
+    [...players].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+  const ordinal = (n) =>
+    n + ((n % 100 > 10 && n % 100 < 14 ? 0 : { 1: "st", 2: "nd", 3: "rd" }[n % 10]) || "th");
+  const outside = (p, s) => Math.hypot(p.x - s.x, p.y - s.y) > s.r;
+  const ultLocked = (startsAt, now) =>
+    startsAt > 0 && now < startsAt + demo.round.ultLock;
   const has = (p, id) => p.items?.includes(id);
   function speed(p, now) {
     if (
       p.siegeReadyAt ||
       p.blitzEnd > now ||
       p.stunnedUntil > now ||
-      p.dashTicks > 0
+      p.dashTicks > 0 ||
+      p.hopTicks > 0
     )
       return 0;
     return (
@@ -347,6 +482,7 @@ const DuelKit = (() => {
       (p.hammerReadied ? 1.2 : 1) *
       (has(p, "treads") ? 1.06 : 1) *
       (has(p, "turbine") ? 1.1 : 1) *
+      (1 + hermesBonus(p, now)) *
       (now < p.breakdownUntil ? 1.15 : 1) *
       (now < p.rushUntil ? 1.8 : 1) *
       (now < p.slowUntil && !(now < p.airUntil) ? 0.48 : 1)
@@ -379,10 +515,22 @@ const DuelKit = (() => {
     ultimates,
     restriction,
     roundCredits,
+    actives,
+    storm,
+    standings,
+    ordinal,
+    outside,
+    ultLocked,
+    dashDistance,
+    dashStore,
+    dashFullAt,
+    dashesReady,
+    hermesBonus,
     fits,
     armor,
     penetration,
     ultCooldown,
+    lifesteal,
     store,
     describe,
     demo,

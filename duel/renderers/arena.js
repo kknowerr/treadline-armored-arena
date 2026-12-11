@@ -22,6 +22,7 @@ function drawLanes(ctx, x, w) {
   ctx.beginPath();
   ctx.arc(2500, 2500, 95, 0, Math.PI * 2);
   ctx.stroke();
+  if (DuelMap.spawns) return;
   for (const sx of [2150, 2850]) {
     ctx.strokeStyle = "#a5b3b5";
     ctx.strokeRect(sx - 62, 2438, 124, 124);
@@ -127,17 +128,37 @@ function drawMap(ctx, w, local, players, drones) {
   for (const p of players)
     if (
       p.alive &&
-      (p.id === local.id || !DuelMap.hit(local.x, local.y, p.x, p.y))
+      (p.team === local.team || !DuelMap.hit(local.x, local.y, p.x, p.y))
     )
-      marker(p, p.id === local.id ? "#50cdff" : "#ff867b", 3.3 * size);
+      marker(
+        p,
+        p.id === local.id
+          ? "#50cdff"
+          : p.team === local.team
+            ? "#2c8fc4"
+            : "#ff867b",
+        3.3 * size,
+      );
   return scale;
 }
-export function drawRadar(ctx, local, players, drones, ping, now) {
+// "between" puts the map between the two health bars, clear of touch buttons.
+export function drawRadar(ctx, local, players, drones, ping, now, between, storm, top) {
   const bounds = DuelMap.bounds,
-    w = Math.min(170, innerWidth * 0.29);
+    w = between ? 130 : Math.min(170, innerWidth * 0.29);
   ctx.save();
-  ctx.translate(innerWidth - w - 15, 72);
+  if (between) ctx.translate((innerWidth - w) / 2, 14);
+  else ctx.translate(innerWidth - w - 15, top);
   const scale = drawMap(ctx, w, local, players, drones);
+  if (storm) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, w, bounds.h * scale);
+    ctx.clip();
+    ctx.translate(-bounds.x * scale, -bounds.y * scale);
+    ctx.scale(scale, scale);
+    stormShape(ctx, storm, "#a45be080", 2 / scale);
+    ctx.restore();
+  }
   if (ping?.until > now) {
     const x = (ping.x - bounds.x) * scale,
       y = (ping.y - bounds.y) * scale;
@@ -149,42 +170,66 @@ export function drawRadar(ctx, local, players, drones, ping, now) {
   }
   ctx.restore();
 }
-// Numbered rings are queued shots. Solid circles are shots about to land.
-export function drawStrikeMap(canvas, local, players, drones, fields, cursor, now) {
-  const bounds = DuelMap.bounds,
-    w = Math.min(innerWidth - 70, ((innerHeight - 210) * bounds.w) / bounds.h),
-    h = (w * bounds.h) / bounds.w,
-    ratio = Math.min(devicePixelRatio || 1, 2);
-  if (canvas.width !== Math.round(w * ratio)) {
-    canvas.width = Math.round(w * ratio);
-    canvas.height = Math.round(h * ratio);
-    canvas.style.width = w + "px";
-    canvas.style.height = h + "px";
+// Tints everything outside the safe circle.
+function stormShape(ctx, storm, fill, width) {
+  const { x, y, w, h } = DuelMap.bounds;
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.rect(x - 1800, y - 1500, w + 3600, h + 3000);
+  ctx.moveTo(storm.x + storm.r, storm.y);
+  ctx.arc(storm.x, storm.y, storm.r, 0, Math.PI * 2);
+  ctx.fill("evenodd");
+  ctx.strokeStyle = "#c08bf2";
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  ctx.arc(storm.x, storm.y, storm.r, 0, Math.PI * 2);
+  ctx.stroke();
+}
+export function drawStorm(ctx, camera, storm, now, zoom) {
+  ctx.save();
+  ctx.translate(-camera.x, -camera.y);
+  stormShape(
+    ctx,
+    storm,
+    "rgba(92,38,140," + (0.36 + 0.04 * Math.sin(now / 260)) + ")",
+    7 / zoom,
+  );
+  // Where the circle will stop before it closes.
+  const { hold } = DuelKit.demo.storm;
+  if (storm.r > hold) {
+    ctx.strokeStyle = "#7b3fb0";
+    ctx.lineWidth = 2 / zoom;
+    ctx.setLineDash([10, 10]);
+    ctx.beginPath();
+    ctx.arc(storm.x, storm.y, hold, 0, Math.PI * 2);
+    ctx.stroke();
   }
-  const ctx = canvas.getContext("2d");
-  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-  const scale = drawMap(ctx, w, local, players, drones);
-  const radius = DuelKit.demo.orbital.radius * scale;
+  ctx.restore();
+}
+// Numbered rings are queued shots. The plain ring follows the cursor.
+export function drawStrikeMarks(ctx, camera, zoom, local, fields, cursor, now) {
+  const { radius } = DuelKit.demo.orbital;
   function ring(p, label, fill) {
-    const x = (p.x - bounds.x) * scale,
-      y = (p.y - bounds.y) * scale;
-    ctx.strokeStyle = ctx.fillStyle = "#ffb27a";
-    ctx.lineWidth = 2;
+    const x = p.x - camera.x,
+      y = p.y - camera.y;
+    ctx.strokeStyle = ctx.fillStyle = "#c2551f";
+    ctx.lineWidth = 2 / zoom;
     ctx.beginPath();
     ctx.arc(x, y, radius, 0, Math.PI * 2);
     ctx.globalAlpha = fill;
     ctx.fill();
     ctx.globalAlpha = 1;
     ctx.stroke();
-    ctx.font = "bold 15px system-ui";
+    // Labels keep their size on screen.
+    ctx.font = "bold " + 18 / zoom + "px system-ui";
     ctx.textAlign = "center";
-    ctx.fillText(label, x, y + 5);
+    ctx.fillText(label, x, y + 6 / zoom);
   }
+  ctx.save();
   let waiting = 0;
   for (const f of fields)
-    if (f.mode === "orbital" && f.owner === local.id) {
-      if (f.born > now) ring(f, ++waiting, 0.15);
-      else ring(f, "", 0.45);
-    }
-  if (cursor) ring(cursor, "", 0.08);
+    if (f.mode === "orbital" && f.owner === local.id && f.born > now)
+      ring(f, ++waiting, 0.15);
+  if (cursor) ring(cursor, "", 0.1);
+  ctx.restore();
 }

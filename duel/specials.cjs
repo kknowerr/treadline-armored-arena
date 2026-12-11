@@ -2,6 +2,9 @@ const arena = require("./map.js");
 const Ballistics = require("./ballistics.cjs");
 const { randomUUID } = require("node:crypto");
 const Kit = require("./loadouts.js");
+const { startHop, unseen, blitzClear, blitzTarget } = require("./motion.js");
+const { enemies, nearest } = Ballistics;
+const others = (r, p) => [...r.players.values()].filter((t) => t !== p);
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 function zone(r, p, mode, radius, duration, now, reach = 0) {
   const x = Math.max(30, Math.min(4970, p.x + reach * Math.cos(p.angle))),
@@ -26,19 +29,18 @@ function use(r, p, m, now, hit, emit) {
     (a) => a[1] === m.type && a[2],
   );
   if (!spec) return;
-  const other = [...r.players.values()].find((o) => o !== p);
   const charge = r.fields.find((f) => f.owner === p.id && f.mode === "charge");
   if (m.type === "charge" && charge) {
-    charge.end = now;
-    if (distance(charge, other) < 150) hit(r, other, 115,charge.x,charge.y,true);
-    emit(r, { type: "explosion", ...{ x: charge.x, y: charge.y } });
-    r.fields.splice(r.fields.indexOf(charge), 1);
+    // The second press lights the fuse. stepField sets it off.
+    if (charge.boomAt) return;
+    charge.boomAt = now + Kit.demo.charge.fuse;
+    charge.end = charge.boomAt + 1000;
     return;
   }
   if (m.type === "hammer" && !p.hammerReadied) {
     if ((p.cooldowns.hammer || 0) <= now) {
       p.hammerReadied = true;
-      p.hammerReadyAt = now + 280;
+      p.hammerReadyAt = now + Kit.demo.hammer.prep;
     }
     return;
   }
@@ -69,7 +71,13 @@ function use(r, p, m, now, hit, emit) {
     case "blitz":
       p.blitzStart = now + Kit.demo.blitz.channel;
       p.blitzEnd = p.blitzStart + Kit.demo.blitz.time;
-      p.blitzAngle = p.angle;
+      {
+        const target = blitzTarget(p, enemies(r, p), r.fields, now);
+        p.blitzLock = target?.id || null;
+        p.blitzAngle = target
+          ? Math.atan2(target.y - p.y, target.x - p.x)
+          : p.angle;
+      }
       p.blitzHit = false;
       p.dashTicks = 0;
       break;
@@ -78,8 +86,13 @@ function use(r, p, m, now, hit, emit) {
       p.oilStamp = 0;
       break;
     case "hop":
-      p.takeoff = { x: p.x, y: p.y };
-      p.airUntil = now + 800;
+      startHop(
+        p,
+        Number.isFinite(m.x) ? m.x : p.x + Kit.demo.hop.range * Math.cos(p.angle),
+        Number.isFinite(m.y) ? m.y : p.y + Kit.demo.hop.range * Math.sin(p.angle),
+        others(r, p),
+      );
+      p.airUntil = now + (p.hopTicks * 1000) / 60;
       p.landing = true;
       break;
     case "mine": {
@@ -104,23 +117,31 @@ function use(r, p, m, now, hit, emit) {
       // The demo starts this cooldown after undeploying.
       p.cooldowns.siege = 0;
       break;
-    case "charge":
-      zone(
+    case "charge": {
+      const { range, radius } = Kit.demo.charge;
+      const placed = zone(
         r,
         p,
         "charge",
-        150,
+        radius,
         14000,
         now,
-        Math.min(390, Number.isFinite(m.range) ? Math.max(0, m.range) : 350),
+        Math.min(range, Number.isFinite(m.range) ? Math.max(0, m.range) : 350),
       );
+      const tank = nearest(enemies(r, p), placed);
+      if (tank && distance(placed, tank) < radius)
+        Object.assign(placed, { stuck: tank.id, x: tank.x, y: tank.y });
       break;
+    }
     case "blink": {
       // Land on the farthest open spot in range, passing through cover.
       for (let d = 240; d >= 8; d -= 8) {
         const x = p.x + d * Math.cos(p.angle),
           y = p.y + d * Math.sin(p.angle);
-        if (!arena.clear(x, y) || Math.hypot(x - other.x, y - other.y) < 60)
+        if (
+          !arena.clear(x, y) ||
+          others(r, p).some((t) => t.alive && distance(t, { x, y }) < 60)
+        )
           continue;
         p.x = x;
         p.y = y;
@@ -153,8 +174,8 @@ function use(r, p, m, now, hit, emit) {
     ...(m.type === "blink" && { from }),
   });
 }
-// Artillery picks targets on the arena map. Placed shots land on their own
-// schedule, so the tank is free as soon as the map closes.
+// Artillery picks targets from a view of the whole arena. Placed shots land on
+// their own schedule, so the tank is free as soon as it packs up.
 function queueStrike(r, p, m, now) {
   if (
     !p.siegeReadyAt ||
@@ -175,40 +196,55 @@ function queueStrike(r, p, m, now) {
 }
 function packUp(p, now) {
   p.siegeEnd = p.siegeReadyAt = p.siegeRounds = 0;
-  p.cooldowns.siege = now + Kit.ultCooldown(p, 26000);
+  p.cooldowns.siege = now + Kit.ultCooldown(p, Kit.ultimates.artillery[2]);
 }
 // The beam is instant and ignores cover, armor and falloff.
-function fireRail(r, p, other, hit, emit) {
+function fireRail(r, p, hit, emit) {
   const spec = Kit.demo.rail,
-    dx = other.x - p.x,
-    dy = other.y - p.y,
     cos = Math.cos(p.angle),
-    sin = Math.sin(p.angle),
-    along = dx * cos + dy * sin;
+    sin = Math.sin(p.angle);
   emit(r, { type: "rail", id: p.id, x: p.x, y: p.y, angle: p.angle });
-  if (
-    other.alive &&
-    along > 0 &&
-    along <= spec.range &&
-    Math.abs(dy * cos - dx * sin) <= 30 + spec.width / 2
-  )
-    hit(r, other, spec.damage, other.x, other.y, false, { pierce: true });
+  for (const t of enemies(r, p)) {
+    const dx = t.x - p.x,
+      dy = t.y - p.y,
+      along = dx * cos + dy * sin;
+    if (
+      along > 0 &&
+      along <= spec.range &&
+      Math.abs(dy * cos - dx * sin) <= 30 + spec.width / 2
+    )
+      hit(r, t, spec.damage, t.x, t.y, false, { pierce: true });
+  }
+}
+
+// Flashover lights every oil spot this tank has on the map, and any it lays
+// while the speed boost lasts.
+function ignite(f, now) {
+  f.burning = now;
+  f.end = now + Kit.demo.oil.burnTime;
+}
+function igniteOil(r, p, now) {
+  p.flameUntil = now + 2000;
+  zone(r, p, "oil", Kit.demo.oil.radius, 2000, now);
+  for (const f of r.fields)
+    if (f.mode === "oil" && f.owner === p.id) ignite(f, now);
 }
 
 function stepPlayer(r, p, now, hit, emit) {
-  const other = [...r.players.values()].find((o) => o !== p);
   if (p.hammerHitAt && now >= p.hammerHitAt) {
     p.hammerHitAt = 0;
     const empowered = p.hammerSwingEmpowered;
     const spec = Kit.demo.hammer;
-    const angle = Math.atan2(other.y - p.y, other.x - p.x) - p.hammerAngle;
-    if (
-      distance(p, other) <= spec.reach * (empowered ? 2 : 1) + 30 &&
-      Math.cos(angle) >= Math.cos(spec.halfAngle)
-    ) {
-      hit(r, other, 70);
-      other.stunnedUntil = now + (empowered ? 1400 : 800);
-      other.dashTicks = 0;
+    for (const t of enemies(r, p)) {
+      const angle = Math.atan2(t.y - p.y, t.x - p.x) - p.hammerAngle;
+      if (
+        distance(p, t) > spec.reach * (empowered ? 2 : 1) + 30 ||
+        Math.cos(angle) < Math.cos(spec.halfAngle)
+      )
+        continue;
+      hit(r, t, 70);
+      t.stunnedUntil = now + (empowered ? 1400 : 800);
+      t.dashTicks = 0;
     }
   }
   if (p.blitzEnd) {
@@ -217,6 +253,13 @@ function stepPlayer(r, p, now, hit, emit) {
       p.blitzStart = p.blitzEnd = 0;
       p.hammerEmpowered = true;
     } else {
+      const target = p.blitzLock && r.players.get(p.blitzLock);
+      if (target && !p.blitzHit && blitzClear(p, target, r.fields, now)) {
+        const aim = Math.atan2(target.y - p.y, target.x - p.x) - p.blitzAngle,
+          off = Math.atan2(Math.sin(aim), Math.cos(aim)),
+          most = now < p.blitzStart ? Math.PI : spec.turn;
+        p.blitzAngle += Math.max(-most, Math.min(most, off));
+      }
       p.angle = p.bodyAngle = p.blitzAngle;
       if (now >= p.blitzStart) {
         const step = (spec.range * 1000) / spec.time / 60;
@@ -225,9 +268,11 @@ function stepPlayer(r, p, now, hit, emit) {
           p.x + step * Math.cos(p.blitzAngle),
           p.y + step * Math.sin(p.blitzAngle),
         );
-        if (!p.blitzHit && distance(p, other) <= 68) {
+        // The rush hits the first enemy it reaches.
+        const struck = !p.blitzHit && nearest(enemies(r, p), p);
+        if (struck && distance(p, struck) <= 68) {
           p.blitzHit = true;
-          hit(r, other, 125);
+          hit(r, struck, 125);
         }
       }
     }
@@ -250,24 +295,31 @@ function stepPlayer(r, p, now, hit, emit) {
   }
   if (p.siegeReadyAt && now >= p.siegeEnd) packUp(p, now);
   if (p.rushUntil > now && now >= p.oilStamp) {
-    zone(r, p, "oil", 52, 2000, now, -28);
+    const spot = zone(r, p, "oil", Kit.demo.oil.radius, 2000, now, -28);
+    if (p.flameUntil > now) ignite(spot, now);
     p.oilStamp = now + 160;
   }
-  if (p.landing && now >= p.airUntil) {
+  if (p.landing && !p.hopTicks) {
+    const { radius, damage } = Kit.demo.hop;
     p.landing = false;
-    if (!arena.clear(p.x, p.y)) Object.assign(p, p.takeoff);
-    p.takeoff = null;
-    if (other && distance(p, other) < 140) hit(r, other, 85);
-    emit(r, { type: "explosion", x: p.x, y: p.y, radius: 140 });
+    for (const t of enemies(r, p))
+      if (distance(p, t) < radius) hit(r, t, damage);
+    emit(r, { type: "explosion", x: p.x, y: p.y, radius });
   }
 }
-function stepField(r, f, p, o, now, hit, emit) {
+function stepField(r, f, p, now, hit, emit) {
+  const foes = enemies(r, p);
   if (f.mode === "gatling") {
-    if (
-      distance(f, o) <= f.radius &&
-      !arena.hidden(o, p) &&
-      !arena.hit(f.x, f.y, o.x, o.y)
-    ) {
+    const o = nearest(
+      foes.filter(
+        (o) =>
+          distance(f, o) <= f.radius &&
+          !unseen(o, p, r.fields, now) &&
+          !arena.hit(f.x, f.y, o.x, o.y),
+      ),
+      f,
+    );
+    if (o) {
       f.angle = Math.atan2(o.y - f.y, o.x - f.x);
       if (now - f.lastTick >= 180) {
         Ballistics.shoot(r, p, now, f, true);
@@ -276,38 +328,48 @@ function stepField(r, f, p, o, now, hit, emit) {
     }
     return;
   }
-  if (f.mode === "firestorm") {
-    if (distance(f, o) <= f.radius + 25 && now - f.lastTick >= 400) {
-      hit(r, o, 19);
-      f.lastTick = now;
-    }
+  if (f.mode === "charge") {
+    const tank = f.stuck && r.players.get(f.stuck);
+    if (tank?.alive) Object.assign(f, { x: tank.x, y: tank.y });
+    if (!f.boomAt || now < f.boomAt) return;
+    const { radius, damage } = Kit.demo.charge;
+    for (const o of foes)
+      if (distance(f, o) < radius) hit(r, o, damage, f.x, f.y, true);
+    emit(r, { type: "explosion", x: f.x, y: f.y, radius });
+    f.end = now;
+    f.boomAt = Infinity;
     return;
   }
   if (f.mode === "station") {
-    if (distance(f, p) <= f.radius) {
-      p.stationBuff = now + 80;
-      if (now - f.lastTick >= 250) {
-        p.hp = Math.min(p.maxHp, p.hp + 6);
-        f.lastTick = now;
-      }
+    // Teammates share the field station.
+    const heals = now - f.lastTick >= 250;
+    if (heals) f.lastTick = now;
+    for (const t of r.players.values()) {
+      if (!t.alive || t.team !== p.team || distance(f, t) > f.radius) continue;
+      t.stationBuff = now + 80;
+      if (heals) t.hp = Math.min(t.maxHp, t.hp + 6);
     }
-  } else if (o.airUntil <= now && distance(f, o) <= f.radius + 20) {
-    if (f.mode === "oil") {
+    return;
+  }
+  const caught = foes.filter(
+    (o) => o.airUntil <= now && distance(f, o) <= f.radius + 20,
+  );
+  if (f.mode === "oil")
+    for (const o of caught) {
       o.slowUntil = now + 220;
       if (now - (o.oilHit || 0) >= 250) {
-        hit(r, o, 6);
+        hit(r, o, f.burning ? Kit.demo.oil.burnDamage : Kit.demo.oil.damage);
         o.oilHit = now;
       }
     }
-    if (
-      f.mode === "mine" &&
-      now - f.born >= 650 &&
-      distance(f, o) <= Kit.demo.mine.trigger + 30
-    ) {
-      hit(r, o, 82, f.x, f.y, true);
-      emit(r, { type: "explosion", x: f.x, y: f.y, radius: f.radius });
-      f.end = now;
-    }
+  if (
+    f.mode === "mine" &&
+    now - f.born >= 650 &&
+    caught.some((o) => distance(f, o) <= Kit.demo.mine.trigger + 30)
+  ) {
+    for (const o of caught) hit(r, o, 82, f.x, f.y, true);
+    emit(r, { type: "explosion", x: f.x, y: f.y, radius: f.radius });
+    f.end = now;
   }
 }
-module.exports = { zone, use, stepPlayer, stepField, queueStrike, packUp, fireRail };
+module.exports = { zone, use, stepPlayer, stepField, queueStrike, packUp, fireRail, igniteOil };

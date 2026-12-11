@@ -10,8 +10,11 @@ const {
   shopAction,
   primaryDamage,
   resetRound,
+  pause,
+  unpause,
 } = require("./combat.cjs");
 const { move } = require("./motion.js");
+const arena = require("./map.js");
 
 test("authoritative primary damage falls off to a bounded floor", () => {
   assert.deepEqual(
@@ -49,14 +52,14 @@ test("collision and movement are shared; shot damage and respawn stay authoritat
   assert.equal(b.alive, false);
   assert.equal(r.phase, "buy");
   // Both players earn the same amount.
-  assert.equal(a.credits, 4);
-  assert.equal(b.credits, 4);
+  assert.equal(a.credits, 2);
+  assert.equal(b.credits, 2);
   shopAction(r, b, { type: "buy", item: "fortress", round: 1 });
   assert.equal(b.items.length, 0);
-  shopAction(r, a, { type: "buy", item: "sleeve", round: 1 });
-  assert.equal(a.credits, 2);
-  shopAction(r, a, { type: "buy", item: "sleeve", round: 1 });
-  assert.equal(a.credits, 2);
+  for (let i = 0; i < 2; i++) {
+    shopAction(r, a, { type: "buy", item: "sleeve", round: 1 });
+    assert.equal(a.credits, 0);
+  }
   for (const p of [a, b]) shopAction(r, p, { type: "ready", round: 1 });
   assert.equal(r.round, 2);
   assert.equal(r.phase, "fight");
@@ -106,13 +109,18 @@ test(
       c = await connect();
     const host = await request(
       a,
-      { type: "create", classId: "soldier" },
+      { type: "create", classId: "soldier", name: "  Ace\u202e\n  of   tanks and more " },
       "joined",
     );
     const guest = await request(
       b,
       { type: "join", code: host.code, classId: "tesla" },
       "joined",
+    );
+    const { players } = await request(a, { type: "ping", sent: 1 }, "state");
+    assert.deepEqual(
+      players.map((p) => p.name),
+      ["Ace of tanks and", "Player"],
     );
     assert.match(
       (await request(c, { type: "join", code: host.code }, "error")).detail,
@@ -162,7 +170,10 @@ test("each new chassis has a working kit and server-owned ability cooldowns", ()
     }
     assert.equal(p.hp, Kit.classes[id].hp);
     if (id === "scout") {
-      action(r, p, { type: "charge", life: p.life });
+      const now = Date.now();
+      action(r, p, { type: "charge", life: p.life }, now);
+      assert.equal(o.hp, 500);
+      for (let i = 1; i <= 45; i++) tick(r, now + (i * 1000) / 60);
       assert(o.hp < 500);
     }
     if (id === "gunner") {
@@ -198,10 +209,10 @@ test("Relay drones pay once for rocket splash; a rematch resets both builds", ()
   }
   action(r, a, { type: "rocket", life: a.life, angle: 0 });
   tick(r, Date.now());
-  assert.equal(a.credits, 4);
+  assert.equal(a.credits, 2);
   assert.equal(r.drones.length, 0);
   tick(r, Date.now());
-  assert.equal(a.credits, 4);
+  assert.equal(a.credits, 2);
   r.phase = "buy";
   a.credits = 12;
   shopAction(r, a, { type: "buy", item: "fortress", round: r.round });
@@ -241,16 +252,21 @@ test("Enforcer stages the demo hammer and Artillery deploys the four-shot mortar
   b.x = a.x + 150;
   use(a, "hammer", 0);
   assert(a.hammerReadied);
-  use(a, "hammer", 300);
-  tick(r, now + 330);
+  // Pressing again before the hammer is ready does nothing.
+  use(a, "hammer", 540);
+  tick(r, now + 560);
+  assert.equal(b.hp, b.maxHp);
+  assert(a.hammerReadied);
+  use(a, "hammer", 565);
+  tick(r, now + 590);
   // Artillery's 6% armor class takes 70 down to 66.
   assert.equal(b.hp, b.maxHp - 66);
   assert(b.stunnedUntil > now + 1000);
-  use(a, "frenzy", 500);
-  assert.equal(a.frenzyUntil, now + 4500);
-  use(a, "blitz", 520);
-  assert.equal(a.blitzStart, now + 1120);
-  tick(r, now + 1600);
+  use(a, "frenzy", 600);
+  assert.equal(a.frenzyUntil, now + 4600);
+  use(a, "blitz", 620);
+  assert.equal(a.blitzStart, now + 1220);
+  tick(r, now + 1690);
   assert(a.hammerEmpowered);
 
   use(b, "mine", 1700);
@@ -306,11 +322,10 @@ test("cover blocks movement and stops shells without a ricochet; hop clears a ba
   a.y = 2300;
   move(a, { x: 0, y: -1, angle: -Math.PI / 2 }, b, 285);
   assert.equal(a.y, 2300);
-  use(a, "hop");
-  for (let i = 0; i < 40; i++)
-    move(a, { x: 0, y: -1, angle: -Math.PI / 2 }, null, 285, true);
-  advance(801, 1);
+  use(a, "hop", 0, -Math.PI / 2);
+  advance(200, 50);
   assert(a.y < 2170);
+  assert.equal(a.hopTicks, 0);
   // Fire between the two mirrored south/north concrete blocks.
   a.y = 2500;
   use(a, "shoot", 1000, -Math.PI / 2);
@@ -426,9 +441,10 @@ test("each chassis has an ultimate; the new class effects change actual combat",
       assert(b.maxHp - b.hp >= Math.round(Kit.damage(a) * 1.16));
     }
     if (id === "flanker") {
+      b.x = a.x + 70;
       advance(10, 1);
-      assert(b.hp < b.maxHp);
-      assert(r.fields.some((f) => f.mode === "firestorm"));
+      assert.equal(b.maxHp - b.hp, 11);
+      assert(r.fields.every((f) => f.mode === "oil" && f.burning));
     }
   }
 });
@@ -465,7 +481,7 @@ test("shrapnel splits once, HESH splashes, and both blast defenses have cooldown
   advance(1500, 200);
   assert.equal(r.missiles.length, 0);
   assert(b.cooldowns.aps > Date.now());
-  assert.equal(hp - b.hp, 3 * 22);
+  assert.equal(hp - b.hp, 3 * 23);
 });
 
 test("Soldier has no missile launcher", () => {
@@ -493,7 +509,7 @@ test("Gunner incendiary rounds ignite after eight hits and the minigun spins up"
   assert(b.burnUntil > Date.now());
   const hp = b.hp;
   advance(1700, 70);
-  assert(b.hp <= hp - 6);
+  assert(b.hp <= hp - 10);
   r.bullets = [];
   use(a, "firepower", 3000);
   assert(a.firepowerUntil > Date.now() + 3000);
@@ -553,7 +569,7 @@ test("Aegis Shield stops missiles from the front but not from behind", () => {
     [0, false],
   ]) {
     const { a, b, r, use, advance } = duel("artillery", "soldier");
-    b.x = a.x + 200;
+    b.x = a.x + 300;
     use(a, "volley");
     advance(0, 64);
     use(b, "shield", 1070, facing);
@@ -563,19 +579,25 @@ test("Aegis Shield stops missiles from the front but not from behind", () => {
   }
 });
 
-test("steady movement dodges a mini missile volley", () => {
-  const { a, b, r, use, advance, start } = duel("artillery", "soldier");
-  a.x = 2400;
-  b.x = 2600;
-  a.y = b.y = 3100;
-  use(a, "volley");
-  for (let i = 0; i < 220; i++) {
-    b.queue.push({ seq: i + 1, x: 0, y: -1, angle: 0, fire: false });
-    a.angle = Math.atan2(b.y - a.y, b.x - a.x);
-    tick(r, start + (i * 1000) / 60);
+test("steady movement dodges mini missiles for fast tanks and at range", () => {
+  for (const [tank, gap, dodged] of [
+    ["scout", 200, true],
+    ["soldier", 400, true],
+    ["soldier", 200, false],
+  ]) {
+    const { a, b, r, use, start } = duel("artillery", tank);
+    a.x = 2400;
+    b.x = a.x + gap;
+    a.y = b.y = 3100;
+    use(a, "volley");
+    for (let i = 0; i < 220; i++) {
+      b.queue.push({ seq: i + 1, x: 0, y: -1, angle: 0, fire: false });
+      a.angle = Math.atan2(b.y - a.y, b.x - a.x);
+      tick(r, start + (i * 1000) / 60);
+    }
+    assert.equal(r.missiles.length, 0);
+    assert.equal(b.hp === b.maxHp, dodged, tank + " at " + gap);
   }
-  assert.equal(r.missiles.length, 0);
-  assert.equal(b.hp, b.maxHp);
 });
 
 test("nobody can act or move until the round countdown ends", () => {
@@ -590,7 +612,7 @@ test("nobody can act or move until the round countdown ends", () => {
   assert.equal(a.x, from);
   tick(r, r.startsAt);
   assert(a.x < from);
-  action(r, a, { type: "railgun", angle: 0, life: a.life }, r.startsAt);
+  action(r, a, { type: "railgun", angle: 0, life: a.life }, r.startsAt + 5000);
   assert.equal(b.maxHp - b.hp, 125);
 });
 
@@ -678,7 +700,7 @@ test("armor class sources multiply together and never reach immunity", () => {
   const left = (...shares) => shares.reduce((n, share) => n * (1 - share), 1);
   const near = (actual, expected) => assert(Math.abs(actual - expected) < 1e-9);
   b.items = ["fidelity", "weave"];
-  near(Kit.armor(b), 1 - left(0.18, 0.07, 0.14));
+  near(Kit.armor(b), 1 - left(0.15, 0.07, 0.14));
   b.classId = "tesla";
   b.items = ["bulwarkPlate", "weave", "fortress"];
   near(Kit.armor(b), 1 - left(0.05, 0.2, 0.14, 0.1));
@@ -689,7 +711,7 @@ test("armor class sources multiply together and never reach immunity", () => {
 
 test("Capacitor Mode turns damage taken into stronger shots, then fades", () => {
   const { a, b, r, use, advance, start } = duel("soldier", "tesla");
-  b.x = a.x + 200;
+  b.x = a.x + 190;
   use(b, "capacitor");
   assert.equal(b.capacitorUntil, start + 3000);
   assert.equal(b.ampUntil, start + 5000);
@@ -777,6 +799,176 @@ test("a remote charge fades for the opponent and blink tells both players its pa
   assert(a.x > x);
 });
 
+test("main guns hit their DPS targets in the 60 Hz simulation", () => {
+  const Kit = require("./loadouts.js");
+  const targets = {
+    soldier: 91,
+    tesla: 82,
+    enforcer: 64,
+    flanker: 110,
+    scout: 103,
+    gunner: 105,
+  };
+  for (const [id, target] of Object.entries(targets)) {
+    const { r, a, b, start } = duel(id, "scout");
+    b.maxHp = b.hp = 1e6;
+    const first = [];
+    for (let i = 0; i < 1200; i++) {
+      b.x = a.x + 110;
+      b.y = a.y;
+      a.queue.push({ seq: i + 1, x: 0, y: 0, angle: 0, fire: true });
+      const hp = b.hp,
+        now = start + (i * 1000) / 60;
+      tick(r, now);
+      if (b.hp < hp) first.push([now, hp - b.hp]);
+    }
+    const time = first.at(-1)[0] - first[0][0],
+      total = first.slice(1).reduce((sum, [, damage]) => sum + damage, 0);
+    const dps = (total * 1000) / time / (1 - Kit.armor(b, start));
+    assert(Math.abs(dps - target) < 3, id + " " + dps);
+  }
+});
+
+test("Enforcer keeps more damage at range and heals more as health drops", () => {
+  const Kit = require("./loadouts.js");
+  // Falloff used to cost 66% at long range. It now costs 60% less than that.
+  assert.equal(primaryDamage(100, 5000, "enforcer"), 74);
+  const { r, a, b, start, advance } = duel("enforcer", "soldier");
+  assert.equal(Kit.lifesteal(a), 0.15);
+  a.hp = 1;
+  assert.equal(Kit.lifesteal(a), 0.4);
+  a.hp = (a.maxHp + 1) / 2;
+  assert(Math.abs(Kit.lifesteal(a) - 0.275) < 1e-9);
+  // Healing still needs Frenzy.
+  for (const frenzy of [false, true]) {
+    a.hp = 1;
+    a.frenzyUntil = frenzy ? start + 60000 : 0;
+    b.x = a.x + 110;
+    b.hp = b.maxHp;
+    a.lastShot = 0;
+    const from = frenzy ? 5000 : 0;
+    action(r, a, { type: "shoot", life: a.life, angle: 0 }, start + from);
+    advance(from, 6);
+    assert.equal(a.hp, 1 + (frenzy ? Math.round((b.maxHp - b.hp) * 0.4) : 0));
+  }
+});
+
+test("hop lands on the aimed point, steers in the air and never ends in cover", () => {
+  const { hopTarget, hopStep, startHop } = require("./motion.js");
+  const { r, a, b, start, advance } = duel("flanker", "soldier");
+  a.x = 2000;
+  a.y = 2500;
+  const hop = (x, y) => {
+    a.cooldowns = {};
+    action(r, a, { type: "hop", life: a.life, angle: 0, x, y }, start);
+    const path = [];
+    while (a.hopTicks) {
+      a.queue.push({ seq: ++a.lastProcessedInput, x: 0, y: 0, angle: 0 });
+      advance(path.length * 17, 1);
+      path.push(a.x);
+    }
+    return path;
+  };
+  assert.equal(hop(2200, 2480).length, 48);
+  assert(Math.hypot(a.x - 2200, a.y - 2480) < 1e-6);
+  hop(9000, 2480);
+  assert(Math.abs(a.x - 2540) < 1e-6);
+  // Aimed at a wall, it picks the closest open ground.
+  Object.assign(a, { x: 2040, y: 2400 });
+  const spot = hopTarget(a, 2040, 2235, b);
+  hop(2040, 2235);
+  assert(arena.clear(a.x, a.y));
+  assert(Math.hypot(a.x - spot.x, a.y - spot.y) < 1e-6);
+  // Holding a movement key shifts the landing point.
+  const p = { alive: true, x: 2000, y: 2500, hopTicks: 0 };
+  startHop(p, 2200, 2500, b);
+  while (p.hopTicks) hopStep(p, { x: 0, y: 1 }, b);
+  assert(Math.abs(p.y - 2620) < 1e-6);
+});
+
+test("Flashover lights every oil spot on the map, and only your own", () => {
+  const { r, a, b, start, use, advance } = duel("flanker", "flanker");
+  const oil = (owner, x) => ({
+    id: owner + x,
+    owner,
+    mode: "oil",
+    x,
+    y: 2000,
+    radius: 52,
+    born: start,
+    end: start + 2000,
+    lastTick: 0,
+  });
+  r.fields.push(oil(a.id, 1700), oil(a.id, 3200), oil(b.id, 2500));
+  use(a, "flashover");
+  assert.deepEqual(
+    r.fields.slice(0, 3).map((f) => !!f.burning),
+    [true, true, false],
+  );
+  Object.assign(b, { x: 3200, y: 2000 });
+  b.hp = b.maxHp;
+  advance(10, 240);
+  const burned = b.maxHp - b.hp;
+  assert(burned >= 170 && burned <= 192, String(burned));
+  advance(4100, 1);
+  assert(!r.fields.some((f) => f.x === 3200));
+});
+
+test("a remote charge sticks to a nearby tank and its fuse leaves time to react", () => {
+  const { r, a, b, start, use, advance } = duel("scout", "soldier");
+  const charge = (range, age = 0) =>
+    action(r, a, { type: "charge", life: a.life, angle: 0, range }, start + age);
+  Object.assign(b, { x: a.x + 360, y: a.y });
+  charge(205);
+  assert.equal(r.fields[0].stuck, undefined);
+  r.fields = [];
+  a.cooldowns = {};
+  // Inside the blast circle is close enough.
+  charge(215);
+  assert.equal(r.fields[0].stuck, b.id);
+  b.y += 200;
+  advance(10, 1);
+  assert.equal(r.fields[0].y, b.y);
+  charge(0, 100);
+  // Pressing again cannot restart or skip the fuse.
+  charge(0, 400);
+  advance(110, 40);
+  assert.equal(b.hp, b.maxHp);
+  advance(800, 2);
+  // 115 damage, less the 8% armor class Soldier starts with.
+  assert.equal(b.maxHp - b.hp, 106);
+  assert.equal(r.fields.length, 0);
+  // Grass hides a tank even with a charge on it. The carrier always sees it.
+  const [gx, gy] = arena.grass[0];
+  Object.assign(b, { x: gx + 60, y: gy + 60 });
+  r.fields = [{ id: "c", owner: a.id, mode: "charge", stuck: b.id, x: b.x, y: b.y, radius: 150, born: start, end: start + 14000 }];
+  const seen = {};
+  for (const p of [a, b])
+    p.ws = { readyState: 1, bufferedAmount: 0, send: (m) => (seen[p.id] = JSON.parse(m)) };
+  require("./combat.cjs").snapshot(r, start + 9000);
+  assert(seen[a.id].players.find((p) => p.id === b.id).hidden);
+  assert.equal(seen[a.id].fields.length, 0);
+  assert.equal(seen[b.id].fields.length, 1);
+});
+
+test("the electric grenade field deals 48 damage per second", () => {
+  const Kit = require("./loadouts.js");
+  assert.equal(Kit.demo.grenade.electricDamage * 4, 48);
+});
+
+test("Devastating Cut reaches 197 units", () => {
+  for (const [gap, hits] of [
+    [196, true],
+    [198, false],
+  ]) {
+    const { a, b, use, advance } = duel("soldier", "flanker");
+    b.x = a.x + gap;
+    use(a, "cut");
+    advance(470, 1);
+    assert.equal(b.hp < b.maxHp, hits);
+  }
+});
+
 test("every tank has three distinct descriptors for the lobby", () => {
   const Kit = require("./loadouts.js");
   for (const [id, c] of Object.entries(Kit.classes))
@@ -845,13 +1037,21 @@ test("the page links to files by build so cached scripts cannot go stale", async
     "http://127.0.0.1:" + String(log).match(/localhost:(\d+)/)[1] + "/";
   const page = await (await fetch(base)).text();
   const links = [...page.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
+  // The manifest keeps one address so an installed app always finds it.
+  links.splice(links.indexOf("manifest.webmanifest"), 1);
   assert.equal(links.length, 5);
+  // Phones open the game as an app and cannot zoom the page by accident.
+  assert.match(page, /maximum-scale=1,user-scalable=no/);
+  const manifest = await fetch(base + "manifest.webmanifest");
+  assert.match(manifest.headers.get("content-type"), /manifest\+json/);
+  assert.equal((await manifest.json()).display, "fullscreen");
   for (const link of links) {
     assert.match(link, /^v\/[0-9a-f]{12}\//);
     assert.equal((await fetch(base + link)).status, 200);
   }
   const nested = links[0].replace(/[^/]+$/, "renderers/index.js");
   assert.equal((await fetch(base + nested)).status, 200);
+  assert.equal((await fetch(base + nested.replace("renderers/index", "touch"))).status, 200);
   assert.equal((await fetch(base + links[0].replace(/[^/]+$/, "host.cjs"))).status, 404);
 });
 
@@ -882,7 +1082,7 @@ test("a deployed Artillery gains 50% armor class, and packs up by choice or time
   assert.equal(a.siegeReadyAt, 0);
   // Shots that were already placed still land.
   assert.equal(r.fields.length, 1);
-  assert(a.cooldowns.siege > start + 800);
+  assert.equal(a.cooldowns.siege, start + 20800);
   a.cooldowns.siege = 0;
   use(a, "siege", 1000);
   tick(r, start + 9800);
@@ -911,7 +1111,7 @@ test("players can switch tanks between rounds and later rounds pay more", () => 
   assert.equal(r.phase, "fight");
   assert.equal(a.maxHp, Kit.classes.artillery.hp);
   assert.equal(b.classId, "scout");
-  assert.deepEqual([1, 2, 3, 8].map(Kit.roundCredits), [4, 5, 6, 11]);
+  assert.deepEqual([1, 2, 3, 8].map((n) => Kit.roundCredits(n)), [2, 3, 4, 9]);
 });
 
 test("training starts alone, repairs tanks, and swaps tanks and items freely", () => {
@@ -1028,7 +1228,7 @@ test(
     const joined = next(a, "joined"),
       state = next(a, "state");
     a.send(JSON.stringify({ type: "create", mode: "training" }));
-    const { code } = await joined,
+    const { code, id: me } = await joined,
       first = await state;
     assert(first.started && first.training);
     assert.equal(first.map, "range");
@@ -1039,6 +1239,29 @@ test(
       return (await error).detail;
     };
     assert.match(await join(), /taken/);
+    // A stick can point anywhere. Values past the edge are dropped.
+    const mine = (m) => m.players.find((p) => p.id === me);
+    const from = mine(first),
+      stick = { x: 0.6, y: -0.8, angle: 0, fire: false };
+    a.send(
+      JSON.stringify({
+        type: "inputs",
+        life: from.life,
+        samples: [
+          { ...stick, seq: 1 },
+          { ...stick, seq: 2, x: 5 },
+          { ...stick, seq: 3, y: "1" },
+          { ...stick, seq: 4 },
+        ],
+      }),
+    );
+    let to;
+    do to = mine(await next(a, "state"));
+    while (to.lastProcessedInput < 4);
+    // Two accepted steps at normal speed, in the stick's exact direction.
+    const step = (2 * 240) / 60;
+    assert(Math.abs(to.x - from.x - 0.6 * step) < 1e-6);
+    assert(Math.abs(to.y - from.y + 0.8 * step) < 1e-6);
     a.send(JSON.stringify({ type: "leave" }));
     const pong = next(a, "pong");
     a.send(JSON.stringify({ type: "ping", sent: 1 }));
@@ -1061,4 +1284,716 @@ test("a duel keeps its own walls while a training room is running", () => {
   }
   // The yard ends at x=1500. The training map would allow x=1330.
   assert(a.x >= 1530 && a.x < 1540);
+});
+
+test("a player who keeps losing earns one extra credit a round", () => {
+  const { a, b, r, start } = duel();
+  const paid = [];
+  // Player a loses four rounds, wins the fifth, then loses again.
+  for (const [i, loser] of [a, a, a, a, b, a].entries()) {
+    const winner = loser === a ? b : a;
+    winner.wins = 0;
+    const before = [a.credits, b.credits];
+    r.startsAt = 0;
+    loser.hp = 1;
+    loser.burnUntil = start + 1e6;
+    tick(r, start + i * 1000);
+    assert.equal(r.phase, "buy");
+    paid.push([a.credits - before[0], b.credits - before[1]]);
+    for (const p of [a, b]) shopAction(r, p, { type: "ready", round: r.round });
+  }
+  assert.deepEqual(paid, [[2, 2], [4, 3], [5, 4], [6, 5], [6, 6], [7, 7]]);
+});
+
+test("smoke and Saboflage hide a tank until the rules reveal it", () => {
+  const { unseen } = require("./motion.js");
+  const { snapshot } = require("./combat.cjs");
+  const { a, b, r, use, advance, start } = duel("scout", "soldier");
+  let seen;
+  b.ws = {
+    readyState: 1,
+    bufferedAmount: 0,
+    send: (raw) => {
+      const m = JSON.parse(raw);
+      if (m.type === "state") seen = m.players.find((p) => p.id === a.id);
+    },
+  };
+  const look = (age) => (snapshot(r, start + age), seen);
+  const hides = (p, viewer, age) => unseen(p, viewer, r.fields, start + age);
+  use(a, "smoke");
+  assert.equal(r.fields.length, 0);
+  a.items = ["smoke", "saboflage"];
+  b.x = a.x + 400;
+  use(a, "smoke");
+  assert.equal(look(100).hidden, true);
+  assert.equal(seen.x, null);
+  // Walking into the cloud shows the tank, and leaving it does too.
+  b.x = a.x + 150;
+  assert(!look(200).hidden);
+  b.x = a.x + 400;
+  a.y += 180;
+  assert(!look(300).hidden);
+  a.y -= 180;
+  // Shots still pass through it.
+  use(a, "shoot", 400);
+  advance(400, 25);
+  assert(b.hp < b.maxHp);
+  assert(!hides(a, b, 3000));
+  use(a, "smoke", 9999);
+  assert.equal(r.fields.filter((f) => f.born > start + 100).length, 0);
+
+  use(a, "saboflage", 4000);
+  assert(look(4100).hidden);
+  b.x = a.x + 299;
+  assert(!look(4200).hidden);
+  b.x = a.x + 301;
+  assert(look(4300).hidden);
+  assert(!hides(a, b, 8001));
+  // Firing keeps it. Getting hit ends it.
+  use(a, "shoot", 4400);
+  assert(look(4400).hidden);
+  use(b, "shoot", 4500, Math.PI);
+  advance(4500, 20);
+  assert(a.hp < a.maxHp);
+  assert(!look(4900).hidden);
+});
+
+test("Hermes Rounds stack speed per hit, cap at 15% and expire together", () => {
+  const Kit = require("./loadouts.js");
+  const { a, b, r, use, advance, start } = duel("soldier", "gunner");
+  a.items = ["hermes"];
+  b.x = a.x + 150;
+  const bonus = (age) =>
+    Math.round((Kit.speed(a, start + age) / 240 - 1) * 1e4) / 1e4;
+  for (let i = 0; i < 3; i++) {
+    use(a, "shoot", i * 300);
+    advance(i * 300, 10);
+  }
+  assert.equal(a.hermesStacks, 3);
+  assert.equal(bonus(1000), 0.015);
+  a.hermesStacks = 45;
+  assert.equal(bonus(1000), 0.15);
+  assert.equal(bonus(3800), 0);
+  use(a, "shoot", 4000);
+  advance(4000, 10);
+  assert.equal(a.hermesStacks, 1);
+});
+
+test("dash items change distance, stored dashes and contact", () => {
+  const Kit = require("./loadouts.js");
+  const { startDash } = require("./motion.js");
+  const dashFrom = (items, gap) => {
+    const { a, b, r, start } = duel("soldier", "gunner");
+    a.items = items;
+    a.y = b.y = 2480;
+    a.x = 2300;
+    b.x = a.x + gap;
+    const x = a.x;
+    a.queue.push({ seq: 1, x: 0, y: 0, angle: 0, fire: false, dash: 0 });
+    for (let i = 0; i < 30; i++) {
+      tick(r, start + i * 17);
+      a.queue.push({ seq: i + 2, x: 0, y: 0, angle: 0, fire: false });
+    }
+    return { a, b, moved: a.x - x };
+  };
+  assert(Math.abs(dashFrom([], 700).moved - 330) < 1);
+  assert(Math.abs(dashFrom(["sprint"], 700).moved - 379.5) < 1);
+  const stopped = dashFrom(["sprint"], 200);
+  assert(stopped.moved <= 141);
+  assert.equal(stopped.b.hp, stopped.b.maxHp);
+  const through = dashFrom(["smash"], 200);
+  assert(Math.abs(through.moved - 379.5) < 1);
+  // Damage lands once, after armor.
+  assert.equal(through.b.maxHp - through.b.hp, Math.round(40 * 0.85));
+
+  const p = makePlayer(null, "soldier", 0),
+    full = 5000;
+  assert.equal(Kit.dashCooldown({ ...p, items: ["drive"] }), full * 0.9);
+  p.items = ["double"];
+  const wait = full * 0.87;
+  const dash = (now) => {
+    const ok = startDash(p, 0, now);
+    p.dashTicks = 0;
+    return ok;
+  };
+  const t = 1e6;
+  assert.equal(Kit.dashesReady(p, t), 2);
+  assert(dash(t));
+  assert.equal(Kit.dashesReady(p, t + 500), 1);
+  assert(dash(t + 500));
+  assert(!dash(t + 1000));
+  assert.equal(Kit.dashesReady(p, t + 1000), 0);
+  assert.equal(Kit.dashesReady(p, t + wait), 1);
+  assert.equal(Kit.dashesReady(p, t + 2 * wait - 1), 1);
+  assert.equal(Kit.dashesReady(p, t + 2 * wait), 2);
+  // A second press during a dash doesn't waste the stored one.
+  assert(startDash(p, 0, t + 1e5));
+  assert(!startDash(p, 0, t + 1e5 + 50));
+});
+
+test("a rushing Flanker drives through tanks, and nobody gets stuck inside", () => {
+  const { a, b, r, use, start } = duel("flanker", "soldier");
+  a.y = b.y = 2480;
+  a.x = 2300;
+  b.x = 2400;
+  const drive = (from, steps, x) => {
+    for (let i = 0; i < steps; i++) {
+      a.queue.push({ seq: ++a.seq, x, y: 0, angle: 0, fire: false });
+      tick(r, start + from + (i * 1000) / 60);
+    }
+  };
+  a.seq = 0;
+  drive(0, 30, 1);
+  assert(a.x <= 2340);
+  use(a, "oil", 600);
+  drive(600, 30, 1);
+  assert(a.x > 2460);
+  // The rush ends while the tanks overlap: only driving apart works.
+  a.rushUntil = 0;
+  a.x = b.x + 20;
+  drive(1200, 5, -1);
+  assert.equal(a.x, b.x + 20);
+  drive(1300, 30, 1);
+  assert(a.x > b.x + 60);
+});
+
+test("Blitzkrieg locks on to a visible tank in range and a dash can shake it", () => {
+  const rush = (setup, input = () => ({})) => {
+    const { a, b, r, use, start } = duel("enforcer", "soldier");
+    a.x = 2300;
+    b.x = 2550;
+    a.y = b.y = 2480;
+    setup(a, b, r, start);
+    // The turret points away from the target.
+    use(a, "blitz", 0, 1);
+    const locked = a.blitzLock === b.id;
+    for (let i = 0; i < 75; i++) {
+      b.queue.push({ seq: i + 1, x: 0, y: 0, angle: 0, fire: false, ...input(i) });
+      tick(r, start + (i * 1000) / 60);
+    }
+    return { locked, hit: b.hp < b.maxHp };
+  };
+  const drive = () => ({ y: 1 });
+  assert.deepEqual(rush(() => {}), { locked: true, hit: true });
+  assert.deepEqual(rush(() => {}, drive), { locked: true, hit: true });
+  assert.deepEqual(
+    rush(() => {}, (i) => ({ y: 1, ...(i === 38 && { dash: Math.PI / 2 }) })),
+    { locked: true, hit: false },
+  );
+  // Out of range, in smoke or behind cover: it rushes straight along the aim.
+  for (const setup of [
+    (a, b) => (b.x = a.x + 440),
+    (a, b, r, start) =>
+      r.fields.push({ mode: "smoke", x: b.x, y: b.y, radius: 170, end: start + 9e3 }),
+    (a, b) => {
+      const [x, y, w, h] = arena.walls.find(([, , w, h]) => w > h && w < 400);
+      Object.assign(a, { x: x + w / 2, y: y - 60 });
+      Object.assign(b, { x: x + w / 2, y: y + h + 60 });
+    },
+  ])
+    assert.deepEqual(rush(setup), { locked: false, hit: false });
+});
+
+test("ultimates unlock five seconds into a round", () => {
+  const Kit = require("./loadouts.js");
+  const { a, b, r, start } = duel("scout", "soldier");
+  r.startsAt = start;
+  const fire = (age) =>
+    action(r, a, { type: "railgun", life: a.life, angle: 0 }, start + age);
+  fire(4999);
+  assert.equal(b.hp, b.maxHp);
+  fire(5000);
+  assert.equal(b.hp, b.maxHp - 125);
+  assert.equal(a.cooldowns.railgun, start + 5000 + 15000);
+  assert(!Kit.ultLocked(0, start));
+});
+
+test("the storm starts after three minutes, closes in and always ends the round", () => {
+  const Kit = require("./loadouts.js");
+  const at = 1e6,
+    radius = (s) => Kit.storm(at, at + s * 1000)?.r;
+  assert.equal(radius(179.9), undefined);
+  assert.deepEqual([180, 202.5, 225, 240, 247.5, 255, 300].map(radius), [
+    1200, 675, 150, 150, 75, 0, 0,
+  ]);
+  assert.equal(Kit.storm(0, at), null);
+
+  const setup = () => {
+    const d = duel("soldier", "enforcer");
+    d.r.startsAt = d.start;
+    d.a.x = 2465;
+    d.b.x = 2535;
+    d.a.y = d.b.y = 2500;
+    return d;
+  };
+  const run = ({ r, start }, from, to) => {
+    for (let t = from * 1000; t <= to * 1000 && r.phase === "fight"; t += 100)
+      tick(r, start + t);
+  };
+  // Only the tank outside is hurt, and armor doesn't help.
+  let d = setup();
+  d.b.x = 3300;
+  run(d, 170, 179.9);
+  assert.equal(d.b.hp, d.b.maxHp);
+  run(d, 180, 225);
+  assert.equal(d.a.hp, d.a.maxHp);
+  assert.equal(d.r.phase, "buy");
+  assert.equal(d.r.winner, d.a.team);
+
+  // Two tanks that wait it out: the larger share of health left wins.
+  for (const [hurt, winner] of [["a", "b"], ["b", "a"]]) {
+    d = setup();
+    d[hurt].hp = 5;
+    d[winner].hp = 6;
+    d[hurt].maxHp = d[winner].maxHp = 500;
+    run(d, 239, 300);
+    assert.equal(d.r.phase, "buy");
+    assert.equal(d.r.winner, d[winner].team);
+    assert(d[winner].alive);
+  }
+
+  // A disconnect stops the clock.
+  d = setup();
+  pause(d.r, d.start + 100000);
+  pause(d.r, d.start + 110000);
+  unpause(d.r, d.start + 125000);
+  assert.equal(d.r.startsAt, d.start + 25000);
+  unpause(d.r, d.start + 130000);
+  assert.equal(d.r.startsAt, d.start + 25000);
+});
+
+test("burning deals 20 damage per second for four seconds, even when extended", () => {
+  for (const [extend, total] of [[0, 80], [2250, 120]]) {
+    const { a, b, r, start } = duel("gunner", "scout");
+    r.started = true;
+    a.y = b.y = 2480;
+    b.x = a.x + 120;
+    const ignite = (t) => {
+      b.burnStacks = 7;
+      r.bullets.push({
+        id: String(t), owner: a.id, classId: "gunner", x: a.x + 60, y: a.y,
+        muzzle: { x: a.x, y: a.y }, angle: 0, travel: 0, vx: 1500, vy: 0,
+        damage: 0, kind: "minigun", born: start + t, life: 1300, incendiary: true,
+      });
+    };
+    const burnt = [];
+    const real = b.hp;
+    ignite(0);
+    let lit = false;
+    for (let t = 0; t <= 9000; t += 1000 / 60) {
+      if (extend && !lit && t >= extend) ignite(t), (lit = true);
+      const before = b.hp;
+      tick(r, start + t);
+      if (before - b.hp >= 5) burnt.push(before - b.hp);
+    }
+    assert(real > b.hp);
+    const each = Math.round(10 * (1 - require("./loadouts.js").armor(b)));
+    assert.deepEqual(burnt, Array(total / 10).fill(each));
+  }
+});
+
+// A started room with the given classes on each team.
+function teams(ours, theirs) {
+  const size = ours.length,
+    r = {
+      started: true, mode: "duel", teamSize: size, round: 1, phase: "fight",
+      startsAt: 0, players: new Map(), snapshotSeq: 0,
+      bullets: [], missiles: [], fields: [], grenades: [],
+    };
+  const all = [ours, theirs].map((list, team) =>
+    list.map((id, lane) => {
+      const p = makePlayer(null, id, team, lane, size);
+      r.players.set(p.id, p);
+      return p;
+    }),
+  );
+  return { r, us: all[0], them: all[1], start: Date.now() };
+}
+
+test("a team round ends when one side is wiped out and pays every player", () => {
+  const { applyDamage } = require("./combat.cjs");
+  const { r, us, them } = teams(["soldier", "tesla", "scout"], ["gunner", "flanker", "enforcer"]);
+  // Teammates start in separate, open places.
+  for (const p of [...us, ...them]) assert(arena.clear(p.x, p.y));
+  assert.deepEqual(us.map((p) => p.y), [2350, 2500, 2650]);
+  const kill = (p) => applyDamage(r, p, 9999, 0, 0, false, { pierce: true });
+  kill(them[0]);
+  kill(us[0]);
+  kill(them[1]);
+  assert.equal(r.phase, "fight");
+  kill(them[2]);
+  assert.equal(r.phase, "buy");
+  assert.equal(r.winner, 0);
+  // Winners count the round even if they were destroyed.
+  assert.deepEqual(us.map((p) => [p.wins, p.credits, p.lossStreak]), Array(3).fill([1, 2, 0]));
+  assert.deepEqual(them.map((p) => [p.wins, p.credits, p.lossStreak]), Array(3).fill([0, 2, 1]));
+  const ready = (p) => shopAction(r, p, { type: "ready", round: 1 });
+  [...us, ...them].slice(1).forEach(ready);
+  assert.equal(r.round, 1);
+  ready(us[0]);
+  assert.equal(r.round, 2);
+  assert([...us, ...them].every((p) => p.alive && p.hp === p.maxHp));
+  assert.deepEqual(us.map((p) => p.y), [2350, 2500, 2650]);
+});
+
+test("no weapon or ability hurts a teammate, and area attacks hit every enemy", () => {
+  const Kit = require("./loadouts.js");
+  const orbital = (r, p, now) =>
+    r.fields.push({ id: "o", owner: p.id, mode: "orbital", radius: 150, x: 2650, y: 2480, born: now - 10, end: now });
+  // Class, ability, the follow-up, and how many of two enemies it can hit.
+  const cases = [
+    ["soldier", "shoot", 1], ["tesla", "shoot", 1], ["gunner", "shoot", 1],
+    ["artillery", "rocket", 2], ["artillery", "volley", 1], ["artillery", orbital, 2],
+    ["soldier", "cut", 2], ["scout", "railgun", 2], ["enforcer", "hammer", 2],
+    ["enforcer", "blitz", 1], ["flanker", "hop", 2], ["scout", "charge", 2],
+    ["tesla", "grenade", 2],
+  ];
+  for (const [id, what, most] of cases) {
+    const { r, us, them, start } = teams([id, "soldier"], ["soldier", "soldier"]);
+    const [me, mate] = us;
+    Object.assign(me, { x: 2530, y: 2480, grenadeMode: "electric" });
+    Object.assign(mate, { x: 2610, y: 2480 });
+    Object.assign(them[0], { x: 2690, y: 2450 });
+    Object.assign(them[1], { x: 2690, y: 2520 });
+    // The beam is narrow, so its targets stand one behind the other.
+    if (what === "railgun") Object.assign(them[1], { x: 2780, y: 2480 });
+    const act = (at, extra) =>
+      action(r, me, { type: what, life: me.life, angle: 0, x: 2650, y: 2480, range: 120, ...extra }, start + at);
+    if (typeof what === "function") what(r, me, start);
+    else act(0);
+    for (let t = 0; t < 2500; t += 1000 / 60) {
+      if (t > 900 && t < 917 && ["hammer", "charge"].includes(what)) act(t);
+      tick(r, start + t);
+    }
+    const label = id + " " + (what.name || what);
+    assert.equal(mate.hp, mate.maxHp, label + " hurt a teammate");
+    const hit = them.filter((p) => p.hp < p.maxHp).length;
+    assert(hit >= 1 && hit <= 2, label + " hit " + hit);
+    if (most === 2) assert.equal(hit, 2, label + " should hit both enemies");
+  }
+  // Teammates block each other like any tank, and share a field station.
+  const { r, us, start } = teams(["gunner", "scout"], ["soldier", "soldier"]);
+  us[1].x = us[0].x;
+  us[1].y = us[0].y + 61;
+  us[1].hp = us[0].hp = 100;
+  move(us[1], { x: 0, y: -1, angle: 0 }, us[0], 240);
+  assert.equal(us[1].y, us[0].y + 61);
+  action(r, us[0], { type: "station", life: us[0].life, angle: 0 }, start);
+  for (let t = 0; t <= 1000; t += 1000 / 60) tick(r, start + t);
+  assert.equal(us[1].hp, us[0].hp);
+  assert(us[1].hp > 115);
+  assert(Kit.interval(us[1], start + 1000) < Kit.interval({ ...us[1], stationBuff: 0 }, start + 1000));
+});
+
+test("teammates are always visible, and a destroyed player sees what a teammate sees", () => {
+  const { snapshot } = require("./combat.cjs");
+  const { r, us, them, start } = teams(["soldier", "soldier"], ["soldier", "soldier"]);
+  const wire = (p) => (p.ws = { readyState: 1, bufferedAmount: 0, send: (m) => (p.last = JSON.parse(m)) });
+  us.forEach(wire);
+  const [gx, gy, gw, gh] = arena.grass[0];
+  const hide = (p) => Object.assign(p, { x: gx + gw / 2, y: gy + gh / 2 });
+  hide(them[0]);
+  hide(us[1]);
+  snapshot(r, start);
+  const seen = (p, q) => !p.last.players.find((t) => t.id === q.id).hidden;
+  assert(seen(us[0], us[1]));
+  assert(!seen(us[0], them[0]));
+  assert(seen(us[1], them[0]));
+  us[0].alive = false;
+  snapshot(r, start);
+  assert(seen(us[0], them[0]));
+});
+
+// Runs a host on a free port and opens players on it.
+async function liveHost(t) {
+  const proc = spawn(process.execPath, [require.resolve("./host.cjs")], {
+    env: { ...process.env, PORT: "0", HOST: "127.0.0.1", TREADLINE_FRIENDS_FILE: require("node:path").join(require("node:os").tmpdir(), "treadline-team-test.json") },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  const clients = [];
+  t.after(() => {
+    for (const c of clients) c.ws.terminate();
+    proc.kill();
+  });
+  const [log] = await once(proc.stdout, "data"),
+    port = String(log).match(/localhost:(\d+)/)[1];
+  async function open() {
+    const ws = new WebSocket("ws://127.0.0.1:" + port + "/play"),
+      c = { ws, log: [] };
+    clients.push(c);
+    ws.on("message", (raw) => {
+      const m = JSON.parse(raw);
+      c[m.type] = m;
+    });
+    await once(ws, "open");
+    c.send = (m) => ws.send(JSON.stringify(m));
+    c.until = async (check) => {
+      for (let i = 0; i < 400 && !check(c); i++) await new Promise((ok) => setTimeout(ok, 10));
+      assert(check(c), String(check));
+    };
+    return c;
+  }
+  const join = async (code) => {
+    const c = await open();
+    c.send({ type: "join", code, classId: "scout" });
+    await c.until((c) => c.joined);
+    return c;
+  };
+  return { open, join };
+}
+test("a 2v2 room fills both teams, survives a leaver and seats a late joiner", { timeout: 15000 }, async (t) => {
+  const { open, join } = await liveHost(t);
+  const a = await open();
+  a.send({ type: "create", mode: "2v2", classId: "soldier" });
+  await a.until((c) => c.joined);
+  const { code } = a.joined;
+  const team = (c) => c.state.players.find((p) => p.id === c.joined.id).team;
+  const b = await join(code);
+  await a.until((c) => c.state?.players.length === 2);
+  assert.deepEqual([team(a), team(b)], [0, 1]);
+  assert.equal(a.state.started, false);
+  // Friends can move to the same side before the match starts.
+  b.send({ type: "team" });
+  await b.until((c) => team(c) === 0);
+  const c = await join(code),
+    d = await join(code);
+  await a.until((c) => c.state.started);
+  assert.deepEqual([a, b, c, d].map(team), [0, 0, 1, 1]);
+  assert.equal(new Set(a.state.players.map((p) => p.x + "," + p.y)).size, 4);
+  const extra = await open();
+  extra.send({ type: "join", code });
+  await extra.until((c) => /taken/.test(c.error?.detail));
+  // One player leaves: the match goes on, and a newcomer waits for next round.
+  d.send({ type: "leave" });
+  await a.until((c) => c.state.started && c.state.players.length === 3);
+  assert.equal(a.state.round, 1);
+  const e = await join(code);
+  await e.until((c) => c.state?.started);
+  const late = e.state.players.find((p) => p.id === e.joined.id);
+  assert.deepEqual([late.team, late.alive, late.credits], [1, false, 0]);
+  // The only living tank on team 1 leaves, so team 0 takes the round.
+  c.send({ type: "leave" });
+  await a.until((c) => c.state.phase === "buy");
+  assert.equal(a.state.winner, 0);
+  // With a whole team gone, the match stops.
+  e.send({ type: "leave" });
+  await a.until((c) => !c.state.started && !c.state.live);
+});
+
+// A free-for-all in progress, without a network.
+function brawl(classes) {
+  const r = {
+    started: true,
+    live: true,
+    mode: "ffa",
+    map: "field",
+    teamSize: 1,
+    round: 1,
+    phase: "fight",
+    snapshotSeq: 0,
+    players: new Map(),
+    bullets: [],
+    missiles: [],
+    fields: [],
+    grenades: [],
+  };
+  const tanks = classes.map((classId, i) => {
+    const p = makePlayer({ readyState: 1, bufferedAmount: 0, send() {} }, classId, i);
+    r.players.set(p.id, p);
+    return p;
+  });
+  resetRound(r, true);
+  return { r, tanks };
+}
+
+test("free-for-all pays and scores kills, and tanks come back with their gear", () => {
+  const { applyDamage } = require("./combat.cjs"),
+    { ffa } = require("./loadouts.js").demo;
+  const { r, tanks } = brawl(["soldier", "scout", "tesla"]),
+    [a, b, c] = tanks;
+  arena.use("field");
+  assert.equal(new Set(tanks.map((p) => p.x + "," + p.y)).size, 3);
+  for (const p of tanks) assert(arena.clear(p.x, p.y));
+  for (const s of arena.spawns) assert(arena.clear(s.x, s.y, 40), JSON.stringify(s));
+  const now = Math.max(Date.now(), r.startsAt) + 5000;
+  for (const p of tanks) p.spawnProtectedUntil = 0;
+  const kill = (p, by) => applyDamage(r, p, 9999, 0, 0, false, { pierce: true, by });
+  b.cooldowns.railgun = now + 60000;
+  kill(b, a);
+  assert.deepEqual([a.kills, a.credits, b.deaths, b.credits], [1, ffa.killPay, 1, ffa.deathPay]);
+  assert.equal(r.phase, "fight");
+  // The shop is open only to the tank that is out.
+  a.credits = b.credits = 2;
+  for (const p of [a, b]) shopAction(r, p, { type: "buy", item: "treads", round: 1 });
+  assert.deepEqual([a.items, b.items], [[], ["treads"]]);
+  shopAction(r, b, { type: "ready", round: 1 });
+  tick(r, b.respawnAt - 1);
+  assert.equal(b.alive, false);
+  tick(r, b.respawnAt + 1);
+  assert.equal(b.alive, true);
+  assert.deepEqual([b.items, b.deaths, b.hp], [["treads"], 1, b.maxHp]);
+  assert(b.cooldowns.railgun > now);
+  assert(Math.hypot(b.x - a.x, b.y - a.y) > 600);
+  // Nobody scores for a tank that destroys itself.
+  kill(c, c);
+  assert.deepEqual([c.kills, c.deaths], [0, 1]);
+  a.kills = ffa.kills - 1;
+  b.spawnProtectedUntil = 0;
+  kill(b, a);
+  assert.equal(r.phase, "finished");
+  assert.equal(r.winner, a.team);
+  tick(r, r.rematchAt + 1);
+  assert.equal(r.phase, "fight");
+  assert(tanks.every((p) => p.alive && !p.kills && !p.credits && !p.items.length));
+});
+
+test("a new free-for-all tank is safe until it attacks, and the clock ends the match", () => {
+  const { applyDamage } = require("./combat.cjs"),
+    { ffa } = require("./loadouts.js").demo;
+  const { r, tanks } = brawl(["soldier", "scout"]),
+    [a, b] = tanks;
+  const real = Date.now;
+  try {
+    const at = r.startsAt + 100;
+    Date.now = () => at;
+    applyDamage(r, a, 50);
+    assert.equal(a.hp, a.maxHp);
+    action(r, a, { type: "shoot", life: a.life, angle: 0 }, at);
+    applyDamage(r, a, 50);
+    assert(a.hp < a.maxHp);
+  } finally {
+    Date.now = real;
+  }
+  b.kills = 2;
+  tick(r, r.startsAt + ffa.time + 1);
+  assert.deepEqual([r.phase, r.winner], ["finished", b.team]);
+});
+
+test("free-for-all sends only what is near and visible", () => {
+  const { snapshot } = require("./combat.cjs");
+  const { r, tanks } = brawl(["soldier", "scout"]),
+    [a, b] = tanks;
+  let sent;
+  a.ws.send = (m) => (sent = JSON.parse(m));
+  Object.assign(a, { x: 1000, y: 1500 });
+  Object.assign(b, { x: 3900, y: 3400 });
+  snapshot(r);
+  const far = sent.players.find((p) => p.id === b.id);
+  assert.equal(far.hidden, true);
+  assert.equal(far.x, undefined);
+  assert.equal(far.name, b.name);
+  Object.assign(b, { x: 1150, y: 1500 });
+  snapshot(r);
+  assert.equal(sent.players.find((p) => p.id === b.id).x, 1150);
+});
+
+test("bots fight a whole match with every kind of tank and obey the rules", () => {
+  const Bots = require("./bots.cjs"),
+    Kit = require("./loadouts.js"),
+    real = Date.now;
+  let clock = real();
+  Date.now = () => clock;
+  try {
+    const { r, tanks } = brawl(Object.keys(Kit.classes));
+    const used = new Set();
+    for (const p of tanks) {
+      p.bot = true;
+      p.ws = null;
+    }
+    tanks[0].ws = {
+      readyState: 1,
+      bufferedAmount: 0,
+      send(raw) {
+        const m = JSON.parse(raw);
+        if (m.type !== "state") used.add(m.name || m.type);
+      },
+    };
+    for (let i = 0; i < 60 * 480 && r.phase === "fight"; i++) {
+      clock += 1000 / 60;
+      Bots.step(r, clock);
+      tick(r, clock);
+      for (const p of tanks)
+        if (p.alive && !p.hopTicks) assert(arena.inside(p.x, p.y, 29));
+    }
+    const kills = tanks.reduce((sum, p) => sum + p.kills, 0);
+    assert(kills >= 15, "kills: " + kills);
+    assert(tanks.some((p) => p.items.length));
+    assert(used.size >= 12, [...used].join());
+  } finally {
+    Date.now = real;
+  }
+});
+
+test("bots don't react to a tank they can't see", () => {
+  const Bots = require("./bots.cjs");
+  const { r, tanks } = brawl(["soldier", "scout"]),
+    [bot, foe] = tanks;
+  bot.bot = true;
+  Object.assign(bot, { x: 1000, y: 1500 });
+  Object.assign(foe, { x: 1300, y: 1500, cloakUntil: Infinity });
+  foe.x = 1350;
+  const at = r.startsAt + 1;
+  for (let i = 0; i < 60; i++) Bots.step(r, at + i * 17);
+  assert.equal(bot.mind.target, null);
+  assert.equal(bot.queue[0].fire, false);
+  foe.cloakUntil = 0;
+  for (let i = 60; i < 120; i++) Bots.step(r, at + i * 17);
+  assert.equal(bot.mind.target, foe);
+});
+
+test("the host fills a 2v2 with bots and a friend can take one over", { timeout: 15000 }, async (t) => {
+  const { open, join } = await liveHost(t);
+  const a = await open();
+  a.send({ type: "create", mode: "2v2", classId: "soldier" });
+  await a.until((c) => c.state);
+  const { code } = a.joined,
+    bots = () => a.state.players.filter((p) => p.bot);
+  const b = await join(code);
+  await b.until((c) => c.state?.players.length === 2);
+  assert.equal(b.state.host, a.joined.id);
+  // Only the host controls bots.
+  b.send({ type: "bot", fill: true });
+  a.send({ type: "bot", add: true, team: 0 });
+  await a.until((c) => c.state.players.length === 3);
+  assert.deepEqual(bots().map((p) => p.team), [0]);
+  a.send({ type: "bot", remove: bots()[0].id });
+  await a.until((c) => c.state.players.length === 2);
+  assert.equal(a.state.started, false);
+  a.send({ type: "bot", remove: b.joined.id });
+  a.send({ type: "bot", fill: true });
+  await a.until((c) => c.state.started);
+  assert.deepEqual(a.state.players.map((p) => p.team).sort(), [0, 0, 1, 1]);
+  const c = await join(code);
+  await c.until((c) => c.state?.started);
+  assert.equal(c.state.players.length, 4);
+  assert.equal(c.state.players.filter((p) => p.bot).length, 1);
+  const d = await join(code),
+    e = await open();
+  e.send({ type: "join", code });
+  await e.until((c) => /taken/.test(c.error?.detail));
+  await d.until((c) => c.state && !c.state.players.some((p) => p.bot));
+});
+
+test("the host starts a free-for-all, and it keeps going as people come and go", { timeout: 15000 }, async (t) => {
+  const { open, join } = await liveHost(t);
+  const a = await open();
+  a.send({ type: "create", mode: "ffa", classId: "soldier" });
+  await a.until((c) => c.state);
+  a.send({ type: "start" });
+  const b = await join(a.joined.code);
+  await a.until((c) => c.state.players.length === 2);
+  b.send({ type: "start" });
+  a.send({ type: "bot", add: true });
+  await a.until((c) => c.state.players.length === 3);
+  assert.equal(a.state.started, false);
+  a.send({ type: "start" });
+  await a.until((c) => c.state.started);
+  assert.equal(a.state.map, "field");
+  const late = await join(a.joined.code);
+  await late.until((c) => c.state?.players.find((p) => p.id === c.joined.id).alive);
+  assert.equal(new Set(a.state.players.map((p) => p.team)).size, a.state.players.length);
+  b.ws.close();
+  late.send({ type: "leave" });
+  await a.until((c) => c.state.players.length === 3);
+  assert.equal(a.state.started, true);
 });

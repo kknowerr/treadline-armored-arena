@@ -1,12 +1,12 @@
 const { randomUUID } = require("node:crypto");
 const Kit = require("./loadouts.js");
 const arena = require("./map.js");
-const { STEP } = require("./motion.js");
+const { STEP, unseen } = require("./motion.js");
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const curves = {
   soldier: [240, 660, 0.5],
   tesla: [220, 560, 0.53],
-  enforcer: [180, 480, 0.66],
+  enforcer: [180, 480, 0.264],
   flanker: [140, 360, 0.78],
   scout: [300, 500, 0.4],
   gunner: [220, 520, 0.6],
@@ -75,8 +75,8 @@ function minigun(r, p, now) {
     muzzle: { x: p.x, y: p.y },
     angle: a,
     travel: 0,
-    vx: Math.cos(a) * 912,
-    vy: Math.sin(a) * 912,
+    vx: Math.cos(a) * 1000,
+    vy: Math.sin(a) * 1000,
     damage: 2,
     kind: "minigun",
     born: now,
@@ -84,6 +84,20 @@ function minigun(r, p, now) {
     miniGun: true,
   });
 }
+// Living tanks on the other team. Nothing a tank does can hurt its own team.
+function enemies(r, p) {
+  return [...r.players.values()].filter((t) => t.alive && t.team !== p.team);
+}
+const nearest = (tanks, from) =>
+  tanks.reduce(
+    (best, t) =>
+      !best ||
+      Math.hypot(t.x - from.x, t.y - from.y) <
+        Math.hypot(best.x - from.x, best.y - from.y)
+        ? t
+        : best,
+    null,
+  );
 // Segment versus a circle, returning the first intersection as a fraction of the tick.
 function intersect(x, y, dx, dy, obj, radius) {
   const length = Math.hypot(dx, dy);
@@ -97,6 +111,7 @@ function intersect(x, y, dx, dy, obj, radius) {
   const t = Math.max(0, along - half) / length;
   return along + half >= 0 && t <= 1 ? t : Infinity;
 }
+const hostile = (r, f, p) => r.players.get(f.owner)?.team !== p.team;
 function intercept(r, o, x, y, now, emit) {
   if (
     !o?.alive ||
@@ -117,21 +132,26 @@ function step(r, now, hit, emit) {
     if (r.phase && r.phase !== "fight") break;
     const owner = r.players.get(b.owner);
     if (!owner?.alive || now - b.born >= b.life) continue;
-    const foe = [...r.players.values()].find((p) => p !== owner && p.alive);
+    const foes = enemies(r, owner);
     const rocket = b.kind === "rocket",
       explosive = rocket || b.kind === "hesh" || b.breach;
     let speed = Math.hypot(b.vx, b.vy);
     if (rocket) speed = Math.min(852, speed + 13.2);
     const { seeking } = Kit.demo;
-    if (
-      b.seeking &&
-      foe &&
-      !arena.hidden(foe, owner) &&
-      Math.hypot(foe.x - b.x, foe.y - b.y) < seeking.range
-    ) {
-      const da = Math.atan2(foe.y - b.y, foe.x - b.x) - b.angle;
-      const delta = Math.atan2(Math.sin(da), Math.cos(da));
-      if (Math.abs(delta) < seeking.cone)
+    if (b.seeking) {
+      const [delta] = foes
+        .filter(
+          (foe) =>
+            !unseen(foe, owner, r.fields, now) &&
+            Math.hypot(foe.x - b.x, foe.y - b.y) < seeking.range,
+        )
+        .map((foe) => {
+          const da = Math.atan2(foe.y - b.y, foe.x - b.x) - b.angle;
+          return Math.atan2(Math.sin(da), Math.cos(da));
+        })
+        .filter((da) => Math.abs(da) < seeking.cone)
+        .sort((x, y) => Math.abs(x) - Math.abs(y));
+      if (delta !== undefined)
         b.angle += clamp(delta, -seeking.turn, seeking.turn);
     }
     b.vx = Math.cos(b.angle) * speed;
@@ -154,16 +174,17 @@ function step(r, now, hit, emit) {
         target = obj;
       }
     };
-    if (foe) consider(foe, 37);
+    for (const foe of foes) consider(foe, 37);
     for (const d of r.drones || []) consider(d, 18);
     for (const f of r.fields)
-      if (f.mode === "mine" && f.owner !== owner.id && f.end > now)
+      if (f.mode === "mine" && hostile(r, f, owner) && f.end > now)
         consider(f, 16);
     const t = Math.min(1, first);
     b.x = x + dx * t;
     b.y = y + dy * t;
     b.travel += distance * t;
-    if (rocket && intercept(r, foe, b.x, b.y, now, emit)) continue;
+    if (rocket && foes.some((foe) => intercept(r, foe, b.x, b.y, now, emit)))
+      continue;
     const surface = Number.isFinite(first);
     if (!surface && !(rocket && b.travel >= Kit.demo.rocket.range - 0.01)) {
       r.bullets.push(b);
@@ -172,7 +193,8 @@ function step(r, now, hit, emit) {
     const ping = b.tracer && target && target.mode !== "mine";
     if (ping) owner.ping = { x: target.x, y: target.y, until: now + 2500 };
     function damage(entity, amount, blast = false) {
-      if (entity === foe) {
+      if (foes.includes(entity)) {
+        const foe = entity;
         const dealt = hit(
           r,
           foe,
@@ -180,24 +202,29 @@ function step(r, now, hit, emit) {
           b.x,
           b.y,
           blast,
-          { pen: Kit.penetration(owner) },
+          { pen: Kit.penetration(owner), by: owner },
         );
         if (dealt && owner.frenzyUntil > now)
-          owner.hp = Math.min(owner.maxHp, owner.hp + Math.round(dealt * 0.25));
+          owner.hp = Math.min(owner.maxHp, owner.hp + Math.round(dealt * Kit.lifesteal(owner)));
         if (dealt && b.incendiary) {
           foe.burnStacks = (foe.burnStacks || 0) + 1;
-          if (foe.burnStacks >= 8) {
+          const { hits, time } = Kit.demo.burn;
+          if (foe.burnStacks >= hits) {
             foe.burnStacks = 0;
-            foe.burnUntil = now + 4000;
-            foe.burnTick = now;
+            // Hitting a burning tank extends the fire without skipping a tick.
+            if (!(foe.burnUntil > now)) foe.burnTick = now;
+            foe.burnUntil = now + time;
+            foe.burnBy = owner.id;
             emit(r, { type: "ignite", id: foe.id, x: foe.x, y: foe.y });
           }
         }
-        if (
-          dealt &&
-          Kit.has(owner, "apt") &&
-          !["fragment", "turret"].includes(b.kind)
-        ) {
+        const direct = dealt && !["fragment", "turret"].includes(b.kind);
+        if (direct && Kit.has(owner, "hermes")) {
+          owner.hermesStacks =
+            owner.hermesUntil > now ? owner.hermesStacks + 1 : 1;
+          owner.hermesUntil = now + Kit.demo.hermes.time;
+        }
+        if (direct && Kit.has(owner, "apt")) {
           owner.plateHits = (owner.plateHits || 0) + 1;
           if (
             owner.plateHits >=
@@ -214,7 +241,7 @@ function step(r, now, hit, emit) {
             r.fields = r.fields.filter((f) => f !== entity);
           else {
             r.drones = r.drones.filter((d) => d !== entity);
-            owner.credits += 2;
+            owner.credits += 1;
           }
         }
       }
@@ -228,13 +255,13 @@ function step(r, now, hit, emit) {
     if (explosive) {
       const radius = rocket ? Kit.demo.rocket.radius : b.breach ? 80 : 64;
       for (const obj of [
-        foe,
+        ...foes,
         ...(r.drones || []),
-        ...r.fields.filter((f) => f.mode === "mine" && f.owner !== b.owner),
-      ].filter(Boolean)) {
+        ...r.fields.filter((f) => f.mode === "mine" && hostile(r, f, owner)),
+      ]) {
         const d = Math.max(
           0,
-          Math.hypot(b.x - obj.x, b.y - obj.y) - (obj === foe ? 30 : 16),
+          Math.hypot(b.x - obj.x, b.y - obj.y) - (foes.includes(obj) ? 30 : 16),
         );
         if (
           d > radius ||
@@ -261,10 +288,9 @@ function step(r, now, hit, emit) {
       continue;
     }
     if (
-      target === foe &&
-      foe &&
-      foe.shieldUntil > now &&
-      Math.cos(foe.angle - b.angle - Math.PI) > 0.4
+      foes.includes(target) &&
+      target.shieldUntil > now &&
+      Math.cos(target.angle - b.angle - Math.PI) > 0.4
     )
       continue;
     if (target) damage(target, amount);
@@ -295,4 +321,12 @@ function step(r, now, hit, emit) {
     }
   }
 }
-module.exports = { shoot, minigun, step, intercept, primaryDamage };
+module.exports = {
+  shoot,
+  minigun,
+  step,
+  intercept,
+  primaryDamage,
+  enemies,
+  nearest,
+};

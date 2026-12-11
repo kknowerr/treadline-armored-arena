@@ -1,0 +1,421 @@
+// Computer players for empty seats. A bot is an ordinary tank that sends the
+// same inputs a browser would. It only knows what it can see, reacts late and
+// aims imperfectly, so it plays by the rules people do.
+const arena = require("./map.js");
+const Kit = require("./loadouts.js");
+const { makePlayer, action, shopAction } = require("./combat.cjs");
+const { unseen, blitzTarget } = require("./motion.js");
+const { enemies } = require("./ballistics.cjs");
+
+const SIGHT = 1000, // about what fits on a screen
+  REACTION = 380,
+  THINK = 120,
+  TURN = 0.14, // radians per step
+  CELL = 50;
+const NAMES = ["Rusty", "Bolt", "Diesel", "Sprocket", "Gasket", "Turret", "Rivet", "Clutch"];
+// How far from its target each tank likes to fight, and what it buys.
+const STYLE = {
+  soldier: [360, ["sleeve", "belt", "plating", "core", "feeder", "weave"]],
+  tesla: [400, ["belt", "fidelity", "feeder", "bulwarkPlate", "vent", "plating"]],
+  enforcer: [130, ["fidelity", "treads", "plating", "bulwarkPlate", "weave", "fortress"]],
+  flanker: [210, ["treads", "belt", "hermes", "feeder", "turbine", "plating"]],
+  artillery: [560, ["sleeve", "fidelity", "reserve", "core", "vent", "weave"]],
+  scout: [620, ["sleeve", "velocity", "hesh", "core", "vent", "treads"]],
+  gunner: [430, ["fidelity", "belt", "plating", "feeder", "weave", "core"]],
+};
+const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const toward = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
+const turnTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+const open = (a, b) => !arena.hit(a.x, a.y, b.x, b.y);
+
+function makeBot(r, team) {
+  const bots = [...r.players.values()].filter((p) => p.bot),
+    unused = (all, key) => {
+      const left = all.filter((v) => !bots.some((b) => b[key] === v));
+      return pick(left.length ? left : all);
+    },
+    bot = makePlayer(null, unused(Object.keys(Kit.classes), "classId"), team);
+  bot.bot = true;
+  bot.name = unused(NAMES.map((n) => "Bot " + n), "name");
+  return bot;
+}
+
+// --- Finding a way around cover ---
+// Whether a hull fits all the way along a straight line.
+function drivable(a, b) {
+  const steps = Math.ceil(gap(a, b) / 20);
+  for (let i = 1; i <= steps; i++)
+    if (!arena.clear(a.x + ((b.x - a.x) * i) / steps, a.y + ((b.y - a.y) * i) / steps, 32))
+      return false;
+  return true;
+}
+// Open cells of each map, worked out once.
+const grids = new Map();
+function gridOf(name) {
+  if (!grids.has(name)) {
+    const { x, y, w, h } = arena.bounds,
+      cols = Math.floor(w / CELL),
+      rows = Math.floor(h / CELL),
+      at = (i) => ({
+        x: x + ((i % cols) + 0.5) * CELL,
+        y: y + (Math.floor(i / cols) + 0.5) * CELL,
+      }),
+      free = Array.from({ length: cols * rows }, (_, i) => arena.clear(at(i).x, at(i).y, 32));
+    grids.set(name, { cols, rows, at, free, x, y });
+  }
+  return grids.get(name);
+}
+// The next point to drive to on a short route to the goal.
+function waypoint(name, from, goal) {
+  if (drivable(from, goal)) return goal;
+  const { cols, rows, at, free, x, y } = gridOf(name);
+  const cell = (p) => {
+    const cx = Math.max(0, Math.min(cols - 1, Math.floor((p.x - x) / CELL))),
+      cy = Math.max(0, Math.min(rows - 1, Math.floor((p.y - y) / CELL)));
+    let best = -1;
+    for (let j = Math.max(0, cy - 2); j <= Math.min(rows - 1, cy + 2); j++)
+      for (let i = Math.max(0, cx - 2); i <= Math.min(cols - 1, cx + 2); i++) {
+        const c = j * cols + i;
+        if (free[c] && (best < 0 || gap(at(c), p) < gap(at(best), p))) best = c;
+      }
+    return best;
+  };
+  // Searching from the goal leaves each cell pointing one step closer to it.
+  const start = cell(from),
+    end = cell(goal);
+  if (start < 0 || end < 0) return goal;
+  const next = new Int32Array(cols * rows).fill(-1),
+    queue = [end];
+  next[end] = end;
+  for (let k = 0; k < queue.length && next[start] < 0; k++) {
+    const c = queue[k],
+      cx = c % cols;
+    for (const [n, ok] of [
+      [c - 1, cx > 0],
+      [c + 1, cx < cols - 1],
+      [c - cols, c >= cols],
+      [c + cols, c < cols * (rows - 1)],
+    ])
+      if (ok && free[n] && next[n] < 0) {
+        next[n] = c;
+        queue.push(n);
+      }
+  }
+  if (next[start] < 0) return goal;
+  // Cut corners to the farthest step it can drive straight to.
+  let best = at(start);
+  for (let c = start, i = 0; i < 40; i++) {
+    c = next[c];
+    if (!drivable(from, at(c))) break;
+    best = at(c);
+    if (c === end) break;
+  }
+  return best;
+}
+function openPoint() {
+  const { x, y, w, h } = arena.bounds;
+  for (let i = 0; i < 50; i++) {
+    const spot = { x: x + Math.random() * w, y: y + Math.random() * h };
+    if (arena.clear(spot.x, spot.y, 40)) return spot;
+  }
+  return { x: 2500, y: 2500 };
+}
+
+// --- Deciding what to do ---
+function newMind(p, now) {
+  return {
+    life: p.life,
+    thinkAt: now + Math.random() * THINK,
+    strafe: Math.random() < 0.5 ? -1 : 1,
+    strafeUntil: 0,
+    wobble: Math.random() * 6,
+    seen: null, // where it last saw someone
+    patrol: null,
+    target: null,
+    noticed: 0,
+    hp: p.hp,
+    hurtAt: 0,
+    tracks: new Map(),
+    dodged: new Set(),
+    dash: undefined,
+    x: p.x,
+    y: p.y,
+    stuck: 0,
+  };
+}
+// Follows how each visible enemy is moving, so shots can lead it.
+function watch(r, p, mind, now) {
+  const visible = enemies(r, p).filter(
+    (t) => t.alive && gap(t, p) < SIGHT && !unseen(t, p, r.fields, now),
+  );
+  for (const id of mind.tracks.keys())
+    if (!visible.some((t) => t.id === id)) mind.tracks.delete(id);
+  for (const t of visible) {
+    const track = mind.tracks.get(t.id);
+    if (!track) {
+      mind.tracks.set(t.id, { x: t.x, y: t.y, vx: 0, vy: 0 });
+      continue;
+    }
+    for (const [pos, v] of [["x", "vx"], ["y", "vy"]]) {
+      const speed = Math.max(-500, Math.min(500, (t[pos] - track[pos]) * 60));
+      track[v] += (speed - track[v]) * 0.12;
+      track[pos] = t[pos];
+    }
+  }
+  return visible;
+}
+const lead = (mind, t, seconds) => {
+  const { vx = 0, vy = 0 } = mind.tracks.get(t.id) || {};
+  return { x: t.x + vx * seconds, y: t.y + vy * seconds };
+};
+function chooseTarget(p, mind, visible, now) {
+  const cost = (t) =>
+    gap(p, t) +
+    250 * (t.hp / t.maxHp) +
+    (open(p, t) ? 0 : 350) +
+    (t.spawnProtectedUntil > now ? 600 : 0) -
+    (t === mind.target ? 150 : 0);
+  const target = [...visible].sort((a, b) => cost(a) - cost(b))[0] || null;
+  if (target && target !== mind.target) mind.noticed = now;
+  mind.target = target;
+  if (target) mind.seen = { x: target.x, y: target.y };
+}
+// Somewhere dangerous that a player could see too.
+function hazard(r, p, now) {
+  return r.fields.find((f) => {
+    const foe = r.players.get(f.owner)?.team !== p.team;
+    return (
+      foe &&
+      gap(f, p) < f.radius + 45 &&
+      (f.mode === "orbital" ||
+        f.mode === "electric" ||
+        (f.mode === "oil" && f.burning) ||
+        (f.mode === "charge" && f.boomAt && f.stuck !== p.id) ||
+        (f.mode === "mine" && now - f.born < Kit.demo.conceal.shown))
+    );
+  });
+}
+function steer(r, p, mind, now) {
+  const { target } = mind,
+    storm = r.mode === "ffa" ? null : Kit.storm(r.startsAt, now);
+  const danger = hazard(r, p, now);
+  if (danger) return toward(danger, p);
+  if (storm && Math.hypot(p.x - storm.x, p.y - storm.y) > storm.r - 60)
+    return toward(p, waypoint(r.map, p, storm));
+  if (now > mind.strafeUntil || mind.stuck > 12) {
+    mind.strafe *= mind.stuck > 12 || Math.random() < 0.6 ? -1 : 1;
+    mind.strafeUntil = now + 500 + Math.random() * 1100;
+    mind.stuck = 0;
+  }
+  if (target && open(p, target)) {
+    const d = gap(p, target),
+      weak = p.hp < p.maxHp * 0.3 && target.hp > p.hp && p.classId !== "enforcer",
+      ideal = STYLE[p.classId][0] + (weak ? 250 : 0),
+      pull = Math.max(-1, Math.min(1, (d - ideal) / 120)),
+      a = toward(p, target),
+      side = p.classId === "enforcer" && d > 200 ? 0.35 : 0.85;
+    const heading = Math.atan2(
+      Math.sin(a) * pull + Math.cos(a) * mind.strafe * side,
+      Math.cos(a) * pull - Math.sin(a) * mind.strafe * side,
+    );
+    if (arena.clear(p.x + Math.cos(heading) * 50, p.y + Math.sin(heading) * 50)) return heading;
+    mind.strafeUntil = 0;
+    if (pull > 0.2) return toward(p, waypoint(r.map, p, target));
+    return heading;
+  }
+  // Nobody to fight: go where someone last was, then look around.
+  if (mind.seen && gap(p, mind.seen) < 90) mind.seen = null;
+  if (!mind.patrol || gap(p, mind.patrol) < 90 || mind.stuck > 12)
+    mind.patrol =
+      r.mode !== "ffa" && !mind.patrol
+        ? { x: 5000 - p.spawnX, y: p.spawnY }
+        : openPoint();
+  const goal = target || mind.seen || mind.patrol;
+  return toward(p, waypoint(r.map, p, goal));
+}
+const ready = (p, key, now) => (p.cooldowns[key] || 0) <= now;
+function dodge(r, p, mind, now) {
+  if (!ready(p, "dash", now)) return;
+  for (const m of r.missiles) {
+    if (r.players.get(m.owner)?.team === p.team || mind.dodged.has(m.id)) continue;
+    const d = gap(m, p);
+    if (d > m.speed * 0.3 || Math.cos(toward(m, p) - m.angle) < 0.8) continue;
+    mind.dodged.add(m.id);
+    if (Math.random() < 0.5) mind.dash = m.angle + (Math.PI / 2) * mind.strafe;
+    return;
+  }
+}
+// Abilities and items. "use" sends the same message a key press would.
+function useKit(r, p, mind, now, aim) {
+  const t = mind.target,
+    d = t ? gap(p, t) : Infinity,
+    clear = t && open(p, t) && now - mind.noticed > REACTION,
+    hurt = now - mind.hurtAt < 600,
+    low = p.hp < p.maxHp * 0.45,
+    ult = Kit.ultimates[p.classId][1],
+    use = (type, extra) => action(r, p, { type, life: p.life, angle: aim, ...extra }, now),
+    can = (type) => ready(p, type, now) && (type !== ult || !Kit.ultLocked(r.startsAt, now));
+  if (!t) return;
+  const item = (id) => Kit.has(p, id) && ready(p, id, now);
+  if (item("smoke") && low && hurt) return use("smoke");
+  if (item("saboflage") && ((low && hurt) || (d > 450 && clear))) return use("saboflage");
+  if (item("seeking") && clear && d < 800) return use("seeking");
+  if (item("gatling") && clear && d < 480) return use("gatling");
+  // Dash out of a losing fight, or into one at close range.
+  if (clear && ready(p, "dash", now)) {
+    if (low && hurt && d < 320 && p.classId !== "enforcer")
+      mind.dash = toward(t, p) + 0.6 * mind.strafe;
+    else if (["enforcer", "flanker"].includes(p.classId) && d > 380 && d < 700)
+      mind.dash = toward(p, t);
+  }
+  switch (p.classId) {
+    case "soldier":
+      if (can("cut") && clear && d < Kit.demo.cut.reach - 15) return use("cut");
+      if (can("breach") && clear && d < 560) return use("breach");
+      if (can("shield") && clear && low && hurt) return use("shield");
+      break;
+    case "tesla": {
+      if (can("breakdown") && clear && d < 480) return use("breakdown");
+      if (can("capacitor") && hurt && clear) return use("capacitor");
+      if (p.grenadeCharges > 0 && d < Kit.demo.grenade.range && now > (mind.throwAt || 0)) {
+        const mode = d < 320 ? "electric" : "magnetic";
+        if (p.grenadeMode !== mode) use("grenadeMode", { value: mode });
+        mind.throwAt = now + 1500;
+        return use("grenade", lead(mind, t, 0.45));
+      }
+      break;
+    }
+    case "enforcer":
+      if (p.hammerReadied) {
+        const reach = Kit.demo.hammer.reach * (p.hammerEmpowered ? 2 : 1);
+        if (now >= p.hammerReadyAt && clear && d < reach) return use("hammer");
+      } else if (can("hammer") && d < 420) return use("hammer");
+      if (can("blitz") && clear && d > 170 && blitzTarget(p, [t], r.fields, now))
+        return use("blitz");
+      if (can("frenzy") && clear && d < 380) return use("frenzy");
+      break;
+    case "flanker": {
+      const oil = r.fields.filter((f) => f.mode === "oil" && f.owner === p.id);
+      if (can("flashover") && oil.some((f) => gap(f, t) < f.radius + 25)) return use("flashover");
+      if (can("hop") && clear && d > 130 && d < Kit.demo.hop.range)
+        return use("hop", lead(mind, t, 0.6));
+      if (can("oil") && clear && d < 520) return use("oil");
+      break;
+    }
+    case "artillery":
+      if (can("mine") && d < 380) return use("mine");
+      if (can("volley") && clear && d < 620) return use("volley");
+      if (can("siege") && d > 420 && !hurt) {
+        mind.strikeAt = 0;
+        return use("siege");
+      }
+      break;
+    case "scout": {
+      const charge = r.fields.find((f) => f.mode === "charge" && f.owner === p.id);
+      if (charge) {
+        if (!charge.boomAt && now - charge.born > 250 && gap(charge, t) < charge.radius)
+          return use("charge");
+      } else if (can("charge") && clear && d < Kit.demo.charge.range)
+        return use("charge", { range: d });
+      if (can("blink") && low && hurt && d < 420) return use("blink", { angle: toward(t, p) });
+      if (
+        can("railgun") &&
+        clear &&
+        Math.abs(Math.sin(turnTo(aim, toward(p, t)))) * d < 45
+      )
+        return use("railgun");
+      break;
+    }
+    case "gunner":
+      if (can("firepower") && clear && d < 520) return use("firepower");
+      if (can("incendiary") && clear && d < 700) return use("incendiary");
+      if (can("station") && clear && (low || hurt)) return use("station");
+      break;
+  }
+}
+// Orbital Strike: shells the target, and leaves when there is nobody to hit.
+function shell(r, p, mind, now) {
+  if (now < p.siegeReadyAt || now < (mind.strikeAt || 0)) return;
+  const t = mind.target;
+  if (!t) {
+    if (now > p.siegeReadyAt + 2500)
+      action(r, p, { type: "siege", life: p.life }, now);
+    return;
+  }
+  const spot = lead(mind, t, 0.5),
+    miss = () => (Math.random() - 0.5) * 130;
+  mind.strikeAt = now + Kit.demo.orbital.spacing + 150;
+  action(r, p, { type: "strike", life: p.life, x: spot.x + miss(), y: spot.y + miss() }, now);
+}
+function drive(r, p, now) {
+  if (p.mind?.life !== p.life) p.mind = newMind(p, now);
+  const mind = p.mind,
+    visible = watch(r, p, mind, now);
+  if (p.hp < mind.hp) mind.hurtAt = now;
+  mind.hp = p.hp;
+  if (mind.target && !visible.includes(mind.target)) mind.target = null;
+
+  const t = mind.target,
+    d = t ? gap(p, t) : 0,
+    artillery = p.classId === "artillery",
+    speed = p.firepowerUntil > now ? 1000 : Kit.classes[p.classId].bulletSpeed,
+    spot = t && lead(mind, t, Math.min(1.1, d / speed)),
+    steady = Math.max(0, 1 - (now - mind.noticed) / 2500),
+    // The aim sways across the target and settles the longer it tracks it.
+    sway = Math.sin(now / 310 + mind.wobble) + 0.6 * Math.sin(now / 127 + 2 * mind.wobble),
+    error = (0.11 + 0.08 * steady) * sway,
+    wanted = spot ? toward(p, spot) + error : (mind.heading ?? p.angle);
+  const aim = p.angle + Math.max(-TURN, Math.min(TURN, turnTo(p.angle, wanted)));
+  // It shoots when it thinks it is on target, sway and all.
+  const onTarget = !!t && Math.abs(turnTo(aim, wanted)) < Math.atan2(40, Math.max(d, 1)) + 0.03;
+  const fire =
+    !!t &&
+    now - mind.noticed > REACTION &&
+    t.spawnProtectedUntil <= now &&
+    onTarget &&
+    d < (artillery ? Kit.demo.rocket.range : SIGHT) &&
+    open(p, t);
+
+  if (now >= mind.thinkAt) {
+    mind.thinkAt = now + THINK;
+    mind.stuck = gap(p, mind) < 8 && mind.heading !== null ? mind.stuck + 3 : 0;
+    mind.x = p.x;
+    mind.y = p.y;
+    chooseTarget(p, mind, visible, now);
+    mind.heading = steer(r, p, mind, now);
+    dodge(r, p, mind, now);
+    if (p.siegeReadyAt) shell(r, p, mind, now);
+    else if (Math.random() < 0.6) useKit(r, p, mind, now, aim);
+  }
+  p.queue = [
+    {
+      seq: p.lastProcessedInput + 1,
+      x: Math.cos(mind.heading || 0),
+      y: Math.sin(mind.heading || 0),
+      angle: aim,
+      fire,
+      dash: mind.dash,
+    },
+  ];
+  mind.dash = undefined;
+  if (fire && artillery && !p.siegeReadyAt)
+    action(r, p, { type: "rocket", angle: aim, life: p.life }, now);
+}
+// Buys what it can from its list, then waits for everyone else.
+function shop(r, p) {
+  for (const item of STYLE[p.classId][1]) shopAction(r, p, { type: "buy", item, round: r.round });
+  shopAction(r, p, { type: "ready", round: r.round });
+}
+// Runs before each combat tick.
+function step(r, now) {
+  if (r.training) return;
+  arena.use(r.map);
+  const bots = [...r.players.values()].filter((p) => p.bot);
+  for (const p of bots) {
+    if (r.phase !== "fight" || !p.alive) {
+      if (!p.ready) shop(r, p);
+    } else if (now >= r.startsAt) drive(r, p, now);
+  }
+}
+module.exports = { makeBot, step };

@@ -13,8 +13,18 @@ const {
   killOwned,
   shopAction,
   resetRound,
+  pause,
+  unpause,
+  respawn,
+  checkRound,
+  checkReady,
+  leaveField,
+  connected,
+  hostOf,
 } = require("./combat.cjs");
+const Kit = require("./loadouts.js");
 const Training = require("./training.cjs");
+const Bots = require("./bots.cjs");
 const contacts = require("./contacts.cjs");
 const rooms = new Map(),
   grace = 30000;
@@ -29,6 +39,11 @@ const assets = new Set([
   "armory.js",
   "training.js",
   "tank-select.js",
+  "touch.js",
+  "matchup.js",
+  "board.js",
+  "sound.js",
+  "manifest.webmanifest",
   "social.js",
   "style.css",
   ...["common", "special", "soldier", "tesla", "projectiles", "effects", "index"].map(
@@ -62,7 +77,9 @@ const server = http.createServer((req, res) => {
       ? "text/javascript"
       : name.endsWith(".css")
         ? "text/css"
-        : "text/html",
+        : name.endsWith(".webmanifest")
+          ? "application/manifest+json"
+          : "text/html",
     "Cache-Control": "no-cache",
   });
   if (name === "index.html") {
@@ -78,23 +95,153 @@ const sockets = new WebSocketServer({
   server,
   path: "/play",
   maxPayload: 4096,
-  perMessageDeflate: false,
+  // Snapshots repeat most of the last one, so compression saves nearly all of
+  // the upload that larger rooms need.
+  perMessageDeflate: { threshold: 1024, zlibDeflateOptions: { level: 3 } },
 });
 const send = (ws, m) => {
   if (ws?.readyState === 1) ws.send(JSON.stringify(m));
 };
+// Names are shown to the opponent, so keep them short and on one line.
+function playerName(raw) {
+  const name = String(typeof raw === "string" ? raw : "")
+    .normalize("NFC")
+    .replace(/[\p{C}\p{Zl}\p{Zp}]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return [...name].slice(0, 16).join("").trim() || "Player";
+}
+const seated = (room) => [...room.players.values()];
+const teamOf = (room, team) => seated(room).filter((p) => p.team === team);
+const seats = (room) =>
+  room.mode === "ffa" ? Kit.demo.ffa.seats : 2 * room.teamSize;
+// A duel starts once every seat is taken. It then carries on short-handed for
+// as long as both teams have someone, and waits while anyone is disconnected.
+// Free-for-all starts when the host says so, needs only two tanks and never
+// waits for anyone who disconnects.
+function refresh(room) {
+  if (room.mode === "ffa") {
+    if (seated(room).length < 2) room.live = false;
+    const here = seated(room).filter(connected);
+    room.started =
+      room.live && here.length >= 2 && here.some((p) => !p.bot);
+    if (room.started) unpause(room, Date.now());
+    else pause(room, Date.now());
+    return;
+  }
+  const manned = [0, 1].every((team) => teamOf(room, team).length);
+  if (!manned) room.live = false;
+  else if (!room.live && seated(room).length === seats(room)) {
+    room.live = true;
+    if (room.mode !== "training") resetRound(room, true);
+  }
+  room.started = room.live && seated(room).every(connected);
+  if (room.started) unpause(room, Date.now());
+  else pause(room, Date.now());
+}
+// Puts a player in a team's first open place.
+function seat(room, player, team) {
+  const taken = teamOf(room, team).map((p) => p.lane);
+  player.team = team;
+  player.teamSize = room.teamSize;
+  player.lane = [0, 1, 2].find((lane) => !taken.includes(lane));
+}
+// Someone who fills a seat during a match plays from the next round, with the
+// credits their team has been paid so far.
+function joinLate(room, player) {
+  if (room.mode === "ffa") {
+    leaveField(player, 0);
+    player.ready = true;
+    return;
+  }
+  const mate = teamOf(room, player.team).find((p) => p !== player);
+  player.wins = mate.wins;
+  player.lossStreak = mate.lossStreak;
+  const paid = room.round - (room.phase === "fight" ? 1 : 0);
+  for (let round = 1; round <= paid; round++)
+    player.credits += Kit.roundCredits(round);
+  player.alive = false;
+  player.hp = 0;
+}
+// An open team seat, or the smaller team's. Everyone in free-for-all is a team.
+function openTeam(room) {
+  if (room.mode === "ffa")
+    return [...Array(seats(room)).keys()].find((id) => !teamOf(room, id).length);
+  return teamOf(room, 1).length < teamOf(room, 0).length ? 1 : 0;
+}
+// Lets the host fill empty seats with bots before the match starts.
+function botCommand(room, player, m) {
+  if (
+    room.live ||
+    player !== hostOf(room) ||
+    ["relay", "training"].includes(room.mode)
+  )
+    return;
+  if (m.type === "start") {
+    if (room.mode !== "ffa" || seated(room).length < 2) return;
+    room.live = true;
+    resetRound(room, true);
+  }
+  const bot = room.players.get(m.remove);
+  if (bot?.bot) room.players.delete(bot.id);
+  const add = m.fill === true ? seats(room) : m.add === true ? 1 : 0;
+  for (let i = 0; i < add && seated(room).length < seats(room); i++) {
+    const chosen =
+        room.mode !== "ffa" &&
+        [0, 1].includes(m.team) &&
+        teamOf(room, m.team).length < room.teamSize,
+      team = chosen ? m.team : openTeam(room),
+      tank = Bots.makeBot(room, team);
+    seat(room, tank, team);
+    respawn(tank);
+    room.players.set(tank.id, tank);
+  }
+  refresh(room);
+  snapshot(room);
+}
+// Someone who joins a full room takes over a bot: its tank, team and credits.
+// A destroyed bot goes first, so nobody has to take over in the middle of a
+// fight if they can avoid it.
+function takeOver(room, ws, m) {
+  const bots = seated(room).filter((p) => p.bot),
+    player = bots.find((p) => !p.alive) || bots[0];
+  player.bot = false;
+  player.ws = ws;
+  player.mind = null;
+  player.ready = false;
+  player.name = playerName(m.name);
+  if (Object.hasOwn(Kit.classes, m.classId) && !player.alive) {
+    // Through the shop's own rules, so unusable equipment is refunded.
+    shopAction(room, player, {
+      type: "tank",
+      classId: m.classId,
+      round: room.round,
+    });
+  }
+  return player;
+}
+function tellWaiting(room, detail) {
+  for (const p of seated(room)) {
+    p.queue.length = 0;
+    send(p.ws, { type: "waiting", detail });
+  }
+}
 function detach(room, player) {
   room.players.delete(player.id);
   killOwned(room, player.id);
-  room.started = false;
-  if (![...room.players.values()].some((p) => !p.bot)) rooms.delete(room.code);
-  for (const p of room.players.values()) {
-    p.queue.length = 0;
-    send(p.ws, {
-      type: "waiting",
-      detail: "Seat open. Share the room link to play again.",
-    });
+  if (!seated(room).some((p) => !p.bot)) rooms.delete(room.code);
+  refresh(room);
+  if (room.live) {
+    if (room.mode !== "ffa") checkRound(room);
+    checkReady(room);
   }
+  if (!room.started)
+    tellWaiting(
+      room,
+      room.live
+        ? "A player disconnected. Holding their seat for 30 seconds."
+        : "Seat open. Share the room link to play again.",
+    );
 }
 sockets.on("connection", (ws) => {
   let room, player;
@@ -125,8 +272,10 @@ sockets.on("connection", (ws) => {
           code,
           players: new Map(),
           started: false,
-          mode: ["relay", "training"].includes(m.mode) ? m.mode : "duel",
-          map: m.mode === "training" ? "range" : "yard",
+          live: false,
+          teamSize: { "2v2": 2, "3v3": 3 }[m.mode] || 1,
+          mode: ["relay", "training", "ffa"].includes(m.mode) ? m.mode : "duel",
+          map: { training: "range", ffa: "field" }[m.mode] || "yard",
           round: 1,
           phase: "fight",
           bullets: [],
@@ -145,21 +294,31 @@ sockets.on("connection", (ws) => {
         const previous = player.ws;
         player.ws = ws;
         if (previous && previous !== ws) previous.close();
+      } else if (room.players.size >= seats(room) && room.live) {
+        if (room.training || !seated(room).some((p) => p.bot))
+          return error("Every seat in this room is taken.");
+        player = takeOver(room, ws, m);
       } else {
-        if (room.players.size >= 2) return error("Both seats are taken.");
-        const slot = [...room.players.values()].some((p) => p.spawnX < 2500)
-          ? 1
-          : 0;
+        if (room.players.size >= seats(room)) {
+          const bot = seated(room).findLast((p) => p.bot);
+          if (!bot) return error("Every seat in this room is taken.");
+          room.players.delete(bot.id);
+        }
+        // New players fill the smaller team.
+        const team = openTeam(room);
         player = makePlayer(
           ws,
-          Object.hasOwn(require("./loadouts.js").classes, m.classId)
+          Object.hasOwn(Kit.classes, m.classId)
             ? m.classId
             : "soldier",
-          slot,
+          team,
         );
+        seat(room, player, team);
+        respawn(player);
+        player.name = playerName(m.name);
         room.players.set(player.id, player);
         if (room.mode === "training") Training.start(room, player);
-        else if (room.players.size === 2) resetRound(room, true);
+        if (room.live) joinLate(room, player);
       }
       player.queue.length = 0;
       player.expires = 0;
@@ -169,11 +328,7 @@ sockets.on("connection", (ws) => {
         code: room.code,
         token: player.token,
       });
-      room.started =
-        room.players.size === 2 &&
-        [...room.players.values()].every(
-          (p) => p.bot || p.ws?.readyState === 1,
-        );
+      refresh(room);
       if (ws.contact) contacts.handle(ws, { type: "friendRefresh" }, room);
       snapshot(room);
       return;
@@ -183,6 +338,22 @@ sockets.on("connection", (ws) => {
       detach(room, player);
       player = null;
       room = null;
+      return;
+    }
+    if (m.type === "team") {
+      const team = 1 - player.team;
+      if (
+        room.live ||
+        room.mode === "ffa" ||
+        teamOf(room, team).length >= room.teamSize
+      )
+        return;
+      seat(room, player, team);
+      snapshot(room);
+      return;
+    }
+    if (["bot", "start"].includes(m.type)) {
+      botCommand(room, player, m);
       return;
     }
     if (["buy", "ready", "tank"].includes(m.type)) {
@@ -203,8 +374,8 @@ sockets.on("connection", (ws) => {
           !Number.isSafeInteger(i.seq) ||
           i.seq <= (player.queue.at(-1)?.seq ?? player.lastProcessedInput) ||
           !Number.isFinite(i.angle) ||
-          ![-1, 0, 1].includes(i.x) ||
-          ![-1, 0, 1].includes(i.y)
+          // Sticks move in any direction. Speed does not depend on the length.
+          ![i.x, i.y].every((n) => Number.isFinite(n) && Math.abs(n) <= 1)
         )
           continue;
         if (player.queue.length >= 12) player.queue.shift();
@@ -224,14 +395,17 @@ sockets.on("connection", (ws) => {
     if (!player || player.ws !== ws) return;
     player.ws = null;
     player.expires = Date.now() + grace;
-    room.started = false;
-    for (const p of room.players.values()) {
-      p.queue.length = 0;
-      send(p.ws, {
-        type: "waiting",
-        detail: "Opponent disconnected. Holding their seat for 30 seconds.",
-      });
+    if (room.mode === "ffa" && player.alive) {
+      // Nobody gets a kill for a dropped connection.
+      leaveField(player, 0);
+      player.ready = true;
     }
+    refresh(room);
+    if (!room.started)
+      tellWaiting(
+        room,
+        "A player disconnected. Holding their seat for 30 seconds.",
+      );
   });
 });
 let then = performance.now(),
@@ -250,6 +424,7 @@ setInterval(() => {
         if (!p.ws && p.expires <= wall) detach(room, p);
       if (room.started) {
         Training.step(room, wall);
+        Bots.step(room, wall);
         tick(room, wall);
       }
       if (frame % (room.started ? 3 : 60) === 0) snapshot(room);
