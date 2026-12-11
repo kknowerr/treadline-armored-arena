@@ -87,8 +87,8 @@ const DuelMap = (() => {
   for (const m of Object.values(maps)) {
     m.blocks = [];
     for (const [x, y, w, h] of m.walls.slice(4)) {
-      const cols = Math.max(1, Math.round(w / SIZE)),
-        rows = Math.max(1, Math.round(h / SIZE));
+      const cols = Math.max(1, Math.floor(w / SIZE)),
+        rows = Math.max(1, Math.floor(h / SIZE));
       for (let row = 0; row < rows; row++)
         for (let col = 0; col < cols; col++)
           m.blocks.push([

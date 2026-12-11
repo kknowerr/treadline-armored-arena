@@ -103,12 +103,13 @@ const DuelKit = (() => {
       killPay: 2,
       deathPay: 1,
     },
-    // Cover is built from segments about "size" long with "hp" each. A round
+    // Cover is built from segments at least "size" long, so a tank fits through
+    // the gap one leaves, with "hp" each. A round
     // does its damage times the gun's share. "splash" is how hard a blast hits
     // segments beside the one it lands on.
     wall: {
       hp: 400,
-      size: 60,
+      size: 80,
       splash: 0.6,
       // Free-for-all has no rounds, so broken segments return after this long.
       regrow: 45000,
@@ -163,8 +164,8 @@ const DuelKit = (() => {
     lifesteal: { full: 0.15, low: 0.4 },
     // "steer" is how fast movement keys shift the landing point in the air.
     hop: { range: 340, radius: 140, ticks: 48, steer: 150, damage: 85 },
-    // "rush" is the speed boost while laying oil.
-    oil: { rush: 1.5, radius: 52, damage: 6, burnDamage: 12, burnTime: 4000 },
+    // "rush" is the speed boost while laying oil, with a spot every "every" ms.
+    oil: { rush: 1.4, every: 190, radius: 52, damage: 6, burnDamage: 12, burnTime: 4000 },
     // A charge attaches to a tank that is inside its blast circle when placed.
     // It destroys anyone below the "execute" share of health outright.
     charge: { range: 390, radius: 150, fuse: 700, damage: 115, execute: 0.2 },

@@ -74,6 +74,8 @@ The clock stops while a player is disconnected. Training has no clock or storm.
 
 **Bots** can take empty seats in 1v1, 2v2, 3v3 and free-for-all. The host adds or removes them in the waiting room. They use the same tanks, abilities, shop and rules as players, and only know about tanks they can see. A friend who joins a full room takes over a bot, with its tank, equipment and score.
 
+Between rounds, bots buy items that suit their tank and answer the tanks they face, and may change tanks after poor results. The shop lists what each bot did.
+
 The host picks the **bot difficulty** in the waiting room before the match starts, and the browser remembers it. It applies to every bot in the room. Easy bots react slowly, aim loosely and seldom use abilities. Hard bots react in 0.2s, aim closely, dodge most missiles and use abilities as soon as they can. Every level has the same health, damage and credits. Bot behavior and the levels are in `duel/bots.cjs`.
 
 **Relay hunt** uses the same rounds and shop. Two neutral drones patrol the middle of the arena, chase tanks that approach and deal contact damage. Destroying one earns 1 credit, so contesting the drones changes what you can afford after the round.
@@ -83,9 +85,9 @@ The host picks the **bot difficulty** in the waiting room before the match start
 | Soldier | 500 | A steady cannon, a 105° Devastating Cut that reaches 266 units and Aegis Shield, which blocks rounds and missiles from the front. |
 | Tesla | 500 | Switch grenade fields between magnetic and electric. The electric field deals 48 damage per second. Capacitor Mode adds 50% armor class for 3s. Each point of damage you would have taken adds 0.25% to your shots, up to 50%, until 2s after it ends. |
 | Enforcer | 620 | Release E once to ready Reckless Hammer, which takes 0.56s, and again to swing through a 75° arc that reaches 246 units and stuns. The area it hits appears once it is ready. Frenzy speeds up fire for 4s and heals you on hits for 15% of the damage dealt, rising evenly to 40% as your health drops to 1. Blitzkrieg channels, rushes and makes the next swing stun for 1.4s instead of 0.8s. It locks on to a tank it can see within 428 units. |
-| Flanker | 430 | Build speed with Oil Rush, drive straight through the other tank, leave slowing oil behind, then aim a hop up to 340 units away, over cover and hazards, and deal damage on landing. Primary shots lose damage quickly at range. |
+| Flanker | 400 | Build speed with Oil Rush, drive straight through the other tank, leave slowing oil behind, then aim a hop up to 340 units away, over cover and hazards, and deal damage on landing. Primary shots lose damage quickly at range. |
 | Artillery | 450 | Fire accelerating splash rockets, place up to three mines, or launch a volley of four homing missiles that travel 660 units. Fast tanks can dodge them by driving steadily. Slower tanks need distance, cover or a dash. Dashing up to 0.35s before one hits cancels its damage, and up to 0.7s before halves it. Orbital Strike pulls the camera back over the whole arena, where you place up to four shots anywhere. |
-| Scout | 375 | Use high-velocity rounds at range, where they keep at least 60% of their damage. Place a charge, and press its ability again to light a 0.7s fuse. If a tank is inside the blast circle when you place the charge, it sticks to that tank. Blink up to 240 units, passing through cover when there is open ground behind it. |
+| Scout | 375 | Use high-velocity rounds at range, where they keep at least 60% of their damage. Place a charge, and press its ability again to light a 0.7s fuse. The blast destroys a tank that is below 20% health. If a tank is inside the blast circle when you place the charge, it sticks to that tank. Blink up to 240 units, passing through cover when there is open ground behind it. |
 | Gunner | 550 | Fire alternating barrels. Damage drops quickly past short range, down to 40% at long range. Incendiary Rounds last 5.2s, and every eighth hit sets the target burning for 20 damage per second over 4s, before armor. Its ultimate, Unnecessary Firepower, mounts a minigun for 6.5s that spins up while you hold fire and slows the hull by 15%. Deploy a field station for healing and faster fire inside its radius. |
 
 ### Training
@@ -101,6 +103,8 @@ Choose **Training** as the game mode to practice alone. It starts right away on 
 The readout at the top shows damage dealt and taken, damage per second and how long the target took to destroy. It starts over after three seconds without a hit. Rings on the ground mark the distance from the target's starting spot.
 
 ### Arena and ultimates
+
+**Cover can be destroyed.** Walls are built from segments that crack, crumble and then break, leaving a gap to shoot and drive through. The outer wall never breaks. Every round starts with whole walls. In free-for-all a broken segment returns after 45 seconds, once no tank is in the way. Artillery breaks a segment with two rockets and Enforcer with nine hits, while light guns like Scout's barely scratch it. Hammers, mines, charges, the sword, missiles and the Railgun damage walls too. The numbers are under `wall` in `duel/loadouts.js`.
 
 The duel yard has a clear center lane and mirrored cover on both flanks. Gun rounds stop at the first wall or tank they touch. Explosive rounds detonate on contact, and shrapnel splits into three short-lived fragments. The minimap shows cover, neutral drones, your tank and opponents in direct line of sight. Tracer hits mark the last impact location in cyan for 2.5 seconds.
 
@@ -139,7 +143,7 @@ Explosive Reactive Armor halves one blast every 8 seconds. Active Protection int
 
 ### Controls and settings
 
-WASD moves and Space dashes as soon as you press it. **Settings → Dash direction** picks between your held movement keys (the default, using aim when you stand still) and your aim. Hold an ability to see its reach and affected area, then release to cast. Primary weapons, including Artillery rockets, keep firing while held. Each round starts after a three-second countdown, and the first one shows both tanks beforehand. Press **T** or click **Autofire** to keep your primary weapon firing. The HUD lists the current tank's abilities, what they do and your bindings. You can hide the descriptions in Settings.
+WASD moves and Space dashes as soon as you press it. **Settings → Dash direction** picks between your held movement keys (the default, using aim when you stand still) and your aim. Hold an ability to see its reach and affected area, then release to cast. On desktop, a row of buttons shows each ability with its key. A used ability goes dark, counts down the seconds and lights up again when it is ready. Primary weapons, including Artillery rockets, keep firing while held. Each round starts after a three-second countdown, and the first one shows both tanks beforehand. Press **T** or click **Autofire** to keep your primary weapon firing. The HUD lists the current tank's abilities, what they do and your bindings. You can hide the descriptions in Settings.
 
 Press **Esc** or click **Settings** to remap keyboard and mouse buttons, switch aim mode or enable high-contrast sights and HUD. In trackpad mode, click the arena to capture the pointer and swipe to turn your turret. While aiming a grenade, remote charge or hop, scroll to change placement distance. In mouse mode, point at the target. **Sound effects** sets the volume of hits, kills and round results, and 0 turns them off. Settings persist in the same browser.
 

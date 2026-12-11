@@ -303,7 +303,7 @@ function stepPlayer(r, p, now, hit, emit) {
   if (p.rushUntil > now && now >= p.oilStamp) {
     const spot = zone(r, p, "oil", Kit.demo.oil.radius, 2000, now, -28);
     if (p.flameUntil > now) ignite(spot, now);
-    p.oilStamp = now + 160;
+    p.oilStamp = now + Kit.demo.oil.every;
   }
   if (p.landing && !p.hopTicks) {
     const { radius, damage } = Kit.demo.hop;
