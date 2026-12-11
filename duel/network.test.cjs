@@ -1466,7 +1466,7 @@ test("Blitzkrieg locks on to a visible tank in range and a dash can shake it", (
     setup(a, b, r, start);
     // The turret points away from the target.
     use(a, "blitz", 0, 1);
-    const locked = a.blitzLock;
+    const locked = a.blitzLock === b.id;
     for (let i = 0; i < 75; i++) {
       b.queue.push({ seq: i + 1, x: 0, y: 0, angle: 0, fire: false, ...input(i) });
       tick(r, start + (i * 1000) / 60);
@@ -1538,7 +1538,7 @@ test("the storm starts after three minutes, closes in and always ends the round"
   run(d, 180, 225);
   assert.equal(d.a.hp, d.a.maxHp);
   assert.equal(d.r.phase, "buy");
-  assert.equal(d.r.winner, d.a.id);
+  assert.equal(d.r.winner, d.a.team);
 
   // Two tanks that wait it out: the larger share of health left wins.
   for (const [hurt, winner] of [["a", "b"], ["b", "a"]]) {
@@ -1548,7 +1548,7 @@ test("the storm starts after three minutes, closes in and always ends the round"
     d[hurt].maxHp = d[winner].maxHp = 500;
     run(d, 239, 300);
     assert.equal(d.r.phase, "buy");
-    assert.equal(d.r.winner, d[winner].id);
+    assert.equal(d.r.winner, d[winner].team);
     assert(d[winner].alive);
   }
 
