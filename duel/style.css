@@ -1,11 +1,27 @@
+/* Black Ops One, under the SIL Open Font License in fonts/OFL.txt. */
+@font-face {
+  font-family: "Black Ops One";
+  src: url("fonts/BlackOpsOne-Regular.ttf") format("truetype");
+  font-display: swap;
+}
+:root {
+  --font: "Black Ops One", system-ui, sans-serif;
+}
+button,
+input,
+select,
+textarea,
+kbd {
+  font-family: inherit;
+}
 * {
   box-sizing: border-box;
 }
 body {
   margin: 0;
-  font:
-    16px Arial,
-    sans-serif;
+  font: 16px var(--font);
+  /* The font has one weight, so don't let the browser fake bold or italic. */
+  font-synthesis: none;
   color: #243844;
   background-color: #ddd;
   background-image:
@@ -44,9 +60,7 @@ body {
 }
 #net,
 #stats {
-  font:
-    12px ui-monospace,
-    monospace;
+  font: 12px var(--font);
   color: #486978;
 }
 h1 {
@@ -520,7 +534,7 @@ summary {
   position: absolute;
   inset: auto 0 0;
   padding: 5px;
-  font: bold 13px Georgia, serif;
+  font: bold 13px var(--font);
   color: var(--paper);
   background: var(--ink);
   transition: opacity 0.2s;
@@ -536,7 +550,7 @@ summary {
   width: 44px;
   height: 44px;
   padding: 0 0 4px;
-  font: 30px/1 Georgia, serif;
+  font: 30px/1 var(--font);
   color: var(--paper);
   background: var(--ink);
   border: 1px solid var(--brass);
@@ -555,7 +569,7 @@ summary {
 }
 #tankName {
   margin: 10px 0 2px;
-  font: bold 40px/1.1 Georgia, serif;
+  font: bold 40px/1.1 var(--font);
   letter-spacing: 1px;
 }
 #tankTraits {
@@ -565,7 +579,7 @@ summary {
   margin: 0;
   padding: 0 16px;
   list-style: none;
-  font: italic 18px/1.5 Georgia, serif;
+  font: italic 18px/1.5 var(--font);
   color: #e6bf78;
 }
 #tankTraits li + li::before {
@@ -1251,9 +1265,9 @@ summary {
   border:1px solid #85795b; border-top:5px solid #ac813d; border-radius:5px;
   box-shadow:0 20px 64px #07171265, inset 0 0 0 3px #faf2dc;
 }
-.brand { font:900 italic 23px/1 system-ui,sans-serif; letter-spacing:-1.4px; }
+.brand { font:900 italic 23px/1 var(--font); letter-spacing:-1.4px; }
 .brand::before {content:"";display:inline-block;width:21px;height:15px;margin-right:8px; background:repeating-linear-gradient(115deg,#957033 0 4px,transparent 4px 7px);}
-#lobby h1,#result {font: bold clamp(30px,5vw,46px)/1.04 Georgia,serif;letter-spacing:-1.8px;}
+#lobby h1,#result {font: bold clamp(30px,5vw,46px)/1.04 var(--font);letter-spacing:-1.8px;}
 button {transition:background-color .15s,box-shadow .15s,filter .15s; }
 button:enabled:hover {filter:brightness(1.07);}
 button:enabled:active:not([data-class]) {translate:0 1px;}
@@ -1264,7 +1278,7 @@ button.primary {color:#fff8e6;background:linear-gradient(105deg,#243f35,#345747)
 }
 #hud .health {border-left:4px solid #8fd9b2;}
 #hud .health.foe {border-left:1px solid #637867;border-right:4px solid #ef997c;}
-.health b,#stats {font-family:ui-monospace,monospace; font-variant-numeric:tabular-nums;}
+.health b,#stats {font-family:var(--font); font-variant-numeric:tabular-nums;}
 .health progress {appearance:none;border:0;background:#081b18;border-radius:6px;overflow:hidden;}
 .health progress::-webkit-progress-bar {background:#081b18;}
 .health progress::-webkit-progress-value {background:linear-gradient(90deg,#47a28a,#a3edc2);transition:width .18s ease-out;}
@@ -1281,9 +1295,9 @@ button.primary {color:#fff8e6;background:linear-gradient(105deg,#243f35,#345747)
 /* Keeps the phone buttons from sitting on top of the open scoreboard. */
 .touch:has(#liveReport:not([hidden])) :is(#options,#touchButtons) {visibility:hidden;}
 .reportTop {display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
-.reportTop h2 {margin:0;color:var(--paper);font: bold 26px Georgia,serif;}
+.reportTop h2 {margin:0;color:var(--paper);font: bold 26px var(--font);}
 .tableScroll {overflow:auto;}
-.tableScroll table {width:100%;border-collapse:collapse;text-align:right;font:12px/1.4 ui-monospace,monospace;font-variant-numeric:tabular-nums;}
+.tableScroll table {width:100%;border-collapse:collapse;text-align:right;font:12px/1.4 var(--font);font-variant-numeric:tabular-nums;}
 .tableScroll :is(th,td) {padding:6px 5px;white-space:nowrap;border-bottom:1px solid #81918466;}
 .tableScroll :first-child:is(th,td) {text-align:left;}
 .tableScroll .self {background:#88b79838;font-weight:700;}
@@ -1294,16 +1308,16 @@ button.primary {color:#fff8e6;background:linear-gradient(105deg,#243f35,#345747)
 #shelf [data-tier="2"],#receipt[data-tier="2"] {--reward:#72c9d6;}
 #shelf [data-tier="3"],#receipt[data-tier="3"] {--reward:#efbf69;}
 #shelf button {position:relative;display:grid;align-content:start;border:1px solid #40554c;border-left:4px solid var(--reward);border-radius:4px;background:linear-gradient(135deg,#364d40,#192922);color:#fff6df;padding:12px;}
-#shelf button small,#shelf button strong {color:var(--reward);font:700 11px ui-monospace,monospace;}
-#shelf button b {font:bold 18px/1.13 Georgia,serif;}
+#shelf button small,#shelf button strong {color:var(--reward);font:700 11px var(--font);}
+#shelf button b {font:bold 18px/1.13 var(--font);}
 #shelf button span {color:#e0e6d9;}
 #shelf button:disabled {opacity:.82;}
-#shelf h3 {font:bold 22px Georgia,serif;border-bottom:1px solid #a4997a;padding-bottom:4px;}
+#shelf h3 {font:bold 22px var(--font);border-bottom:1px solid #a4997a;padding-bottom:4px;}
 #receipt {position:sticky;top:0;z-index:2;border-left:4px solid var(--reward);background:#20342b;color:#fff3d6;padding:10px 14px;font-weight:bold;margin:8px 0;}
 .honors {display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:7px;margin:14px 0;}
 .honors article {display:grid;gap:4px;padding:10px 12px;background:#263c32;color:var(--paper);border-top:2px solid var(--brass);}
 .honors small {color:#ffca78;font-weight:bold;} .honors span {font-size:12px;}
-#roundEnd h2 {font-family:Georgia,serif;border-radius:3px;}
+#roundEnd h2 {font-family:var(--font);border-radius:3px;}
 .touch #scoreToggle {inset:auto 8px 5px auto;z-index:2;}
 .touch .shopActions {background:#eee5cb;}
 .contrast #hud :is(.health,#controls,#stats,#board,#clock,#liveReport,#scoreToggle) {background:#121913;color:white;border:2px solid white;}
@@ -1396,7 +1410,7 @@ button.primary {color:#fff8e6;background:linear-gradient(105deg,#243f35,#345747)
   inset: 0;
   display: grid;
   place-items: center;
-  font: 800 34px/1 system-ui;
+  font: 800 34px/1 var(--font);
   font-variant-numeric: tabular-nums;
   text-shadow: 0 2px 5px #000;
 }
@@ -1413,7 +1427,7 @@ button.primary {color:#fff8e6;background:linear-gradient(105deg,#243f35,#345747)
   top: 3px;
   min-width: 18px;
   padding: 3px 4px;
-  font: 700 13px/1 system-ui;
+  font: 700 13px/1 var(--font);
   background: #10201ce0;
   border-radius: 8px;
 }
@@ -1422,7 +1436,7 @@ button.primary {color:#fff8e6;background:linear-gradient(105deg,#243f35,#345747)
   width: fit-content;
   margin: 5px auto 2px;
   padding: 2px 8px;
-  font: 700 13px/1.2 system-ui;
+  font: 700 13px/1.2 var(--font);
   color: #17241d;
   background: #e9dfbd;
   border-radius: 4px;

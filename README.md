@@ -168,3 +168,7 @@ The host simulates combat at 60 steps per second and sends 20 snapshots per seco
 ### Match scoreboard and honors
 
 Open **Scoreboard** during combat or hold **Tab** in the arena. The final report ranks tanks by kills and shows damage dealt and taken, damage per second of time alive in combat, effective healing, highest driving speed, ultimate activations and ultimate kills. Ultimate Abuser goes to the most ultimate kills. Those are kills made by an ultimate's own damage, by a hammer swing that Blitzkrieg empowered, or by anything Tesla does during Dielectric Breakdown. Light Treads measures actual driving speed, including movement buffs and excluding teleports and dashes. Healing counts only HP restored. Players can earn several honors, and positive ties share the award. Garbage Can on Wheels goes to anyone who leads no category.
+
+## Font
+
+The game uses Black Ops One, stored in `duel/fonts/` with its license, the SIL Open Font License 1.1.

@@ -47,6 +47,8 @@ const assets = new Set([
   "manifest.webmanifest",
   "social.js",
   "style.css",
+  "fonts/BlackOpsOne-Regular.ttf",
+  "fonts/OFL.txt",
   ...["common", "special", "soldier", "tesla", "projectiles", "effects", "index"].map(
     (n) => "renderers/" + n + ".js",
   ),
@@ -80,14 +82,19 @@ const server = http.createServer((req, res) => {
         ? "text/css"
         : name.endsWith(".webmanifest")
           ? "application/manifest+json"
-          : "text/html",
-    "Cache-Control": "no-cache",
+          : name.endsWith(".ttf")
+            ? "font/ttf"
+            : name.endsWith(".txt")
+              ? "text/plain"
+              : "text/html",
+    // The font never changes, and its folder is named after the build.
+    "Cache-Control": name.endsWith(".ttf") ? "max-age=604800" : "no-cache",
   });
   if (name === "index.html") {
     const page = fs.readFileSync(path.join(__dirname, name), "utf8");
     const prefix = "v/" + buildId() + "/";
     return res.end(
-      page.replace(/(src|href)="(?=[\w/]+\.(?:js|css)")/g, `$1="${prefix}`),
+      page.replace(/(src|href)="(?=[\w/-]+\.(?:js|css|ttf)")/g, `$1="${prefix}`),
     );
   }
   fs.createReadStream(path.join(__dirname, name)).pipe(res);

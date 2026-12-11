@@ -299,7 +299,7 @@ function drawSight(local, now) {
   ctx.restore();
   if (end > 450) {
     ctx.save();
-    ctx.font = "bold 13px system-ui";
+    ctx.font = "13px 'Black Ops One', system-ui";
     ctx.textAlign = "center";
     ctx.fillStyle = "#173c50";
     ctx.fillText(

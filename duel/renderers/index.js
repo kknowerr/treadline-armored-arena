@@ -56,8 +56,8 @@ export function drawPlayerTank(ctx, p, s) {
   ctx.strokeStyle = "#ffffffd9";
   ctx.fillStyle = s.isLocal ? "#14597a" : "#8f3430";
   for (const [text, font, up] of [
-    [p.classId[0].toUpperCase() + p.classId.slice(1), "12px system-ui", 57],
-    [p.name, "bold 14px system-ui", 72],
+    [p.classId[0].toUpperCase() + p.classId.slice(1), "12px 'Black Ops One', system-ui", 57],
+    [p.name, "14px 'Black Ops One', system-ui", 72],
   ]) {
     ctx.font = font;
     ctx.strokeText(text, x, y - up);
@@ -150,7 +150,7 @@ export function drawCombatEvents(ctx, events, s) {
     if (e.type === "damage" && age < 620) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, (620 - age) / 200);
-      ctx.font = "bold 15px system-ui";
+      ctx.font = "15px 'Black Ops One', system-ui";
       ctx.textAlign = "center";
       ctx.lineWidth = 3;
       ctx.strokeStyle = "#fff";
@@ -164,7 +164,7 @@ export function drawCombatEvents(ctx, events, s) {
     if (e.type === "dodge" && age < 620) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, (620 - age) / 200);
-      ctx.font = "bold 14px system-ui";
+      ctx.font = "14px 'Black Ops One', system-ui";
       ctx.textAlign = "center";
       ctx.lineWidth = 3;
       ctx.strokeStyle = "#fff";

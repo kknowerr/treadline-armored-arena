@@ -1040,7 +1040,9 @@ test("the page links to files by build so cached scripts cannot go stale", async
   const links = [...page.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
   // The manifest keeps one address so an installed app always finds it.
   links.splice(links.indexOf("manifest.webmanifest"), 1);
-  assert.equal(links.length, 5);
+  assert.equal(links.length, 6);
+  const font = await fetch(base + links.find((l) => l.endsWith(".ttf")));
+  assert.equal(font.headers.get("content-type"), "font/ttf");
   // Phones open the game as an app and cannot zoom the page by accident.
   assert.match(page, /maximum-scale=1,user-scalable=no/);
   const manifest = await fetch(base + "manifest.webmanifest");
@@ -1050,10 +1052,11 @@ test("the page links to files by build so cached scripts cannot go stale", async
     assert.match(link, /^v\/[0-9a-f]{12}\//);
     assert.equal((await fetch(base + link)).status, 200);
   }
-  const nested = links[0].replace(/[^/]+$/, "renderers/index.js");
+  const style = links.find((l) => l.endsWith("/style.css")),
+    nested = style.replace(/[^/]+$/, "renderers/index.js");
   assert.equal((await fetch(base + nested)).status, 200);
   assert.equal((await fetch(base + nested.replace("renderers/index", "touch"))).status, 200);
-  assert.equal((await fetch(base + links[0].replace(/[^/]+$/, "host.cjs"))).status, 404);
+  assert.equal((await fetch(base + style.replace(/[^/]+$/, "host.cjs"))).status, 404);
 });
 
 test("a deployed Artillery gains 50% armor class, and packs up by choice or timeout", () => {
