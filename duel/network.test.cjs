@@ -10,6 +10,8 @@ const {
   shopAction,
   primaryDamage,
   resetRound,
+  pause,
+  unpause,
 } = require("./combat.cjs");
 const { move } = require("./motion.js");
 const arena = require("./map.js");
@@ -610,7 +612,7 @@ test("nobody can act or move until the round countdown ends", () => {
   assert.equal(a.x, from);
   tick(r, r.startsAt);
   assert(a.x < from);
-  action(r, a, { type: "railgun", angle: 0, life: a.life }, r.startsAt);
+  action(r, a, { type: "railgun", angle: 0, life: a.life }, r.startsAt + 5000);
   assert.equal(b.maxHp - b.hp, 125);
 });
 
@@ -1490,4 +1492,72 @@ test("Blitzkrieg locks on to a visible tank in range and a dash can shake it", (
     },
   ])
     assert.deepEqual(rush(setup), { locked: false, hit: false });
+});
+
+test("ultimates unlock five seconds into a round", () => {
+  const Kit = require("./loadouts.js");
+  const { a, b, r, start } = duel("scout", "soldier");
+  r.startsAt = start;
+  const fire = (age) =>
+    action(r, a, { type: "railgun", life: a.life, angle: 0 }, start + age);
+  fire(4999);
+  assert.equal(b.hp, b.maxHp);
+  fire(5000);
+  assert.equal(b.hp, b.maxHp - 125);
+  assert.equal(a.cooldowns.railgun, start + 5000 + 15000);
+  assert(!Kit.ultLocked(0, start));
+});
+
+test("the storm starts after three minutes, closes in and always ends the round", () => {
+  const Kit = require("./loadouts.js");
+  const at = 1e6,
+    radius = (s) => Kit.storm(at, at + s * 1000)?.r;
+  assert.equal(radius(179.9), undefined);
+  assert.deepEqual([180, 202.5, 225, 240, 247.5, 255, 300].map(radius), [
+    1200, 675, 150, 150, 75, 0, 0,
+  ]);
+  assert.equal(Kit.storm(0, at), null);
+
+  const setup = () => {
+    const d = duel("soldier", "enforcer");
+    d.r.startsAt = d.start;
+    d.a.x = 2465;
+    d.b.x = 2535;
+    d.a.y = d.b.y = 2500;
+    return d;
+  };
+  const run = ({ r, start }, from, to) => {
+    for (let t = from * 1000; t <= to * 1000 && r.phase === "fight"; t += 100)
+      tick(r, start + t);
+  };
+  // Only the tank outside is hurt, and armor doesn't help.
+  let d = setup();
+  d.b.x = 3300;
+  run(d, 170, 179.9);
+  assert.equal(d.b.hp, d.b.maxHp);
+  run(d, 180, 225);
+  assert.equal(d.a.hp, d.a.maxHp);
+  assert.equal(d.r.phase, "buy");
+  assert.equal(d.r.winner, d.a.id);
+
+  // Two tanks that wait it out: the larger share of health left wins.
+  for (const [hurt, winner] of [["a", "b"], ["b", "a"]]) {
+    d = setup();
+    d[hurt].hp = 5;
+    d[winner].hp = 6;
+    d[hurt].maxHp = d[winner].maxHp = 500;
+    run(d, 239, 300);
+    assert.equal(d.r.phase, "buy");
+    assert.equal(d.r.winner, d[winner].id);
+    assert(d[winner].alive);
+  }
+
+  // A disconnect stops the clock.
+  d = setup();
+  pause(d.r, d.start + 100000);
+  pause(d.r, d.start + 110000);
+  unpause(d.r, d.start + 125000);
+  assert.equal(d.r.startsAt, d.start + 25000);
+  unpause(d.r, d.start + 130000);
+  assert.equal(d.r.startsAt, d.start + 25000);
 });

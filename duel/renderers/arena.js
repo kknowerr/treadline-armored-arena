@@ -133,13 +133,23 @@ function drawMap(ctx, w, local, players, drones) {
   return scale;
 }
 // "between" puts the map between the two health bars, clear of touch buttons.
-export function drawRadar(ctx, local, players, drones, ping, now, between) {
+export function drawRadar(ctx, local, players, drones, ping, now, between, storm) {
   const bounds = DuelMap.bounds,
     w = between ? 130 : Math.min(170, innerWidth * 0.29);
   ctx.save();
   if (between) ctx.translate((innerWidth - w) / 2, 14);
   else ctx.translate(innerWidth - w - 15, 72);
   const scale = drawMap(ctx, w, local, players, drones);
+  if (storm) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, w, bounds.h * scale);
+    ctx.clip();
+    ctx.translate(-bounds.x * scale, -bounds.y * scale);
+    ctx.scale(scale, scale);
+    stormShape(ctx, storm, "#a45be080", 2 / scale);
+    ctx.restore();
+  }
   if (ping?.until > now) {
     const x = (ping.x - bounds.x) * scale,
       y = (ping.y - bounds.y) * scale;
@@ -147,6 +157,42 @@ export function drawRadar(ctx, local, players, drones, ping, now, between) {
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(x, y, 4 + (now % 600) / 100, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+// Tints everything outside the safe circle.
+function stormShape(ctx, storm, fill, width) {
+  const { x, y, w, h } = DuelMap.bounds;
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.rect(x - 1800, y - 1500, w + 3600, h + 3000);
+  ctx.moveTo(storm.x + storm.r, storm.y);
+  ctx.arc(storm.x, storm.y, storm.r, 0, Math.PI * 2);
+  ctx.fill("evenodd");
+  ctx.strokeStyle = "#c08bf2";
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  ctx.arc(storm.x, storm.y, storm.r, 0, Math.PI * 2);
+  ctx.stroke();
+}
+export function drawStorm(ctx, camera, storm, now, zoom) {
+  ctx.save();
+  ctx.translate(-camera.x, -camera.y);
+  stormShape(
+    ctx,
+    storm,
+    "rgba(92,38,140," + (0.36 + 0.04 * Math.sin(now / 260)) + ")",
+    7 / zoom,
+  );
+  // Where the circle will stop before it closes.
+  const { hold } = DuelKit.demo.storm;
+  if (storm.r > hold) {
+    ctx.strokeStyle = "#7b3fb0";
+    ctx.lineWidth = 2 / zoom;
+    ctx.setLineDash([10, 10]);
+    ctx.beginPath();
+    ctx.arc(storm.x, storm.y, hold, 0, Math.PI * 2);
     ctx.stroke();
   }
   ctx.restore();

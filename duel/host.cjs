@@ -13,6 +13,8 @@ const {
   killOwned,
   shopAction,
   resetRound,
+  pause,
+  unpause,
 } = require("./combat.cjs");
 const Training = require("./training.cjs");
 const contacts = require("./contacts.cjs");
@@ -101,7 +103,7 @@ function playerName(raw) {
 function detach(room, player) {
   room.players.delete(player.id);
   killOwned(room, player.id);
-  room.started = false;
+  pause(room, Date.now());
   if (![...room.players.values()].some((p) => !p.bot)) rooms.delete(room.code);
   for (const p of room.players.values()) {
     p.queue.length = 0;
@@ -190,6 +192,7 @@ sockets.on("connection", (ws) => {
         [...room.players.values()].every(
           (p) => p.bot || p.ws?.readyState === 1,
         );
+      if (room.started) unpause(room, Date.now());
       if (ws.contact) contacts.handle(ws, { type: "friendRefresh" }, room);
       snapshot(room);
       return;
@@ -240,7 +243,7 @@ sockets.on("connection", (ws) => {
     if (!player || player.ws !== ws) return;
     player.ws = null;
     player.expires = Date.now() + grace;
-    room.started = false;
+    pause(room, Date.now());
     for (const p of room.players.values()) {
       p.queue.length = 0;
       send(p.ws, {

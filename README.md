@@ -48,6 +48,14 @@ In **Round duel**, the first player to win five rounds wins the match. Both play
 
 **Armor class** is the share of damage a tank ignores, so 10% armor class means 10% less damage from weapons and abilities. Armor sources multiply together like resists in Deadlock, so 20% and 10% make 28% and no build becomes immune. **Armor penetration** comes only from items and applies to primary weapons. Its sources combine the same way, and the total is subtracted from the target's armor class. If that goes below zero, the target takes extra damage.
 
+Ultimates stay locked for the first 5 seconds of every round. A round lasts 3 minutes. After that, **sudden death** starts: a storm closes in on the middle of the arena, shown on the field and the minimap.
+
+- The safe circle shrinks from the whole arena to a 150-unit radius over 45 seconds. It holds there for 15 seconds, then closes completely over another 15.
+- Outside it, you take 10 damage per second at first, and 1 more per second for every second the storm has lasted. Armor doesn't reduce it.
+- If the storm would destroy both tanks at the same moment, the one with the larger share of its health left wins.
+
+The clock stops while a player is disconnected. Training has no clock or storm.
+
 **Relay hunt** uses the same rounds and shop. Two neutral drones patrol the middle of the arena, chase tanks that approach and deal contact damage. Destroying one earns 1 credit, so contesting the drones changes what you can afford after the round.
 
 | Chassis | HP | What to play around |
@@ -89,7 +97,7 @@ Hold **F** to preview your ultimate and release to cast. Tesla, Enforcer and Art
 | Enforcer | Blitzkrieg rushes 360 units, deals 125 impact damage and empowers the next hammer swing. If the other tank is visible within 428 units with no cover between you, brackets appear around it and the rush follows it. Steady driving won't shake the lock, but a well-timed dash sideways can. With no lock, it rushes straight along your aim. | 22s |
 | Flanker | Flashover sets every oil spot you have on the map on fire for 4s and starts a 2s oil rush that lays burning oil and lets you drive through the other tank. Driving through lasts 0.4s past the end of any rush. Burning oil deals 48 damage per second and slows. | 23s |
 | Artillery | Orbital Strike roots the tank and zooms out until the whole arena fits on screen, with both tanks still moving live. Click to place four shots, which land 0.65s after their warning appears. You gain 50% armor class while deployed. The camera returns after the fourth click, after 8s, or when you press the key again. The tank can then move at once, placed shots still land, and the cooldown starts. Tanks hidden by grass, smoke or Saboflage stay hidden. | 20s |
-| Scout | Railgun instantly fires a beam through cover for 125 damage, ignoring armor. | 12s |
+| Scout | Railgun instantly fires a beam through cover for 125 damage, ignoring armor. | 15s |
 | Gunner | Unnecessary Firepower mounts a spin-up minigun for 6.5s. The hull moves 15% slower while it is mounted. | 26s |
 
 The active shop items use **1** for Guided Round System, **2** for Gatling Turret, **3** for Smoke Canisters and **4** for Saboflage. All four bindings are customizable.

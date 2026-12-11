@@ -39,7 +39,7 @@ const DuelKit = (() => {
       first: ["Remote charge", "charge", 8500],
       second: ["Blink", "blink", 7500],
     }),
-    gunner: chassis(550, 170, 133, 14, 1370, ["Sustained fire", "Armored", "Field support"], {
+    gunner: chassis(550, 170, 133, 14, 1500, ["Sustained fire", "Armored", "Field support"], {
       first: ["Incendiary Rounds", "incendiary", 11000],
       second: ["Field station", "station", 15000],
     }),
@@ -47,7 +47,7 @@ const DuelKit = (() => {
   const ultimates = {
     soldier: ["Breach salvos", "breach", 26000],
     flanker: ["Flashover", "flashover", 23000],
-    scout: ["Railgun", "railgun", 12000],
+    scout: ["Railgun", "railgun", 15000],
     gunner: ["Unnecessary Firepower", "firepower", 26000],
     tesla: classes.tesla.abilities.second,
     artillery: classes.artillery.abilities.mode,
@@ -89,6 +89,22 @@ const DuelKit = (() => {
     }[id];
   }
   const demo = {
+    // Ultimates unlock "ultLock" ms into a round. After "time" the storm starts.
+    round: { ultLock: 5000, time: 180000 },
+    // The circle shrinks from "start" to "hold", waits, then closes. Damage per
+    // second outside it begins at "damage" and grows by "ramp" every second.
+    storm: {
+      x: 2500,
+      y: 2500,
+      start: 1200,
+      hold: 150,
+      shrink: 45000,
+      wait: 15000,
+      close: 15000,
+      damage: 10,
+      ramp: 1,
+      tick: 500,
+    },
     cut: { reach: 197, halfAngle: (105 * Math.PI) / 360 },
     grenade: { electricDamage: 12, range: 620, electricRadius: 118, magneticRadius: 158 },
     // "prep" is how long the hammer takes to ready before it can swing.
@@ -410,6 +426,22 @@ const DuelKit = (() => {
     p.hermesUntil > now
       ? Math.min(demo.hermes.max, p.hermesStacks * demo.hermes.perHit)
       : 0;
+  // The sudden-death circle at this moment, or null before it starts. Rooms
+  // without a round start, such as training, never get one.
+  function storm(startsAt, now) {
+    const s = demo.storm,
+      age = now - startsAt - demo.round.time;
+    if (!startsAt || age < 0) return null;
+    const closing = (age - s.shrink - s.wait) / s.close,
+      r =
+        closing > 0
+          ? s.hold * Math.max(0, 1 - closing)
+          : s.start - (s.start - s.hold) * Math.min(1, age / s.shrink);
+    return { x: s.x, y: s.y, r, age, dps: s.damage + (s.ramp * age) / 1000 };
+  }
+  const outside = (p, s) => Math.hypot(p.x - s.x, p.y - s.y) > s.r;
+  const ultLocked = (startsAt, now) =>
+    startsAt > 0 && now < startsAt + demo.round.ultLock;
   const has = (p, id) => p.items?.includes(id);
   function speed(p, now) {
     if (
@@ -463,6 +495,9 @@ const DuelKit = (() => {
     restriction,
     roundCredits,
     actives,
+    storm,
+    outside,
+    ultLocked,
     dashDistance,
     dashStore,
     dashFullAt,

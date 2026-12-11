@@ -334,6 +334,7 @@ function resetRound(r, fresh = false) {
   r.phase = "fight";
   // A new match first shows who is playing which tank.
   r.startsAt = Date.now() + COUNTDOWN + (fresh ? INTRO : 0);
+  r.pausedAt = r.stormTick = 0;
   r.round = fresh ? 1 : (r.round || 1) + 1;
   r.winner = null;
   for (const key of ["fields", "grenades", "missiles", "bullets"]) r[key] = [];
@@ -446,7 +447,7 @@ function action(r, p, m, now = Date.now()) {
   }
   const ult = Kit.ultimates[p.classId];
   if (m.type === ult[1]) {
-    if (p.cooldowns[m.type] > now) return;
+    if (p.cooldowns[m.type] > now || Kit.ultLocked(r.startsAt, now)) return;
     if (Kit.has(p, "reserve"))
       p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.08));
     if (["breach", "flashover", "railgun"].includes(m.type)) {
@@ -566,6 +567,31 @@ function action(r, p, m, now = Date.now()) {
 const shielded = (p, m, now) =>
   p.shieldUntil > now &&
   Math.cos(Math.atan2(m.y - p.y, m.x - p.x) - p.angle) > 0.4;
+// Both tanks take the same storm damage, ignoring armor. If it would destroy
+// both at once, the one with the smaller share of its health left goes first.
+function stepStorm(r, now) {
+  const storm = r.training ? null : Kit.storm(r.startsAt, now),
+    { tick } = DEMO.storm;
+  if (!storm || now - (r.stormTick || 0) < tick) return;
+  r.stormTick = now;
+  const from = (p) => Math.hypot(p.x - storm.x, p.y - storm.y);
+  const caught = [...r.players.values()]
+    .filter((p) => p.alive && Kit.outside(p, storm))
+    .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp || from(b) - from(a));
+  for (const p of caught)
+    applyDamage(r, p, (storm.dps * tick) / 1000, p.x, p.y, false, {
+      pierce: true,
+    });
+}
+// The clock stops while a seat is empty, so a reconnect costs no round time.
+function pause(r, now) {
+  r.started = false;
+  r.pausedAt ||= now;
+}
+function unpause(r, now) {
+  if (r.pausedAt && r.startsAt) r.startsAt += now - r.pausedAt;
+  r.pausedAt = 0;
+}
 function tick(r, now) {
   if ((r.phase && r.phase !== "fight") || now < r.startsAt) return;
   arena.use(r.map);
@@ -673,6 +699,7 @@ function tick(r, now) {
       if (now >= p.breakdownUntil && p.grenadeCharges > 2) p.grenadeCharges = 2;
     }
   }
+  stepStorm(r, now);
   Ballistics.step(r, now, applyDamage, broadcast);
   for (let i = r.missiles.length - 1; i >= 0; i--) {
     const m = r.missiles[i],
@@ -838,6 +865,8 @@ module.exports = {
   primaryDamage: Ballistics.primaryDamage,
   shopAction,
   resetRound,
+  pause,
+  unpause,
   respawn,
   killOwned,
 };

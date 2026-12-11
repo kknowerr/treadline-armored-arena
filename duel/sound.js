@@ -81,6 +81,10 @@ const sounds = {
       tone(0.55 + i * 0.18, i === 2 ? 0.7 : 0.25, f, f * 0.97, 0.32),
     ),
 };
+sounds.storm = () => {
+  tone(0, 1.1, 180, 360, 0.3, "sawtooth");
+  noise(0, 1.4, 300, 1400, 0.3);
+};
 export function play(name) {
   if (!volume || audio?.state !== "running") return;
   if (name === "hit" || name === "hurt") {

@@ -1018,3 +1018,56 @@ summary {
   width: 100%;
   padding: 0;
 }
+/* Round clock, at the top of the screen */
+#clock {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 14px;
+  text-align: center;
+  background: #fffffff0;
+  border: 1px solid #adbbc2;
+  border-radius: 7px;
+}
+#clock b {
+  display: block;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+#clock span {
+  font-size: 12px;
+  font-weight: bold;
+  white-space: nowrap;
+}
+#clock.soon {
+  color: #b4471f;
+}
+#clock.storm {
+  color: #fff;
+  background: #6b34a0f0;
+  border-color: #4c2177;
+}
+#clock.danger {
+  color: #fff;
+  background: #c2403af0;
+  border-color: #8f2a25;
+}
+.deployed #clock {
+  display: none;
+}
+/* The minimap sits at the top on phones. */
+.touch #clock {
+  top: 104px;
+  padding: 2px 10px;
+}
+.touch #clock b {
+  display: inline;
+  font-size: 16px;
+}
+.touch #clock span:not(:empty) {
+  margin-left: 8px;
+}
+.touch #clock {
+  white-space: nowrap;
+}

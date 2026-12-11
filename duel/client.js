@@ -1,4 +1,10 @@
-import { drawYard, drawGrass, drawRadar, drawStrikeMarks } from "./renderers/arena.js";
+import {
+  drawYard,
+  drawGrass,
+  drawRadar,
+  drawStorm,
+  drawStrikeMarks,
+} from "./renderers/arena.js";
 import { friends } from "./social.js";
 import { setupSettings, keyName } from "./settings.js";
 import { showArmory } from "./armory.js";
@@ -788,14 +794,45 @@ function updateCountdown(serverTime) {
   if (show)
     $("countdown").textContent = wait > 0 ? Math.ceil(wait / 1000) : "Fight!";
 }
+// Time left in the round, then how long until the storm closes.
+let stormSeen = false;
+function updateClock(local, serverTime, storm) {
+  const { time } = demo.round,
+    { shrink, wait, close } = demo.storm,
+    show = latest.phase === "fight" && latest.startsAt > 0 && !latest.training,
+    left = storm
+      ? shrink + wait + close - storm.age
+      : Math.min(time, latest.startsAt + time - serverTime),
+    seconds = Math.max(0, Math.ceil(left / 1000)),
+    danger = !!storm && local.alive && DuelKit.outside(local, storm),
+    [big, small] = $("clock").children;
+  $("clock").hidden = !show;
+  if (storm && show && !stormSeen) play("storm");
+  stormSeen = !!storm && show;
+  if (!show) return;
+  $("clock").className = danger ? "danger" : storm ? "storm" : left <= 30000 ? "soon" : "";
+  big.textContent =
+    Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+  small.textContent = !storm
+    ? ""
+    : danger
+      ? "Get inside the circle! " + Math.round(storm.dps) + " damage a second"
+      : "Sudden death · stay inside the circle";
+}
 function updateTouch(local, kit, items, serverTime) {
   if (!touch.on) return;
+  const unlock = DuelKit.ultLocked(latest.startsAt, serverTime)
+    ? latest.startsAt + demo.round.ultLock
+    : 0;
   const ability = (slot, [name, type], kind) => ({
     slot,
     name,
     type,
     kind,
-    until: local.cooldowns?.[type] || 0,
+    until: Math.max(
+      local.cooldowns?.[type] || 0,
+      slot === "ultimate" ? unlock : 0,
+    ),
     active:
       (type === "hammer" && local.hammerReadied) ||
       (type === "siege" && local.siegeReadyAt > 0) ||
@@ -833,6 +870,8 @@ function updateTouch(local, kit, items, serverTime) {
 }
 // Rebuilds the ability list only when something on it changes.
 let controlsStamp = "";
+const status = (r) =>
+  r.locked ? ` (locked ${r.locked}s)` : r.wait ? ` (${r.wait}s)` : "";
 function updateControls(summary, rows) {
   const { autofire, describe, binds } = settings.prefs;
   const label =
@@ -849,7 +888,7 @@ function updateControls(summary, rows) {
   if (!describe) {
     $("controls").textContent = [
       summary,
-      ...rows.map((r) => r.key + " " + r.name + (r.wait ? ` (${r.wait}s)` : "")),
+      ...rows.map((r) => r.key + " " + r.name + status(r)),
     ].join(" · ");
     return;
   }
@@ -859,8 +898,8 @@ function updateControls(summary, rows) {
       const row = document.createElement("div"),
         name = document.createElement("b");
       name.textContent =
-        r.key + " · " + r.name + (r.wait ? ` (${r.wait}s)` : "");
-      row.className = r.wait ? "cooling" : "";
+        r.key + " · " + r.name + status(r);
+      row.className = r.wait || r.locked ? "cooling" : "";
       row.append(name, r.text ? " — " + r.text : "");
       return row;
     }),
@@ -1048,6 +1087,10 @@ function render(now, elapsed) {
   }
   drawGrass(ctx, camera);
   drawSmoke(ctx, { ...scene, fields: end.fields });
+  const storm = latest.training
+    ? null
+    : DuelKit.storm(latest.phase === "fight" && latest.startsAt, scene.serverTime);
+  if (storm) drawStorm(ctx, camera, storm, now, zoom);
   drawCombatEvents(ctx, events, scene);
   events = events.filter((e) => now - e.start < 1500);
   drawSight(local, now);
@@ -1058,6 +1101,11 @@ function render(now, elapsed) {
     .map((id) => [id, [DuelKit.store[id][0], id]]);
   const wait = (type) =>
     Math.max(0, Math.ceil(((remaining[type] || 0) - scene.serverTime) / 1000));
+  const ultWait =
+    DuelKit.ultLocked(latest.startsAt, scene.serverTime) &&
+    Math.ceil(
+      (latest.startsAt + demo.round.ultLock - scene.serverTime) / 1000,
+    );
   const rows = [
     ...Object.entries(kit.abilities).filter(
       ([slot, spec]) => slot === "ultimate" || spec !== kit.abilities.ultimate,
@@ -1067,6 +1115,7 @@ function render(now, elapsed) {
     key: keyName(settings.prefs.binds[slot]),
     name: slot === "ultimate" ? "Ult: " + name : name,
     wait: wait(type),
+    locked: slot === "ultimate" && ultWait,
     text: DuelKit.describe[type],
   }));
   if (local.classId === "artillery")
@@ -1123,6 +1172,7 @@ function render(now, elapsed) {
     rows,
   );
   updateCountdown(scene.serverTime);
+  updateClock(local, scene.serverTime, storm);
   updateTouch(local, kit, activeItems, scene.serverTime);
   $("respawn").hidden = true;
   updateStrike(local, scene.serverTime);
@@ -1157,6 +1207,7 @@ function render(now, elapsed) {
     latest.ping,
     scene.serverTime,
     touch.on,
+    storm,
   );
   ctx.restore();
 }
