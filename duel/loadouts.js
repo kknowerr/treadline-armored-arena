@@ -116,9 +116,9 @@ const DuelKit = (() => {
     // A dash started within "dodge" ms of the hit cancels it, and one started
     // within "graze" ms halves it.
     miniMissile: {
-      speed: 420,
+      speed: 375,
       turn: 0.04,
-      life: 1570,
+      life: 1760,
       damage: 27,
       dodge: 350,
       graze: 700,
