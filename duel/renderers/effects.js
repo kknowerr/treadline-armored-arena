@@ -10,6 +10,7 @@ const GUNS = {
   flanker: { casing: 5, smoke: 1, muzzle: 48 },
   scout: { casing: 6, smoke: 1, muzzle: 70 },
   gunner: { casing: 6, smoke: 1, muzzle: 60, tubes: 12 },
+  tracker: { casing: 9, smoke: 3, muzzle: 88 },
   artillery: { casing: 0, smoke: 6, muzzle: 56 },
 };
 let particles = [],
@@ -119,6 +120,9 @@ function react(e, s) {
   else if (e.type === "shot") fired(p, e, s);
   else if (e.type === "minigun_shot") casing(p, 4, Math.random() < 0.5 ? 1 : -1, 4);
   else if (e.type === "ignite") ignite(p, "#ff8a3c");
+  else if (["marked", "snare", "supplied"].includes(e.type))
+    for (let i = 0; i < 12; i++)
+      spark(p.x, p.y, (i * Math.PI) / 6, 170 + spread(40), e.type === "supplied" ? "#ffd76a" : "#e64a8b");
   else if (e.type === "ability" && e.name === "incendiary")
     for (const side of [-12, 12])
       for (let i = 0; i < 7; i++) {

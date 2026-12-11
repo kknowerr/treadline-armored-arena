@@ -34,6 +34,7 @@ const RANGE = {
   artillery: 560,
   scout: 620,
   gunner: 430,
+  tracker: 720,
 };
 // Tanks that shoot cover out of the way when someone hides behind it.
 const BREAKERS = ["artillery", "enforcer", "soldier"];
@@ -359,6 +360,15 @@ function useKit(r, p, mind, now, aim) {
         return use("railgun");
       break;
     }
+    case "tracker":
+      if (can("supply") && low && hurt) return use("supply", { range: 0 });
+      if (can("supply") && clear && d < Kit.demo.supply.range) {
+        const spot = lead(mind, t, 0.8);
+        return use("supply", { angle: toward(p, spot), range: gap(p, spot) });
+      }
+      if (can("mark") && clear) return use("mark");
+      if (can("ricochet") && d < 900) return use("ricochet");
+      break;
     case "gunner":
       if (can("firepower") && clear && d < 520) return use("firepower");
       if (can("incendiary") && clear && d < 700) return use("incendiary");

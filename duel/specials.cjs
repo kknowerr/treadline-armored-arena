@@ -52,10 +52,11 @@ function use(r, p, m, now, hit, emit) {
   if ((p.siegeReadyAt || p.volleyEnd > now) && p.classId === "artillery")
     return;
   if ((p.cooldowns[m.type] || 0) > now) return;
+  if (p.snaredUntil > now && ["hop", "blink", "blitz"].includes(m.type)) return;
   if (m.type === Kit.ultimates[p.classId][1]) p.matchStats.ultimates++;
   p.cooldowns[m.type] =
     now +
-    (["blitz", "firepower"].includes(m.type)
+    (["blitz", "firepower", "supply"].includes(m.type)
       ? Kit.ultCooldown(p, spec[2])
       : spec[2]);
   const from = { x: p.x, y: p.y };
@@ -158,6 +159,22 @@ function use(r, p, m, now, hit, emit) {
         break;
       }
       p.dashTicks = 0;
+      break;
+    }
+    case "ricochet":
+      p.bounceReady = true;
+      break;
+    case "mark":
+      p.markReady = true;
+      break;
+    case "supply": {
+      const { range, radius, fall, stay } = Kit.demo.supply,
+        { x, y, w, h } = arena.bounds,
+        crate = zone(r, p, "supply", radius, fall + stay, now,
+          Math.min(range, Number.isFinite(m.range) ? Math.max(0, m.range) : range));
+      crate.x = Math.max(x + 35, Math.min(x + w - 35, crate.x));
+      crate.y = Math.max(y + 35, Math.min(y + h - 35, crate.y));
+      crate.landed = false;
       break;
     }
     case "incendiary":
@@ -349,13 +366,36 @@ function stepField(r, f, p, now, hit, emit) {
     for (const o of foes)
       if (distance(f, o) < radius) {
         // Finishing off a weak tank ignores its armor.
-        if (o.hp < o.maxHp * execute) hit(r, o, o.hp, f.x, f.y, false, { pierce: true });
+        if (o.hp < o.maxHp * execute) hit(r, o, o.hp + o.bonusHp, f.x, f.y, false, { pierce: true });
         else hit(r, o, damage, f.x, f.y, true);
       }
     Walls.crater(r, f, CRATERS.charge);
     emit(r, { type: "explosion", x: f.x, y: f.y, radius });
     f.end = now;
     f.boomAt = Infinity;
+    return;
+  }
+  if (f.mode === "supply") {
+    const { fall, damage, pickup, health, boost } = Kit.demo.supply;
+    if (now < f.born + fall) return;
+    if (!f.landed) {
+      f.landed = true;
+      for (const o of foes)
+        if (distance(f, o) <= f.radius + 25) hit(r, o, damage, f.x, f.y, true, { ult: true });
+      Walls.crater(r, f, CRATERS.supply);
+      emit(r, { type: "explosion", x: f.x, y: f.y, radius: f.radius });
+    }
+    const taker = nearest(
+      [...r.players.values()].filter(
+        (t) => t.alive && t.team === p.team && !t.hopTicks && distance(f, t) < pickup,
+      ),
+      f,
+    );
+    if (!taker) return;
+    taker.bonusHp = health;
+    taker.supplyUntil = now + boost;
+    f.end = now;
+    emit(r, { type: "supplied", id: taker.id, x: f.x, y: f.y });
     return;
   }
   if (f.mode === "station") {

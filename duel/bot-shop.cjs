@@ -13,16 +13,18 @@ const BUILDS = {
   artillery: ["sleeve", "fidelity", "reserve", "core", "vent", "weave"],
   scout: ["sleeve", "smoke", "hesh", "core", "vent", "treads"],
   gunner: ["fidelity", "belt", "plating", "gatling", "feeder", "weave", "core"],
+  tracker: ["sleeve", "belt", "treads", "core", "smoke", "feeder", "vent"],
 };
 // Tanks that do well against each tank.
 const COUNTERS = {
   soldier: ["tesla", "gunner", "artillery"],
   tesla: ["scout", "enforcer", "artillery"],
-  enforcer: ["scout", "tesla", "gunner"],
+  enforcer: ["scout", "tesla", "gunner", "tracker"],
   flanker: ["gunner", "tesla", "enforcer"],
   artillery: ["flanker", "scout", "enforcer"],
   scout: ["flanker", "enforcer", "soldier"],
-  gunner: ["artillery", "scout", "soldier"],
+  gunner: ["artillery", "scout", "tracker"],
+  tracker: ["flanker", "scout", "enforcer"],
 };
 // swap: chance to change tanks once the current one keeps losing
 // plan: whether it counters enemies and saves up for better items

@@ -54,6 +54,12 @@ function playerPublic(p) {
     blitzEnd: p.blitzEnd,
     blitzLock: p.blitzLock,
     stunnedUntil: p.stunnedUntil,
+    snaredUntil: p.snaredUntil,
+    bounceReady: p.bounceReady,
+    markReady: p.markReady,
+    markUntil: p.markUntil,
+    supplyUntil: p.supplyUntil,
+    bonusHp: p.bonusHp,
     electricUntil: p.electricUntil,
     dashTicks: p.dashTicks,
     dashAngle: p.dashAngle,
@@ -76,7 +82,6 @@ function playerPublic(p) {
     firepowerStart: p.firepowerStart,
     firepowerUntil: p.firepowerUntil,
     miniSpin: p.miniSpin || 0, miniAngle:p.miniAngle,
-    burnStacks: p.burnStacks || 0,
     burnUntil: p.burnUntil || 0,
     burnStacks: p.burnStacks || 0,
     barrel: p.barrel,
@@ -274,6 +279,14 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1) {
     blitzEnd: 0,
     blitzLock: null,
     stunnedUntil: 0,
+    snaredUntil: 0,
+    bounceReady: false,
+    markReady: false,
+    markBy: null,
+    markUntil: 0,
+    supplyUntil: 0,
+    // Extra health from a supply crate. It takes damage first.
+    bonusHp: 0,
     volleyRounds: 0,
     volleyEnd: 0,
     siegeReadyAt: 0,
@@ -360,8 +373,10 @@ function applyDamage(
     p.capacitorAmp = Math.min(max, p.capacitorAmp + taken(without) * perPoint);
   }
   amount = Math.max(1, Math.round(taken(Kit.armor(p, now))));
-  const damage = Math.min(p.hp, amount);
-  p.hp -= damage;
+  const absorbed = Math.min(p.bonusHp, amount),
+    damage = absorbed + Math.min(p.hp, amount - absorbed);
+  p.bonusHp -= absorbed;
+  p.hp -= damage - absorbed;
   p.matchStats.taken += damage;
   if (by && by.team !== p.team) by.matchStats.dealt += damage;
   p.cloakUntil = 0;
@@ -803,6 +818,7 @@ function tick(r, now) {
   }
 
   for (const p of r.players.values()) {
+    if (p.bonusHp && now >= p.supplyUntil) p.bonusHp = 0;
     const burn = DEMO.burn,
       burnAt = (p.burnTick || 0) + burn.tick;
     if (p.alive && burnAt <= Math.min(now, p.burnUntil || 0)) {

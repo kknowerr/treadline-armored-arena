@@ -147,7 +147,7 @@ test(
 
 test("each new chassis has a working kit and server-owned ability cooldowns", () => {
   const Kit = require("./loadouts.js");
-  for (const id of ["flanker", "scout", "gunner"]) {
+  for (const id of ["flanker", "scout", "gunner", "tracker"]) {
     const p = makePlayer(null, id, 0),
       o = makePlayer(null, "soldier", 1);
     const r = {
@@ -2284,4 +2284,115 @@ test("a remote charge does not stick to a tank through cover", () => {
   // It can't be thrown farther than its range.
   throwAt(9999);
   assert(Math.abs(r.fields[0].x - a.x) <= 310);
+});
+
+test("Tracker hits harder with distance, and the bouncing round turns corners", () => {
+  const Kit = require("./loadouts.js"),
+    { primaryDamage } = require("./ballistics.cjs");
+  assert.equal(primaryDamage(68, 0, "tracker"), 68);
+  assert.equal(primaryDamage(68, 900, "tracker"), 88);
+  assert.equal(primaryDamage(68, 3000, "tracker"), 88);
+  assert.equal(primaryDamage(68, 900, "tracker", "hesh"), 88);
+  assert.equal(Math.round((1000 * Kit.classes.tracker.damage) / Kit.classes.tracker.fireRate), 85);
+
+  const { a, b, r, use, advance } = duel("tracker", "soldier");
+  arena.use(r.map, r.walls);
+  // Fired at the top border, it comes back down onto a tank beside it.
+  Object.assign(a, { x: 2420, y: 2500 });
+  Object.assign(b, { x: 2580, y: 2500 });
+  const up = Math.atan2(-(2500 - 1850), 80);
+  use(a, "shoot", 0, up);
+  advance(0, 60);
+  assert.equal(b.hp, b.maxHp);
+  assert.equal(r.bullets.length, 0);
+  use(a, "ricochet", 1000);
+  assert.equal(a.bounceReady, true);
+  use(a, "shoot", 1000, up);
+  assert.equal(a.bounceReady, false);
+  advance(1000, 60);
+  // 68 x 1.25 x 1.3, less Soldier's 8% armor class.
+  assert.equal(b.maxHp - b.hp, Math.round(Math.round(68 * 1.25 * 1.3) * 0.92));
+  // It stops bouncing after three seconds.
+  Object.assign(b, { x: 3300, y: 1950 });
+  use(a, "ricochet", 12000);
+  use(a, "shoot", 12000, 0.4);
+  const round = r.bullets[0];
+  advance(12000, 170);
+  assert(round.bounces > 2);
+  assert(arena.inside(round.x, round.y, 0));
+  advance(12000 + 170 * 17, 20);
+  assert.equal(r.bullets.length, 0);
+});
+
+test("Mark snares on the second hit, and only for the tank that placed it", () => {
+  const Kit = require("./loadouts.js"),
+    { startDash } = require("./motion.js");
+  const { a, b, r, use, advance, start } = duel("tracker", "soldier");
+  Object.assign(a, { x: 2420, y: 2500 });
+  Object.assign(b, { x: 2580, y: 2500 });
+  const shot = (age) => {
+    const hp = b.hp;
+    use(a, "shoot", age, 0);
+    advance(age, 10);
+    return hp - b.hp;
+  };
+  const plain = shot(0);
+  use(a, "mark", 900);
+  assert.equal(shot(900), plain);
+  assert.equal(b.markBy, a.id);
+  assert(!(b.snaredUntil > start + 900));
+  assert.equal(shot(1800), Math.round((68 + 40) * 0.92));
+  const now = start + 1900;
+  assert(b.snaredUntil > now);
+  assert.equal(Kit.speed(b, now), 0);
+  assert.equal(startDash(b, 0, now), false);
+  assert(Kit.speed(b, b.snaredUntil + 1) > 0);
+  assert.equal(shot(2700), plain);
+  // A mark runs out if nothing follows it up.
+  use(a, "mark", 10000);
+  shot(10000);
+  assert.equal(b.markBy, a.id);
+  assert.equal(shot(19000), plain);
+});
+
+test("Supply Drop warns, crushes cover, hurts enemies and supplies a teammate", () => {
+  const Kit = require("./loadouts.js"),
+    { supply } = Kit.demo;
+  const { a, b, r, start } = duel("tracker", "soldier");
+  arena.use(r.map, r.walls);
+  const { x, y, w, h } = arena.shapes.find((s) => s.cover.h > 200).cover;
+  Object.assign(a, { x: x - 200, y: y + h / 2 });
+  Object.assign(b, { x: x + w + 50, y: y + h / 2 });
+  action(r, a, { type: "supply", life: a.life, angle: 0, range: 200 + w / 2 }, start);
+  const run = (from, to) => {
+    for (let t = from; t < to; t += 1000 / 60) tick(r, start + t);
+  };
+  run(0, supply.fall - 50);
+  assert.equal(b.hp, b.maxHp);
+  assert(!arena.clear(x + w / 2, y + h / 2));
+  run(supply.fall - 50, supply.fall + 50);
+  assert.equal(b.maxHp - b.hp, Math.round(supply.damage * 0.92));
+  arena.use(r.map, r.walls);
+  assert(arena.clear(x + w / 2, y + h / 2));
+  // Enemies can't take it.
+  Object.assign(b, { x: x + w / 2, y: y + h / 2 });
+  run(1000, 1100);
+  assert.equal(b.bonusHp, 0);
+  assert.equal(r.fields.length, 1);
+  Object.assign(b, { x: 3300, y: 3000 });
+  Object.assign(a, { x: x + w / 2, y: y + h / 2 });
+  run(1100, 1200);
+  assert.equal(r.fields.length, 0);
+  assert.equal(a.bonusHp, 100);
+  const speed = Kit.speed(a, start + 1200);
+  assert(Math.abs(speed / Kit.classes.tracker.speed - 1.12) < 1e-9);
+  // The extra health takes damage first.
+  Object.assign(b, { x: a.x + 120, y: a.y });
+  action(r, b, { type: "shoot", life: b.life, angle: Math.PI }, start + 1300);
+  run(1300, 1400);
+  assert(a.bonusHp < 100 && a.bonusHp > 0);
+  assert.equal(a.hp, a.maxHp);
+  run(1400, 1200 + supply.boost + 100);
+  assert.equal(a.bonusHp, 0);
+  assert.equal(Kit.speed(a, start + 1200 + supply.boost + 100), Kit.classes.tracker.speed);
 });

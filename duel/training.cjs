@@ -38,7 +38,7 @@ function start(r, player) {
       if (p === target && !lifeStart) lifeStart = now;
       if (p.hp > 0) return;
       p.hp = p.maxHp;
-      p.burnUntil = p.burnStacks = 0;
+      p.burnUntil = p.burnStacks = p.markUntil = 0;
       if (p !== target) return;
       view.destroyed++;
       view.killTime = now - lifeStart;

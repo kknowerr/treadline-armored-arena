@@ -43,12 +43,17 @@ const DuelKit = (() => {
       first: ["Incendiary Rounds", "incendiary", 11000],
       second: ["Field station", "station", 15000],
     }),
+    tracker: chassis(440, 255, 800, 68, 2100, ["Sniper", "Rewards distance", "Snares"], {
+      first: ["Bouncing Round", "ricochet", 8000],
+      second: ["Mark", "mark", 8000],
+    }),
   };
   const ultimates = {
     soldier: ["Breach salvos", "breach", 26000],
     flanker: ["Flashover", "flashover", 23000],
     scout: ["Railgun", "railgun", 15000],
     gunner: ["Unnecessary Firepower", "firepower", 26000],
+    tracker: ["Supply Drop", "supply", 24000],
     tesla: classes.tesla.abilities.second,
     artillery: classes.artillery.abilities.mode,
     enforcer: classes.enforcer.abilities.mode,
@@ -70,9 +75,10 @@ const DuelKit = (() => {
       "Long-range ballistics · retain at least 60% shot damage",
     ],
     gunner: [240, "Reinforced hull · 15% armor class"],
+    tracker: [330, "Long shot · up to 30% more damage with distance"],
   };
   for (const [id, c] of Object.entries(classes)) {
-    const demoChassis = ["soldier", "tesla", "artillery", "enforcer"].includes(id);
+    const demoChassis = ["soldier", "tesla", "artillery", "enforcer", "tracker"].includes(id);
     c.dash = {
       ticks: demoChassis ? 18 : 15,
       cooldown: demoChassis ? 5000 : 6500,
@@ -85,6 +91,7 @@ const DuelKit = (() => {
       artillery: 0.06,
       tesla: 0.05,
       flanker: 0.04,
+      tracker: 0.04,
       scout: 0,
     }[id];
   }
@@ -116,6 +123,7 @@ const DuelKit = (() => {
       // Share of a round's damage that goes into the wall.
       guns: {
         scout: 0.2,
+        tracker: 0.35,
         tesla: 0.3,
         gunner: 0.3,
         flanker: 0.3,
@@ -137,6 +145,7 @@ const DuelKit = (() => {
         hammer: 46,
         mine: 60,
         charge: 80,
+        supply: 95,
         orbital: 90,
       },
     },
@@ -177,6 +186,24 @@ const DuelKit = (() => {
     charge: { range: 310, radius: 150, fuse: 700, damage: 115, execute: 0.2 },
     rocket: { range: 760, muzzle: 52, radius: 92 },
     mine: { trigger: 76, radius: 118 },
+    // The loaded round bounces off cover for "time", with "bonus" more damage.
+    ricochet: { time: 3000, bonus: 0.25 },
+    // The shot that hits first leaves a mark for "time". The next one adds
+    // "damage" and holds the target in place for "snare".
+    mark: { time: 8000, damage: 40, snare: 800 },
+    // The crate lands after "fall" and waits "stay" for a teammate to drive
+    // within "pickup" of it. The health and speed last "boost".
+    supply: {
+      range: 650,
+      radius: 100,
+      fall: 900,
+      damage: 140,
+      stay: 10000,
+      pickup: 70,
+      health: 100,
+      speed: 0.12,
+      boost: 8000,
+    },
     // Opponents see a mine or remote charge fully, then watch it fade.
     conceal: { shown: 1000, fade: 1000 },
     smoke: { radius: 170, time: 3000, cooldown: 10000 },
@@ -241,6 +268,9 @@ const DuelKit = (() => {
     incendiary: "For 5.2s, every 10 hits set the target on fire. Minigun rounds don't count",
     station: "Area that heals you and speeds up your fire for 5s",
     firepower: "Minigun for 6.5s. Hold fire to spin it up",
+    ricochet: "Your next shot bounces off walls for 3s and deals 25% more damage",
+    mark: "Your next hit marks the target. The hit after that deals 40 more damage and stops it moving for 0.8s",
+    supply: "Drops a crate that crushes cover and deals 140 damage. Drive over it for 100 extra health and 12% speed for 8s",
     seeking: "Your shots curve toward targets for 3s",
     gatling: "Deploys a turret for 5s",
     smoke: "3s cloud around you that blocks sight from outside",
@@ -509,6 +539,7 @@ const DuelKit = (() => {
       p.siegeReadyAt ||
       p.blitzEnd > now ||
       p.stunnedUntil > now ||
+      p.snaredUntil > now ||
       p.dashTicks > 0 ||
       p.hopTicks > 0
     )
@@ -525,6 +556,7 @@ const DuelKit = (() => {
       (1 + hermesBonus(p, now)) *
       (now < p.breakdownUntil ? 1.15 : 1) *
       (now < p.rushUntil ? demo.oil.rush : 1) *
+      (now < p.supplyUntil ? 1 + demo.supply.speed : 1) *
       (now < p.slowUntil && !(now < p.airUntil) ? 0.48 : 1)
     );
   }

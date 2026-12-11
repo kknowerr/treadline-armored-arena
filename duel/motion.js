@@ -67,7 +67,7 @@ function startDash(p, angle, now) {
     !p.alive ||
     p.dashTicks > 0 ||
     (p.cooldowns.dash || 0) > now ||
-    [p.stunnedUntil, p.blitzEnd, p.magneticUntil, p.hammerSwingUntil].some(
+    [p.stunnedUntil, p.snaredUntil, p.blitzEnd, p.magneticUntil, p.hammerSwingUntil].some(
       (until) => until > now,
     ) ||
     p.siegeReadyAt ||

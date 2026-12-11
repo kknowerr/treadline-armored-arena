@@ -1,6 +1,6 @@
 # Treadline online duel
 
-Two players share one room. Pick one of seven tanks from the carousel with the arrows, a swipe or the arrow keys. Each tank shows three descriptors of how it plays. Then create a room and send the invite link. Your opponent opens it, chooses a tank and clicks **Join room**. A four-character code also works when both players open the same host.
+Two players share one room. Pick one of eight tanks from the carousel with the arrows, a swipe or the arrow keys. Each tank shows three descriptors of how it plays. Then create a room and send the invite link. Your opponent opens it, chooses a tank and clicks **Join room**. A four-character code also works when both players open the same host.
 
 ## Host on a desktop
 
@@ -89,6 +89,7 @@ The host picks the **bot difficulty** in the waiting room before the match start
 | Artillery | 450 | Fire accelerating splash rockets, place up to three mines, or launch a volley of four homing missiles that travel 660 units. Fast tanks can dodge them by driving steadily. Slower tanks need distance, cover or a dash. Dashing up to 0.35s before one hits cancels its damage, and up to 0.7s before halves it. Orbital Strike pulls the camera back over the whole arena, where you place up to four shots anywhere. |
 | Scout | 375 | Use high-velocity rounds at range, where they keep at least 60% of their damage. Place a charge, and press its ability again to light a 0.7s fuse. The blast destroys a tank that is below 20% health. If a tank is inside the blast circle when you place the charge, it sticks to that tank, unless cover is in the way. Blink up to 240 units, passing through cover when there is open ground behind it. |
 | Gunner | 550 | Fire alternating barrels. Damage drops quickly past short range, down to 40% at long range. Incendiary Rounds last 5.2s, and every tenth hit sets the target burning for 20 damage per second over 4s, before armor. Dots below the target show how many hits it has taken, and minigun rounds add none. Its ultimate, Unnecessary Firepower, mounts a minigun for 6.5s that spins up while you hold fire and slows the hull by 15%. Deploy a field station for healing and faster fire inside its radius. |
+| Tracker | 440 | A sniper with one 68-damage shot every 0.8s. Damage starts rising at 200 units and reaches 30% more at 900. Bouncing Round loads a shot that bounces off walls for 3s and deals 25% more damage, and a dotted line shows its path. Mark makes your next hit tag the target for 8s. The hit after that deals 40 more damage and stops the target from moving or dashing for 0.8s, though it can still shoot. |
 
 ### Training
 
@@ -123,6 +124,7 @@ Hold **F** to preview your ultimate and release to cast. Tesla, Enforcer and Art
 | Artillery | Orbital Strike roots the tank and zooms out until the whole arena fits on screen, with both tanks still moving live. Click to place four shots, which land 0.65s after their warning appears. You gain 50% armor class while deployed. The camera returns after the fourth click, after 8s, or when you press the key again. The tank can then move at once, placed shots still land, and the cooldown starts. Tanks hidden by grass, smoke or Saboflage stay hidden. | 20s |
 | Scout | Railgun instantly fires a beam through cover for 125 damage, ignoring armor. | 15s |
 | Gunner | Unnecessary Firepower mounts a spin-up minigun for 6.5s. The hull moves 15% slower while it is mounted. | 26s |
+| Tracker | Supply Drop lands a crate up to 650 units away after 0.9s. It crushes cover and deals 140 damage to enemies within 100 units. The first teammate to drive over it gets 100 extra health and 12% more speed for 8s. The crate waits for 10s. | 24s |
 
 The active shop items use **1** for Guided Round System, **2** for Gatling Turret, **3** for Smoke Canisters and **4** for Saboflage. All four bindings are customizable.
 

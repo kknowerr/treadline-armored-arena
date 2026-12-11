@@ -13,7 +13,8 @@ export function portrait(canvas, classId, isLocal = true) {
     ctx,
     {
       x: 55,
-      y: 76,
+      // A long barrel needs more room above the tank.
+      y: classId === "tracker" ? 90 : 76,
       bodyAngle: -Math.PI / 2,
       angle: -Math.PI / 2 + 0.3,
       classId,

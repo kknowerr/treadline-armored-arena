@@ -12,10 +12,12 @@ const curves = {
   flanker: [140, 360, 0.78],
   scout: [300, 500, 0.4],
   gunner: [220, 520, 0.6],
+  // Tracker gains damage with distance instead of losing it.
+  tracker: [200, 700, -0.3],
 };
 function primaryDamage(base, travel, cls = "soldier", kind = "shell") {
   const [start, span, loss] = curves[cls] || curves.soldier;
-  if (kind === "hesh") return base;
+  if (kind === "hesh" && loss > 0) return base;
   const range = kind === "fragment" ? 0.32 : 1;
   return Math.round(
     base * (1 - loss * clamp((travel / range - start) / span, 0, 1)),
@@ -35,6 +37,9 @@ function shoot(r, p, now, from = p, turret = false) {
   const tracer = !turret && Kit.has(p, "tracer") && !(p.tracerAt > now);
   if (tracer) p.tracerAt = now + 7000;
   const amp = !turret && p.ampUntil > now ? p.capacitorAmp : 0;
+  const bounces = !turret && p.bounceReady,
+    { ricochet } = Kit.demo;
+  if (bounces) p.bounceReady = false;
   r.bullets.push({
     id: randomUUID(),
     owner: p.id,
@@ -46,7 +51,7 @@ function shoot(r, p, now, from = p, turret = false) {
     travel: 0,
     vx: cos * speed,
     vy: sin * speed,
-    damage: Kit.damage(p) * (turret ? 0.3 : 1 + amp),
+    damage: Kit.damage(p) * (turret ? 0.3 : 1 + amp) * (bounces ? 1 + ricochet.bonus : 1),
     kind: turret
       ? "turret"
       : rocket
@@ -57,7 +62,9 @@ function shoot(r, p, now, from = p, turret = false) {
             ? "shrapnel"
             : "shell",
     born: now,
-    life: 1800,
+    life: bounces ? ricochet.time : 1800,
+    // Counts bounces, and "turn" is where the last one happened.
+    ...(bounces && { bounces: 0, turn: null }),
     tracer,
     seeking: !turret && !rocket && p.seekingUntil > now,
     capacitor: amp > 0,
@@ -192,11 +199,27 @@ function step(r, now, hit, emit) {
       r.bullets.push(b);
       continue;
     }
+    if (b.bounces !== undefined && wall && !target) {
+      Walls.round(r, b, wall);
+      if (wall.nx) b.angle = Math.PI - b.angle;
+      else b.angle = -b.angle;
+      // Just off the surface, so the next step doesn't touch it again.
+      b.x += wall.nx * 0.5;
+      b.y += wall.ny * 0.5;
+      b.bounces++;
+      b.turn = { x: b.x, y: b.y };
+      r.bullets.push(b);
+      continue;
+    }
     const ping = b.tracer && target && target.mode !== "mine";
     if (ping) owner.ping = { x: target.x, y: target.y, until: now + 2500 };
     function damage(entity, amount, blast = false) {
       if (foes.includes(entity)) {
-        const foe = entity;
+        const foe = entity,
+          { mark } = Kit.demo,
+          gun = !["fragment", "turret", "minigun"].includes(b.kind),
+          marked = gun && foe.markBy === owner.id && foe.markUntil > now;
+        if (marked) amount += mark.damage;
         const dealt = hit(
           r,
           foe,
@@ -206,6 +229,18 @@ function step(r, now, hit, emit) {
           blast,
           { pen: Kit.penetration(owner), by: owner, ult: b.breach || b.miniGun },
         );
+        if (dealt && marked) {
+          foe.markBy = null;
+          foe.markUntil = 0;
+          foe.snaredUntil = now + mark.snare;
+          foe.dashTicks = 0;
+          emit(r, { type: "snare", id: foe.id, x: foe.x, y: foe.y });
+        } else if (dealt && gun && owner.markReady) {
+          owner.markReady = false;
+          foe.markBy = owner.id;
+          foe.markUntil = now + mark.time;
+          emit(r, { type: "marked", id: foe.id, x: foe.x, y: foe.y });
+        }
         if (dealt && owner.frenzyUntil > now)
           heal(owner,owner,Math.round(dealt * Kit.lifesteal(owner)));
         if (dealt && b.incendiary) {

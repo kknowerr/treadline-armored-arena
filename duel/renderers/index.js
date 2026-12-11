@@ -49,6 +49,12 @@ export function drawPlayerTank(ctx, p, s) {
   ctx.fillRect(x - 35, y - 51, 70, 7);
   ctx.fillStyle = col;
   ctx.fillRect(x - 35, y - 51, 70 * Math.max(0, p.hp / p.maxHp), 7);
+  if (p.bonusHp) {
+    ctx.fillStyle = "#e8b23a";
+    ctx.fillRect(x - 35, y - 44, (70 * p.bonusHp) / DuelKit.demo.supply.health, 3);
+  }
+  if (p.markUntil > s.serverTime || p.snaredUntil > s.serverTime)
+    drawMark(ctx, x, y, s.time, p.snaredUntil > s.serverTime);
   ctx.save();
   ctx.textAlign = "center";
   ctx.lineJoin = "round";
@@ -64,6 +70,23 @@ export function drawPlayerTank(ctx, p, s) {
     ctx.fillText(text, x, y - up);
   }
   if (p.burnStacks) drawHeat(ctx, x, y + 54, p.burnStacks);
+  ctx.restore();
+}
+// Turning brackets around a marked tank. They lock shut while it is snared.
+function drawMark(ctx, x, y, time, snared) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(snared ? Math.PI / 4 : time / 900);
+  ctx.strokeStyle = "#e64a8b";
+  ctx.lineWidth = snared ? 6 : 3.5;
+  for (let i = 0; i < 4; i++) {
+    ctx.rotate(Math.PI / 2);
+    ctx.beginPath();
+    ctx.arc(0, 0, snared ? 43 : 50, -0.45, 0.45);
+    ctx.moveTo(snared ? 36 : 43, 0);
+    ctx.lineTo(snared ? 50 : 57, 0);
+    ctx.stroke();
+  }
   ctx.restore();
 }
 // One dot per Incendiary hit, below the tank so damage numbers don't cover

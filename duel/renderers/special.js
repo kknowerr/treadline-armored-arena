@@ -20,6 +20,7 @@ const hulls = new Map([
   ["artillery", drawArtillery],
   ["scout", drawScout],
   ["gunner", drawGunner],
+  ["tracker", drawTracker],
 ]);
 export function drawSpecial(ctx, p, s) {
   const paint = teamPaint(s.isLocal),
@@ -166,6 +167,42 @@ function drawScout(ctx, p, s, { body, dark, light }, rect) {
   ctx.lineTo(6, 0);
   ctx.stroke();
   ctx.restore();
+}
+// A long rifle with a muzzle brake, bipod and scope on a slim hull.
+function drawTracker(ctx, p, s, { body, dark, light }, rect) {
+  const shot = lastShot(p, s, 420),
+    back = 12 * kick(shot, s.time, 420),
+    loaded = p.bounceReady ? "#8ff0c4" : p.markReady ? "#ff7fb2" : null;
+  ctx.strokeStyle = STEEL_DARK;
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  for (const side of [-1, 1]) {
+    ctx.moveTo(34 - back, 0);
+    ctx.lineTo(44 - back, side * 11);
+  }
+  ctx.stroke();
+  rect(5 - back, -6, 28, 12, 3, STEEL_DARK);
+  barrel(ctx, 20 - back, 0, 60, 6.5);
+  rect(76 - back, -6, 11, 12, 2, STEEL_DARK);
+  ctx.fillStyle = loaded || "#20282b";
+  for (const x of [79, 83]) ctx.fillRect(x - back, -4, 1.8, 8);
+  if (loaded) {
+    ctx.globalAlpha = 0.55 + 0.35 * Math.sin(s.time / 110);
+    ctx.fillRect(36 - back, -1.5, 38, 3);
+    ctx.globalAlpha = 1;
+  }
+  muzzleFlash(ctx, shot, s.time, 90 - back, 0, 20);
+  shape(ctx, [[-27, -13], [-17, -21], [10, -17], [25, -7], [25, 7], [10, 17], [-17, 21], [-27, 13]], body);
+  for (const side of [-1, 1])
+    shape(ctx, [[-20, side * 11], [4, side * 9], [-2, side * 16], [-16, side * 18]], dark);
+  shape(ctx, [[12, -8], [22, -4], [22, 4], [12, 8]], light);
+  // The scope sits beside the breech, with its lens toward the muzzle.
+  rect(0, -13.5, 22, 7, 3, STEEL);
+  rect(18, -15, 6, 10, 2, STEEL_DARK);
+  ctx.fillStyle = "#bff0ff";
+  ctx.fillRect(21.5, -13, 2, 6);
+  hatch(ctx, -10, dark, light);
 }
 function drawGunner(ctx, p, s, { body, dark, light }, rect) {
   for (const side of [-1, 1]) {

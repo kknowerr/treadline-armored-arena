@@ -117,6 +117,7 @@ function bullet(ctx, b, c, ally) {
   } else if (
     b.tracer ||
     b.seeking ||
+    b.bounces !== undefined ||
     b.kind === "hesh" ||
     b.breach ||
     b.incendiary
@@ -127,6 +128,8 @@ function bullet(ctx, b, c, ally) {
         ? "#00d7e1"
         : b.seeking
           ? "#9575cf"
+          : b.bounces !== undefined
+            ? "#2fbf8a"
           : b.incendiary
             ? "#e56f32"
             : "#d47731",
@@ -140,6 +143,10 @@ function bullet(ctx, b, c, ally) {
     ctx.beginPath();
     ctx.ellipse(3, -1, 4, 2, 0, 0, Math.PI * 2);
     ctx.fill();
+  } else if (b.classId === "tracker") {
+    // A long, thin rifle round with a streak behind it.
+    trail(t.fill, 3, -46, -8, 0.4);
+    round(13, 4, 1.8);
   } else if (b.classId === "tesla") {
     trail(t.fill, 2.5, -13, -5);
     round(7.5, 4.5, 1.2);
@@ -398,6 +405,47 @@ const zones = {
     const back = f.lastTick && f.born + age - f.lastTick < 70 ? 3 : 0;
     for (const y of [-6, 2]) plate(ctx, 6 - back, y, 24, 4, 1, STEEL);
     plate(ctx, -13, -11, 24, 22, 5, "#547e95");
+  },
+  // A crate under a parachute. The ring closes as it lands.
+  supply(ctx, f, age, t) {
+    const { fall, pickup } = DuelKit.demo.supply,
+      near = clamp(age / fall, 0, 1),
+      visible = ctx.globalAlpha;
+    if (near < 1) {
+      area(ctx, f.radius, "#d0552a", 0.1 + 0.16 * near, 0.85);
+      ctx.strokeStyle = "#a84925";
+      ctx.lineWidth = 4;
+      ring(ctx, f.radius * (1.5 - 0.95 * near));
+      ctx.stroke();
+      ctx.globalAlpha = visible * (0.2 + 0.4 * near);
+      ctx.fillStyle = "#3a2a24";
+      plate(ctx, -20 * near, -20 * near, 40 * near, 40 * near, 4, "#3a2a24");
+      ctx.globalAlpha = visible;
+      ctx.translate(0, -300 * (1 - near));
+      ctx.strokeStyle = "#6b5a40";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (const x of [-36, -14, 14, 36]) {
+        ctx.moveTo(x, -52);
+        ctx.lineTo(Math.sign(x) * 14, -16);
+      }
+      ctx.stroke();
+      ctx.fillStyle = "#e2a21c";
+      ctx.strokeStyle = "#8a5a0c";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, -52, 38, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else pulse(ctx, 26, pickup, (t / 1400) % 1, "#e8b23a", 4);
+    plate(ctx, -20, -20, 40, 40, 4, "#b98a4a");
+    ctx.fillStyle = "#8a6230";
+    ctx.fillRect(-18, -9, 36, 4);
+    ctx.fillRect(-18, 7, 36, 4);
+    ctx.fillStyle = "#f4ecd2";
+    ctx.fillRect(-9, -3, 18, 6);
+    ctx.fillRect(-3, -9, 6, 18);
   },
   // The closing ring meets the target as the shell lands.
   orbital(ctx, f, age, t) {

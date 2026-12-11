@@ -124,7 +124,7 @@ let baseZoom = 1,
   zoom = 1;
 const viewWidth = () => innerWidth / zoom,
   viewHeight = () => innerHeight / zoom;
-const targeted = ["grenade", "charge", "hop"];
+const targeted = ["grenade", "charge", "hop", "supply"];
 const castRanges = {
   cut: [demo.cut.reach, 0],
   shield: [0, 50],
@@ -152,6 +152,9 @@ const castRanges = {
   gatling: [0, 520],
   smoke: [0, demo.smoke.radius],
   saboflage: [0, 50],
+  ricochet: [0, 50],
+  mark: [0, 50],
+  supply: [demo.supply.range, demo.supply.radius],
 };
 function sight(type) {
   const [reach, radius] = castRanges[type] || [60, 0];
@@ -309,6 +312,53 @@ function drawSight(local, now) {
     );
     ctx.restore();
   }
+}
+// A round that hit a wall between two snapshots goes by way of that wall.
+function bounced(a, b, q) {
+  const { turn } = b,
+    first = Math.hypot(turn.x - a.x, turn.y - a.y),
+    second = Math.hypot(b.x - turn.x, b.y - turn.y),
+    along = q * (first + second),
+    [from, to, share] =
+      along < first ? [a, turn, along / (first || 1)] : [turn, b, (along - first) / (second || 1)];
+  return {
+    ...b,
+    x: from.x + (to.x - from.x) * share,
+    y: from.y + (to.y - from.y) * share,
+    angle: along < first ? a.angle : b.angle,
+  };
+}
+// Shows where a loaded Bouncing Round would go, over its first few bounces.
+function drawBounces(local) {
+  if (!local.bounceReady || !local.alive) return;
+  let { x, y } = local,
+    left = 1300,
+    dx = Math.cos(aim),
+    dy = Math.sin(aim);
+  ctx.save();
+  ctx.strokeStyle = settings.prefs.contrast ? "#111" : "#147697";
+  ctx.lineWidth = 2;
+  ctx.globalAlpha = 0.65;
+  ctx.setLineDash([4, 9]);
+  ctx.beginPath();
+  ctx.moveTo(x - camera.x, y - camera.y);
+  for (let i = 0; i < 4 && left > 0; i++) {
+    const wall = DuelMap.hit(x, y, x + dx * left, y + dy * left);
+    if (wall) {
+      left *= 1 - wall.t;
+      x = wall.x + wall.nx * 0.5;
+      y = wall.y + wall.ny * 0.5;
+      if (wall.nx) dx = -dx;
+      else dy = -dy;
+    } else {
+      x += dx * left;
+      y += dy * left;
+      left = 0;
+    }
+    ctx.lineTo(x - camera.x, y - camera.y);
+  }
+  ctx.stroke();
+  ctx.restore();
 }
 // Trackpad aiming hides the pointer, so this shows where the turret points.
 function drawReticle(local) {
@@ -685,6 +735,7 @@ function showBars(m, self) {
         p.classId.toUpperCase() +
         "   " +
         p.hp +
+        (p.bonusHp ? " +" + p.bonusHp : "") +
         " / " +
         p.maxHp;
       bar.max = p.maxHp;
@@ -1110,6 +1161,8 @@ function updateAbilities(local, kit, items, serverTime) {
     ),
     active:
       (type === "hammer" && local.hammerReadied) ||
+      (type === "ricochet" && local.bounceReady) ||
+      (type === "mark" && local.markReady) ||
       (type === "siege" && local.siegeReadyAt > 0) ||
       local[running[type]] > serverTime,
     badge:
@@ -1364,7 +1417,10 @@ function render(now, elapsed) {
     ally: (id) =>
       latest.players.find((p) => p.id === id)?.team === local.team,
   };
-  const bullets = interp("bullets"),
+  const bullets = end.bullets.map((b) => {
+      const a = begin.bullets.find((a) => a.id === b.id);
+      return a && b.turn && a.bounces !== b.bounces ? bounced(a, b, q) : blended(a, b, q);
+    }),
     missiles = interp("missiles");
   stepEffects({ ...scene, bullets, missiles });
   drawProjectilesAndFields(ctx, {
@@ -1404,6 +1460,7 @@ function render(now, elapsed) {
   events = events.filter((e) => now - e.start < 1500);
   drawSight(local, now);
   drawReticle(local);
+  drawBounces(local);
   const kit = DuelKit.classes[local.classId],
     remaining = local.cooldowns || {};
   const activeItems = DuelKit.actives
@@ -1462,6 +1519,10 @@ function render(now, elapsed) {
         ? [local.hammerEmpowered ? "Hammer empowered" : "Hammer readied"]
         : []),
       ...(local.stunnedUntil > scene.serverTime ? ["Stunned"] : []),
+      ...(local.snaredUntil > scene.serverTime ? ["Snared"] : []),
+      ...(local.supplyUntil > scene.serverTime
+        ? ["Supplied " + Math.ceil((local.supplyUntil - scene.serverTime) / 1000) + "s"]
+        : []),
       ...(local.ampUntil > scene.serverTime
         ? ["Shots +" + Math.round(local.capacitorAmp * 100) + "%"]
         : []),
