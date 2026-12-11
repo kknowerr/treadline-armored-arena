@@ -15,7 +15,11 @@ const {
   resetRound,
   pause,
   unpause,
+  respawn,
+  checkRound,
+  checkReady,
 } = require("./combat.cjs");
+const Kit = require("./loadouts.js");
 const Training = require("./training.cjs");
 const contacts = require("./contacts.cjs");
 const rooms = new Map(),
@@ -100,18 +104,63 @@ function playerName(raw) {
     .trim();
   return [...name].slice(0, 16).join("").trim() || "Player";
 }
+const seated = (room) => [...room.players.values()];
+const teamOf = (room, team) => seated(room).filter((p) => p.team === team);
+// A match starts once every seat is taken. It then carries on short-handed for
+// as long as both teams have someone, and waits while anyone is disconnected.
+function refresh(room) {
+  const manned = [0, 1].every((team) => teamOf(room, team).length);
+  if (!manned) room.live = false;
+  else if (!room.live && seated(room).length === 2 * room.teamSize) {
+    room.live = true;
+    if (room.mode !== "training") resetRound(room, true);
+  }
+  room.started =
+    room.live && seated(room).every((p) => p.bot || p.ws?.readyState === 1);
+  if (room.started) unpause(room, Date.now());
+  else pause(room, Date.now());
+}
+// Puts a player in a team's first open place.
+function seat(room, player, team) {
+  const taken = teamOf(room, team).map((p) => p.lane);
+  player.team = team;
+  player.teamSize = room.teamSize;
+  player.lane = [0, 1, 2].find((lane) => !taken.includes(lane));
+}
+// Someone who fills a seat during a match plays from the next round, with the
+// credits their team has been paid so far.
+function joinLate(room, player) {
+  const mate = teamOf(room, player.team).find((p) => p !== player);
+  player.wins = mate.wins;
+  player.lossStreak = mate.lossStreak;
+  const paid = room.round - (room.phase === "fight" ? 1 : 0);
+  for (let round = 1; round <= paid; round++)
+    player.credits += Kit.roundCredits(round);
+  player.alive = false;
+  player.hp = 0;
+}
+function tellWaiting(room, detail) {
+  for (const p of seated(room)) {
+    p.queue.length = 0;
+    send(p.ws, { type: "waiting", detail });
+  }
+}
 function detach(room, player) {
   room.players.delete(player.id);
   killOwned(room, player.id);
-  pause(room, Date.now());
-  if (![...room.players.values()].some((p) => !p.bot)) rooms.delete(room.code);
-  for (const p of room.players.values()) {
-    p.queue.length = 0;
-    send(p.ws, {
-      type: "waiting",
-      detail: "Seat open. Share the room link to play again.",
-    });
+  if (!seated(room).some((p) => !p.bot)) rooms.delete(room.code);
+  refresh(room);
+  if (room.live) {
+    checkRound(room);
+    checkReady(room);
   }
+  if (!room.started)
+    tellWaiting(
+      room,
+      room.live
+        ? "A player disconnected. Holding their seat for 30 seconds."
+        : "Seat open. Share the room link to play again.",
+    );
 }
 sockets.on("connection", (ws) => {
   let room, player;
@@ -142,6 +191,8 @@ sockets.on("connection", (ws) => {
           code,
           players: new Map(),
           started: false,
+          live: false,
+          teamSize: { "2v2": 2, "3v3": 3 }[m.mode] || 1,
           mode: ["relay", "training"].includes(m.mode) ? m.mode : "duel",
           map: m.mode === "training" ? "range" : "yard",
           round: 1,
@@ -163,21 +214,24 @@ sockets.on("connection", (ws) => {
         player.ws = ws;
         if (previous && previous !== ws) previous.close();
       } else {
-        if (room.players.size >= 2) return error("Both seats are taken.");
-        const slot = [...room.players.values()].some((p) => p.spawnX < 2500)
-          ? 1
-          : 0;
+        if (room.players.size >= 2 * room.teamSize)
+          return error("Every seat in this room is taken.");
+        // New players fill the smaller team.
+        const team =
+          teamOf(room, 1).length < teamOf(room, 0).length ? 1 : 0;
         player = makePlayer(
           ws,
-          Object.hasOwn(require("./loadouts.js").classes, m.classId)
+          Object.hasOwn(Kit.classes, m.classId)
             ? m.classId
             : "soldier",
-          slot,
+          team,
         );
+        seat(room, player, team);
+        respawn(player);
         player.name = playerName(m.name);
         room.players.set(player.id, player);
         if (room.mode === "training") Training.start(room, player);
-        else if (room.players.size === 2) resetRound(room, true);
+        if (room.live) joinLate(room, player);
       }
       player.queue.length = 0;
       player.expires = 0;
@@ -187,12 +241,7 @@ sockets.on("connection", (ws) => {
         code: room.code,
         token: player.token,
       });
-      room.started =
-        room.players.size === 2 &&
-        [...room.players.values()].every(
-          (p) => p.bot || p.ws?.readyState === 1,
-        );
-      if (room.started) unpause(room, Date.now());
+      refresh(room);
       if (ws.contact) contacts.handle(ws, { type: "friendRefresh" }, room);
       snapshot(room);
       return;
@@ -202,6 +251,13 @@ sockets.on("connection", (ws) => {
       detach(room, player);
       player = null;
       room = null;
+      return;
+    }
+    if (m.type === "team") {
+      const team = 1 - player.team;
+      if (room.live || teamOf(room, team).length >= room.teamSize) return;
+      seat(room, player, team);
+      snapshot(room);
       return;
     }
     if (["buy", "ready", "tank"].includes(m.type)) {
@@ -243,14 +299,11 @@ sockets.on("connection", (ws) => {
     if (!player || player.ws !== ws) return;
     player.ws = null;
     player.expires = Date.now() + grace;
-    pause(room, Date.now());
-    for (const p of room.players.values()) {
-      p.queue.length = 0;
-      send(p.ws, {
-        type: "waiting",
-        detail: "Opponent disconnected. Holding their seat for 30 seconds.",
-      });
-    }
+    refresh(room);
+    tellWaiting(
+      room,
+      "A player disconnected. Holding their seat for 30 seconds.",
+    );
   });
 });
 let then = performance.now(),

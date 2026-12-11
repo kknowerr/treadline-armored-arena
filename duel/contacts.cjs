@@ -103,7 +103,7 @@ function handle(ws, m, room) {
     p.friends.has(q.id) &&
     room &&
     !room.started &&
-    room.players.size === 1
+    room.players.size < 2 * room.teamSize
   )
     send(q, { type: "friendInvite", id: p.id, code: room.code });
   if (m.type !== "friendInvite") save();
