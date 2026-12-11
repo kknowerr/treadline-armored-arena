@@ -21,7 +21,7 @@ const DuelKit = (() => {
       second: ["Dielectric Breakdown", "breakdown", 24000],
       mode: ["Grenade mode", "grenadeMode"],
     }),
-    enforcer: chassis(620, 215, 483, 31, 1660, ["Brawler", "Stuns", "Self-healing"], {
+    enforcer: chassis(590, 215, 483, 31, 1660, ["Brawler", "Stuns", "Self-healing"], {
       first: ["Reckless Hammer", "hammer", 5200],
       second: ["Frenzy", "frenzy", 10000],
       mode: ["Blitzkrieg", "blitz", 22000],
@@ -140,8 +140,9 @@ const DuelKit = (() => {
         orbital: 90,
       },
     },
-    // Eight Incendiary hits set a tank on fire: 20 damage per second for 4s.
-    burn: { hits: 8, time: 4000, tick: 500, damage: 10 },
+    // Ten Incendiary hits set a tank on fire: 20 damage per second for 4s.
+    // Minigun rounds don't count.
+    burn: { hits: 10, time: 4000, tick: 500, damage: 10 },
     // Ultimates unlock "ultLock" ms into a round. After "time" the storm starts.
     round: { ultLock: 5000, time: 180000 },
     // The circle shrinks from "start" to "hold", waits, then closes. Damage per
@@ -173,7 +174,7 @@ const DuelKit = (() => {
     oil: { rush: 1.4, radius: 52, damage: 6, burnDamage: 12, burnTime: 4000 },
     // A charge attaches to a tank that is inside its blast circle when placed.
     // It destroys anyone below the "execute" share of health outright.
-    charge: { range: 390, radius: 150, fuse: 700, damage: 115, execute: 0.2 },
+    charge: { range: 310, radius: 150, fuse: 700, damage: 115, execute: 0.2 },
     rocket: { range: 760, muzzle: 52, radius: 92 },
     mine: { trigger: 76, radius: 118 },
     // Opponents see a mine or remote charge fully, then watch it fade.
@@ -234,10 +235,10 @@ const DuelKit = (() => {
     mine: "Hidden mine for 82 damage. Up to 3 at once",
     volley: "Four homing missiles, 27 damage each",
     siege: "Zooms out over the arena. Place 4 shots for 100 damage each",
-    charge: "Sticks to a tank inside its circle. Press again: 115 damage, or destroys a tank below 20% health",
+    charge: "Sticks to a tank inside its circle, but not through walls. Press again: 115 damage, or destroys a tank below 20% health",
     blink: "Teleport up to 240 units, even through walls",
     railgun: "Instant beam through walls for 125 damage",
-    incendiary: "Rounds can set the target on fire for 5.2s",
+    incendiary: "For 5.2s, every 10 hits set the target on fire. Minigun rounds don't count",
     station: "Area that heals you and speeds up your fire for 5s",
     firepower: "Minigun for 6.5s. Hold fire to spin it up",
     seeking: "Your shots curve toward targets for 3s",
@@ -518,7 +519,7 @@ const DuelKit = (() => {
       (has(p, "bulwarkPlate") ? 0.95 : 1) *
       (p.plateSlowUntil > now ? 0.93 : 1) *
       (p.electricUntil > now ? 0.62 : 1) *
-      (p.hammerReadied ? 1.2 : 1) *
+      (p.hammerReadied ? 1.12 : 1) *
       (has(p, "treads") ? 1.06 : 1) *
       (has(p, "turbine") ? 1.1 : 1) *
       (1 + hermesBonus(p, now)) *

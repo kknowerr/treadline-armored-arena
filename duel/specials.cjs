@@ -130,9 +130,15 @@ function use(r, p, m, now, hit, emit) {
         radius,
         14000,
         now,
-        Math.min(range, Number.isFinite(m.range) ? Math.max(0, m.range) : 350),
+        Math.min(range, Number.isFinite(m.range) ? Math.max(0, m.range) : range),
       );
-      const tank = nearest(enemies(r, p), placed);
+      // Cover between the tank and either the charge or Scout keeps it off.
+      const tank = nearest(
+        enemies(r, p).filter(
+          (t) => !arena.hit(placed.x, placed.y, t.x, t.y) && !arena.hit(p.x, p.y, t.x, t.y),
+        ),
+        placed,
+      );
       if (tank && distance(placed, tank) < radius)
         Object.assign(placed, { stuck: tank.id, x: tank.x, y: tank.y });
       break;

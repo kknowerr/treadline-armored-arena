@@ -78,6 +78,7 @@ function playerPublic(p) {
     miniSpin: p.miniSpin || 0, miniAngle:p.miniAngle,
     burnStacks: p.burnStacks || 0,
     burnUntil: p.burnUntil || 0,
+    burnStacks: p.burnStacks || 0,
     barrel: p.barrel,
     x: p.x,
     y: p.y,

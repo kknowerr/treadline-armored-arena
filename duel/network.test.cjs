@@ -495,7 +495,7 @@ test("Soldier has no missile launcher", () => {
   assert.equal(secondary ?? mode, undefined);
 });
 
-test("Gunner incendiary rounds ignite after eight hits and the minigun spins up", () => {
+test("Gunner incendiary rounds ignite after ten hits and the minigun spins up", () => {
   const { a, b, r, use, advance, start } = duel("gunner", "soldier");
   a.x = 2150;
   a.y = 2500;
@@ -503,11 +503,14 @@ test("Gunner incendiary rounds ignite after eight hits and the minigun spins up"
   b.y = a.y;
   use(a, "incendiary");
   assert(a.incendiaryUntil > Date.now());
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 10; i++) {
+    assert.equal(b.burnStacks || 0, i);
+    assert(!(b.burnUntil > 0));
     use(a, "shoot", i * 200);
     advance(i * 200, 12);
   }
   assert(b.burnUntil > Date.now());
+  assert.equal(b.burnStacks, 0);
   const hp = b.hp;
   advance(1700, 70);
   assert(b.hp <= hp - 10);
@@ -521,14 +524,21 @@ test("Gunner incendiary rounds ignite after eight hits and the minigun spins up"
       tick(r, t);
     }
   };
-  hold(3000, 70);
+  // With the main barrels quiet, minigun rounds alone never add to the fire.
+  a.lastShot = start + 60000;
+  const beforeMinigun = b.hp;
+  hold(3000, 90);
+  assert(b.hp < beforeMinigun);
+  assert(a.incendiaryUntil > start + 4400);
+  assert.equal(b.burnStacks, 0);
+  a.lastShot = 0;
   assert(a.miniSpin > 0.72);
   assert(a.miniLastShot >= a.firepowerStart + 900);
   // A stunned or silent Gunner stops shooting even with fire last held.
   a.stunnedUntil = start + 5000;
-  advance(4200, 10);
+  advance(4600, 10);
   const last = a.miniLastShot;
-  advance(4400, 20);
+  advance(4800, 20);
   assert.equal(a.miniLastShot, last);
 });
 
@@ -1178,7 +1188,7 @@ test("training starts alone, repairs tanks, and swaps tanks and items freely", (
   assert.deepEqual(p.items, []);
 
   send({ target: "enforcer", moves: true });
-  assert.equal(target.maxHp, 620);
+  assert.equal(target.maxHp, 590);
   const ys = [];
   for (let i = 0; i < 6; i++) {
     run(100 + i * 1000, 60);
@@ -1573,11 +1583,11 @@ test("burning deals 20 damage per second for four seconds, even when extended", 
     a.y = b.y = 2480;
     b.x = a.x + 120;
     const ignite = (t) => {
-      b.burnStacks = 7;
+      b.burnStacks = 9;
       r.bullets.push({
         id: String(t), owner: a.id, classId: "gunner", x: a.x + 60, y: a.y,
         muzzle: { x: a.x, y: a.y }, angle: 0, travel: 0, vx: 1500, vy: 0,
-        damage: 0, kind: "minigun", born: start + t, life: 1300, incendiary: true,
+        damage: 0, born: start + t, life: 1300, incendiary: true,
       });
     };
     const burnt = [];
@@ -2251,4 +2261,27 @@ test("bots spend their credits and change tanks when one keeps losing", () => {
     if (b.classId !== "artillery") swaps++;
   }
   assert(swaps > 35, "swaps: " + swaps);
+});
+
+test("a remote charge does not stick to a tank through cover", () => {
+  const { r, a, b } = duel("scout", "soldier"),
+    throwAt = (range) => {
+      r.fields = [];
+      a.cooldowns = {};
+      action(r, a, { type: "charge", life: a.life, angle: 0, range });
+      return r.fields[0].stuck;
+    };
+  arena.use(r.map, r.walls);
+  const { x, y, w, h } = arena.shapes.find((s) => s.cover.h > 200).cover;
+  Object.assign(a, { x: x - 60, y: y + h / 2 });
+  Object.assign(b, { x: x + w + 60, y: a.y });
+  // Landing short of the wall, then beyond it beside the tank.
+  assert.equal(throwAt(20), undefined);
+  assert.equal(throwAt(190), undefined);
+  // A hole in the wall lets it through.
+  require("./walls.cjs").crater(r, { x: x + w / 2, y: a.y }, 60);
+  assert.equal(throwAt(190), b.id);
+  // It can't be thrown farther than its range.
+  throwAt(9999);
+  assert(Math.abs(r.fields[0].x - a.x) <= 310);
 });

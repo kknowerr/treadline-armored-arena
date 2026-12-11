@@ -310,6 +310,27 @@ function drawSight(local, now) {
     ctx.restore();
   }
 }
+// Trackpad aiming hides the pointer, so this shows where the turret points.
+function drawReticle(local) {
+  if (touch.on || settings.prefs.aim !== "trackpad" || latest.phase !== "fight" ||
+    !local.alive || deployed()) return;
+  const x = local.x - camera.x + 190 * Math.cos(aim),
+    y = local.y - camera.y + 190 * Math.sin(aim);
+  ctx.save();
+  ctx.lineCap = "round";
+  for (const [color, width] of [["#ffffffe0", 5], [settings.prefs.contrast ? "#111" : "#14597a", 2]]) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.arc(x, y, 9, 0, Math.PI * 2);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      ctx.moveTo(x + 6 * dx, y + 6 * dy);
+      ctx.lineTo(x + 14 * dx, y + 14 * dy);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 const social = friends(send);
 function stopInput() {
   for (const key of Object.keys(keys)) delete keys[key];
@@ -1382,6 +1403,7 @@ function render(now, elapsed) {
   drawCombatEvents(ctx, events, scene);
   events = events.filter((e) => now - e.start < 1500);
   drawSight(local, now);
+  drawReticle(local);
   const kit = DuelKit.classes[local.classId],
     remaining = local.cooldowns || {};
   const activeItems = DuelKit.actives

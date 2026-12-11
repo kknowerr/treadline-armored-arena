@@ -63,7 +63,22 @@ export function drawPlayerTank(ctx, p, s) {
     ctx.strokeText(text, x, y - up);
     ctx.fillText(text, x, y - up);
   }
+  if (p.burnStacks) drawHeat(ctx, x, y + 54, p.burnStacks);
   ctx.restore();
+}
+// One dot per Incendiary hit, below the tank so damage numbers don't cover
+// them. The tank catches fire when they are all lit.
+function drawHeat(ctx, x, y, stacks) {
+  const { hits } = DuelKit.demo.burn;
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < hits; i++) {
+    ctx.beginPath();
+    ctx.arc(x + (i - (hits - 1) / 2) * 11, y, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = i < stacks ? (stacks > hits - 3 ? "#e0321c" : "#ff8a1f") : "#ffffffb0";
+    ctx.strokeStyle = "#4a2410";
+    ctx.fill();
+    ctx.stroke();
+  }
 }
 const teamColor = (s, id) => (s.ally(id) ? "#2aa7df" : "#d95f59");
 // Fading hull afterimages and a launch ring make each dash read at a glance.
