@@ -1273,8 +1273,6 @@ button.primary {color:#fff8e6;background:linear-gradient(105deg,#243f35,#345747)
 .health.foe progress::-moz-progress-bar {background:#ef997c;}
 #controls {max-width:min(78vw,860px);}
 #controls strong {display:block;color:var(--brass);font-size:12px;margin-bottom:4px;}
-.skillChip {display:inline-flex;align-items:center;gap:5px;margin:2px 7px 2px 0;}
-.skillChip kbd {color:#17241d;background:#e9dfbd;padding:1px 5px;border-radius:3px;font-weight:bold;}
 #controls .cooling {opacity:.72;}
 #hud #board .you {color:#a6edc5;}
 #scoreToggle {pointer-events:auto;position:absolute;top:calc(var(--bars,36px) + 66px);left:14px;padding:5px 9px;font-size:12px;}
@@ -1319,4 +1317,179 @@ button.primary {color:#fff8e6;background:linear-gradient(105deg,#243f35,#345747)
   #victoryHonors {max-height:46dvh;}
   #victoryHonors .honors article {padding:5px 10px;gap:1px;font-size:13px;}
   #roundEnd:has(#victoryHonors:not([hidden])) p {margin:4px 0;}
+}
+/* What bots bought and switched to between rounds */
+#botNews {
+  margin: 8px 0 14px;
+  padding: 8px 11px;
+  font-size: 12px;
+  white-space: pre-line;
+  border-left: 4px solid #87969b;
+  background: #87969b22;
+}
+#botNews[hidden] {
+  display: none;
+}
+/* Desktop ability row */
+#skills {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  transform: translateX(-50%);
+}
+#skills[hidden],
+.touch #skills,
+.deployed #skills {
+  display: none;
+}
+.contrast #hud > #skills {
+  background: none;
+  border: 0;
+}
+.skill {
+  --tone: #2f6f86;
+  --lit: #8fe0f5;
+  width: 66px;
+  color: white;
+  text-align: center;
+}
+.skill.dash {
+  --tone: #2c8a4f;
+  --lit: #9ff0b9;
+}
+.skill.item {
+  --tone: #6d4f9a;
+  --lit: #d3b8ff;
+}
+.skill.ultimate {
+  --tone: #c98a12;
+  --lit: #ffe08a;
+  width: 80px;
+}
+.skill .face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 66px;
+  overflow: hidden;
+  background: var(--tone);
+  border: 3px solid var(--lit);
+  border-radius: 12px;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--lit) 55%, transparent);
+}
+.skill.ultimate .face {
+  height: 80px;
+}
+.skill svg {
+  width: 56%;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.skill b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 800 34px/1 system-ui;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 5px #000;
+}
+.skill.ultimate b {
+  font-size: 42px;
+}
+.skill b:empty,
+.skill i:empty {
+  display: none;
+}
+.skill i {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  min-width: 18px;
+  padding: 3px 4px;
+  font: 700 13px/1 system-ui;
+  background: #10201ce0;
+  border-radius: 8px;
+}
+.skill kbd {
+  display: block;
+  width: fit-content;
+  margin: 5px auto 2px;
+  padding: 2px 8px;
+  font: 700 13px/1.2 system-ui;
+  color: #17241d;
+  background: #e9dfbd;
+  border-radius: 4px;
+}
+.skill span {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-shadow:
+    0 0 3px #10201c,
+    0 0 3px #10201c,
+    0 0 2px #10201c;
+}
+/* The dark part shrinks clockwise as the ability comes back. */
+.skill.cooling .face {
+  background: #3d4a48;
+  border-color: #6b7a76;
+  box-shadow: none;
+}
+.skill.cooling .face::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(#0c1614cc var(--left), transparent 0);
+}
+.skill.cooling svg {
+  opacity: 0.3;
+}
+.skill.cooling kbd {
+  opacity: 0.8;
+}
+.skill.active .face {
+  border-color: #fff;
+  box-shadow: 0 0 0 3px var(--lit), 0 0 20px var(--lit);
+}
+.skill.back .face {
+  animation: skillBack 0.35s ease-out;
+}
+@keyframes skillBack {
+  from {
+    transform: scale(1.22);
+    filter: brightness(1.9);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skill.back .face {
+    animation: none;
+  }
+}
+/* Keeps the description list clear of the row. */
+body:not(.touch) #controls {
+  max-width: calc(50vw - 290px);
+}
+@media (max-width: 1150px), (max-height: 620px) {
+  body:not(.touch) #controls {
+    max-width: 78vw;
+  }
+  body:not(.touch) #controls > div {
+    display: none;
+  }
+  #skills {
+    gap: 8px;
+  }
+}
+@media (max-width: 900px) {
+  #skills {
+    bottom: 60px;
+  }
 }

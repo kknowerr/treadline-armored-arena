@@ -2102,3 +2102,114 @@ test("a bot's level changes how soon it fires, and stays through a new round", (
   resetRound(r, true);
   assert.equal(bot.botLevel, "hard");
 });
+
+test("walls wear down by gun, break in pieces and open the way", () => {
+  const Kit = require("./loadouts.js"),
+    Walls = require("./walls.cjs"),
+    { wall } = Kit.demo;
+  const perShot = {};
+  for (const id of Object.keys(Kit.classes)) {
+    const { a, r, start } = duel(id, "soldier");
+    r.map = "yard";
+    arena.use("yard");
+    const [x, y, w, h, block] = arena.blocks.find(([, , w, h]) => h > w);
+    Object.assign(a, { x: x - 90, y: y + h / 2, angle: 0 });
+    action(r, a, { type: "shoot", life: a.life, angle: 0 }, start);
+    for (let i = 0; i < 40; i++) tick(r, start + i * 17);
+    perShot[id] = wall.hp - r.walls.hp[block];
+    assert(perShot[id] > 0, id);
+    // Cover in other rooms is untouched.
+    arena.use("yard");
+    assert.equal(arena.walls.length, arena.blocks.length + 4);
+  }
+  assert(perShot.artillery > 4 * perShot.enforcer);
+  assert(perShot.enforcer > 3 * perShot.soldier);
+  assert(perShot.soldier > 2 * perShot.gunner);
+  assert(perShot.gunner > perShot.scout);
+
+  const { a, r, start } = duel("soldier", "scout");
+  r.map = "yard";
+  arena.use("yard");
+  const [x, y, w, h, block] = arena.blocks.find(([, , w, h]) => h > w),
+    events = [],
+    hit = (amount) => Walls.strike(r, block, amount, (_, e) => events.push(e));
+  assert(!arena.clear(x + w / 2, y + h / 2));
+  hit(wall.hp / 2);
+  assert.equal(r.walls.stages[block], "1");
+  hit(wall.hp / 4);
+  assert.equal(r.walls.stages[block], "2");
+  assert.equal(events.length, 0);
+  hit(wall.hp);
+  assert.equal(r.walls.stages[block], "3");
+  assert.deepEqual(events, [{ type: "wall", block }]);
+  arena.use(r.map, r.walls);
+  assert.equal(arena.hit(x - 5, y + h / 2, x + w - 1, y + h / 2), null);
+  // The browser rebuilds the same walls from what the host sends.
+  assert.deepEqual(arena.wallsFrom("yard", r.walls.stages).standing, r.walls.standing);
+  // The border has no number, so nothing can break it.
+  const border = arena.hit(1600, 2500, 1400, 2500);
+  assert.equal(border.block, undefined);
+  Walls.area(r, { x: 1500, y: 2500 }, 60, 9999, () => {});
+  assert(arena.hit(1600, 2500, 1400, 2500));
+  // A new round starts with whole walls.
+  resetRound(r);
+  arena.use(r.map, r.walls);
+  assert.equal(arena.walls.length, arena.blocks.length + 4);
+});
+
+test("broken cover returns in free-for-all, but not on top of a tank", () => {
+  const Walls = require("./walls.cjs"),
+    { regrow } = require("./loadouts.js").demo.wall;
+  const { r, tanks } = brawl(["soldier", "scout"]),
+    [a] = tanks;
+  arena.use("field");
+  const [x, y, w, h, block] = arena.blocks[0];
+  Walls.strike(r, block, 9999, () => {});
+  Object.assign(a, { x: x + w / 2, y: y + h / 2 });
+  const back = Date.now() + regrow + 50;
+  Walls.regrow(r, back);
+  assert.equal(r.walls.stages[block], "3");
+  a.x -= 300;
+  Walls.regrow(r, back);
+  assert.equal(r.walls.stages[block], "0");
+});
+
+test("a remote charge destroys a tank below 20% health, whatever its armor", () => {
+  const blast = (share) => {
+    const { a, b, r, start } = duel("scout", "enforcer");
+    b.items = ["weave", "bulwarkPlate", "fortress", "era"];
+    b.maxHp = 1000;
+    b.hp = 1000 * share;
+    Object.assign(b, { x: a.x + 200, y: a.y });
+    action(r, a, { type: "charge", life: a.life, angle: 0, range: 200 }, start);
+    action(r, a, { type: "charge", life: a.life, angle: 0 }, start + 100);
+    for (let i = 0; i < 70; i++) tick(r, start + 100 + i * 17);
+    return b.alive;
+  };
+  assert.equal(blast(0.21), true);
+  assert.equal(blast(0.19), false);
+});
+
+test("bots spend their credits and change tanks when one keeps losing", () => {
+  const { shop } = require("./bot-shop.cjs"),
+    Kit = require("./loadouts.js");
+  let swaps = 0;
+  for (let i = 0; i < 60; i++) {
+    const { a, b, r } = duel("soldier", "artillery");
+    Object.assign(b, { bot: true, botLevel: "hard", credits: 0 });
+    for (let round = 1; round <= 3; round++) {
+      Object.assign(r, { phase: "buy", winner: 0, round });
+      a.ready = b.ready = false;
+      b.credits += Kit.roundCredits(round);
+      const before = b.credits,
+        had = b.items.length;
+      shop(r, b);
+      assert.equal(b.ready, true);
+      assert(b.credits >= 0);
+      if (round === 1) assert(b.credits < before && b.items.length > had);
+      assert(b.items.every((id) => Kit.fits(b.classId, id)));
+    }
+    if (b.classId !== "artillery") swaps++;
+  }
+  assert(swaps > 35, "swaps: " + swaps);
+});

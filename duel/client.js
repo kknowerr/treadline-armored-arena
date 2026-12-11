@@ -25,6 +25,7 @@ import {
 } from "./renderers/index.js";
 import { play, purchaseSound } from "./sound.js";
 import { showMatchup, showLineup } from "./matchup.js";
+import { showSkills } from "./skills.js";
 import { matchReport, showBoard } from "./board.js";
 
 const $ = (id) => document.getElementById(id),
@@ -469,6 +470,12 @@ function connect() {
     if (started && m.id === seat.id && ["ability","breakdown","shield","capacitor","grenade_launch"].includes(m.type)) play("ability");
     if (started && m.type === "damage")
       play(m.id === seat.id ? "hurt" : "hit");
+    if (started && m.type === "wall") {
+      const [x, y, w, h] = DuelMap.blocks[m.block];
+      Object.assign(m, { x: x + w / 2, y: y + h / 2 });
+      if (predicted && Math.hypot(m.x - predicted.x, m.y - predicted.y) < 900)
+        play("crumble");
+    }
     if (started && m.type === "death")
       announceDeath(m, now);
     if (started && !(m.type === "shot" && m.id === seat.id))
@@ -487,14 +494,47 @@ function announceDeath(m, now) {
   if (m.id === seat.id) destroyedBy = by?.name || "";
   feed.push({ by, out, until: now + 5000 });
 }
-let destroyedBy = "";
+let destroyedBy = "",
+  cover = null;
+// Says what bots changed while they shopped: in the shop between rounds, or in
+// the feed during free-for-all.
+let botNews = [];
+function watchBots(m, now) {
+  if (m.phase === "fight" && latest?.phase !== "fight") botNews = [];
+  for (const p of m.players) {
+    const before = p.bot && latest?.players.find((q) => q.id === p.id);
+    if (!before || !latest.started) continue;
+    const swapped = p.classId !== before.classId,
+      tank = p.classId[0].toUpperCase() + p.classId.slice(1),
+      bought = (p.items || []).filter((id) => before.items && !before.items.includes(id));
+    if (m.mode === "ffa") {
+      if (swapped) feed.push({ by: p, text: " switched to " + tank, until: now + 5000 });
+      continue;
+    }
+    if (m.phase !== "buy" || !(swapped || bought.length)) continue;
+    let news = botNews.find((n) => n.id === p.id);
+    if (!news) botNews.push((news = { id: p.id, name: p.name, bought: [] }));
+    if (swapped) news.tank = tank;
+    news.bought.push(...bought.map((id) => DuelKit.store[id][0]));
+  }
+  $("botNews").hidden = m.phase !== "buy" || !botNews.length;
+  $("botNews").textContent = botNews
+    .map(
+      ({ name, tank, bought }) =>
+        name +
+        (tank ? " switched to " + tank : "") +
+        (tank && bought.length ? " and" : "") +
+        (bought.length ? " bought " + bought.join(", ") : ""),
+    )
+    .join("\n");
+}
 function showFeed(now) {
   feed = feed.filter((f) => f.until > now).slice(-4);
   const stamp = feed.map((f) => f.until).join();
   if ($("feed").dataset.stamp === stamp) return;
   $("feed").dataset.stamp = stamp;
   $("feed").replaceChildren(
-    ...feed.map(({ by, out }) => {
+    ...feed.map(({ by, out, text }) => {
       const row = document.createElement("div"),
         name = (p) => {
           const b = document.createElement("b");
@@ -502,6 +542,10 @@ function showFeed(now) {
           b.className = p?.id === seat.id ? "you" : "";
           return b;
         };
+      if (text) {
+        row.append(name(by), text);
+        return row;
+      }
       row.append(...(by ? [name(by), " destroyed "] : []), name(out));
       if (!by) row.append(" was destroyed");
       return row;
@@ -529,7 +573,10 @@ function updateState(m, now) {
     self.alive !== predicted.alive;
   showGame(m.started);
   if (!m.started) showWaiting(m, self);
-  DuelMap.use(m.map);
+  // Rebuilt only when a segment changes.
+  if (!cover || cover.map !== m.map || cover.walls.stages !== m.walls)
+    cover = { map: m.map, walls: DuelMap.wallsFrom(m.map, m.walls) };
+  DuelMap.use(m.map, cover.walls);
   if (reset) {
     treadPrints = [];
     lastPrint.clear();
@@ -559,6 +606,7 @@ function updateState(m, now) {
     play("kill");
   if (m.phase !== "fight" && latest?.phase === "fight")
     showRoundEnd(m, self, now);
+  watchBots(m, now);
   latest = { ...m, arrival: now };
   if (m.phase === "fight" || now >= roundEndUntil) hideRoundEnd();
   if ($("roundEnd").hidden) showArmory(m, self, send, destroyedBy);
@@ -1006,8 +1054,21 @@ function updateClock(local, serverTime, storm) {
       ? "Get inside the circle! " + Math.round(storm.dps) + " damage a second"
       : "Sudden death · stay inside the circle";
 }
-function updateTouch(local, kit, items, serverTime) {
-  if (!touch.on) return;
+// Abilities that show as running, and when each one ends.
+const running = {
+  shield: "shieldUntil",
+  breach: "breachUntil",
+  capacitor: "capacitorUntil",
+  breakdown: "breakdownUntil",
+  frenzy: "frenzyUntil",
+  blitz: "blitzEnd",
+  oil: "rushUntil",
+  incendiary: "incendiaryUntil",
+  firepower: "firepowerUntil",
+  seeking: "seekingUntil",
+  saboflage: "cloakUntil",
+};
+function updateAbilities(local, kit, items, serverTime) {
   const unlock = DuelKit.ultLocked(latest.startsAt, serverTime)
     ? latest.startsAt + demo.round.ultLock
     : 0;
@@ -1023,7 +1084,7 @@ function updateTouch(local, kit, items, serverTime) {
     active:
       (type === "hammer" && local.hammerReadied) ||
       (type === "siege" && local.siegeReadyAt > 0) ||
-      (type === "saboflage" && local.cloakUntil > serverTime),
+      local[running[type]] > serverTime,
     badge:
       type === "grenade"
         ? local.grenadeCharges
@@ -1037,13 +1098,39 @@ function updateTouch(local, kit, items, serverTime) {
       tone: local.grenadeMode,
     }),
   });
-  const ultimate = kit.abilities.ultimate;
-  touch.update(
-    latest.phase === "fight" &&
+  const ultimate = kit.abilities.ultimate,
+    visible =
+      latest.phase === "fight" &&
       local.alive &&
       $("strike").hidden &&
       $("training").hidden &&
-      !settings.dialog.open,
+      !settings.dialog.open;
+  if (!touch.on) {
+    const desktop = (slot, spec, kind) => {
+      const entry = ability(slot, spec, kind);
+      entry.key = keyName(settings.prefs.binds[slot]);
+      // With no grenades left, count down to the next one.
+      if (spec[1] === "grenade" && !local.grenadeCharges)
+        entry.until = local.grenadeRechargeAt;
+      return entry;
+    };
+    const order = ["secondary", "first", "second", "mode"];
+    showSkills(
+      visible,
+      [
+        desktop("dash", ["Dash", "dash"], "dash"),
+        ...order
+          .filter((slot) => kit.abilities[slot] && kit.abilities[slot] !== ultimate)
+          .map((slot) => desktop(slot, kit.abilities[slot], "normal")),
+        ...items.map(([slot, spec]) => desktop(slot, spec, "item")),
+        desktop("ultimate", ultimate, "ultimate"),
+      ],
+      serverTime,
+    );
+    return;
+  }
+  touch.update(
+    visible,
     [
       ability("dash", ["Dash", "dash"], "dash"),
       ...Object.entries(kit.abilities)
@@ -1075,11 +1162,7 @@ function updateControls(summary, rows) {
   if (!describe) {
     const title = document.createElement("strong");
     title.textContent = summary;
-    $("controls").replaceChildren(title,...rows.map(r=>{
-      const chip=document.createElement("span"), key=document.createElement("kbd");
-      key.textContent=r.key; chip.className=r.wait || r.locked ? "skillChip cooling" : "skillChip";
-      chip.append(key,r.name+status(r)); return chip;
-    }));
+    $("controls").replaceChildren(title);
     return;
   }
   $("controls").replaceChildren(
@@ -1384,7 +1467,7 @@ function render(now, elapsed) {
   updateCountdown(scene.serverTime);
   showFeed(now);
   updateClock(local, scene.serverTime, storm);
-  updateTouch(local, kit, activeItems, scene.serverTime);
+  updateAbilities(local, kit, activeItems, scene.serverTime);
   $("respawn").hidden = watched === local || latest.phase !== "fight";
   $("respawn").textContent =
     "Destroyed · watching " + watched.name + " until the next round";

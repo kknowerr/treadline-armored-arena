@@ -3,7 +3,8 @@
 // aims imperfectly, so it plays by the rules people do.
 const arena = require("./map.js");
 const Kit = require("./loadouts.js");
-const { makePlayer, action, shopAction } = require("./combat.cjs");
+const { makePlayer, action } = require("./combat.cjs");
+const { shop } = require("./bot-shop.cjs");
 const { unseen, blitzTarget } = require("./motion.js");
 const { enemies } = require("./ballistics.cjs");
 
@@ -24,21 +25,24 @@ const LEVELS = {
 };
 const skill = (p) => LEVELS[p.botLevel] || LEVELS.normal;
 const NAMES = ["Rusty", "Bolt", "Diesel", "Sprocket", "Gasket", "Turret", "Rivet", "Clutch"];
-// How far from its target each tank likes to fight, and what it buys.
-const STYLE = {
-  soldier: [360, ["sleeve", "belt", "plating", "core", "feeder", "weave"]],
-  tesla: [400, ["belt", "fidelity", "feeder", "bulwarkPlate", "vent", "plating"]],
-  enforcer: [130, ["fidelity", "treads", "plating", "bulwarkPlate", "weave", "fortress"]],
-  flanker: [210, ["treads", "belt", "hermes", "feeder", "turbine", "plating"]],
-  artillery: [560, ["sleeve", "fidelity", "reserve", "core", "vent", "weave"]],
-  scout: [620, ["sleeve", "velocity", "hesh", "core", "vent", "treads"]],
-  gunner: [430, ["fidelity", "belt", "plating", "feeder", "weave", "core"]],
+// How far from its target each tank likes to fight.
+const RANGE = {
+  soldier: 360,
+  tesla: 400,
+  enforcer: 130,
+  flanker: 210,
+  artillery: 560,
+  scout: 620,
+  gunner: 430,
 };
+// Tanks that shoot cover out of the way when someone hides behind it.
+const BREAKERS = ["artillery", "enforcer", "soldier"];
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const toward = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
 const turnTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const open = (a, b) => !arena.hit(a.x, a.y, b.x, b.y);
+const breakable = (a, b) => arena.hit(a.x, a.y, b.x, b.y)?.block !== undefined;
 
 function makeBot(r, team) {
   const bots = [...r.players.values()].filter((p) => p.bot),
@@ -62,10 +66,10 @@ function drivable(a, b) {
       return false;
   return true;
 }
-// Open cells of each map, worked out once.
+// Which wall segments block each cell of a map, worked out once.
 const grids = new Map();
-function gridOf(name) {
-  if (!grids.has(name)) {
+function gridOf() {
+  if (!grids.has(arena.name)) {
     const { x, y, w, h } = arena.bounds,
       cols = Math.floor(w / CELL),
       rows = Math.floor(h / CELL),
@@ -73,15 +77,27 @@ function gridOf(name) {
         x: x + ((i % cols) + 0.5) * CELL,
         y: y + (Math.floor(i / cols) + 0.5) * CELL,
       }),
-      free = Array.from({ length: cols * rows }, (_, i) => arena.clear(at(i).x, at(i).y, 32));
-    grids.set(name, { cols, rows, at, free, x, y });
+      blockers = Array.from({ length: cols * rows }, (_, i) => {
+        const c = at(i);
+        return arena.inside(c.x, c.y, 32)
+          ? arena.blocks
+              .filter(
+                ([a, b, w, h]) =>
+                  c.x > a - 32 && c.x < a + w + 32 && c.y > b - 32 && c.y < b + h + 32,
+              )
+              .map(([, , , , block]) => block)
+          : null;
+      });
+    grids.set(arena.name, { cols, rows, at, blockers, x, y });
   }
-  return grids.get(name);
+  return grids.get(arena.name);
 }
 // The next point to drive to on a short route to the goal.
-function waypoint(name, from, goal) {
+function waypoint(from, goal) {
   if (drivable(from, goal)) return goal;
-  const { cols, rows, at, free, x, y } = gridOf(name);
+  const { cols, rows, at, blockers, x, y } = gridOf(),
+    { stages } = arena,
+    free = (i) => !!blockers[i]?.every((block) => stages[block] === "3");
   const cell = (p) => {
     const cx = Math.max(0, Math.min(cols - 1, Math.floor((p.x - x) / CELL))),
       cy = Math.max(0, Math.min(rows - 1, Math.floor((p.y - y) / CELL)));
@@ -89,7 +105,7 @@ function waypoint(name, from, goal) {
     for (let j = Math.max(0, cy - 2); j <= Math.min(rows - 1, cy + 2); j++)
       for (let i = Math.max(0, cx - 2); i <= Math.min(cols - 1, cx + 2); i++) {
         const c = j * cols + i;
-        if (free[c] && (best < 0 || gap(at(c), p) < gap(at(best), p))) best = c;
+        if (free(c) && (best < 0 || gap(at(c), p) < gap(at(best), p))) best = c;
       }
     return best;
   };
@@ -109,7 +125,7 @@ function waypoint(name, from, goal) {
       [c - cols, c >= cols],
       [c + cols, c < cols * (rows - 1)],
     ])
-      if (ok && free[n] && next[n] < 0) {
+      if (ok && next[n] < 0 && free(n)) {
         next[n] = c;
         queue.push(n);
       }
@@ -214,7 +230,7 @@ function steer(r, p, mind, now) {
   const danger = hazard(r, p, now);
   if (danger) return toward(danger, p);
   if (storm && Math.hypot(p.x - storm.x, p.y - storm.y) > storm.r - 60)
-    return toward(p, waypoint(r.map, p, storm));
+    return toward(p, waypoint(p, storm));
   if (now > mind.strafeUntil || mind.stuck > 12) {
     mind.strafe *= mind.stuck > 12 || Math.random() < 0.6 ? -1 : 1;
     mind.strafeUntil = now + 500 + Math.random() * 1100;
@@ -223,7 +239,7 @@ function steer(r, p, mind, now) {
   if (target && open(p, target)) {
     const d = gap(p, target),
       weak = p.hp < p.maxHp * 0.3 && target.hp > p.hp && p.classId !== "enforcer",
-      ideal = STYLE[p.classId][0] + (weak ? 250 : 0),
+      ideal = RANGE[p.classId] + (weak ? 250 : 0),
       pull = Math.max(-1, Math.min(1, (d - ideal) / 120)),
       a = toward(p, target),
       side = p.classId === "enforcer" && d > 200 ? 0.35 : 0.85;
@@ -233,7 +249,7 @@ function steer(r, p, mind, now) {
     );
     if (arena.clear(p.x + Math.cos(heading) * 50, p.y + Math.sin(heading) * 50)) return heading;
     mind.strafeUntil = 0;
-    if (pull > 0.2) return toward(p, waypoint(r.map, p, target));
+    if (pull > 0.2) return toward(p, waypoint(p, target));
     return heading;
   }
   // Nobody to fight: go where someone last was, then look around.
@@ -244,7 +260,7 @@ function steer(r, p, mind, now) {
         ? { x: 5000 - p.spawnX, y: p.spawnY }
         : openPoint();
   const goal = target || mind.seen || mind.patrol;
-  return toward(p, waypoint(r.map, p, goal));
+  return toward(p, waypoint(p, goal));
 }
 const ready = (p, key, now) => (p.cooldowns[key] || 0) <= now;
 function dodge(r, p, mind, now) {
@@ -387,7 +403,7 @@ function drive(r, p, now) {
     t.spawnProtectedUntil <= now &&
     onTarget &&
     d < (artillery ? Kit.demo.rocket.range : SIGHT) &&
-    open(p, t);
+    (open(p, t) || (BREAKERS.includes(p.classId) && breakable(p, t)));
 
   if (now >= mind.thinkAt) {
     mind.thinkAt = now + think;
@@ -414,15 +430,10 @@ function drive(r, p, now) {
   if (fire && artillery && !p.siegeReadyAt)
     action(r, p, { type: "rocket", angle: aim, life: p.life }, now);
 }
-// Buys what it can from its list, then waits for everyone else.
-function shop(r, p) {
-  for (const item of STYLE[p.classId][1]) shopAction(r, p, { type: "buy", item, round: r.round });
-  shopAction(r, p, { type: "ready", round: r.round });
-}
 // Runs before each combat tick.
 function step(r, now) {
   if (r.training) return;
-  arena.use(r.map);
+  arena.use(r.map, r.walls);
   const bots = [...r.players.values()].filter((p) => p.bot);
   for (const p of bots) {
     if (r.phase !== "fight" || !p.alive) {

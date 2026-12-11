@@ -36,7 +36,7 @@ const icons = {
   saboflage: "M2 12c5-7 15-7 20 0-5 7-15 7-20 0zM4 20 20 4",
   dash: "M4 7h9M2 12h9M4 17h9M14 5l7 7-7 7",
 };
-const captions = {
+export const captions = {
   cut: "Cut",
   shield: "Shield",
   breach: "Breach",
@@ -65,7 +65,7 @@ const captions = {
   saboflage: "Cloak",
   dash: "Dash",
 };
-function icon(type) {
+export function icon(type) {
   const ns = "http://www.w3.org/2000/svg",
     svg = document.createElementNS(ns, "svg"),
     path = document.createElementNS(ns, "path");

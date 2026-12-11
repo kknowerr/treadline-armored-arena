@@ -1,5 +1,7 @@
 // Shared arena geometry. Coordinates are world units and the two spawns mirror across x=2500.
 const DuelMap = (() => {
+  const kit =
+    typeof module !== "undefined" ? require("./loadouts.js") : DuelKit;
   const frame = ({ x, y, w, h }) => [
     [x - 25, y - 25, w + 50, 25],
     [x - 25, y + h, w + 50, 25],
@@ -79,11 +81,68 @@ const DuelMap = (() => {
     [1860, 2060, 0, 0],
   ]).map(([x, y]) => ({ x, y }));
   const maps = { yard, range, field };
+  // Cover is cut into segments that break one at a time: [x, y, w, h, number].
+  // The border has no number and can't be damaged.
+  const { hp: HP, size: SIZE } = kit.demo.wall;
+  for (const m of Object.values(maps)) {
+    m.blocks = [];
+    for (const [x, y, w, h] of m.walls.slice(4)) {
+      const cols = Math.max(1, Math.round(w / SIZE)),
+        rows = Math.max(1, Math.round(h / SIZE));
+      for (let row = 0; row < rows; row++)
+        for (let col = 0; col < cols; col++)
+          m.blocks.push([
+            x + (w * col) / cols,
+            y + (h * row) / rows,
+            w / cols,
+            h / rows,
+            m.blocks.length,
+          ]);
+    }
+    m.border = m.walls.slice(0, 4);
+    m.walls = [...m.border, ...m.blocks];
+  }
+  // A room's own walls: the health of every segment, and what still stands.
+  function freshWalls(name) {
+    const m = maps[name] || maps.yard;
+    return { map: m, hp: m.blocks.map(() => HP), standing: m.walls, stages: "" };
+  }
+  // 0 intact, 1 cracked, 2 crumbling, 3 gone.
+  const stageOf = (hp) => (hp <= 0 ? 3 : hp <= HP / 3 ? 2 : hp <= (2 * HP) / 3 ? 1 : 0);
+  // Returns whether the segment still stands.
+  function wear(walls, block, amount) {
+    const before = stageOf(walls.hp[block]);
+    walls.hp[block] -= amount;
+    const stage = stageOf(walls.hp[block]);
+    if (stage !== before) walls.stages = walls.hp.map(stageOf).join("");
+    if (stage === 3) stand(walls, (i) => walls.hp[i] > 0);
+    return stage < 3;
+  }
+  function mend(walls, block) {
+    walls.hp[block] = HP;
+    walls.stages = walls.hp.map(stageOf).join("");
+    stand(walls, (i) => walls.hp[i] > 0);
+  }
+  function stand(walls, up) {
+    const { border, blocks } = walls.map;
+    walls.standing = [...border, ...blocks.filter(([, , , , i]) => up(i))];
+  }
+  // The browser rebuilds a room's walls from the stages the host sends.
+  function wallsFrom(name, stages) {
+    const walls = freshWalls(name);
+    if (stages) {
+      walls.stages = stages;
+      stand(walls, (i) => stages[i] !== "3");
+    }
+    return walls;
+  }
   // The host runs rooms on different maps, so each tick and action picks one.
-  function use(name) {
+  function use(name, walls) {
     map.name = Object.hasOwn(maps, name) ? name : "yard";
     map.bounds = maps[map.name].bounds;
-    map.walls = maps[map.name].walls;
+    map.blocks = maps[map.name].blocks;
+    map.walls = walls?.standing || maps[map.name].walls;
+    map.stages = walls?.stages || "";
     map.grass = maps[map.name].grass;
     map.target = maps[map.name].target;
     map.spawns = maps[map.name].spawns;
@@ -123,10 +182,12 @@ const DuelMap = (() => {
     if (clear(x, p.y, r)) p.x = x;
     if (clear(p.x, y, r)) p.y = y;
   }
-  // First surface touched by a segment, with its normal for reflection.
-  function hit(x, y, ex, ey) {
+  const crosses = (wall, x, y, ex, ey) => !!surface([wall], x, y, ex, ey);
+  // First surface touched by a segment, with its normal and block number.
+  const hit = (x, y, ex, ey) => surface(map.walls, x, y, ex, ey);
+  function surface(walls, x, y, ex, ey) {
     let best = null;
-    for (const [a, b, w, h] of map.walls) {
+    for (const [a, b, w, h, block] of walls) {
       const dx = ex - x,
         dy = ey - y;
       if ((!dx && (x < a || x > a + w)) || (!dy && (y < b || y > b + h)))
@@ -145,6 +206,7 @@ const DuelMap = (() => {
       )
         continue;
       best = {
+        block,
         t,
         x: x + dx * t,
         y: y + dy * t,
@@ -154,7 +216,19 @@ const DuelMap = (() => {
     }
     return best;
   }
-  const map = { use, inside, clear, hidden, slide, hit };
+  const map = {
+    use,
+    inside,
+    clear,
+    hidden,
+    slide,
+    hit,
+    crosses,
+    freshWalls,
+    wallsFrom,
+    wear,
+    mend,
+  };
   use("yard");
   return map;
 })();

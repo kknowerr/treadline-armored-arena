@@ -4,6 +4,8 @@ const Ballistics = require("./ballistics.cjs");
 const { randomUUID } = require("node:crypto");
 const Kit = require("./loadouts.js");
 const { startHop, unseen, blitzClear, blitzTarget } = require("./motion.js");
+const Walls = require("./walls.cjs");
+const WALL = Kit.demo.wall.abilities;
 const { enemies, nearest } = Ballistics;
 const others = (r, p) => [...r.players.values()].filter((t) => t !== p);
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -217,6 +219,7 @@ function fireRail(r, p, hit, emit) {
     )
       hit(r, t, spec.damage, t.x, t.y, false, { pierce: true, ult: true });
   }
+  Walls.beam(r, p, p.angle, spec.range, WALL.railgun, emit);
 }
 
 // Flashover lights every oil spot this tank has on the map, and any it lays
@@ -248,6 +251,7 @@ function stepPlayer(r, p, now, hit, emit) {
       t.stunnedUntil = now + (empowered ? 1400 : 800);
       t.dashTicks = 0;
     }
+    Walls.sweep(r, p, p.hammerAngle, spec.reach, spec.halfAngle, WALL.hammer, emit);
   }
   if (p.blitzEnd) {
     const spec = Kit.demo.blitz;
@@ -306,6 +310,7 @@ function stepPlayer(r, p, now, hit, emit) {
     p.landing = false;
     for (const t of enemies(r, p))
       if (distance(p, t) < radius) hit(r, t, damage);
+    Walls.area(r, p, radius, WALL.hop, emit);
     emit(r, { type: "explosion", x: p.x, y: p.y, radius });
   }
 }
@@ -334,9 +339,14 @@ function stepField(r, f, p, now, hit, emit) {
     const tank = f.stuck && r.players.get(f.stuck);
     if (tank?.alive) Object.assign(f, { x: tank.x, y: tank.y });
     if (!f.boomAt || now < f.boomAt) return;
-    const { radius, damage } = Kit.demo.charge;
+    const { radius, damage, execute } = Kit.demo.charge;
     for (const o of foes)
-      if (distance(f, o) < radius) hit(r, o, damage, f.x, f.y, true);
+      if (distance(f, o) < radius) {
+        // Finishing off a weak tank ignores its armor.
+        if (o.hp < o.maxHp * execute) hit(r, o, o.hp, f.x, f.y, false, { pierce: true });
+        else hit(r, o, damage, f.x, f.y, true);
+      }
+    Walls.area(r, f, radius, WALL.charge, emit);
     emit(r, { type: "explosion", x: f.x, y: f.y, radius });
     f.end = now;
     f.boomAt = Infinity;
@@ -372,6 +382,7 @@ function stepField(r, f, p, now, hit, emit) {
     caught.some((o) => distance(f, o) <= Kit.demo.mine.trigger + 30)
   ) {
     for (const o of caught) hit(r, o, 82, f.x, f.y, true);
+    Walls.area(r, f, f.radius, WALL.mine, emit);
     emit(r, { type: "explosion", x: f.x, y: f.y, radius: f.radius });
     f.end = now;
   }

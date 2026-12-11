@@ -28,6 +28,103 @@ function drawLanes(ctx, x, w) {
     ctx.strokeRect(sx - 62, 2438, 124, 124);
   }
 }
+// Repeatable scatter, so cracks and rubble stay put between frames.
+const noise = (seed) => {
+  const n = Math.sin(seed * 127.1) * 43758.5453;
+  return n - Math.floor(n);
+};
+// Which sides of each standing segment are open, worked out once per change.
+const edges = new WeakMap();
+function openSides(walls) {
+  if (!edges.has(walls)) {
+    const solid = (x, y) =>
+      walls.some(([a, b, w, h]) => x > a && x < a + w && y > b && y < b + h);
+    edges.set(
+      walls,
+      walls.map(([a, b, w, h, block]) =>
+        block === undefined
+          ? [1, 1, 1, 1]
+          : [
+              !solid(a - 2, b + h / 2),
+              !solid(a + w + 2, b + h / 2),
+              !solid(a + w / 2, b - 2),
+              !solid(a + w / 2, b + h + 2),
+            ].map(Number),
+      ),
+    );
+  }
+  return edges.get(walls);
+}
+function drawWalls(ctx) {
+  const { walls, blocks, stages } = DuelMap,
+    open = openSides(walls);
+  for (let i = 0; i < blocks.length; i++)
+    if (stages[i] === "3") drawRubble(ctx, blocks[i]);
+  ctx.fillStyle = "#899697";
+  for (const [a, b, w, h] of walls) ctx.fillRect(a + 3, b + 5, w, h);
+  ctx.fillStyle = "#48585c";
+  for (const [a, b, w, h] of walls) ctx.fillRect(a, b, w, h);
+  for (const [i, [a, b, w, h, block]] of walls.entries()) {
+    const [left, right, top, bottom] = open[i],
+      stage = Number(stages[block] || 0),
+      x = a + 3 * left,
+      y = b + 3 * top,
+      width = w - 3 * (left + right),
+      height = h - 3 * top - 7 * bottom;
+    ctx.fillStyle = ["#839298", "#7b898e", "#6d797d"][stage];
+    ctx.fillRect(x, y, width, height);
+    ctx.fillStyle = "#bdc9ca";
+    if (top) ctx.fillRect(x, y, width, 3);
+    ctx.fillStyle = "#d5b574";
+    if (bottom && left) ctx.fillRect(a + 5, b + h - 9, 13, 4);
+    if (bottom && right) ctx.fillRect(a + w - 18, b + h - 9, 13, 4);
+    if (stage) drawCracks(ctx, a, b, w, h, block, stage);
+  }
+}
+// Cracked segments split from the middle. Crumbling ones also lose chunks.
+function drawCracks(ctx, a, b, w, h, block, stage) {
+  const cx = a + w * (0.35 + 0.3 * noise(block + 1)),
+    cy = b + h * (0.35 + 0.3 * noise(block + 2));
+  ctx.strokeStyle = "#38474b";
+  ctx.lineWidth = stage === 2 ? 3 : 2;
+  ctx.beginPath();
+  const arms = stage === 2 ? 6 : 3;
+  for (let i = 0; i < arms; i++) {
+    const angle = ((i + 0.8 * noise(block * 9 + i)) * Math.PI * 2) / arms,
+      along = (f, turn) => [
+        Math.max(a + 2, Math.min(a + w - 2, cx + Math.cos(angle + turn) * w * f)),
+        Math.max(b + 2, Math.min(b + h - 2, cy + Math.sin(angle + turn) * h * f)),
+      ];
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(...along(0.25, 0.4));
+    ctx.lineTo(...along(0.6, -0.1));
+  }
+  ctx.stroke();
+  if (stage < 2) return;
+  ctx.fillStyle = "#48585c";
+  for (let i = 0; i < 4; i++) {
+    const size = 7 + 7 * noise(block * 5 + i);
+    ctx.fillRect(
+      a + 4 + (w - size - 8) * noise(block * 3 + i),
+      b + 4 + (h - size - 8) * noise(block * 7 + i),
+      size,
+      size * 0.8,
+    );
+  }
+}
+// Flat debris that tanks drive over.
+function drawRubble(ctx, [a, b, w, h, block]) {
+  for (let i = 0; i < 8; i++) {
+    const size = 4 + 8 * noise(block * 11 + i);
+    ctx.fillStyle = i % 2 ? "#a3aeb0" : "#8d999b";
+    ctx.fillRect(
+      a + (w - size) * noise(block * 13 + i),
+      b + (h - size) * noise(block * 17 + i),
+      size,
+      size * 0.7,
+    );
+  }
+}
 // Use the simulation rectangles for both views so the drawn cover matches collisions.
 export function drawYard(ctx, camera) {
   const { x, y, w, h } = DuelMap.bounds;
@@ -48,19 +145,7 @@ export function drawYard(ctx, camera) {
     ctx.roundRect(a, b, width, height, 18);
     ctx.fill();
   }
-  for (const [a, b, width, height] of DuelMap.walls) {
-    ctx.fillStyle = "#899697";
-    ctx.fillRect(a + 3, b + 5, width, height);
-    ctx.fillStyle = "#48585c";
-    ctx.fillRect(a, b, width, height);
-    ctx.fillStyle = "#839298";
-    ctx.fillRect(a + 3, b + 3, width - 6, height - 10);
-    ctx.fillStyle = "#bdc9ca";
-    ctx.fillRect(a + 4, b + 3, width - 8, 3);
-    ctx.fillStyle = "#d5b574";
-    for (const corner of [a + 5, a + width - 18])
-      ctx.fillRect(corner, b + height - 9, 13, 4);
-  }
+  drawWalls(ctx);
   ctx.restore();
 }
 // Blades go over the tanks, so you can see yourself standing in the grass.

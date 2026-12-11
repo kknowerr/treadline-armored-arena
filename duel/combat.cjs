@@ -4,13 +4,15 @@ const arena = require("./map.js");
 const crypto = require("node:crypto");
 const { move, startDash, dashStep, hopStep, unseen, obstacles, STEP } = require("./motion.js");
 const Kit = require("./loadouts.js"),
-  Special = require("./specials.cjs");
+  Special = require("./specials.cjs"),
+  Walls = require("./walls.cjs");
 const { enemies, nearest } = Ballistics;
 const CLASS = Kit.classes,
   WINS = 5,
   COUNTDOWN = 3000,
   INTRO = 3000;
 const DEMO = Kit.demo;
+const WALL = DEMO.wall.abilities;
 // How far teammates start from the middle lane, by team size.
 const LANES = { 1: [0], 2: [-85, 85], 3: [-150, 0, 150] };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -160,7 +162,7 @@ function seenBy(r, viewer, p, now) {
   };
 }
 function snapshot(r, now = Date.now()) {
-  arena.use(r.map);
+  arena.use(r.map, r.walls);
   const { shown, fade } = DEMO.conceal;
   const state = {
     type: "state",
@@ -183,6 +185,8 @@ function snapshot(r, now = Date.now()) {
     botLevel: r.botLevel,
     rematchAt: r.rematchAt,
     map: r.map,
+    // One digit per wall segment, or empty while nothing is damaged.
+    walls: r.walls?.stages || "",
     training: r.training?.view,
   };
   for (const p of r.players.values()) {
@@ -422,7 +426,7 @@ function openSpawn(r) {
     .sort((a, b) => b.room - a.room)[0];
 }
 function enterField(r, p, now, keep) {
-  arena.use(r.map);
+  arena.use(r.map, r.walls);
   p.alive = false;
   const { x, y } = openSpawn(r),
     angle = Math.atan2(2500 - y, 2500 - x);
@@ -489,6 +493,7 @@ function resetRound(r, fresh = false) {
   r.round = fresh ? 1 : (r.round || 1) + 1;
   r.winner = null;
   for (const key of ["fields", "grenades", "missiles", "bullets"]) r[key] = [];
+  r.walls = null;
   if (r.mode === "ffa") {
     r.rematchAt = 0;
     for (const p of tanks(r)) p.alive = false;
@@ -572,7 +577,7 @@ function dash(p, angle, now) {
   if (Kit.has(p, "patch")) heal(p,p,4);
 }
 function action(r, p, m, now = Date.now()) {
-  arena.use(r.map);
+  arena.use(r.map, r.walls);
   if (
     !r.started ||
     (r.phase && r.phase !== "fight") ||
@@ -767,7 +772,8 @@ function unpause(r, now) {
 function tick(r, now) {
   if (r.mode === "ffa") stepFfa(r, now);
   if ((r.phase && r.phase !== "fight") || now < r.startsAt) return;
-  arena.use(r.map);
+  arena.use(r.map, r.walls);
+  Walls.regrow(r, now);
   const dt = STEP;
   for (const p of tanks(r)) if (p.alive) p.matchStats.ticks++;
   for (const d of r.drones || []) {
@@ -834,6 +840,16 @@ function tick(r, now) {
         )
           hitBy(p)(r, o, 120);
       }
+      if (p.alive)
+        Walls.sweep(
+          r,
+          p,
+          p.cutAngle,
+          DEMO.cut.reach,
+          DEMO.cut.halfAngle,
+          WALL.cut,
+          broadcast,
+        );
     }
   }
   for (const p of r.players.values()) {
@@ -922,6 +938,7 @@ function tick(r, now) {
     ) {
       if (wall)
         broadcast(r, { type: "explosion", x: wall.x, y: wall.y, radius: 40 });
+      if (wall) Walls.strike(r, wall.block, WALL.missile, broadcast);
       r.missiles.splice(i, 1);
       continue;
     }
@@ -1018,6 +1035,7 @@ function tick(r, now) {
           target.y + 95 * Math.sin(angle),
         );
       }
+      Walls.area(r, f, f.radius, WALL.orbital, broadcast);
       broadcast(r, { type: "explosion", x: f.x, y: f.y, radius: f.radius });
     }
     if (now >= f.end || !r.players.get(f.owner)?.alive) {

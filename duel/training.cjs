@@ -90,6 +90,7 @@ function command(r, p, m) {
     if (typeof m[key] === "boolean") t.view[key] = m[key];
   if (m.reset === true) {
     for (const key of ["fields", "grenades", "missiles", "bullets"]) r[key] = [];
+    r.walls = null;
     rebuild(r, p);
     rebuild(r, t.target);
   }
@@ -99,7 +100,7 @@ function step(r, now) {
   const t = r.training;
   if (!t) return;
   const { target, player, view } = t;
-  arena.use(r.map);
+  arena.use(r.map, r.walls);
   if (view.noCooldowns) {
     // Items that trigger by themselves keep their normal timing.
     const { era, aps } = player.cooldowns;

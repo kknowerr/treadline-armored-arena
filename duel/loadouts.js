@@ -26,7 +26,7 @@ const DuelKit = (() => {
       second: ["Frenzy", "frenzy", 10000],
       mode: ["Blitzkrieg", "blitz", 22000],
     }),
-    flanker: chassis(430, 285, 100, 11, 1200, ["Close range", "Hit and run", "Slows"], {
+    flanker: chassis(400, 285, 100, 11, 1200, ["Close range", "Hit and run", "Slows"], {
       first: ["Oil rush", "oil", 9500],
       second: ["Impact hop", "hop", 7000],
     }),
@@ -103,6 +103,37 @@ const DuelKit = (() => {
       killPay: 2,
       deathPay: 1,
     },
+    // Cover is built from segments about "size" long with "hp" each. A round
+    // does its damage times the gun's share. "splash" is how hard a blast hits
+    // segments beside the one it lands on.
+    wall: {
+      hp: 400,
+      size: 60,
+      splash: 0.6,
+      // Free-for-all has no rounds, so broken segments return after this long.
+      regrow: 45000,
+      guns: {
+        scout: 0.2,
+        tesla: 0.3,
+        gunner: 0.3,
+        flanker: 0.3,
+        soldier: 0.6,
+        enforcer: 1.6,
+        artillery: 3,
+      },
+      // These replace the gun's share.
+      rounds: { minigun: 0.8, fragment: 0.6, hesh: 1.3, breach: 2, rocket: 3 },
+      abilities: {
+        missile: 70,
+        hop: 120,
+        cut: 130,
+        mine: 220,
+        hammer: 220,
+        charge: 320,
+        orbital: 400,
+        railgun: 400,
+      },
+    },
     // Eight Incendiary hits set a tank on fire: 20 damage per second for 4s.
     burn: { hits: 8, time: 4000, tick: 500, damage: 10 },
     // Ultimates unlock "ultLock" ms into a round. After "time" the storm starts.
@@ -132,9 +163,11 @@ const DuelKit = (() => {
     lifesteal: { full: 0.15, low: 0.4 },
     // "steer" is how fast movement keys shift the landing point in the air.
     hop: { range: 340, radius: 140, ticks: 48, steer: 150, damage: 85 },
-    oil: { radius: 52, damage: 6, burnDamage: 12, burnTime: 4000 },
+    // "rush" is the speed boost while laying oil.
+    oil: { rush: 1.5, radius: 52, damage: 6, burnDamage: 12, burnTime: 4000 },
     // A charge attaches to a tank that is inside its blast circle when placed.
-    charge: { range: 390, radius: 150, fuse: 700, damage: 115 },
+    // It destroys anyone below the "execute" share of health outright.
+    charge: { range: 390, radius: 150, fuse: 700, damage: 115, execute: 0.2 },
     rocket: { range: 760, muzzle: 52, radius: 92 },
     mine: { trigger: 76, radius: 118 },
     // Opponents see a mine or remote charge fully, then watch it fade.
@@ -195,7 +228,7 @@ const DuelKit = (() => {
     mine: "Hidden mine for 82 damage. Up to 3 at once",
     volley: "Four homing missiles, 27 damage each",
     siege: "Zooms out over the arena. Place 4 shots for 100 damage each",
-    charge: "Sticks to a tank inside its circle. Press again: 115 damage after 0.7s",
+    charge: "Sticks to a tank inside its circle. Press again: 115 damage, or destroys a tank below 20% health",
     blink: "Teleport up to 240 units, even through walls",
     railgun: "Instant beam through walls for 125 damage",
     incendiary: "Rounds can set the target on fire for 5.2s",
@@ -484,7 +517,7 @@ const DuelKit = (() => {
       (has(p, "turbine") ? 1.1 : 1) *
       (1 + hermesBonus(p, now)) *
       (now < p.breakdownUntil ? 1.15 : 1) *
-      (now < p.rushUntil ? 1.8 : 1) *
+      (now < p.rushUntil ? demo.oil.rush : 1) *
       (now < p.slowUntil && !(now < p.airUntil) ? 0.48 : 1)
     );
   }

@@ -1,6 +1,7 @@
 const { randomUUID } = require("node:crypto");
 const { heal } = require("./match-stats.cjs");
 const Kit = require("./loadouts.js");
+const Walls = require("./walls.cjs");
 const arena = require("./map.js");
 const { STEP, unseen } = require("./motion.js");
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
@@ -247,6 +248,7 @@ function step(r, now, hit, emit) {
         }
       }
     }
+    const atWall = wall && !target;
     const amount = primaryDamage(
       b.damage,
       b.travel,
@@ -285,6 +287,8 @@ function step(r, now, hit, emit) {
             (direct ? 1 : 0.75 * (1 - d / radius));
         if (n > 0) damage(obj, n, true);
       }
+      // After the damage above, so a wall still shields whoever is behind it.
+      Walls.round(r, b, atWall ? wall.block : undefined, radius, emit);
       emit(r, { type: "explosion", x: b.x, y: b.y, radius });
       continue;
     }
@@ -295,6 +299,7 @@ function step(r, now, hit, emit) {
     )
       continue;
     if (target) damage(target, amount);
+    if (atWall) Walls.round(r, b, wall.block, 0, emit);
     // Rounds never ricochet: they stop at the first tank or wall they touch.
     if (b.kind === "shrapnel") {
       const spread = wall && !target ? Math.atan2(wall.ny, wall.nx) : b.angle;

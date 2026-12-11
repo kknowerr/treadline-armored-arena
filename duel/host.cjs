@@ -40,6 +40,7 @@ const assets = new Set([
   "training.js",
   "tank-select.js",
   "touch.js",
+  "skills.js",
   "matchup.js",
   "board.js",
   "sound.js",

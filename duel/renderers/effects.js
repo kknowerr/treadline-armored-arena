@@ -93,6 +93,14 @@ function burst(e) {
     spark(e.x, e.y, angle + 2, size * (2 + 2 * Math.random()));
   }
 }
+// A wall segment falling apart.
+function crumble(e) {
+  for (let i = 0; i < 9; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    smoke(e.x + spread(22), e.y + spread(22), angle, 30 + spread(25), 15, 800, "#7d8a8d", 0.5);
+    spark(e.x, e.y, angle, 130 + spread(80), "#c3cccd");
+  }
+}
 function ignite(p, color) {
   for (let i = 0; i < 14; i++) {
     const angle = (i * Math.PI) / 7;
@@ -103,6 +111,7 @@ function ignite(p, color) {
 function react(e, s) {
   const p = s.players.find((p) => p.id === e.id && p.alive);
   if (e.type === "explosion") burst(e);
+  else if (e.type === "wall") crumble(e);
   else if (!p) return;
   else if (e.type === "shot") fired(p, e, s);
   else if (e.type === "minigun_shot") casing(p, 4, Math.random() < 0.5 ? 1 : -1, 4);
