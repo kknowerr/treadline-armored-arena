@@ -5,8 +5,9 @@ export function showArmory(state, self, send) {
     panel.dataset.stamp = "";
     return;
   }
-  const other = state.players.find((p) => p.id !== self.id),
-    finished = state.phase === "finished";
+  const other = state.players.find((p) => p.team !== self.team),
+    finished = state.phase === "finished",
+    waiting = state.players.filter((p) => !p.ready).length;
   const stamp = JSON.stringify([
     state.round,
     state.phase,
@@ -16,12 +17,13 @@ export function showArmory(state, self, send) {
     self.items,
     self.classId,
     self.ready,
-    other?.ready,
+    other?.wins,
+    waiting,
   ]);
   if (!panel.hidden && panel.dataset.stamp === stamp) return;
   panel.hidden = false;
   panel.dataset.stamp = stamp;
-  const won = self.id === state.winner;
+  const won = self.team === state.winner;
   document.getElementById("result").textContent =
     (finished ? "Match" : "Round " + state.round) + (won ? " won" : " lost");
   document.getElementById("balance").textContent =
@@ -97,7 +99,7 @@ export function showArmory(state, self, send) {
   const ready = document.getElementById("ready");
   ready.disabled = self.ready;
   ready.textContent = self.ready
-    ? "Waiting for opponent…"
+    ? `Waiting for ${waiting === 1 ? "one player" : waiting + " players"}…`
     : finished
       ? "Play another match"
       : "Ready for next round";

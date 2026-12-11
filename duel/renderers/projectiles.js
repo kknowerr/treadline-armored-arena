@@ -4,9 +4,9 @@ export function drawProjectileSet(ctx, s) {
   for (const f of fields)
     if (f.mode !== "smoke") field(ctx, carried(f, s), s, fading(f, s));
   for (const b of bullets)
-    if (b.kind === "rocket") missile(ctx, b, camera, s.localId);
-    else bullet(ctx, b, camera, s.localId);
-  for (const m of missiles) missile(ctx, m, camera, s.localId);
+    if (b.kind === "rocket") missile(ctx, b, camera, s.ally(b.owner));
+    else bullet(ctx, b, camera, s.ally(b.owner));
+  for (const m of missiles) missile(ctx, m, camera, s.ally(m.owner));
   for (const g of grenades) grenade(ctx, g, camera);
 }
 // A stuck charge moves with the tank on screen, not with the last snapshot.
@@ -69,7 +69,7 @@ export function drawSmoke(ctx, s) {
 // Opponents' mines and remote charges fade out shortly after they are placed.
 function fading(f, s) {
   if (
-    f.owner === s.localId ||
+    s.ally(f.owner) ||
     f.stuck ||
     f.boomAt ||
     !["mine", "charge"].includes(f.mode)
@@ -78,13 +78,13 @@ function fading(f, s) {
   const { shown, fade } = DuelKit.demo.conceal;
   return Math.max(0, Math.min(1, 1 - (s.serverTime - f.born - shown) / fade));
 }
-// Gun rounds use the shooter's team colour: blue for you, red for the opponent.
+// Gun rounds use the shooter's team colour: blue for your team, red for the other.
 const TEAM = {
   ally: { fill: "#2aa7df", edge: "#17739b", glow: "#9fdcf5" },
   foe: { fill: "#d95f59", edge: "#8f3430", glow: "#f5b0a8" },
 };
-function bullet(ctx, b, c, localId) {
-  const t = b.owner === localId ? TEAM.ally : TEAM.foe;
+function bullet(ctx, b, c, ally) {
+  const t = ally ? TEAM.ally : TEAM.foe;
   const x = b.x - c.x,
     y = b.y - c.y;
   ctx.save();
@@ -162,7 +162,7 @@ function bullet(ctx, b, c, localId) {
   } else round(10, 6, 2);
   ctx.restore();
 }
-function missile(ctx, m, c, localId) {
+function missile(ctx, m, c, ally) {
   ctx.save();
   ctx.translate(m.x - c.x, m.y - c.y);
   ctx.rotate(m.angle);
@@ -181,7 +181,7 @@ function missile(ctx, m, c, localId) {
   ctx.fill();
   ctx.fillStyle = m.tracer
     ? "#00d7e1"
-    : (m.owner === localId ? TEAM.ally : TEAM.foe).fill;
+    : (ally ? TEAM.ally : TEAM.foe).fill;
   ctx.beginPath();
   ctx.moveTo(10, -5);
   ctx.lineTo(19, 0);

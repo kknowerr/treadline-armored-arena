@@ -177,7 +177,7 @@ progress {
   max-width: 70vw;
 }
 #stats {
-  top: 68px;
+  top: calc(var(--bars, 36px) + 32px);
   left: 14px;
 }
 #leaveGame {
@@ -186,10 +186,11 @@ progress {
   pointer-events: auto;
 }
 #respawn {
-  top: 45%;
+  bottom: 24%;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 22px;
+  font-size: 18px;
+  white-space: nowrap;
 }
 .card {
   width: min(700px, 100%);
@@ -801,7 +802,7 @@ summary {
 .touch :is(#leaveGame, #autofire, #trainingToggle),
 .touch #hud:not([hidden]) ~ #options {
   z-index: 1;
-  inset: 58px auto auto 14px;
+  inset: calc(var(--bars, 36px) + 22px) auto auto 14px;
   width: 98px;
   height: 32px;
   padding: 0 4px;
@@ -811,10 +812,10 @@ summary {
   left: 116px;
 }
 .touch #leaveGame {
-  top: 94px;
+  top: calc(var(--bars, 36px) + 58px);
 }
 .touch #trainingToggle {
-  top: 94px;
+  top: calc(var(--bars, 36px) + 58px);
   left: 116px;
 }
 .touch #stats,
@@ -1070,4 +1071,64 @@ summary {
 }
 .touch #clock {
   white-space: nowrap;
+}
+/* Team matches: one compact bar per tank, and smaller cards side by side */
+.side {
+  display: flex;
+  gap: 10px;
+  flex: 0 1 190px;
+  min-width: 0;
+}
+#versus .side {
+  flex-basis: 240px;
+}
+.side .seat {
+  flex: 1;
+}
+.matchup.teams .side {
+  flex: 1 1 0;
+  justify-content: center;
+}
+.matchup.teams .seat {
+  flex: 0 1 170px;
+}
+.matchup.teams .seat small {
+  display: none;
+}
+.matchup.teams .seat b {
+  font-size: 15px;
+}
+#lineup.teams {
+  flex-direction: column;
+  align-items: center;
+}
+#lineup.teams .side {
+  width: 100%;
+}
+#lineup.teams .seat canvas {
+  width: 70px;
+}
+#switchTeam {
+  display: block;
+  margin: 0 auto 10px;
+}
+#switchTeam[hidden] {
+  display: none;
+}
+.teams .health {
+  padding: 5px 9px;
+  font-size: 11px;
+}
+.teams .health > div + div {
+  margin-top: 3px;
+}
+.teams .health b {
+  margin-bottom: 0;
+}
+.teams .health progress {
+  display: block;
+  height: 8px;
+}
+.health .out {
+  opacity: 0.45;
 }

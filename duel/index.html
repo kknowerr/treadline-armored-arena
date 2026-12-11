@@ -22,7 +22,7 @@
         </div>
         <div id="setup">
           <h1>Online duel</h1>
-          <p>Choose a tank and invite a second player.</p>
+          <p>Choose a tank and invite the other players.</p>
           <p id="homeScreenTip" hidden>
             To play full screen on iPhone, tap Share, then Add to Home Screen,
             and open Treadline from there.
@@ -48,7 +48,9 @@
           />
           <label for="rules">Game mode</label
           ><select id="rules">
-            <option value="duel">Round duel</option>
+            <option value="duel">1v1 duel</option>
+            <option value="2v2">2v2 team duel</option>
+            <option value="3v3">3v3 team duel</option>
             <option value="relay">Relay hunt · neutral drones</option>
             <option value="training">Training · test tanks and items alone</option>
           </select>
@@ -69,10 +71,8 @@
         <div id="waiting" hidden>
           <h1>Room <span id="roomName"></span></h1>
           <div id="lineup" class="matchup"></div>
-          <p>
-            Send this link to your opponent. The duel starts when both players
-            join.
-          </p>
+          <button id="switchTeam" hidden>Switch team</button>
+          <p id="inviteHelp"></p>
           <input id="invite" readonly aria-label="Invitation link" /><button
             id="copy"
             class="primary"
@@ -103,12 +103,8 @@
       <div id="touchButtons"></div>
     </div>
     <div id="hud" hidden>
-      <div class="health">
-        <b id="meLabel"></b><progress id="meHp"></progress>
-      </div>
-      <div class="health foe">
-        <b id="foeLabel"></b><progress id="foeHp"></progress>
-      </div>
+      <div class="health" id="ours"></div>
+      <div class="health foe" id="theirs"></div>
       <div id="controls"></div>
       <div id="stats"></div>
       <div id="clock" hidden><b></b><span></span></div>

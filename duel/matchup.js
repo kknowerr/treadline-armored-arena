@@ -25,15 +25,24 @@ function card(player, isLocal) {
   box.append(name, tank, traits);
   return box;
 }
-export function showMatchup(box, players, selfId) {
+export function showMatchup(box, players, selfId, size) {
   const self = players.find((p) => p.id === selfId),
-    other = players.find((p) => p.id !== selfId);
-  const stamp = JSON.stringify(
-    [self, other].map((p) => p && [p.name, p.classId]),
-  );
+    ours = [self, ...players.filter((p) => p !== self && p.team === self.team)],
+    theirs = players.filter((p) => p.team !== self.team);
+  const stamp = JSON.stringify([
+    size,
+    ...[ours, theirs].map((team) => team.map((p) => [p.name, p.classId])),
+  ]);
   if (box.dataset.stamp === stamp) return;
   box.dataset.stamp = stamp;
   const versus = document.createElement("i");
   versus.textContent = "VS";
-  box.replaceChildren(card(self, true), versus, card(other, false));
+  const side = (team, isLocal) => {
+    const column = document.createElement("div");
+    column.className = "side";
+    for (let i = 0; i < size; i++) column.append(card(team[i], isLocal));
+    return column;
+  };
+  box.classList.toggle("teams", size > 1);
+  box.replaceChildren(side(ours, true), versus, side(theirs, false));
 }

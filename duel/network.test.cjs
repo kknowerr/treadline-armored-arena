@@ -1591,3 +1591,186 @@ test("burning deals 20 damage per second for four seconds, even when extended", 
     assert.deepEqual(burnt, Array(total / 10).fill(each));
   }
 });
+
+// A started room with the given classes on each team.
+function teams(ours, theirs) {
+  const size = ours.length,
+    r = {
+      started: true, mode: "duel", teamSize: size, round: 1, phase: "fight",
+      startsAt: 0, players: new Map(), snapshotSeq: 0,
+      bullets: [], missiles: [], fields: [], grenades: [],
+    };
+  const all = [ours, theirs].map((list, team) =>
+    list.map((id, lane) => {
+      const p = makePlayer(null, id, team, lane, size);
+      r.players.set(p.id, p);
+      return p;
+    }),
+  );
+  return { r, us: all[0], them: all[1], start: Date.now() };
+}
+
+test("a team round ends when one side is wiped out and pays every player", () => {
+  const { applyDamage } = require("./combat.cjs");
+  const { r, us, them } = teams(["soldier", "tesla", "scout"], ["gunner", "flanker", "enforcer"]);
+  // Teammates start in separate, open places.
+  for (const p of [...us, ...them]) assert(arena.clear(p.x, p.y));
+  assert.deepEqual(us.map((p) => p.y), [2350, 2500, 2650]);
+  const kill = (p) => applyDamage(r, p, 9999, 0, 0, false, { pierce: true });
+  kill(them[0]);
+  kill(us[0]);
+  kill(them[1]);
+  assert.equal(r.phase, "fight");
+  kill(them[2]);
+  assert.equal(r.phase, "buy");
+  assert.equal(r.winner, 0);
+  // Winners count the round even if they were destroyed.
+  assert.deepEqual(us.map((p) => [p.wins, p.credits, p.lossStreak]), Array(3).fill([1, 2, 0]));
+  assert.deepEqual(them.map((p) => [p.wins, p.credits, p.lossStreak]), Array(3).fill([0, 2, 1]));
+  const ready = (p) => shopAction(r, p, { type: "ready", round: 1 });
+  [...us, ...them].slice(1).forEach(ready);
+  assert.equal(r.round, 1);
+  ready(us[0]);
+  assert.equal(r.round, 2);
+  assert([...us, ...them].every((p) => p.alive && p.hp === p.maxHp));
+  assert.deepEqual(us.map((p) => p.y), [2350, 2500, 2650]);
+});
+
+test("no weapon or ability hurts a teammate, and area attacks hit every enemy", () => {
+  const Kit = require("./loadouts.js");
+  const orbital = (r, p, now) =>
+    r.fields.push({ id: "o", owner: p.id, mode: "orbital", radius: 150, x: 2650, y: 2480, born: now - 10, end: now });
+  // Class, ability, the follow-up, and how many of two enemies it can hit.
+  const cases = [
+    ["soldier", "shoot", 1], ["tesla", "shoot", 1], ["gunner", "shoot", 1],
+    ["artillery", "rocket", 2], ["artillery", "volley", 1], ["artillery", orbital, 2],
+    ["soldier", "cut", 2], ["scout", "railgun", 2], ["enforcer", "hammer", 2],
+    ["enforcer", "blitz", 1], ["flanker", "hop", 2], ["scout", "charge", 2],
+    ["tesla", "grenade", 2],
+  ];
+  for (const [id, what, most] of cases) {
+    const { r, us, them, start } = teams([id, "soldier"], ["soldier", "soldier"]);
+    const [me, mate] = us;
+    Object.assign(me, { x: 2530, y: 2480, grenadeMode: "electric" });
+    Object.assign(mate, { x: 2610, y: 2480 });
+    Object.assign(them[0], { x: 2690, y: 2450 });
+    Object.assign(them[1], { x: 2690, y: 2520 });
+    // The beam is narrow, so its targets stand one behind the other.
+    if (what === "railgun") Object.assign(them[1], { x: 2780, y: 2480 });
+    const act = (at, extra) =>
+      action(r, me, { type: what, life: me.life, angle: 0, x: 2650, y: 2480, range: 120, ...extra }, start + at);
+    if (typeof what === "function") what(r, me, start);
+    else act(0);
+    for (let t = 0; t < 2500; t += 1000 / 60) {
+      if (t > 900 && t < 917 && ["hammer", "charge"].includes(what)) act(t);
+      tick(r, start + t);
+    }
+    const label = id + " " + (what.name || what);
+    assert.equal(mate.hp, mate.maxHp, label + " hurt a teammate");
+    const hit = them.filter((p) => p.hp < p.maxHp).length;
+    assert(hit >= 1 && hit <= 2, label + " hit " + hit);
+    if (most === 2) assert.equal(hit, 2, label + " should hit both enemies");
+  }
+  // Teammates block each other like any tank, and share a field station.
+  const { r, us, start } = teams(["gunner", "scout"], ["soldier", "soldier"]);
+  us[1].x = us[0].x;
+  us[1].y = us[0].y + 61;
+  us[1].hp = us[0].hp = 100;
+  move(us[1], { x: 0, y: -1, angle: 0 }, us[0], 240);
+  assert.equal(us[1].y, us[0].y + 61);
+  action(r, us[0], { type: "station", life: us[0].life, angle: 0 }, start);
+  for (let t = 0; t <= 1000; t += 1000 / 60) tick(r, start + t);
+  assert.equal(us[1].hp, us[0].hp);
+  assert(us[1].hp > 115);
+  assert(Kit.interval(us[1], start + 1000) < Kit.interval({ ...us[1], stationBuff: 0 }, start + 1000));
+});
+
+test("teammates are always visible, and a destroyed player sees what a teammate sees", () => {
+  const { snapshot } = require("./combat.cjs");
+  const { r, us, them, start } = teams(["soldier", "soldier"], ["soldier", "soldier"]);
+  const wire = (p) => (p.ws = { readyState: 1, bufferedAmount: 0, send: (m) => (p.last = JSON.parse(m)) });
+  us.forEach(wire);
+  const [gx, gy, gw, gh] = arena.grass[0];
+  const hide = (p) => Object.assign(p, { x: gx + gw / 2, y: gy + gh / 2 });
+  hide(them[0]);
+  hide(us[1]);
+  snapshot(r, start);
+  const seen = (p, q) => !p.last.players.find((t) => t.id === q.id).hidden;
+  assert(seen(us[0], us[1]));
+  assert(!seen(us[0], them[0]));
+  assert(seen(us[1], them[0]));
+  us[0].alive = false;
+  snapshot(r, start);
+  assert(seen(us[0], them[0]));
+});
+
+test("a 2v2 room fills both teams, survives a leaver and seats a late joiner", { timeout: 15000 }, async (t) => {
+  const proc = spawn(process.execPath, [require.resolve("./host.cjs")], {
+    env: { ...process.env, PORT: "0", HOST: "127.0.0.1", TREADLINE_FRIENDS_FILE: require("node:path").join(require("node:os").tmpdir(), "treadline-team-test.json") },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  const clients = [];
+  t.after(() => {
+    for (const c of clients) c.ws.terminate();
+    proc.kill();
+  });
+  const [log] = await once(proc.stdout, "data"),
+    port = String(log).match(/localhost:(\d+)/)[1];
+  async function open() {
+    const ws = new WebSocket("ws://127.0.0.1:" + port + "/play"),
+      c = { ws, log: [] };
+    clients.push(c);
+    ws.on("message", (raw) => {
+      const m = JSON.parse(raw);
+      c[m.type] = m;
+    });
+    await once(ws, "open");
+    c.send = (m) => ws.send(JSON.stringify(m));
+    c.until = async (check) => {
+      for (let i = 0; i < 400 && !check(c); i++) await new Promise((ok) => setTimeout(ok, 10));
+      assert(check(c), String(check));
+    };
+    return c;
+  }
+  const join = async (code) => {
+    const c = await open();
+    c.send({ type: "join", code, classId: "scout" });
+    await c.until((c) => c.joined);
+    return c;
+  };
+  const a = await open();
+  a.send({ type: "create", mode: "2v2", classId: "soldier" });
+  await a.until((c) => c.joined);
+  const { code } = a.joined;
+  const team = (c) => c.state.players.find((p) => p.id === c.joined.id).team;
+  const b = await join(code);
+  await a.until((c) => c.state?.players.length === 2);
+  assert.deepEqual([team(a), team(b)], [0, 1]);
+  assert.equal(a.state.started, false);
+  // Friends can move to the same side before the match starts.
+  b.send({ type: "team" });
+  await b.until((c) => team(c) === 0);
+  const c = await join(code),
+    d = await join(code);
+  await a.until((c) => c.state.started);
+  assert.deepEqual([a, b, c, d].map(team), [0, 0, 1, 1]);
+  assert.equal(new Set(a.state.players.map((p) => p.x + "," + p.y)).size, 4);
+  const extra = await open();
+  extra.send({ type: "join", code });
+  await extra.until((c) => /taken/.test(c.error?.detail));
+  // One player leaves: the match goes on, and a newcomer waits for next round.
+  d.send({ type: "leave" });
+  await a.until((c) => c.state.started && c.state.players.length === 3);
+  assert.equal(a.state.round, 1);
+  const e = await join(code);
+  await e.until((c) => c.state?.started);
+  const late = e.state.players.find((p) => p.id === e.joined.id);
+  assert.deepEqual([late.team, late.alive, late.credits], [1, false, 0]);
+  // The only living tank on team 1 leaves, so team 0 takes the round.
+  c.send({ type: "leave" });
+  await a.until((c) => c.state.phase === "buy");
+  assert.equal(a.state.winner, 0);
+  // With a whole team gone, the match stops.
+  e.send({ type: "leave" });
+  await a.until((c) => !c.state.started && !c.state.live);
+});

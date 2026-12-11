@@ -127,18 +127,26 @@ function drawMap(ctx, w, local, players, drones) {
   for (const p of players)
     if (
       p.alive &&
-      (p.id === local.id || !DuelMap.hit(local.x, local.y, p.x, p.y))
+      (p.team === local.team || !DuelMap.hit(local.x, local.y, p.x, p.y))
     )
-      marker(p, p.id === local.id ? "#50cdff" : "#ff867b", 3.3 * size);
+      marker(
+        p,
+        p.id === local.id
+          ? "#50cdff"
+          : p.team === local.team
+            ? "#2c8fc4"
+            : "#ff867b",
+        3.3 * size,
+      );
   return scale;
 }
 // "between" puts the map between the two health bars, clear of touch buttons.
-export function drawRadar(ctx, local, players, drones, ping, now, between, storm) {
+export function drawRadar(ctx, local, players, drones, ping, now, between, storm, top) {
   const bounds = DuelMap.bounds,
     w = between ? 130 : Math.min(170, innerWidth * 0.29);
   ctx.save();
   if (between) ctx.translate((innerWidth - w) / 2, 14);
-  else ctx.translate(innerWidth - w - 15, 72);
+  else ctx.translate(innerWidth - w - 15, top);
   const scale = drawMap(ctx, w, local, players, drones);
   if (storm) {
     ctx.save();

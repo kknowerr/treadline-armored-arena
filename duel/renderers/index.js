@@ -54,7 +54,7 @@ export function drawPlayerTank(ctx, p, s) {
   }
   ctx.restore();
 }
-const teamColor = (s, id) => (id === s.localId ? "#2aa7df" : "#d95f59");
+const teamColor = (s, id) => (s.ally(id) ? "#2aa7df" : "#d95f59");
 // Fading hull afterimages and a launch ring make each dash read at a glance.
 let dashGhosts = [];
 const dashing = new Map();

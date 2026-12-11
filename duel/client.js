@@ -181,7 +181,12 @@ function dashAngle() {
   const { x, y } = steering();
   return settings.prefs.dash === "move" && (x || y) ? Math.atan2(y, x) : aim;
 }
-// Shows the real landing spot, after cover and the opponent are avoided.
+const myTeam = () => predicted?.team;
+const enemiesIn = (players) => players.filter((p) => p.team !== myTeam());
+// The tanks this one can bump into. Hidden ones have no known position.
+const tanksAround = (players) =>
+  players.filter((p) => p.id !== seat.id && !p.hidden);
+// Shows the real landing spot, after cover and other tanks are avoided.
 function drawHopAim(local) {
   if (local.hopTicks > 0) return;
   const d = sight("hop").d,
@@ -189,7 +194,7 @@ function drawHopAim(local) {
       local,
       local.x + d * Math.cos(aim),
       local.y + d * Math.sin(aim),
-      latest.players.find((p) => p.id !== seat.id),
+      tanksAround(latest.players),
     );
   ctx.save();
   ctx.strokeStyle = settings.prefs.contrast ? "#111" : "#147697";
@@ -232,6 +237,8 @@ function landingMark(spot, color) {
   }
   ctx.restore();
 }
+const lockable = (local, players, fields, time) =>
+  blitzTarget(local, enemiesIn(players), fields, time, aim);
 function drawSight(local, now) {
   const hammerReady =
     local.hammerReadied && serverNow(now) >= local.hammerReadyAt;
@@ -243,12 +250,11 @@ function drawSight(local, now) {
   // The hammer shows its reach only once it can swing.
   if (!type || (type === "hammer" && !hammerReady)) return;
   if (type === "hop") return drawHopAim(local);
-  const foe = latest.players.find((p) => p.id !== seat.id);
   if (
     type === "blitz" &&
     (local.blitzLock && serverNow(now) < local.blitzEnd
       ? true
-      : blitzLocks(local, foe, latest.fields, serverNow(now)))
+      : lockable(local, latest.players, latest.fields, serverNow(now)))
   )
     return;
   const { d, r, charge } = sight(type),
@@ -404,7 +410,7 @@ function connect() {
       link.search = "";
       link.searchParams.set("room", m.code);
       $("invite").value = link.href;
-      $("status").textContent = "Waiting for the second player…";
+      $("status").textContent = "";
       return;
     }
     if (m.type === "waiting") {
@@ -420,7 +426,11 @@ function connect() {
     if (started && m.type === "damage")
       play(m.id === seat.id ? "hurt" : "hit");
     if (started && m.type === "death")
-      play(m.id === seat.id ? "death" : "kill");
+      play(
+        latest?.players.find((p) => p.id === m.id)?.team === myTeam()
+          ? "death"
+          : "kill",
+      );
     if (started && !(m.type === "shot" && m.id === seat.id))
       events.push({ ...m, start: now });
   };
@@ -429,12 +439,12 @@ function speed(p, serverTime) {
   return DuelKit.speed(p, serverTime);
 }
 // Mirrors how the host applies one input, including dashes.
-function simulate(p, input, other, serverTime) {
+function simulate(p, input, others, serverTime) {
   if (Number.isFinite(input.dash)) startDash(p, input.dash, serverTime);
-  dashStep(p, other, serverTime);
-  hopStep(p, input, other);
+  dashStep(p, others, serverTime);
+  hopStep(p, input, others);
   if (!p.hopTicks)
-    move(p, input, obstacle(p, other, serverTime), speed(p, serverTime));
+    move(p, input, obstacles(p, others, serverTime), speed(p, serverTime));
 }
 function updateState(m, now) {
   const self = m.players.find((p) => p.id === seat.id);
@@ -445,7 +455,7 @@ function updateState(m, now) {
     self.life !== predicted.life ||
     self.alive !== predicted.alive;
   showGame(m.started);
-  if (!m.started) showMatchup($("lineup"), m.players, seat.id);
+  if (!m.started) showWaiting(m, self);
   DuelMap.use(m.map);
   if (reset) {
     treadPrints = [];
@@ -460,9 +470,8 @@ function updateState(m, now) {
   }
   pending = pending.filter((i) => i.seq > self.lastProcessedInput);
   const next = { ...self, cooldowns: { ...self.cooldowns } },
-    other = m.players.find((p) => p.id !== seat.id);
-  for (const i of pending)
-    simulate(next, i, other, m.serverTime);
+    others = tanksAround(m.players);
+  for (const i of pending) simulate(next, i, others, m.serverTime);
   if (!reset) {
     smoothX += predicted.x - next.x;
     smoothY += predicted.y - next.y;
@@ -476,41 +485,81 @@ function updateState(m, now) {
   if (m.training && m.training.destroyed > (latest?.training?.destroyed ?? 0))
     play("kill");
   if (m.phase !== "fight" && latest?.phase === "fight")
-    showRoundEnd(m, self, other, now);
+    showRoundEnd(m, self, now);
   latest = { ...m, arrival: now };
   if (m.phase === "fight" || now >= roundEndUntil) hideRoundEnd();
   if ($("roundEnd").hidden) showArmory(m, self, send);
-  updateTraining(m, self, other);
+  updateTraining(
+    m,
+    self,
+    m.players.find((p) => p.team !== self.team),
+  );
   $("leaveGame").textContent = m.training ? "Leave training" : "Leave duel";
   $("trainingToggle").textContent =
     "Training panel" +
     (touch.on ? "" : " · " + keyName(settings.prefs.binds.training));
   frames.push(latest);
   if (frames.length > 10) frames.shift();
-  $("meLabel").textContent =
-    self.name +
-    " · " +
-    self.classId.toUpperCase() +
-    "   " +
-    self.hp +
-    " / " +
-    self.maxHp;
-  $("meHp").max = self.maxHp;
-  $("meHp").value = self.hp;
-  if (other) {
-    $("foeLabel").textContent =
-      other.name +
-      " · " +
-      other.classId.toUpperCase() +
-      "   " + other.hp + " / " + other.maxHp;
-    $("foeHp").max = other.maxHp;
-    $("foeHp").value = other.hp;
+  if (m.started) showBars(m, self);
+}
+// One health bar per tank, yours first.
+let barsHeight = 36;
+function showBars(m, self) {
+  const mates = m.players.filter((p) => p.team === self.team && p !== self);
+  for (const [box, tanks] of [
+    [$("ours"), [self, ...mates]],
+    [$("theirs"), m.players.filter((p) => p.team !== self.team)],
+  ]) {
+    const resized = box.children.length !== tanks.length;
+    while (box.children.length > tanks.length) box.lastChild.remove();
+    while (box.children.length < tanks.length) {
+      const row = document.createElement("div");
+      row.append(
+        document.createElement("b"),
+        document.createElement("progress"),
+      );
+      box.append(row);
+    }
+    tanks.forEach((p, i) => {
+      const [label, bar] = box.children[i].children;
+      box.children[i].className = p.alive ? "" : "out";
+      label.textContent =
+        p.name +
+        " · " +
+        p.classId.toUpperCase() +
+        "   " +
+        p.hp +
+        " / " +
+        p.maxHp;
+      bar.max = p.maxHp;
+      bar.value = p.hp;
+    });
+    if (!resized) continue;
+    document.body.classList.toggle("teams", m.teamSize > 1);
+    barsHeight = Math.max($("ours").offsetHeight, $("theirs").offsetHeight);
+    document.body.style.setProperty("--bars", barsHeight + "px");
   }
+}
+// The waiting room: who is in, and how many seats are still open.
+function showWaiting(m, self) {
+  const open = 2 * m.teamSize - m.players.length,
+    mine = m.players.filter((p) => p.team === self.team).length;
+  showMatchup($("lineup"), m.players, seat.id, m.teamSize);
+  $("switchTeam").hidden =
+    m.live || m.teamSize === 1 || m.players.length - mine >= m.teamSize;
+  $("inviteHelp").textContent =
+    m.teamSize === 1
+      ? "Send this link to your opponent. The duel starts when both players join."
+      : `Send this link to the other players. The match starts when all ${2 * m.teamSize} have joined.`;
+  if (!m.live && open > 0)
+    $("status").textContent =
+      open === 1 ? "Waiting for one more player…" : `Waiting for ${open} more players…`;
 }
 // Says how the round went before the shop opens over the arena.
 let roundEndUntil = 0;
-function showRoundEnd(m, self, other, now) {
-  const won = m.winner === self.id,
+function showRoundEnd(m, self, now) {
+  const won = m.winner === self.team,
+    other = m.players.find((p) => p.team !== self.team),
     finished = m.phase === "finished";
   roundEndUntil = now + (finished ? 4000 : 3000);
   $("roundEnd").hidden = false;
@@ -518,7 +567,13 @@ function showRoundEnd(m, self, other, now) {
   $("roundResult").textContent =
     (finished ? "Match" : "Round") + (won ? " won" : " lost");
   $("roundScore").textContent =
-    self.name + "  " + self.wins + " – " + (other?.wins || 0) + "  " + (other?.name || "");
+    (m.teamSize > 1 ? "Your team" : self.name) +
+    "  " +
+    self.wins +
+    " – " +
+    (other?.wins || 0) +
+    "  " +
+    (m.teamSize > 1 ? "Enemy team" : other?.name || "");
   $("roundPay").textContent = finished
     ? ""
     : "+" + DuelKit.roundCredits(m.round, self.lossStreak) + " credits";
@@ -583,6 +638,7 @@ $("leaveWait").onclick =
   $("leaveTurn").onclick =
     leave;
 $("leaveMatch").onclick = leave;
+$("switchTeam").onclick = () => send({ type: "team" });
 setupTankSelect(selected, (id) => (selected = id));
 const serverNow = (now) => latest.serverTime + now - latest.arrival;
 // Each round opens with a countdown before anyone can move or fire.
@@ -789,7 +845,8 @@ function updateCountdown(serverTime) {
     intro = show && wait > 3000;
   // A new match shows both tanks before the countdown.
   $("versus").hidden = !intro;
-  if (intro) showMatchup($("versus"), latest.players, seat.id);
+  if (intro)
+    showMatchup($("versus"), latest.players, seat.id, latest.teamSize);
   $("countdown").hidden = !show || intro;
   if (show)
     $("countdown").textContent = wait > 0 ? Math.ceil(wait / 1000) : "Fight!";
@@ -956,12 +1013,7 @@ function inputStep(now) {
   };
   if (dashQueued !== null) i.dash = dashQueued;
   dashQueued = null;
-  simulate(
-    predicted,
-    i,
-    latest.players.find((p) => p.id !== seat.id),
-    serverNow(now),
-  );
+  simulate(predicted, i, tanksAround(latest.players), serverNow(now));
   pending.push(i);
   outbox.push(i);
   if (
@@ -1026,7 +1078,16 @@ function render(now, elapsed) {
     // Blitzkrieg steers the tank by itself.
     angle: serverNow(now) < predicted.blitzEnd ? predicted.angle : aim,
   };
-  frameCamera(local, elapsed);
+  // The host sends no position for a hidden tank.
+  const players = interp("players")
+    .filter((p) => !p.hidden)
+    .map((p) => (p.id === seat.id ? local : p));
+  // Once your tank is destroyed, you watch a teammate until the round ends.
+  const watched =
+    (!local.alive &&
+      players.find((p) => p.alive && p.team === local.team)) ||
+    local;
+  frameCamera(watched, elapsed);
   ctx.fillStyle = "#ddd";
   ctx.fillRect(0, 0, viewWidth(), viewHeight());
   ctx.beginPath();
@@ -1041,10 +1102,6 @@ function render(now, elapsed) {
     ctx.lineTo(viewWidth(), y);
   }
   ctx.stroke();
-  // The host sends no position for a tank hidden in grass.
-  const players = interp("players")
-    .filter((p) => !p.hidden)
-    .map((p) => (p.id === seat.id ? local : p));
   drawYard(ctx, camera);
   drawTrail(players, now);
   const scene = {
@@ -1054,7 +1111,9 @@ function render(now, elapsed) {
     keys,
     events,
     players,
-    localId: seat.id,
+    localId: watched.id,
+    ally: (id) =>
+      latest.players.find((p) => p.id === id)?.team === local.team,
   };
   const bullets = interp("bullets"),
     missiles = interp("missiles");
@@ -1070,20 +1129,21 @@ function render(now, elapsed) {
   drawDashes(ctx, scene);
   for (const p of players)
     if (p.alive && p.hopTicks > 0)
-      landingMark({ x: p.hopX, y: p.hopY }, p.id === seat.id ? "#147697" : "#c2403a");
+      landingMark({ x: p.hopX, y: p.hopY }, p.team === local.team ? "#147697" : "#c2403a");
   for (const p of players)
     if (p.alive)
-      drawPlayerTank(ctx, p, { ...scene, isLocal: p.id === seat.id });
+      drawPlayerTank(ctx, p, { ...scene, isLocal: p.team === local.team });
   drawStuckCharges(ctx, { ...scene, fields: end.fields });
   drawHighEffects(ctx, scene);
   for (const p of players) {
-    const target = players.find((o) => o.id !== p.id);
-    const aiming =
-      p.id === seat.id &&
-      preview?.type === "blitz" &&
-      blitzLocks(local, target, end.fields, scene.serverTime);
-    if (aiming || (p.blitzLock && target && p.blitzEnd > scene.serverTime))
-      drawLock(target, p.id === seat.id ? "#147697" : "#c2403a", now);
+    const target =
+      p.blitzEnd > scene.serverTime
+        ? players.find((o) => o.id === p.blitzLock)
+        : p === local && preview?.type === "blitz"
+          ? lockable(local, players, end.fields, scene.serverTime)
+          : null;
+    if (target)
+      drawLock(target, p.team === local.team ? "#147697" : "#c2403a", now);
   }
   drawGrass(ctx, camera);
   drawSmoke(ctx, { ...scene, fields: end.fields });
@@ -1134,14 +1194,14 @@ function render(now, elapsed) {
     wait: wait("dash"),
     text: "Quick burst of speed",
   });
-  const opponent = latest.players.find((p) => p.id !== seat.id);
+  const foes = enemiesIn(latest.players);
   updateControls(
     [
       ...(latest.training
         ? ["Training"]
         : [
             "Round " + latest.round,
-            local.wins + "–" + (opponent?.wins || 0),
+            local.wins + "–" + (foes[0]?.wins || 0),
             local.credits + " credits",
           ]),
       ...(local.hammerReadied
@@ -1165,7 +1225,11 @@ function render(now, elapsed) {
               "% speed",
           ]
         : []),
-      ...(opponent && unseen(local, opponent, end.fields, scene.serverTime)
+      ...(foes.length &&
+      local.alive &&
+      foes.every(
+        (p) => !p.alive || unseen(local, p, end.fields, scene.serverTime),
+      )
         ? ["Hidden"]
         : []),
     ].join(" · "),
@@ -1174,7 +1238,9 @@ function render(now, elapsed) {
   updateCountdown(scene.serverTime);
   updateClock(local, scene.serverTime, storm);
   updateTouch(local, kit, activeItems, scene.serverTime);
-  $("respawn").hidden = true;
+  $("respawn").hidden = watched === local || latest.phase !== "fight";
+  $("respawn").textContent =
+    "Destroyed · watching " + watched.name + " until the next round";
   updateStrike(local, scene.serverTime);
   if (deployed())
     drawStrikeMarks(
@@ -1201,13 +1267,14 @@ function render(now, elapsed) {
   ctx.scale(1 / zoom, 1 / zoom);
   drawRadar(
     ctx,
-    local,
+    watched,
     players,
     latest.drones || [],
     latest.ping,
     scene.serverTime,
     touch.on,
     storm,
+    barsHeight + 36,
   );
   ctx.restore();
 }

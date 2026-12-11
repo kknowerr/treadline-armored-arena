@@ -143,6 +143,7 @@ function snapshot(r, now = Date.now()) {
     drones: r.drones || [],
     mode: r.mode,
     teamSize: r.teamSize || 1,
+    live: !!r.live,
     map: r.map,
     training: r.training?.view,
   };
@@ -908,6 +909,7 @@ module.exports = {
   unpause,
   respawn,
   killOwned,
+  applyDamage,
   checkRound,
   checkReady,
 };
