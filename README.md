@@ -65,6 +65,15 @@ The clock stops while a player is disconnected. Training has no clock or storm.
 - You always see your teammates and their mines. You don't see enemies that only a teammate can see.
 - If someone leaves, the match goes on as long as both teams have a player. Whoever takes the seat joins in the next round, with the credits paid so far.
 
+**Free-for-all** puts up to 8 tanks in a larger arena, everyone for themselves. The host starts it once two tanks are in, and people can join while it runs.
+
+- The first to 15 kills wins, or whoever leads after 8 minutes. Deaths break ties.
+- A kill pays 2 credits and being destroyed pays 1. The shop is open while your tank is out, and you can return after 3 seconds. You return on your own after 20.
+- You keep your equipment and cooldowns when you return. You can't be hurt for 2 seconds, or until you attack.
+- There is no storm. If someone disconnects, the match carries on without them.
+
+**Bots** can take empty seats in 1v1, 2v2, 3v3 and free-for-all. The host adds or removes them in the waiting room. They use the same tanks, abilities, shop and rules as players, and only know about tanks they can see. A friend who joins a full room takes over a bot, with its tank, equipment and score. Their behavior is in `duel/bots.cjs`.
+
 **Relay hunt** uses the same rounds and shop. Two neutral drones patrol the middle of the arena, chase tanks that approach and deal contact damage. Destroying one earns 1 credit, so contesting the drones changes what you can afford after the round.
 
 | Chassis | HP | What to play around |

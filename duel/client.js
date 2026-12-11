@@ -626,6 +626,8 @@ function showRoundEnd(m, self, now) {
   roundEndUntil = now + (finished ? 4000 : 3000);
   const place = DuelKit.standings(m.players).indexOf(self) + 1;
   $("roundEnd").hidden = false;
+  // Free-for-all can end while the shop is open.
+  $("armory").hidden = true;
   $("roundEnd").className = won ? "won" : "lost";
   $("roundResult").textContent =
     (finished ? "Match" : "Round") + (won ? " won" : " lost");

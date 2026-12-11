@@ -1219,3 +1219,15 @@ summary {
 .deployed :is(#board, #feed) {
   display: none;
 }
+#lineup.everyone .side {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+}
+.touch .shopActions {
+  display: flex;
+  gap: 8px;
+  position: sticky;
+  bottom: -26px;
+  padding: 6px 0;
+  background: #fff;
+}

@@ -67,7 +67,7 @@ export function showLineup(box, players, selfId, size, seats) {
   ]);
   if (box.dataset.stamp === stamp) return;
   box.dataset.stamp = stamp;
-  box.classList.add("teams");
+  box.classList.add("teams", "everyone");
   const side = document.createElement("div");
   side.className = "side";
   side.append(...players.map((p) => card(p, p.id === selfId, seats)));

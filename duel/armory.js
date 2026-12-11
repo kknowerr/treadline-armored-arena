@@ -24,7 +24,12 @@ export function showArmory(state, self, send, destroyedBy) {
       : 0;
   document.getElementById("standings").hidden = !ffa;
   if (ffa)
-    showBoard(document.getElementById("standings"), state.players, self);
+    showBoard(
+      document.getElementById("standings"),
+      state.players,
+      self,
+      finished ? undefined : 4,
+    );
   const stamp = JSON.stringify([
     state.round,
     state.phase,
@@ -34,12 +39,25 @@ export function showArmory(state, self, send, destroyedBy) {
     self.items,
     self.classId,
     self.ready,
-    other?.wins,
-    waiting,
-    seconds,
     self.kills,
+    // Free-for-all changes constantly. Redrawing then would swallow clicks.
+    ...(ffa ? [] : [other?.wins, waiting]),
   ]);
-  if (!panel.hidden && panel.dataset.stamp === stamp) return;
+  const countdown = () => {
+    if (finished && self.ready)
+      document.getElementById("ready").textContent = "Waiting for the others…";
+    if (finished)
+      document.getElementById("balance").textContent =
+        `Next match in ${seconds}s, or once everyone is ready. Equipment and credits start over.`;
+    if (out)
+      document.getElementById("ready").textContent =
+        (self.ready ? "Returning" : "Return to the fight") +
+        (seconds ? ` in ${seconds}s` : "");
+  };
+  if (!panel.hidden && panel.dataset.stamp === stamp) {
+    if (ffa) countdown();
+    return;
+  }
   panel.hidden = false;
   panel.dataset.stamp = stamp;
   const won = self.team === state.winner;
@@ -65,9 +83,7 @@ export function showArmory(state, self, send, destroyedBy) {
       : destroyedBy
         ? "Destroyed by " + destroyedBy
         : "Destroyed";
-    document.getElementById("balance").textContent = finished
-      ? `Next match in ${seconds}s, or once everyone is ready. Equipment and credits start over.`
-      : `${self.credits} credits  ·  +${killPay} per kill, +${deathPay} when destroyed  ·  first to ${kills} kills wins`;
+    document.getElementById("balance").textContent = `${self.credits} ${self.credits === 1 ? "credit" : "credits"}  ·  +${killPay} per kill, +${deathPay} when destroyed  ·  first to ${kills} kills wins`;
   }
   document.getElementById("tankLabel").textContent = finished
     ? "Tank for the next match"
@@ -135,11 +151,7 @@ export function showArmory(state, self, send, destroyedBy) {
     : finished
       ? "Play another match"
       : "Ready for next round";
-  if (out) {
-    ready.disabled = self.ready;
-    ready.textContent = self.ready
-      ? "Returning" + (seconds ? " in " + seconds + "s…" : "…")
-      : "Return to the fight" + (seconds ? " in " + seconds + "s" : "");
-  }
+  if (out) ready.disabled = self.ready;
+  if (ffa) countdown();
   ready.onclick = () => send({ type: "ready", round: state.round });
 }
