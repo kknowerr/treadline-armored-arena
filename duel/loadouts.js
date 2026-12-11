@@ -89,6 +89,8 @@ const DuelKit = (() => {
     }[id];
   }
   const demo = {
+    // Eight Incendiary hits set a tank on fire: 20 damage per second for 4s.
+    burn: { hits: 8, time: 4000, tick: 500, damage: 10 },
     // Ultimates unlock "ultLock" ms into a round. After "time" the storm starts.
     round: { ultLock: 5000, time: 180000 },
     // The circle shrinks from "start" to "hold", waits, then closes. Damage per

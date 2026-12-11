@@ -186,10 +186,12 @@ function step(r, now, hit, emit) {
           owner.hp = Math.min(owner.maxHp, owner.hp + Math.round(dealt * Kit.lifesteal(owner)));
         if (dealt && b.incendiary) {
           foe.burnStacks = (foe.burnStacks || 0) + 1;
-          if (foe.burnStacks >= 8) {
+          const { hits, time } = Kit.demo.burn;
+          if (foe.burnStacks >= hits) {
             foe.burnStacks = 0;
-            foe.burnUntil = now + 4000;
-            foe.burnTick = now;
+            // Hitting a burning tank extends the fire without skipping a tick.
+            if (!(foe.burnUntil > now)) foe.burnTick = now;
+            foe.burnUntil = now + time;
             emit(r, { type: "ignite", id: foe.id, x: foe.x, y: foe.y });
           }
         }

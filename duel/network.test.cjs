@@ -509,7 +509,7 @@ test("Gunner incendiary rounds ignite after eight hits and the minigun spins up"
   assert(b.burnUntil > Date.now());
   const hp = b.hp;
   advance(1700, 70);
-  assert(b.hp <= hp - 6);
+  assert(b.hp <= hp - 10);
   r.bullets = [];
   use(a, "firepower", 3000);
   assert(a.firepowerUntil > Date.now() + 3000);
@@ -1560,4 +1560,34 @@ test("the storm starts after three minutes, closes in and always ends the round"
   assert.equal(d.r.startsAt, d.start + 25000);
   unpause(d.r, d.start + 130000);
   assert.equal(d.r.startsAt, d.start + 25000);
+});
+
+test("burning deals 20 damage per second for four seconds, even when extended", () => {
+  for (const [extend, total] of [[0, 80], [2250, 120]]) {
+    const { a, b, r, start } = duel("gunner", "scout");
+    r.started = true;
+    a.y = b.y = 2480;
+    b.x = a.x + 120;
+    const ignite = (t) => {
+      b.burnStacks = 7;
+      r.bullets.push({
+        id: String(t), owner: a.id, classId: "gunner", x: a.x + 60, y: a.y,
+        muzzle: { x: a.x, y: a.y }, angle: 0, travel: 0, vx: 1500, vy: 0,
+        damage: 0, kind: "minigun", born: start + t, life: 1300, incendiary: true,
+      });
+    };
+    const burnt = [];
+    const real = b.hp;
+    ignite(0);
+    let lit = false;
+    for (let t = 0; t <= 9000; t += 1000 / 60) {
+      if (extend && !lit && t >= extend) ignite(t), (lit = true);
+      const before = b.hp;
+      tick(r, start + t);
+      if (before - b.hp >= 5) burnt.push(before - b.hp);
+    }
+    assert(real > b.hp);
+    const each = Math.round(10 * (1 - require("./loadouts.js").armor(b)));
+    assert.deepEqual(burnt, Array(total / 10).fill(each));
+  }
 });

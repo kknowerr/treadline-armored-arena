@@ -622,9 +622,12 @@ function tick(r, now) {
   }
 
   for (const p of r.players.values()) {
-    if (p.alive && p.burnUntil > now && now - (p.burnTick || 0) >= 500) {
-      p.burnTick = now;
-      applyDamage(r, p, 6, p.x, p.y);
+    const burn = DEMO.burn,
+      burnAt = (p.burnTick || 0) + burn.tick;
+    if (p.alive && burnAt <= Math.min(now, p.burnUntil || 0)) {
+      // Stepping by the interval keeps the rate exact between simulation steps.
+      p.burnTick = now - burnAt < 100 ? burnAt : now;
+      applyDamage(r, p, burn.damage, p.x, p.y);
     }
     if (p.alive && p.classId === "gunner") {
       // Stop firing while stunned or when inputs stop arriving.
