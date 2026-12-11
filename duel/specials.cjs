@@ -2,7 +2,7 @@ const arena = require("./map.js");
 const Ballistics = require("./ballistics.cjs");
 const { randomUUID } = require("node:crypto");
 const Kit = require("./loadouts.js");
-const { startHop, unseen } = require("./motion.js");
+const { startHop, unseen, blitzClear, blitzLocks } = require("./motion.js");
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 function zone(r, p, mode, radius, duration, now, reach = 0) {
   const x = Math.max(30, Math.min(4970, p.x + reach * Math.cos(p.angle))),
@@ -70,7 +70,10 @@ function use(r, p, m, now, hit, emit) {
     case "blitz":
       p.blitzStart = now + Kit.demo.blitz.channel;
       p.blitzEnd = p.blitzStart + Kit.demo.blitz.time;
-      p.blitzAngle = p.angle;
+      p.blitzLock = blitzLocks(p, other, r.fields, now);
+      p.blitzAngle = p.blitzLock
+        ? Math.atan2(other.y - p.y, other.x - p.x)
+        : p.angle;
       p.blitzHit = false;
       p.dashTicks = 0;
       break;
@@ -240,6 +243,12 @@ function stepPlayer(r, p, now, hit, emit) {
       p.blitzStart = p.blitzEnd = 0;
       p.hammerEmpowered = true;
     } else {
+      if (p.blitzLock && !p.blitzHit && blitzClear(p, other, r.fields, now)) {
+        const aim = Math.atan2(other.y - p.y, other.x - p.x) - p.blitzAngle,
+          off = Math.atan2(Math.sin(aim), Math.cos(aim)),
+          most = now < p.blitzStart ? Math.PI : spec.turn;
+        p.blitzAngle += Math.max(-most, Math.min(most, off));
+      }
       p.angle = p.bodyAngle = p.blitzAngle;
       if (now >= p.blitzStart) {
         const step = (spec.range * 1000) / spec.time / 60;

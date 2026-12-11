@@ -567,7 +567,7 @@ test("Aegis Shield stops missiles from the front but not from behind", () => {
     [0, false],
   ]) {
     const { a, b, r, use, advance } = duel("artillery", "soldier");
-    b.x = a.x + 200;
+    b.x = a.x + 300;
     use(a, "volley");
     advance(0, 64);
     use(b, "shield", 1070, facing);
@@ -577,19 +577,25 @@ test("Aegis Shield stops missiles from the front but not from behind", () => {
   }
 });
 
-test("steady movement dodges a mini missile volley", () => {
-  const { a, b, r, use, advance, start } = duel("artillery", "soldier");
-  a.x = 2400;
-  b.x = 2600;
-  a.y = b.y = 3100;
-  use(a, "volley");
-  for (let i = 0; i < 220; i++) {
-    b.queue.push({ seq: i + 1, x: 0, y: -1, angle: 0, fire: false });
-    a.angle = Math.atan2(b.y - a.y, b.x - a.x);
-    tick(r, start + (i * 1000) / 60);
+test("steady movement dodges mini missiles for fast tanks and at range", () => {
+  for (const [tank, gap, dodged] of [
+    ["scout", 200, true],
+    ["soldier", 400, true],
+    ["soldier", 200, false],
+  ]) {
+    const { a, b, r, use, start } = duel("artillery", tank);
+    a.x = 2400;
+    b.x = a.x + gap;
+    a.y = b.y = 3100;
+    use(a, "volley");
+    for (let i = 0; i < 220; i++) {
+      b.queue.push({ seq: i + 1, x: 0, y: -1, angle: 0, fire: false });
+      a.angle = Math.atan2(b.y - a.y, b.x - a.x);
+      tick(r, start + (i * 1000) / 60);
+    }
+    assert.equal(r.missiles.length, 0);
+    assert.equal(b.hp === b.maxHp, dodged, tank + " at " + gap);
   }
-  assert.equal(r.missiles.length, 0);
-  assert.equal(b.hp, b.maxHp);
 });
 
 test("nobody can act or move until the round countdown ends", () => {
@@ -1447,4 +1453,41 @@ test("a rushing Flanker drives through tanks, and nobody gets stuck inside", () 
   assert.equal(a.x, b.x + 20);
   drive(1300, 30, 1);
   assert(a.x > b.x + 60);
+});
+
+test("Blitzkrieg locks on to a visible tank in range and a dash can shake it", () => {
+  const rush = (setup, input = () => ({})) => {
+    const { a, b, r, use, start } = duel("enforcer", "soldier");
+    a.x = 2300;
+    b.x = 2550;
+    a.y = b.y = 2480;
+    setup(a, b, r, start);
+    // The turret points away from the target.
+    use(a, "blitz", 0, 1);
+    const locked = a.blitzLock;
+    for (let i = 0; i < 75; i++) {
+      b.queue.push({ seq: i + 1, x: 0, y: 0, angle: 0, fire: false, ...input(i) });
+      tick(r, start + (i * 1000) / 60);
+    }
+    return { locked, hit: b.hp < b.maxHp };
+  };
+  const drive = () => ({ y: 1 });
+  assert.deepEqual(rush(() => {}), { locked: true, hit: true });
+  assert.deepEqual(rush(() => {}, drive), { locked: true, hit: true });
+  assert.deepEqual(
+    rush(() => {}, (i) => ({ y: 1, ...(i === 38 && { dash: Math.PI / 2 }) })),
+    { locked: true, hit: false },
+  );
+  // Out of range, in smoke or behind cover: it rushes straight along the aim.
+  for (const setup of [
+    (a, b) => (b.x = a.x + 440),
+    (a, b, r, start) =>
+      r.fields.push({ mode: "smoke", x: b.x, y: b.y, radius: 170, end: start + 9e3 }),
+    (a, b) => {
+      const [x, y, w, h] = arena.walls.find(([, , w, h]) => w > h && w < 400);
+      Object.assign(a, { x: x + w / 2, y: y - 60 });
+      Object.assign(b, { x: x + w / 2, y: y + h + 60 });
+    },
+  ])
+    assert.deepEqual(rush(setup), { locked: false, hit: false });
 });

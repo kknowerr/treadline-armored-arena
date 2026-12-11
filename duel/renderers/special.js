@@ -50,27 +50,27 @@ export function drawSpecial(ctx, p, s) {
 // A pulsing glow with embers drifting outward, under the tank.
 function drawFrenzyAura(ctx, x, y, time) {
   const pulse = Math.sin(time / 130),
-    radius = 72 + 5 * pulse,
+    radius = 92 + 6 * pulse,
     glow = ctx.createRadialGradient(x, y, 18, x, y, radius);
-  glow.addColorStop(0, "rgba(255,120,40,.75)");
-  glow.addColorStop(0.55, "rgba(255,150,50,.38)");
+  glow.addColorStop(0, "rgba(255,90,20,.95)");
+  glow.addColorStop(0.55, "rgba(255,140,40,.6)");
   glow.addColorStop(1, "rgba(255,170,70,0)");
   ctx.save();
   ctx.fillStyle = glow;
   ctx.beginPath();
   ctx.arc(x, y, radius, 0, Math.PI * 2);
   ctx.fill();
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 22; i++) {
     const t = (time / 900 + i * 0.37) % 1,
       angle = i * 2.4 + time / 1600,
-      reach = 34 + 38 * t;
+      reach = 36 + 54 * t;
     ctx.globalAlpha = Math.sin(Math.PI * t);
     ctx.fillStyle = i % 2 ? "#ff7a2e" : "#ffc25c";
     ctx.beginPath();
     ctx.arc(
       x + Math.cos(angle) * reach,
       y + Math.sin(angle) * reach - 8 * t,
-      3.4 - 2 * t,
+      4.6 - 2.6 * t,
       0,
       Math.PI * 2,
     );

@@ -17,6 +17,7 @@ import {
   drawHighEffects,
   drawSmoke,
 } from "./renderers/index.js";
+import { play } from "./sound.js";
 import { showMatchup } from "./matchup.js";
 
 const $ = (id) => document.getElementById(id),
@@ -195,6 +196,21 @@ function drawHopAim(local) {
   ctx.restore();
   landingMark(spot, "#147697");
 }
+// Corner brackets around the tank Blitzkrieg is locked on to.
+function drawLock(target, color, now) {
+  ctx.save();
+  ctx.translate(target.x - camera.x, target.y - camera.y);
+  ctx.rotate(now / 700);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 5;
+  const size = 50 + 3 * Math.sin(now / 90);
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath();
+    ctx.arc(0, 0, size, (i * Math.PI) / 2 - 0.45, (i * Math.PI) / 2 + 0.45);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 function landingMark(spot, color) {
   ctx.save();
   ctx.translate(spot.x - camera.x, spot.y - camera.y);
@@ -221,6 +237,14 @@ function drawSight(local, now) {
   // The hammer shows its reach only once it can swing.
   if (!type || (type === "hammer" && !hammerReady)) return;
   if (type === "hop") return drawHopAim(local);
+  const foe = latest.players.find((p) => p.id !== seat.id);
+  if (
+    type === "blitz" &&
+    (local.blitzLock && serverNow(now) < local.blitzEnd
+      ? true
+      : blitzLocks(local, foe, latest.fields, serverNow(now)))
+  )
+    return;
   const { d, r, charge } = sight(type),
     x = local.x - camera.x,
     y = local.y - camera.y;
@@ -295,6 +319,7 @@ function showGame(active) {
     smoothX = smoothY = 0;
   }
   started = active;
+  if (!active) hideRoundEnd();
   if (!active) $("armory").hidden = $("strike").hidden = $("training").hidden = true;
   field.hidden = $("hud").hidden = !active;
   // Matches draw the touch controls, so the menu has to put them away.
@@ -386,6 +411,10 @@ function connect() {
       updateState(m, now);
       return;
     }
+    if (started && m.type === "damage")
+      play(m.id === seat.id ? "hurt" : "hit");
+    if (started && m.type === "death")
+      play(m.id === seat.id ? "death" : "kill");
     if (started && !(m.type === "shot" && m.id === seat.id))
       events.push({ ...m, start: now });
   };
@@ -438,8 +467,13 @@ function updateState(m, now) {
     stopInput();
     if (document.pointerLockElement) document.exitPointerLock();
   }
+  if (m.training && m.training.destroyed > (latest?.training?.destroyed ?? 0))
+    play("kill");
+  if (m.phase !== "fight" && latest?.phase === "fight")
+    showRoundEnd(m, self, other, now);
   latest = { ...m, arrival: now };
-  showArmory(m, self, send);
+  if (m.phase === "fight" || now >= roundEndUntil) hideRoundEnd();
+  if ($("roundEnd").hidden) showArmory(m, self, send);
   updateTraining(m, self, other);
   $("leaveGame").textContent = m.training ? "Leave training" : "Leave duel";
   $("trainingToggle").textContent =
@@ -467,6 +501,29 @@ function updateState(m, now) {
     $("foeHp").value = other.hp;
   }
 }
+// Says how the round went before the shop opens over the arena.
+let roundEndUntil = 0;
+function showRoundEnd(m, self, other, now) {
+  const won = m.winner === self.id,
+    finished = m.phase === "finished";
+  roundEndUntil = now + (finished ? 4000 : 3000);
+  $("roundEnd").hidden = false;
+  $("roundEnd").className = won ? "won" : "lost";
+  $("roundResult").textContent =
+    (finished ? "Match" : "Round") + (won ? " won" : " lost");
+  $("roundScore").textContent =
+    self.name + "  " + self.wins + " – " + (other?.wins || 0) + "  " + (other?.name || "");
+  $("roundPay").textContent = finished
+    ? ""
+    : "+" + DuelKit.roundCredits(m.round, self.lossStreak) + " credits";
+  $("roundSkip").textContent = finished ? "Continue" : "Open shop";
+  play(won ? "win" : "lose");
+}
+function hideRoundEnd() {
+  $("roundEnd").hidden = true;
+  roundEndUntil = 0;
+}
+$("roundSkip").onclick = () => (roundEndUntil = 0);
 function enter(type) {
   if (touch.on) goFullscreen();
   const code = $("code").value.trim().toUpperCase();
@@ -927,7 +984,8 @@ function render(now, elapsed) {
     ...predicted,
     x: predicted.x + smoothX,
     y: predicted.y + smoothY,
-    angle: aim,
+    // Blitzkrieg steers the tank by itself.
+    angle: serverNow(now) < predicted.blitzEnd ? predicted.angle : aim,
   };
   frameCamera(local, elapsed);
   ctx.fillStyle = "#ddd";
@@ -979,6 +1037,15 @@ function render(now, elapsed) {
       drawPlayerTank(ctx, p, { ...scene, isLocal: p.id === seat.id });
   drawStuckCharges(ctx, { ...scene, fields: end.fields });
   drawHighEffects(ctx, scene);
+  for (const p of players) {
+    const target = players.find((o) => o.id !== p.id);
+    const aiming =
+      p.id === seat.id &&
+      preview?.type === "blitz" &&
+      blitzLocks(local, target, end.fields, scene.serverTime);
+    if (aiming || (p.blitzLock && target && p.blitzEnd > scene.serverTime))
+      drawLock(target, p.id === seat.id ? "#147697" : "#c2403a", now);
+  }
   drawGrass(ctx, camera);
   drawSmoke(ctx, { ...scene, fields: end.fields });
   drawCombatEvents(ctx, events, scene);

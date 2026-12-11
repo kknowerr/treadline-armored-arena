@@ -93,7 +93,9 @@ const DuelKit = (() => {
     grenade: { electricDamage: 12, range: 620, electricRadius: 118, magneticRadius: 158 },
     // "prep" is how long the hammer takes to ready before it can swing.
     hammer: { reach: 180, halfAngle: (50 * Math.PI) / 360, prep: 560 },
-    blitz: { range: 360, channel: 600, time: 420 },
+    // Blitzkrieg locks on to a tank it can see within "lock". It follows the
+    // target freely while channeling and turns up to "turn" per step after that.
+    blitz: { range: 360, channel: 600, time: 420, lock: 428, turn: 0.04 },
     // Share of gun damage healed during Frenzy, at full health and at 1 HP.
     lifesteal: { full: 0.15, low: 0.4 },
     // "steer" is how fast movement keys shift the landing point in the air.
@@ -114,9 +116,9 @@ const DuelKit = (() => {
     // A dash started within "dodge" ms of the hit cancels it, and one started
     // within "graze" ms halves it.
     miniMissile: {
-      speed: 300,
+      speed: 420,
       turn: 0.04,
-      life: 2200,
+      life: 1570,
       damage: 27,
       dodge: 350,
       graze: 700,
@@ -153,13 +155,13 @@ const DuelKit = (() => {
     grenadeMode: "Switches fields between pulling and damaging",
     hammer: "Press to ready, press again to swing for 70 damage and a stun",
     frenzy: "Fire faster for 4s. Hits heal 15% of damage, up to 40% at low health",
-    blitz: "Charge forward for 125 damage and empower the next hammer",
+    blitz: "Charge for 125 damage and empower the next hammer. Locks on to a tank in range",
     oil: "Speed boost for 2.2s that leaves slowing oil behind",
     hop: "Aim where to land, over cover too, for 85 damage. Steer in the air",
     flashover: "Sets all your oil on fire for 4s. 2s speed boost that lays more",
     rocket: "Slow rocket for 74 damage with splash",
     mine: "Hidden mine for 82 damage. Up to 3 at once",
-    volley: "Four slow homing missiles, 27 damage each",
+    volley: "Four homing missiles, 27 damage each",
     siege: "Zooms out over the arena. Place 4 shots for 100 damage each",
     charge: "Sticks to a tank inside its circle. Press again: 115 damage after 0.7s",
     blink: "Teleport up to 240 units, even through walls",

@@ -964,3 +964,57 @@ summary {
 #versus .seat canvas {
   width: min(170px, 38vh);
 }
+/* Round result, shown before the shop opens */
+#roundEnd {
+  --result: #187ba7;
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  color: #fff;
+  background: linear-gradient(transparent, #14222bd9 30% 70%, transparent);
+  text-align: center;
+}
+#roundEnd.lost {
+  --result: #c2403a;
+}
+#roundEnd h2 {
+  margin: 0;
+  padding: 4px 44px;
+  font-size: min(84px, 17vh);
+  letter-spacing: -2px;
+  text-transform: uppercase;
+  background: var(--result);
+  border-radius: 10px;
+  animation: round-end 0.35s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+#roundEnd p {
+  margin: 0;
+  font-size: 24px;
+  font-weight: bold;
+  color: #fff;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#roundEnd button {
+  margin-top: 8px;
+  color: #243844;
+}
+@keyframes round-end {
+  from {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #roundEnd h2 {
+    animation: none;
+  }
+}
+#volume {
+  width: 100%;
+  padding: 0;
+}

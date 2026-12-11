@@ -25,10 +25,24 @@ function unseen(p, viewer, fields, now) {
     return true;
   return terrain.hidden(p, viewer);
 }
-// The tank that blocks this one. A rushing Flanker drives through tanks.
+// The tank that blocks this one. A rushing Flanker drives through tanks, and
+// for a moment longer so the end of a rush doesn't catch on a hull.
+const RUSH_GRACE = 400;
 function obstacle(p, other, now) {
-  return p.rushUntil > now || other?.rushUntil > now ? null : other;
+  return [p, other].some((t) => t?.rushUntil + RUSH_GRACE > now) ? null : other;
 }
+// Whether Blitzkrieg has a clear, visible line to the other tank.
+function blitzClear(p, other, fields, now) {
+  return (
+    !!other?.alive &&
+    !other.hidden &&
+    !unseen(other, p, fields, now) &&
+    !terrain.hit(p.x, p.y, other.x, other.y)
+  );
+}
+const blitzLocks = (p, other, fields, now) =>
+  blitzClear(p, other, fields, now) &&
+  Math.hypot(other.x - p.x, other.y - p.y) <= dashKit.demo.blitz.lock;
 // Overlapping tanks can always drive apart, but never closer together.
 function blocked(p, x, y, other) {
   if (!other?.alive) return false;
@@ -158,5 +172,7 @@ if (typeof module !== "undefined")
     hopTarget,
     unseen,
     obstacle,
+    blitzClear,
+    blitzLocks,
     STEP,
   };

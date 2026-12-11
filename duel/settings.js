@@ -1,3 +1,4 @@
+import { play, setVolume } from "./sound.js";
 const defaults = {
   up: "KeyW",
   down: "KeyS",
@@ -55,6 +56,9 @@ export function setupSettings(clear) {
     contrast: !!saved.contrast,
     describe: saved.describe !== false,
     autofire: !!saved.autofire,
+    volume: Number.isFinite(saved.volume)
+      ? Math.max(0, Math.min(100, saved.volume))
+      : 60,
     binds: { ...defaults, ...saved.binds },
   };
   const used = new Set(Object.values(saved.binds || {}));
@@ -92,6 +96,9 @@ export function setupSettings(clear) {
     get("dashMode").value = prefs.dash;
     get("contrast").checked = prefs.contrast;
     get("describe").checked = prefs.describe;
+    get("volume").value = prefs.volume;
+    get("volumeText").textContent = prefs.volume ? prefs.volume + "%" : "Off";
+    setVolume(prefs.volume);
     document.body.classList.toggle("contrast", prefs.contrast);
     get("bindings").replaceChildren(
       ...Object.entries(names).map(([id, label]) => {
@@ -196,6 +203,12 @@ export function setupSettings(clear) {
     prefs.describe = e.target.checked;
     save();
   };
+  get("volume").oninput = (e) => {
+    prefs.volume = Number(e.target.value);
+    save();
+    refresh();
+  };
+  get("volume").onchange = () => play("kill");
   get("restore").onclick = () => {
     prefs.binds = { ...defaults };
     capture = null;

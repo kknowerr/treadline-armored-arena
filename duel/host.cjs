@@ -31,6 +31,7 @@ const assets = new Set([
   "tank-select.js",
   "touch.js",
   "matchup.js",
+  "sound.js",
   "manifest.webmanifest",
   "social.js",
   "style.css",
