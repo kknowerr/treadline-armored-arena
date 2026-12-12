@@ -21,7 +21,7 @@ export function drawSoldier(ctx, p, s) {
   const { time, events } = s,
     x = p.x - s.camera.x,
     y = p.y - s.camera.y,
-    { body, dark, light } = teamPaint(s.isLocal);
+    { body, dark, light } = teamPaint(ctx, p, s);
   const remaining = p.airUntil - s.serverTime;
   const duration = DuelKit.demo.slam.ticks * 1000 / 60;
   ctx.save();

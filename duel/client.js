@@ -94,7 +94,7 @@ function drawTrail(players, now) {
   }
   treadPrints = treadPrints.filter((mark) => now - mark.at < 4500);
   ctx.save();
-  ctx.fillStyle = "#555d60";
+  ctx.fillStyle = "#233443";
   for (const mark of treadPrints) {
     ctx.save();
     ctx.globalAlpha = 0.28 * (1 - (now - mark.at) / 4500);
@@ -1518,25 +1518,12 @@ function render(now, elapsed) {
       players.find((p) => p.alive && !p.decoy && p.team === local.team)) ||
     local;
   frameCamera(watched, elapsed);
-  ctx.fillStyle = "#ddd";
-  ctx.fillRect(0, 0, viewWidth(), viewHeight());
-  ctx.beginPath();
-  ctx.strokeStyle = "#c8c8c8";
-  ctx.lineWidth = 1;
-  for (let x = -camera.x % 50; x < viewWidth(); x += 50) {
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, viewHeight());
-  }
-  for (let y = -camera.y % 50; y < viewHeight(); y += 50) {
-    ctx.moveTo(0, y);
-    ctx.lineTo(viewWidth(), y);
-  }
-  ctx.stroke();
-  drawYard(ctx, camera);
+  drawYard(ctx, camera, viewWidth(), viewHeight());
   drawRocks(ctx, camera, end.rocks, serverNow(now));
   drawPortals(ctx, camera, serverNow(now) - latest.startsAt, now);
   drawTrail(players, now);
   const scene = {
+    reducedMotion: $("motion").checked,
     camera,
     time: now,
     serverTime: serverNow(now),
@@ -1585,7 +1572,7 @@ function render(now, elapsed) {
     if (target)
       drawLock(target, p.team === local.team ? "#147697" : "#c2403a", now);
   }
-  drawGrass(ctx, camera);
+  drawGrass(ctx, camera, scene.reducedMotion ? 0 : now, viewWidth(), viewHeight());
   drawSmoke(ctx, { ...scene, fields: end.fields });
   const storm = latest.training || ffa()
     ? null

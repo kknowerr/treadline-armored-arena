@@ -33,7 +33,19 @@ export function drawPlayerTank(ctx, p, s) {
   if (s.isLocal && (p.cloakUntil > s.serverTime || p.decoy)) ctx.globalAlpha = p.decoy ? 0.6 : 0.4;
   // A fading Mirage is a faint shimmer to enemies, with no name or health bar.
   const shown = s.portrait || veil(ctx, p, s);
-  if (!s.portrait && shown) drawWake(ctx, p, s);
+  if (!s.portrait && shown) {
+    if (!(p.airUntil > s.serverTime || p.vaultUntil > s.serverTime)) {
+      ctx.save();
+      ctx.translate(p.x - s.camera.x + 4, p.y - s.camera.y + 7);
+      ctx.rotate(p.bodyAngle || 0);
+      ctx.fillStyle = "#0e20364d";
+      ctx.beginPath();
+      ctx.roundRect(-34, -31, 68, 62, 11);
+      ctx.fill();
+      ctx.restore();
+    }
+    drawWake(ctx, p, s);
+  }
   (p.classId === "tesla"
     ? drawTesla
     : p.classId === "soldier"
@@ -115,10 +127,16 @@ export function drawPlayerTank(ctx, p, s) {
     ctx.stroke();
     ctx.restore();
   }
-  ctx.fillStyle = "rgba(40,40,40,.28)";
-  ctx.fillRect(x - 35, y - 51, 70, 7);
-  ctx.fillStyle = col;
-  ctx.fillRect(x - 35, y - 51, 70 * Math.max(0, p.hp / p.maxHp), 7);
+  ctx.fillStyle = "#0e1c2bed";
+  ctx.beginPath();
+  ctx.roundRect(x - 42, y - 84, 84, 42, 5);
+  ctx.fill();
+  ctx.fillStyle = "#41515c";
+  ctx.fillRect(x - 35, y - 51, 70, 6);
+  ctx.fillStyle = s.isLocal ? "#55d0ff" : "#ff7763";
+  ctx.fillRect(x - 35, y - 51, 70 * Math.max(0, Math.min(1, p.hp / p.maxHp)), 6);
+  ctx.fillStyle = "#0e1c2b99";
+  for (let i = 1; i < 5; i++) ctx.fillRect(x - 35 + i * 14, y - 51, 1, 6);
   if (p.bonusHp) {
     ctx.fillStyle = "#e8b23a";
     ctx.fillRect(x - 35, y - 44, (70 * p.bonusHp) / DuelKit.demo.supply.health, 3);
@@ -135,18 +153,12 @@ export function drawPlayerTank(ctx, p, s) {
     drawMark(ctx, x, y, s.time, p.snaredUntil > s.serverTime);
   ctx.save();
   ctx.textAlign = "center";
-  ctx.lineJoin = "round";
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = "#ffffffd9";
-  ctx.fillStyle = s.isLocal ? "#14597a" : "#8f3430";
-  for (const [text, font, up] of [
-    [p.classId[0].toUpperCase() + p.classId.slice(1), "12px 'Black Ops One', system-ui", 57],
-    [p.name, "14px 'Black Ops One', system-ui", 72],
-  ]) {
-    ctx.font = font;
-    ctx.strokeText(text, x, y - up);
-    ctx.fillText(text, x, y - up);
-  }
+  ctx.font = "700 15px 'Barlow Condensed', system-ui";
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(p.name, x, y - 70, 76);
+  ctx.font = "700 11px Barlow, system-ui";
+  ctx.fillStyle = s.isLocal ? "#84deff" : "#ffa18d";
+  ctx.fillText(p.classId.toUpperCase(), x, y - 55, 78);
   if (p.burnStacks) drawHeat(ctx, x, y + 54, p.burnStacks);
   ctx.restore();
 }

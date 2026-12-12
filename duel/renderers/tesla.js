@@ -23,7 +23,7 @@ const modeColor = (p) => (p.grenadeMode === "magnetic" ? "#c97be8" : "#70d9ef");
 export function drawTesla(ctx, p, s) {
   const x = p.x - s.camera.x,
     y = p.y - s.camera.y,
-    { body, dark, light } = teamPaint(s.isLocal);
+    { body, dark, light } = teamPaint(ctx, p, s);
   drawTreads(ctx, p, { ...s, color: body, dark });
   drawWeapon(ctx, p, s, x, y);
   ctx.save();
