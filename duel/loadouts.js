@@ -123,6 +123,8 @@ const DuelKit = (() => {
       scout: 0,
     }[id];
   }
+  // Flamer's two dashes recharge faster than a normal one.
+  classes.flamer.dash.cooldown = 3500;
   const demo = {
     // Free-for-all: the first to "kills" wins, or whoever leads after "time".
     // A destroyed tank returns after "respawn", or "idle" if its player is
