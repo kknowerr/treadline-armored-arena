@@ -1040,7 +1040,9 @@ test("a dash launches fast, covers its distance and matches browser prediction",
       if (i === ticks - 2) assert(a.x - from > distance * 0.95);
     }
     assert(firstStep > (1.8 * distance) / ticks);
-    assert(a.cooldowns.dash > start + 4000);
+    // A tank that stores two dashes still has one left.
+    if (Kit.dashStore(a) > 1) assert.equal(Kit.dashesReady(a, start + 500), 1);
+    else assert(a.cooldowns.dash > start + 4000);
   }
 });
 
@@ -2973,6 +2975,9 @@ test("Flamer: the stream, Heat, Scorch, Heat Vent, Thermite Slug and Meltdown", 
       tick(r, start + from + (i * 1000) / 60);
     }
   };
+  // Flamer stores two dashes.
+  assert.equal(Kit.dashStore(a), 2);
+  assert.equal(Kit.dashStore(b), 1);
   // Point blank: 10 a tick, every 0.1s, less Enforcer armor.
   hold(0, 60);
   const close = b.maxHp - b.hp;

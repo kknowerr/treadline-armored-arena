@@ -100,7 +100,7 @@ const DuelKit = (() => {
     tracker: [330, "Long shot · up to 30% more damage with distance"],
     mountaineer: [330, "Climber · drives over its own Rock Wall in a short hop, 10% faster for 2s after"],
     hive: [330, "Relay · your drones see for you and your team"],
-    flamer: [330, "Running Hot · 10% more armor class above 60 Heat"],
+    flamer: [330, "Running Hot · 10% more armor class above 60 Heat. Stores two dashes"],
   };
   for (const [id, c] of Object.entries(classes)) {
     const demoChassis = ["soldier", "tesla", "artillery", "enforcer", "tracker", "mountaineer", "hive", "flamer"].includes(id);
@@ -272,7 +272,7 @@ const DuelKit = (() => {
     swarm: { count: 9, damage: 22, speed: 560, turn: 0.12, life: 4000, radius: 10, range: 900 },
     // Flamer. The stream reaches "range" in a cone "half" wide each side,
     // full damage to "full" then down to "far" of it at the end of its reach.
-    flame: { range: 300, half: (15 * Math.PI) / 180, full: 120, far: 0.5 },
+    flame: { range: 340, half: (15 * Math.PI) / 180, full: 120, far: 0.5 },
     // Heat rises by "gain" a second while firing and falls by "drain" a second
     // after "idle" ms without firing. At "max" the stream stops for "lock".
     // Above "hot", Running Hot adds "armor".
@@ -652,7 +652,8 @@ const DuelKit = (() => {
     (has(p, "bulwarkPlate") ? 0.9 : 1);
   // Dashes recharge one at a time. "cooldowns.dash" is when the next one is
   // ready, so every other stored dash is ready one full cooldown later.
-  const dashStore = (p) => (has(p, "double") ? 2 : 1);
+  // Flamer always stores two dashes.
+  const dashStore = (p) => (has(p, "double") || p.classId === "flamer" ? 2 : 1);
   const dashFullAt = (p) =>
     (p.cooldowns?.dash || 0) + (dashStore(p) - 1) * dashCooldown(p);
   const dashesReady = (p, now) =>
