@@ -1,3 +1,4 @@
+import { drawPulse } from "./mountaineer.js";
 import { clamp, ease, OUTLINE, plate, shape, STEEL, STEEL_DARK } from "./common.js";
 export function drawProjectileSet(ctx, s) {
   const { bullets, missiles, grenades, fields, camera, time } = s;
@@ -143,6 +144,12 @@ function bullet(ctx, b, c, ally) {
     ctx.beginPath();
     ctx.ellipse(3, -1, 4, 2, 0, 0, Math.PI * 2);
     ctx.fill();
+  } else if (b.classId === "mountaineer") {
+    // Short, frost-tipped burst rounds.
+    trail(t.fill, 2.5, -20, -6, 0.5);
+    round(9, 4.5, 1.6);
+    ctx.fillStyle = "#bff0ff";
+    ctx.fillRect(5, -1, 4, 2);
   } else if (b.classId === "tracker") {
     // A long, thin rifle round with a streak behind it.
     trail(t.fill, 3, -46, -8, 0.4);
@@ -529,6 +536,11 @@ function field(ctx, f, s, visible) {
   ctx.save();
   ctx.translate(f.x - s.camera.x, f.y - s.camera.y);
   ctx.globalAlpha = visible;
+  if (f.mode === "emp") {
+    ctx.restore();
+    drawPulse(ctx, f, s);
+    return;
+  }
   const art = zoneArt.get(f.mode);
   if (typeof art === "function") {
     art(ctx, { ...f, ally: s.ally(f.owner) }, Math.max(0, s.serverTime - f.born), t);

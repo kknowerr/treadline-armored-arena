@@ -40,6 +40,10 @@ const icons = {
   emp: "M12 9a3 3 0 1 0 .1 0zM6 6a8 8 0 0 0 0 12M18 6a8 8 0 0 1 0 12M3 3a12 12 0 0 0 0 18M21 3a12 12 0 0 1 0 18",
   fixer: "M14 4a5 5 0 0 0-6 6L3 15l3 3 5-5a5 5 0 0 0 6-6l-3 3-3-3z",
   dash: "M4 7h9M2 12h9M4 17h9M14 5l7 7-7 7",
+  icerang: "M5 19 17 7M13 3l6 2 2 6M17 7l3-5M7 21c-3-2-4-6-2-9",
+  rockwall: "M2 20l3-7 4 2 3-8 4 6 3-3 3 10z",
+  ice: "M12 2v20M3 7l18 10M3 17 21 7M9 3l3 3 3-3M9 21l3-3 3 3",
+  icicle: "M4 4l16 4-12 12zM8 8l6 2",
 };
 export const captions = {
   cut: "Cut",
@@ -74,6 +78,10 @@ export const captions = {
   emp: "EMP",
   fixer: "Repair",
   dash: "Dash",
+  icerang: "Ice pick",
+  rockwall: "Rock wall",
+  ice: "Ice³",
+  icicle: "Icicle",
 };
 export function icon(type) {
   const ns = "http://www.w3.org/2000/svg",

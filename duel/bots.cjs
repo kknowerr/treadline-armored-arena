@@ -35,6 +35,7 @@ const RANGE = {
   scout: 620,
   gunner: 430,
   tracker: 720,
+  mountaineer: 420,
 };
 // Tanks that shoot cover out of the way when someone hides behind it.
 const BREAKERS = ["artillery", "enforcer", "soldier"];
@@ -371,6 +372,17 @@ function useKit(r, p, mind, now, aim) {
       if (can("mark") && clear) return use("mark");
       if (can("ricochet") && d < 900) return use("ricochet");
       break;
+    case "mountaineer": {
+      if (p.iceUntil > now && p.icicles && clear && now > (mind.icicleAt || 0)) {
+        mind.icicleAt = now + 450;
+        return use("icicle", lead(mind, t, 0.35));
+      }
+      if (can("ice") && clear && d < 650) return use("ice");
+      if (can("icerang") && clear && d < Kit.demo.icerang.range + 40) return use("icerang");
+      // A wall between it and the enemy when hurt, or to cut off a charge.
+      if (can("rockwall") && (low && hurt ? d < 600 : d < 260)) return use("rockwall", { range: Math.min(d / 2, Kit.demo.rock.range) });
+      break;
+    }
     case "gunner":
       if (can("firepower") && clear && d < 520) return use("firepower");
       if (can("incendiary") && clear && d < 700) return use("incendiary");

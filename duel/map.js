@@ -138,6 +138,7 @@ const DuelMap = (() => {
     walls.groups = [
       ...border,
       ...walls.shapes.map(({ cover: { id, x, y, w, h }, rects }) => [x, y, w, h, id, rects]),
+      ...(walls.rocks || []),
     ];
     walls.standing = walls.groups.flatMap((g) => g[5] || [g]);
     walls.code = damaged ? walls.shapes.map((s) => s.code).join(".") : "";
@@ -177,6 +178,18 @@ const DuelMap = (() => {
       above = here;
     }
     return done;
+  }
+  // Mountaineer's Rock Walls: boulders that block like cover until they break
+  // or crumble. Each is a box whose wall number is "r" and its id, and which
+  // its owner can drive over.
+  function setRocks(walls, rocks) {
+    walls.rocks = rocks.map((k) => [k.x - k.s / 2, k.y - k.s / 2, k.s, k.s, "r" + k.id, null, k.owner]);
+    return collect(walls);
+  }
+  const isRock = (block) => typeof block === "string";
+  // The rock this tank's own Rock Wall has under it, if any.
+  function onOwnRock(p, r = 30) {
+    return (map.groups || []).find((g) => g[6] && g[6] === p.id && near(g, p.x, p.y, r - 4));
   }
   // Takes pieces away from one wall, or puts them back.
   function carve(walls, id, cells, back = false) {
@@ -246,11 +259,12 @@ const DuelMap = (() => {
   }
   const near = ([a, b, w, h], x, y, r) =>
     x > a - r && x < a + w + r && y > b - r && y < b + h + r;
-  function clear(x, y, r = 30) {
+  function clear(x, y, r = 30, who) {
     return (
       inside(x, y, r) &&
       !map.groups.some(
         (group) =>
+          !(who && group[6] === who) &&
           near(group, x, y, r) &&
           (!group[5] || group[5].some((box) => near(box, x, y, r))),
       )
@@ -270,14 +284,15 @@ const DuelMap = (() => {
     );
   }
   function slide(p, x, y, r = 30) {
-    if (clear(x, p.y, r)) p.x = x;
-    if (clear(p.x, y, r)) p.y = y;
+    if (clear(x, p.y, r, p.id)) p.x = x;
+    if (clear(p.x, y, r, p.id)) p.y = y;
   }
   // First surface touched by a segment, with its normal and wall number. The
-  // border has no number.
-  function hit(x, y, ex, ey) {
+  // border has no number. "rocks" false lets the segment pass Rock Walls.
+  function hit(x, y, ex, ey, rocks = true) {
     let best = null;
     for (const group of map.groups) {
+      if (!rocks && group[6]) continue;
       const found = touch(group, x, y, ex, ey);
       if (!found || (best && found.t >= best.t)) continue;
       if (!group[5]) best = found;
@@ -322,6 +337,9 @@ const DuelMap = (() => {
     freshWalls,
     wallsFrom,
     carve,
+    setRocks,
+    isRock,
+    onOwnRock,
     broken,
     middle,
     portals,

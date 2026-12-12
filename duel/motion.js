@@ -164,7 +164,7 @@ function move(p, input, others, speed, airborne = false) {
   const step = (speed * STEP) / length;
   const x = Math.max(30, Math.min(4970, p.x + input.x * step));
   const y = Math.max(30, Math.min(4970, p.y + input.y * step));
-  const passable = airborne ? terrain.inside : terrain.clear;
+  const passable = airborne ? terrain.inside : (x, y) => terrain.clear(x, y, 30, p.id);
   const clear = (x, y) => !blocked(p, x, y, others);
   const oldX = p.x,
     oldY = p.y;

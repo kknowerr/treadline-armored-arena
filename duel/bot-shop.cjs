@@ -21,11 +21,12 @@ const COUNTERS = {
   soldier: ["tesla", "gunner", "artillery"],
   tesla: ["scout", "enforcer", "artillery"],
   enforcer: ["scout", "tesla", "gunner", "tracker"],
-  flanker: ["gunner", "tesla", "enforcer"],
+  flanker: ["gunner", "tesla", "enforcer", "mountaineer"],
   artillery: ["flanker", "scout", "enforcer"],
   scout: ["flanker", "enforcer", "soldier"],
-  gunner: ["artillery", "scout", "tracker"],
+  gunner: ["artillery", "scout", "tracker", "mountaineer"],
   tracker: ["flanker", "scout", "enforcer"],
+  mountaineer: ["artillery", "tracker", "scout"],
 };
 // swap: chance to change tanks once the current one keeps losing
 // plan: whether it counters enemies and saves up for better items

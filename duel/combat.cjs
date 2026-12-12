@@ -12,6 +12,7 @@ const CLASS = Kit.classes,
   COUNTDOWN = 3000,
   INTRO = 3000;
 const DEMO = Kit.demo;
+const Mountain = require("./mountaineer.cjs");
 const CRATERS = DEMO.wall.craters;
 // How far teammates start from the middle lane, by team size.
 const LANES = { 1: [0], 2: [-85, 85], 3: [-150, 0, 150] };
@@ -63,6 +64,12 @@ function playerPublic(p) {
     guardHp: p.guardHp,
     barrierHp: p.barrierHp,
     barrierUntil: p.barrierUntil,
+    iceUntil: p.iceUntil,
+    icicles: p.icicles,
+    cold: p.cold,
+    coldUntil: p.coldUntil,
+    vaultUntil: p.vaultUntil,
+    vaultBoostUntil: p.vaultBoostUntil,
     empUntil: p.empUntil,
     fixUntil: p.fixUntil,
     assaultUntil: p.assaultUntil,
@@ -195,6 +202,8 @@ function snapshot(r, now = Date.now()) {
     bullets: r.bullets,
     missiles: r.missiles,
     grenades: r.grenades,
+    picks: r.picks || [],
+    rocks: (r.rocks || []).map(({ id, owner, x, y, s, hp, maxHp, end }) => ({ id, owner, x, y, s, hp: Math.round(hp), maxHp, end })),
 
     drones: r.drones || [],
     mode: r.mode,
@@ -241,6 +250,7 @@ function snapshot(r, now = Date.now()) {
           bullets: r.bullets.filter((b) => near(r, viewer, b)),
           missiles: r.missiles.filter((m) => near(r, viewer, m)),
           grenades: r.grenades.filter((g) => near(r, viewer, g)),
+          picks: (r.picks || []).filter((k) => near(r, viewer, k)),
         }),
         players,
         fields,
@@ -314,6 +324,14 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1) {
     guardHp: 0,
     barrierHp: 0,
     barrierUntil: 0,
+    iceUntil: 0,
+    icicles: 0,
+    cold: 0,
+    coldUntil: 0,
+    vaultUntil: 0,
+    vaultBoostUntil: 0,
+    burstLeft: 0,
+    burstAt: 0,
     empUntil: 0,
     fixUntil: 0,
     assaultUntil: 0,
@@ -577,7 +595,7 @@ function resetRound(r, fresh = false) {
   r.resigned = null;
   r.round = fresh ? 1 : (r.round || 1) + 1;
   r.winner = null;
-  for (const key of ["fields", "grenades", "missiles", "bullets"]) r[key] = [];
+  for (const key of ["fields", "grenades", "missiles", "bullets", "picks", "rocks"]) r[key] = [];
   r.walls = null;
   if (r.mode === "ffa") {
     r.rematchAt = 0;
@@ -681,6 +699,8 @@ function action(r, p, m, now = Date.now()) {
   // Attacking ends spawn protection. Dashing away does not.
   if (m.type !== "dash") p.spawnProtectedUntil = 0;
   if (p.blitzEnd > now) return;
+  // Mid-hop over its own wall, Mountaineer can only dash.
+  if (p.vaultUntil > now && m.type !== "dash") return;
   // An EMP leaves only the gun and the dash.
   if (p.empUntil > now && !["shoot", "dash"].includes(m.type)) return;
   if (p.classId === "artillery") {
@@ -755,6 +775,10 @@ function action(r, p, m, now = Date.now()) {
     p.barrel *= -1;
     Ballistics.shoot(r, p, now);
     broadcast(r, { type: "shot", id: p.id });
+    if (p.classId === "mountaineer") {
+      p.burstLeft = DEMO.burst.rounds - 1;
+      p.burstAt = now + DEMO.burst.gap;
+    }
     return;
   }
   if (p.classId === "soldier") {
@@ -834,7 +858,8 @@ function action(r, p, m, now = Date.now()) {
       broadcast(r, { type: "breakdown", id: p.id, until: p.breakdownUntil });
       return;
     }
-  } else Special.use(r, p, m, now, hitBy(p), broadcast);
+  } else if (p.classId === "mountaineer") Mountain.use(r, p, m, now, broadcast);
+  else Special.use(r, p, m, now, hitBy(p), broadcast);
 }
 // A tank on a pad comes out beside its partner pad, facing the same way.
 function teleport(r, p, now) {
@@ -990,6 +1015,10 @@ function tick(r, now) {
     }
     if (p.landing) p.airUntil = now + p.hopTicks * STEP * 1000;
     if (p.alive) Special.stepPlayer(r, p, now, hitBy(p), broadcast);
+    Mountain.stepPlayer(r, p, now, () => {
+      Ballistics.shoot(r, p, now);
+      broadcast(r, { type: "shot", id: p.id });
+    });
     if (input && p.alive) {
       p.lastProcessedInput = input.seq;
       p.input = input;
@@ -1015,6 +1044,9 @@ function tick(r, now) {
   }
   stepStorm(r, now);
   Ballistics.step(r, now, applyDamage, broadcast);
+  Mountain.step(r, now, hitBy, broadcast);
+  Walls.expireRocks(r, now);
+  for (const e of r.rockEvents?.splice(0) || []) broadcast(r, e);
   for (let i = r.missiles.length - 1; i >= 0; i--) {
     const m = r.missiles[i],
       owner = r.players.get(m.owner);

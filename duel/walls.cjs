@@ -1,7 +1,33 @@
 // Breaks cover, piece by piece. Each room keeps its own walls, and the border
 // never breaks. How much each weapon does is in loadouts.js, under wall.
 const arena = require("./map.js");
-const { wall: SPEC } = require("./loadouts.js").demo;
+const { wall: SPEC, rock: ROCK } = require("./loadouts.js").demo;
+
+// Rock Wall boulders have health instead of pieces. Explosives hurt them most.
+function syncRocks(r) {
+  r.walls ||= arena.freshWalls(r.map);
+  arena.setRocks(r.walls, r.rocks || []);
+  arena.use(r.map, r.walls);
+}
+function hurtRock(r, block, amount) {
+  const rock = (r.rocks || []).find((k) => "r" + k.id === block);
+  if (!rock) return;
+  rock.hp -= amount;
+  if (rock.hp > 0) return;
+  r.rocks = r.rocks.filter((k) => k !== rock);
+  syncRocks(r);
+  (r.rockEvents ||= []).push({ type: "rockBreak", x: rock.x, y: rock.y });
+}
+// Rocks crumble when their time is up.
+function expireRocks(r, now) {
+  if (!r.rocks?.length || !r.rocks.some((k) => now >= k.end)) return;
+  r.rocks = r.rocks.filter((k) => now < k.end);
+  syncRocks(r);
+}
+function blastRocks(r, { x, y }, radius, amount) {
+  for (const rock of [...(r.rocks || [])])
+    if (Math.hypot(rock.x - x, rock.y - y) < radius + rock.s / 2) hurtRock(r, "r" + rock.id, amount);
+}
 
 // Damages the pieces of one wall near a point. "force" gives the damage by
 // distance from it, and SPEC.tough destroys a piece.
@@ -79,7 +105,8 @@ function regrow(r, now) {
   arena.use(r.map, r.walls);
 }
 // A hole with slightly ragged edges, in every wall it reaches.
-function crater(r, { x, y }, radius) {
+function crater(r, { x, y }, radius, rockDamage = ROCK.crater) {
+  blastRocks(r, { x, y }, radius, rockDamage);
   for (const { cover } of arena.shapes) {
     const dx = Math.max(cover.x - x, 0, x - cover.x - cover.w),
       dy = Math.max(cover.y - y, 0, y - cover.y - cover.h);
@@ -95,7 +122,7 @@ function reached(p, angle, reach, halfAngle, count) {
   for (let i = 0; i < count; i++) {
     const a = angle + halfAngle * ((2 * i) / (count - 1) - 1),
       hit = arena.hit(p.x, p.y, p.x + Math.cos(a) * reach, p.y + Math.sin(a) * reach);
-    if (hit?.block !== undefined) spots.push({ ...hit, d: hit.t * reach });
+    if (hit?.block !== undefined && !arena.isRock(hit.block)) spots.push({ ...hit, d: hit.t * reach });
   }
   return spots;
 }
@@ -112,6 +139,11 @@ function smash(r, p, angle, reach, halfAngle, radius) {
 function beam(r, p, angle, range, width) {
   const cos = Math.cos(angle),
     sin = Math.sin(angle);
+  for (const rock of [...(r.rocks || [])]) {
+    const along = (rock.x - p.x) * cos + (rock.y - p.y) * sin,
+      off = Math.abs((rock.y - p.y) * cos - (rock.x - p.x) * sin);
+    if (along > 0 && along < range && off < width + rock.s / 2) hurtRock(r, "r" + rock.id, ROCK.crater);
+  }
   for (const { cover } of arena.shapes) {
     const { x, y, w, h } = cover;
     wear(r, cover.id, x + w / 2, y + h / 2, Math.max(w, h), (_, px, py) => {
@@ -125,11 +157,15 @@ function beam(r, p, angle, range, width) {
 function round(r, b, wall) {
   const type = b.breach ? "breach" : b.kind,
     { guns, rounds, craters, chip } = SPEC;
-  if (craters[type]) return crater(r, wall || b, craters[type]);
+  if (craters[type]) return crater(r, wall || b, craters[type], b.damage * ROCK.blast);
   if (!wall || wall.block === undefined) return;
+  if (arena.isRock(wall.block)) {
+    const explosive = type === "hesh" || type === "breach";
+    return hurtRock(r, wall.block, b.damage * (explosive ? ROCK.blast : rounds[type] === undefined ? 1 : Math.max(1, rounds[type])));
+  }
   const amount = b.damage * (rounds[type] ?? guns[b.classId]);
   wear(r, wall.block, wall.x, wall.y, chip, (d) =>
     d < 8 ? amount : Math.max(0, (amount * (chip - d)) / (chip - 8)),
   );
 }
-module.exports = { regrow, crater, slash, smash, beam, round };
+module.exports = { regrow, crater, slash, smash, beam, round, syncRocks, hurtRock, expireRocks, blastRocks };

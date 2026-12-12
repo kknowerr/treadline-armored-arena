@@ -14,7 +14,9 @@ import {
   sweep,
   teamPaint,
 } from "./common.js";
+import { drawMountaineer } from "./mountaineer.js";
 const hulls = new Map([
+  ["mountaineer", drawMountaineer],
   ["enforcer", drawEnforcer],
   ["flanker", drawFlanker],
   ["artillery", drawArtillery],
@@ -30,7 +32,9 @@ export function drawSpecial(ctx, p, s) {
   const lift =
     p.airUntil > s.serverTime
       ? 16 * Math.sin((Math.PI * (p.airUntil - s.serverTime)) / 800)
-      : 0;
+      : p.vaultUntil > s.serverTime
+        ? 14 * Math.sin((Math.PI * (p.vaultUntil - s.serverTime)) / DuelKit.demo.rock.vault)
+        : 0;
   if (lift > 0) {
     ctx.fillStyle = "rgba(40,50,55,.25)";
     ctx.beginPath();

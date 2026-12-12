@@ -47,6 +47,13 @@ const DuelKit = (() => {
       first: ["Bouncing Round", "ricochet", 8000],
       second: ["Mark", "mark", 9000],
     }),
+    // Fires three-round bursts: "fireRate" is the time between bursts.
+    mountaineer: chassis(465, 232, 600, 19, 1450, ["Area control", "Debuffs", "Builds walls"], {
+      secondary: ["Icicle", "icicle"],
+      first: ["Ice-a-Rang", "icerang", 7000],
+      second: ["Rock Wall", "rockwall", 11000],
+      mode: ["Ice³", "ice", 24000],
+    }),
   };
   const ultimates = {
     soldier: ["Crushing Slam", "slam", 26000],
@@ -57,6 +64,7 @@ const DuelKit = (() => {
     tesla: classes.tesla.abilities.second,
     artillery: classes.artillery.abilities.mode,
     enforcer: classes.enforcer.abilities.mode,
+    mountaineer: classes.mountaineer.abilities.mode,
   };
   for (const [id, spec] of Object.entries(ultimates))
     classes[id].abilities.ultimate = spec;
@@ -76,9 +84,10 @@ const DuelKit = (() => {
     ],
     gunner: [240, "Reinforced hull · 15% armor class"],
     tracker: [330, "Long shot · up to 30% more damage with distance"],
+    mountaineer: [330, "Climber · drives over its own Rock Wall in a short hop, 10% faster for 2s after"],
   };
   for (const [id, c] of Object.entries(classes)) {
-    const demoChassis = ["soldier", "tesla", "artillery", "enforcer", "tracker"].includes(id);
+    const demoChassis = ["soldier", "tesla", "artillery", "enforcer", "tracker", "mountaineer"].includes(id);
     c.dash = {
       ticks: demoChassis ? 18 : 15,
       cooldown: demoChassis ? 5000 : 6500,
@@ -92,6 +101,7 @@ const DuelKit = (() => {
       tesla: 0.05,
       flanker: 0.04,
       tracker: 0.04,
+      mountaineer: 0.05,
       scout: 0,
     }[id];
   }
@@ -124,6 +134,7 @@ const DuelKit = (() => {
       guns: {
         scout: 0.2,
         tracker: 0.35,
+        mountaineer: 0.4,
         tesla: 0.3,
         gunner: 0.3,
         flanker: 0.3,
@@ -216,6 +227,21 @@ const DuelKit = (() => {
       speed: 0.1,
       boost: 8000,
     },
+    // Mountaineer. Each burst fires "rounds" rounds "gap" ms apart.
+    burst: { rounds: 3, gap: 70 },
+    // The pick flies out "range", fastest in the middle of the way out, then
+    // turns toward Mountaineer, turning "turn" a step and speeding up by
+    // "accel" a second. Outbound and return passes hit each tank once each.
+    icerang: { range: 540, top: 1500, slow: 260, accel: 2600, turn: 0.3, radius: 26, out: 70, back: 55, life: 4500 },
+    // Rock Wall: "count" boulders "size" wide, "spacing" apart, across the aim
+    // up to "range" away. Each has "hp" and lasts "time". Explosive rounds deal
+    // "blast" times their damage, ability blasts "crater". Mountaineer hops over
+    // its own boulders in "vault" ms, then drives "boost" faster for "boostTime".
+    rock: { range: 260, count: 6, size: 36, spacing: 30, hp: 220, time: 7000, blast: 2.5, crater: 150, vault: 300, boost: 0.1, boostTime: 2000 },
+    // Ice³: three icicles orbit for "time" and fire one at a time.
+    ice: { time: 6000, count: 3, damage: 40, speed: 1300, radius: 18, orbit: 54, life: 900 },
+    // Each Cold stack slows movement by "move" and fire rate by "fire", up to "max".
+    cold: { move: 0.1, fire: 0.06, max: 3, time: 5000 },
     // Opponents see a mine or remote charge fully, then watch it fade.
     conceal: { shown: 1000, fade: 1000 },
     smoke: { radius: 170, time: 3000, cooldown: 10000 },
@@ -308,6 +334,10 @@ const DuelKit = (() => {
     mark: "For 3s, your next hit marks the target for 5s. The hit after that deals 40 more damage and stops it moving for 0.8s",
     supply: "Drops a crate that crushes cover and deals 140 damage. Drive over it for 75 extra health and 10% speed for 8s",
     seeking: "Your shots curve toward targets for 3s",
+    icerang: "Throw a spinning ice pick that flies out and curves back. 70 damage out, 55 back, through Rock Walls",
+    rockwall: "Raise a wall of 6 boulders for 7s that blocks tanks and rounds. You can hop over your own",
+    ice: "Three icicles orbit you for 6s. Right click fires one: 40 damage and a stack of Cold",
+    icicle: "During Ice³, fire an icicle. Each Cold stack slows 10% and fire rate 6%, up to 3",
     gatling: "Deploys a turret for 5s",
     smoke: "3s cloud around you that blocks sight from outside",
     saboflage: "Invisible for 4s, until hit or within 300 units of the enemy",
@@ -629,6 +659,8 @@ const DuelKit = (() => {
       (now < p.rushUntil ? demo.oil.rush : 1) *
       (now < p.supplyUntil ? 1 + demo.supply.speed : 1) *
       (inArena(p, now) ? 1 + demo.slam.speed : 1) *
+      (p.coldUntil > now ? 1 - demo.cold.move * p.cold : 1) *
+      (p.vaultBoostUntil > now ? 1 + demo.rock.boost : 1) *
       (now < p.slowUntil && !(now < p.airUntil) ? 0.48 : 1)
     );
   }
@@ -638,6 +670,7 @@ const DuelKit = (() => {
       (has(p, "feeder") ? 1 / 1.18 : has(p, "belt") ? 1 / 1.08 : 1) *
       (has(p, "turbine") ? 0.86 : 1) *
       (now < p.frenzyUntil ? 0.78 : 1) *
+      (p.coldUntil > now ? 1 / (1 - demo.cold.fire * p.cold) : 1) *
       (now < p.stationBuff ? 0.72 : 1)
     );
   }

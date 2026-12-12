@@ -11,6 +11,7 @@ const GUNS = {
   scout: { casing: 6, smoke: 1, muzzle: 70 },
   gunner: { casing: 6, smoke: 1, muzzle: 60, tubes: 12 },
   tracker: { casing: 9, smoke: 3, muzzle: 88 },
+  mountaineer: { casing: 6, smoke: 2, muzzle: 66 },
   artillery: { casing: 0, smoke: 6, muzzle: 56 },
 };
 let particles = [],
@@ -116,6 +117,9 @@ function react(e, s) {
   const p = s.players.find((p) => p.id === e.id && p.alive);
   if (e.type === "explosion") burst(e);
   else if (e.type === "wall") crumble(e);
+  else if (e.type === "rockBreak") crumble({ spots: Array.from({ length: 8 }, () => [e.x + spread(16), e.y + spread(16)]) });
+  else if (e.type === "shatter" || e.type === "pickHit" || e.type === "chilled")
+    for (let i = 0; i < 10; i++) spark(e.x, e.y, (i * Math.PI) / 5, 150 + spread(50), "#bff0ff");
   else if (e.type === "teleport")
     for (const [x, y] of [[e.x, e.y], [e.toX, e.toY]])
       for (let i = 0; i < 14; i++) spark(x, y, (i * Math.PI) / 7, 160 + spread(50), e.color);
@@ -123,6 +127,8 @@ function react(e, s) {
   else if (e.type === "shot") fired(p, e, s);
   else if (e.type === "minigun_shot") casing(p, 4, Math.random() < 0.5 ? 1 : -1, 4);
   else if (e.type === "ignite") ignite(p, "#ff8a3c");
+  else if (e.type === "emped")
+    for (let i = 0; i < 12; i++) spark(p.x, p.y, (i * Math.PI) / 6, 200 + spread(40), "#8fd6ff");
   else if (["marked", "snare", "supplied"].includes(e.type))
     for (let i = 0; i < 12; i++)
       spark(p.x, p.y, (i * Math.PI) / 6, 170 + spread(40), e.type === "supplied" ? "#ffd76a" : "#e64a8b");

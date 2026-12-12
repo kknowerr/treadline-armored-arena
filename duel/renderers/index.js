@@ -2,6 +2,8 @@ import { drawSpecial } from "./special.js";
 import { drawSoldier } from "./soldier.js";
 import { drawTesla } from "./tesla.js";
 import { drawProjectileSet } from "./projectiles.js";
+import { drawPicks, drawOrbit, drawFrost } from "./mountaineer.js";
+export { drawRocks } from "./mountaineer.js";
 export { drawStuckCharges, drawSmoke } from "./projectiles.js";
 export {
   stepEffects,
@@ -20,9 +22,50 @@ export function drawPlayerTank(ctx, p, s) {
       : drawSpecial)(ctx, p, s);
   ctx.restore();
   if (s.portrait) return;
+  drawOrbit(ctx, p, s);
+  drawFrost(ctx, p, s);
   const x = p.x - s.camera.x,
     y = p.y - s.camera.y,
     col = s.isLocal ? "#2aa7df" : "#d95f59";
+  // An item shield is a pale ring. Fix Er' Up shows small green crosses.
+  if (p.barrierHp > 0) {
+    ctx.save();
+    ctx.strokeStyle = "#7fd3ff";
+    ctx.globalAlpha = 0.5 + 0.2 * Math.sin(s.time / 120);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(x, y, 47, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (p.fixUntil > s.serverTime) {
+    ctx.save();
+    ctx.fillStyle = "#4fc46f";
+    for (let i = 0; i < 3; i++) {
+      const t = (s.time / 900 + i / 3) % 1,
+        cx = x + Math.cos(i * 2.1) * 26,
+        cy = y - 10 - 30 * t;
+      ctx.globalAlpha = Math.sin(Math.PI * t);
+      ctx.fillRect(cx - 5, cy - 1.5, 10, 3);
+      ctx.fillRect(cx - 1.5, cy - 5, 3, 10);
+    }
+    ctx.restore();
+  }
+  // EMP: crackling sparks around a disabled tank.
+  if (p.empUntil > s.serverTime) {
+    ctx.save();
+    ctx.strokeStyle = "#8fd6ff";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 4; i++) {
+      const a = s.time / 70 + i * 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * 30, y + Math.sin(a) * 30);
+      ctx.lineTo(x + Math.cos(a + 0.2) * 40, y + Math.sin(a + 0.2) * 36);
+      ctx.lineTo(x + Math.cos(a + 0.35) * 33, y + Math.sin(a + 0.35) * 42);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   // Just back in the arena, and safe until it attacks.
   if (p.spawnProtectedUntil > s.serverTime) {
     ctx.save();
@@ -182,6 +225,7 @@ export function drawDashes(ctx, s) {
 }
 export function drawProjectilesAndFields(ctx, s) {
   drawProjectileSet(ctx, s);
+  drawPicks(ctx, s);
 }
 // Both players see where a Scout left, the path it took and where it landed.
 function drawBlink(ctx, e, t, s) {

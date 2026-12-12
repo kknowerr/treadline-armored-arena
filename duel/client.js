@@ -15,6 +15,7 @@ import { setupTouch, goFullscreen } from "./touch.js";
 import { setupTraining, toggleTraining, updateTraining } from "./training.js";
 import {
   drawPlayerTank,
+  drawRocks,
   drawProjectilesAndFields,
   drawCombatEvents,
   drawDashes,
@@ -132,7 +133,7 @@ let baseZoom = 1,
   zoom = 1;
 const viewWidth = () => innerWidth / zoom,
   viewHeight = () => innerHeight / zoom;
-const targeted = ["grenade", "charge", "hop", "supply", "slam"];
+const targeted = ["grenade", "charge", "hop", "supply", "slam", "rockwall", "icicle"];
 const castRanges = {
   cut: [demo.cut.reach, 0],
   shield: [0, 50],
@@ -161,6 +162,10 @@ const castRanges = {
   smoke: [0, demo.smoke.radius],
   saboflage: [0, 50],
   emp: [0, demo.emp.radius],
+  icerang: [demo.icerang.range, 0],
+  rockwall: [demo.rock.range, 0],
+  ice: [0, demo.ice.orbit],
+  icicle: [demo.ice.speed * (demo.ice.life / 1000), 0],
   fixer: [0, 50],
   ricochet: [0, 50],
   mark: [0, 50],
@@ -647,6 +652,15 @@ function simulate(p, input, others, serverTime) {
 }
 // Rebuilds the walls when a piece breaks off, and throws debris from the spot.
 function updateCover(m, now) {
+  rebuildCover(m, now);
+  // Rock Wall boulders join the walls the browser predicts against.
+  const key = (m.rocks || []).map((k) => k.id).join();
+  if (cover.rocks !== key) {
+    DuelMap.setRocks(cover.walls, m.rocks || []);
+    cover.rocks = key;
+  }
+}
+function rebuildCover(m, now) {
   if (cover?.map === m.map && cover.walls.code === m.walls) return;
   const before = cover?.map === m.map && cover.walls,
     walls = DuelMap.wallsFrom(m.map, m.walls, before);
@@ -1177,6 +1191,8 @@ const running = {
   seeking: "seekingUntil",
   saboflage: "cloakUntil",
   fixer: "fixUntil",
+  ice: "iceUntil",
+  icicle: "iceUntil",
 };
 function updateAbilities(local, kit, items, serverTime) {
   const unlock = DuelKit.ultLocked(latest.startsAt, serverTime)
@@ -1200,6 +1216,8 @@ function updateAbilities(local, kit, items, serverTime) {
     badge:
       type === "grenade"
         ? local.grenadeCharges
+        : type === "icicle"
+          ? local.icicles
         : type === "dash" && DuelKit.dashStore(local) > 1
           ? DuelKit.dashesReady(local, serverTime)
           : undefined,
@@ -1220,7 +1238,10 @@ function updateAbilities(local, kit, items, serverTime) {
   if (!touch.on) {
     const desktop = (slot, spec, kind) => {
       const entry = ability(slot, spec, kind);
-      entry.key = keyName(settings.prefs.binds[slot]);
+      // Mountaineer's ultimate sits on the weapon-mode key, Q by default.
+      entry.key = keyName(
+        settings.prefs.binds[slot === "ultimate" && local.classId === "mountaineer" ? "mode" : slot],
+      );
       // With no grenades left, count down to the next one.
       if (spec[1] === "grenade" && !local.grenadeCharges)
         entry.until = local.grenadeRechargeAt;
@@ -1233,6 +1254,7 @@ function updateAbilities(local, kit, items, serverTime) {
         desktop("dash", ["Dash", "dash"], "dash"),
         ...order
           .filter((slot) => kit.abilities[slot] && kit.abilities[slot] !== ultimate)
+          .filter((slot) => kit.abilities[slot][1] !== "icicle" || local.iceUntil > serverTime)
           .map((slot) => desktop(slot, kit.abilities[slot], "normal")),
         ...items.map(([slot, spec]) => desktop(slot, spec, "item")),
         desktop("ultimate", ultimate, "ultimate"),
@@ -1247,6 +1269,7 @@ function updateAbilities(local, kit, items, serverTime) {
       ability("dash", ["Dash", "dash"], "dash"),
       ...Object.entries(kit.abilities)
         .filter(([, spec]) => spec !== ultimate && spec[1] !== "grenadeMode")
+        .filter(([, spec]) => spec[1] !== "icicle" || local.iceUntil > serverTime)
         .map(([slot, spec]) => ability(slot, spec, "normal")),
       ability("ultimate", ultimate, "ultimate"),
       ...items.map(([slot, spec]) => ability(slot, spec, "item")),
@@ -1394,7 +1417,7 @@ function render(now, elapsed) {
   const interp = (key) =>
     end[key].map((b) =>
       blended(
-        begin[key].find((a) => a.id === b.id),
+        begin[key]?.find((a) => a.id === b.id),
         b,
         q,
       ),
@@ -1438,6 +1461,7 @@ function render(now, elapsed) {
   }
   ctx.stroke();
   drawYard(ctx, camera);
+  drawRocks(ctx, camera, end.rocks, serverNow(now));
   drawPortals(ctx, camera, serverNow(now) - latest.startsAt, now);
   drawTrail(players, now);
   const scene = {
@@ -1455,7 +1479,9 @@ function render(now, elapsed) {
       const a = begin.bullets.find((a) => a.id === b.id);
       return a && b.turn && a.bounces !== b.bounces ? bounced(a, b, q) : blended(a, b, q);
     }),
-    missiles = interp("missiles");
+    missiles = interp("missiles"),
+    picks = end.picks ? interp("picks") : [];
+  scene.picks = picks;
   stepEffects({ ...scene, bullets, missiles });
   drawProjectilesAndFields(ctx, {
     ...scene,
@@ -1513,7 +1539,9 @@ function render(now, elapsed) {
     ),
     ...activeItems,
   ].map(([slot, [name, type]]) => ({
-    key: keyName(settings.prefs.binds[slot]),
+    key: keyName(
+      settings.prefs.binds[slot === "ultimate" && local.classId === "mountaineer" ? "mode" : slot],
+    ),
     name: slot === "ultimate" ? "Ult: " + name : name,
     wait: wait(type),
     locked: slot === "ultimate" && ultWait,

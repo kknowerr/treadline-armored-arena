@@ -2829,3 +2829,74 @@ test("Blitzkrieg chases a locked target out of range until it loses sight of it"
   }
   assert(b.hp < b.maxHp);
 });
+
+test("Mountaineer: bursts, the Ice-a-Rang both ways, Rock Wall and Ice³ Cold", () => {
+  const Kit = require("./loadouts.js"),
+    arena = require("./map.js");
+  let { a, b, r, use, advance, start } = duel("mountaineer", "soldier");
+  r.startsAt = start - 60000;
+  Object.assign(a, { x: 2150, y: 2500 });
+  Object.assign(b, { x: 2450, y: 2500 });
+  // One trigger pull fires three rounds.
+  use(a, "shoot");
+  advance(0, 30);
+  assert.equal(b.maxHp - b.hp, 3 * Math.round(19 * 0.92));
+  b.hp = b.maxHp;
+  // The pick hits on the way out and again on the way back.
+  use(a, "icerang", 1000);
+  advance(1000, 120);
+  assert.equal(b.maxHp - b.hp, Math.round(70 * 0.92) + Math.round(55 * 0.92));
+  assert.equal(r.picks.length, 0);
+  b.hp = b.maxHp;
+  // Rock Wall blocks tanks and rounds, including its own.
+  action(r, a, { type: "rockwall", life: a.life, angle: 0, range: 150 }, start + 3000);
+  assert.equal(r.rocks.length, Kit.demo.rock.count);
+  assert(r.rocks.every((k) => Math.abs(k.x - 2300) < 1));
+  use(a, "shoot", 3100);
+  advance(3100, 30);
+  assert.equal(b.hp, b.maxHp);
+  assert(r.rocks.some((k) => k.hp < k.maxHp));
+  const from = b.x;
+  for (let i = 0; i < 60; i++) {
+    b.queue.push({ seq: i, x: -1, y: 0, angle: Math.PI });
+    tick(r, start + 3700 + (i * 1000) / 60);
+  }
+  assert(b.x >= 2300 + Kit.demo.rock.size / 2 + 29);
+  assert(b.x < from);
+  // Its own wall: Mountaineer hops over it and speeds up.
+  Object.assign(b, { x: 2450, y: 2700 });
+  for (let i = 0; i < 70; i++) {
+    a.queue.push({ seq: 100 + i, x: 1, y: 0, angle: 0 });
+    tick(r, start + 4800 + (i * 1000) / 60);
+  }
+  assert(a.x > 2340);
+  assert(a.vaultBoostUntil > start + 4800);
+  // The pick flies straight through a Rock Wall.
+  assert(!arena.hit(2250, 2500, 2350, 2500, false));
+  assert(arena.hit(2250, 2500, 2350, 2500));
+  // Rocks crumble when their time is up.
+  advance(3000 + Kit.demo.rock.time + 100, 1);
+  assert.equal(r.rocks.length, 0);
+  assert(!arena.hit(2250, 2500, 2350, 2500));
+
+  ({ a, b, r, use, advance, start } = duel("mountaineer", "soldier"));
+  r.startsAt = start - 60000;
+  Object.assign(a, { x: 2150, y: 2500 });
+  Object.assign(b, { x: 2450, y: 2400 });
+  use(a, "icicle");
+  assert.equal(r.picks?.length || 0, 0);
+  use(a, "ice");
+  assert.equal(a.icicles, 3);
+  assert.equal(a.cooldowns.ice, start + Kit.ultimates.mountaineer[2]);
+  for (let i = 0; i < 3; i++) {
+    action(r, a, { type: "icicle", life: a.life, angle: 0, x: b.x, y: b.y }, start + 100 + i * 600);
+    advance(100 + i * 600, 30);
+  }
+  assert.equal(b.maxHp - b.hp, 3 * Math.round(40 * 0.92));
+  assert.equal(b.cold, 3);
+  assert(Math.abs(Kit.speed(b, start + 2000) / Kit.classes.soldier.speed - 0.7) < 1e-9);
+  assert(Math.abs(Kit.interval(b, start + 2000) / Kit.classes.soldier.fireRate - 1 / 0.82) < 1e-9);
+  assert.equal(a.icicles, 0);
+  // Cold wears off.
+  assert.equal(Kit.speed(b, start + 9000), Kit.classes.soldier.speed);
+});
