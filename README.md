@@ -123,7 +123,7 @@ Hold **F** to preview your ultimate and release to cast. Tesla, Enforcer and Art
 
 | Tank | Ultimate | Base cooldown |
 | --- | --- | --- |
-| Soldier | Breach Salvos gives primary fire explosive shells with 30% more damage for 4s. | 26s |
+| Soldier | Crushing Slam leaps up to 300 units, over cover too, and lands for 110 damage within 130 units. It raises a flag and a 275-unit arena for 5s. Inside it the Soldier is 20% faster and has 75 extra health, which takes damage first. The first time an enemy leaves the arena, it is thrown back to the flag. The second time, it gets away. | 26s |
 | Tesla | Dielectric Breakdown runs Capacitor Mode for 5s, builds its shot bonus faster and speeds up movement. Grenades keep recharging as usual. | 24s |
 | Enforcer | Blitzkrieg rushes 360 units, deals 125 impact damage and makes the next hammer swing stun for longer. If the other tank is visible within 428 units with no cover between you, brackets appear around it and the rush follows it. Steady driving won't shake the lock, but a well-timed dash sideways can. With no lock, it rushes straight along your aim. | 22s |
 | Flanker | Flashover sets every oil spot you have on the map on fire for 4s and starts a 2s oil rush that lays burning oil and lets you drive through the other tank. Driving through lasts 0.4s past the end of any rush. Burning oil deals 48 damage per second and slows. | 23s |

@@ -52,11 +52,11 @@ function use(r, p, m, now, hit, emit) {
   if ((p.siegeReadyAt || p.volleyEnd > now) && p.classId === "artillery")
     return;
   if ((p.cooldowns[m.type] || 0) > now) return;
-  if (p.snaredUntil > now && ["hop", "blink", "blitz"].includes(m.type)) return;
+  if (p.snaredUntil > now && ["hop", "blink", "blitz", "slam"].includes(m.type)) return;
   if (m.type === Kit.ultimates[p.classId][1]) p.matchStats.ultimates++;
   p.cooldowns[m.type] =
     now +
-    (["blitz", "firepower", "supply"].includes(m.type)
+    (["blitz", "firepower", "supply", "slam"].includes(m.type)
       ? Kit.ultCooldown(p, spec[2])
       : spec[2]);
   const from = { x: p.x, y: p.y };
@@ -100,6 +100,20 @@ function use(r, p, m, now, hit, emit) {
       p.airUntil = now + (p.hopTicks * 1000) / 60;
       p.landing = true;
       break;
+    case "slam": {
+      const { range, ticks } = Kit.demo.slam;
+      startHop(
+        p,
+        Number.isFinite(m.x) ? m.x : p.x + range * Math.cos(p.angle),
+        Number.isFinite(m.y) ? m.y : p.y + range * Math.sin(p.angle),
+        others(r, p),
+        range,
+        ticks,
+      );
+      p.airUntil = now + (p.hopTicks * 1000) / 60;
+      p.landing = "slam";
+      break;
+    }
     case "mine": {
       const mines = r.fields.filter(
         (f) => f.owner === p.id && f.mode === "mine",
@@ -335,7 +349,19 @@ function stepPlayer(r, p, now, hit, emit) {
     if (p.flameUntil > now) ignite(spot, now);
     p.oilStamp = now + 160;
   }
-  if (p.landing && !p.hopTicks) {
+  if (p.guardHp && !Kit.inArena(p, now)) p.guardHp = 0;
+  if (p.landing === "slam" && !p.hopTicks) {
+    const { radius, damage, arena: size, time, guard } = Kit.demo.slam;
+    p.landing = false;
+    for (const t of enemies(r, p))
+      if (distance(p, t) < radius) hit(r, t, damage, p.x, p.y, true, { ult: true });
+    const f = zone(r, p, "slam", size, time, now);
+    // "held" says, for each enemy, whether it is inside, was pulled back or is free.
+    f.held = {};
+    for (const t of enemies(r, p)) if (distance(f, t) <= size) f.held[t.id] = "in";
+    Object.assign(p, { slamUntil: f.end, slamX: f.x, slamY: f.y, guardHp: guard });
+    emit(r, { type: "explosion", x: p.x, y: p.y, radius });
+  } else if (p.landing && !p.hopTicks) {
     const { radius, damage } = Kit.demo.hop;
     p.landing = false;
     for (const t of enemies(r, p))
@@ -346,6 +372,25 @@ function stepPlayer(r, p, now, hit, emit) {
 }
 function stepField(r, f, p, now, hit, emit) {
   const foes = enemies(r, p);
+  if (f.mode === "slam") {
+    const { ticks, pull } = Kit.demo.slam;
+    for (const o of foes) {
+      const inside = distance(f, o) <= f.radius,
+        state = f.held[o.id];
+      if (inside && !state) f.held[o.id] = "in";
+      if (inside || o.hopTicks > 0 || !["in", "pulled"].includes(state)) continue;
+      if (state === "pulled") {
+        f.held[o.id] = "free";
+        continue;
+      }
+      // The first escape: thrown back to the flag.
+      f.held[o.id] = "pulled";
+      startHop(o, f.x, f.y, others(r, o), Infinity, Math.round((pull * 60) / 1000));
+      o.airUntil = now + pull;
+      emit(r, { type: "pulled", id: o.id, x: f.x, y: f.y });
+    }
+    return;
+  }
   if (f.mode === "gatling") {
     const o = nearest(
       foes.filter(

@@ -306,7 +306,7 @@ function useKit(r, p, mind, now, aim) {
   switch (p.classId) {
     case "soldier":
       if (can("cut") && clear && d < Kit.demo.cut.reach - 15) return use("cut");
-      if (can("breach") && clear && d < 560) return use("breach");
+      if (can("slam") && clear && d < Kit.demo.slam.range + 60) return use("slam", lead(mind, t, 0.5));
       if (can("shield") && clear && low && hurt) return use("shield");
       break;
     case "tesla": {

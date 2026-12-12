@@ -131,17 +131,16 @@ function openSpot(x, y, others) {
   return { x, y };
 }
 // Where a hop aimed at this point would come down.
-function hopTarget(p, x, y, others) {
-  const { range } = dashKit.demo.hop,
-    d = Math.hypot(x - p.x, y - p.y),
+function hopTarget(p, x, y, others, range = dashKit.demo.hop.range) {
+  const d = Math.hypot(x - p.x, y - p.y),
     scale = d > range ? range / d : 1;
   return openSpot(p.x + (x - p.x) * scale, p.y + (y - p.y) * scale, others);
 }
-function startHop(p, x, y, others) {
-  const spot = hopTarget(p, x, y, others);
+function startHop(p, x, y, others, range, ticks = dashKit.demo.hop.ticks) {
+  const spot = hopTarget(p, x, y, others, range);
   p.hopX = spot.x;
   p.hopY = spot.y;
-  p.hopTicks = dashKit.demo.hop.ticks;
+  p.hopTicks = ticks;
   p.dashTicks = 0;
 }
 function hopStep(p, input, others) {

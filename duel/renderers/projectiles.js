@@ -406,6 +406,50 @@ const zones = {
     for (const y of [-6, 2]) plate(ctx, 6 - back, y, 24, 4, 1, STEEL);
     plate(ctx, -13, -11, 24, 22, 5, "#547e95");
   },
+  // The Crushing Slam arena: a ring that runs down with the time left, and a
+  // flag in the middle that billows in the wind.
+  slam(ctx, f, age, t) {
+    const total = f.end - f.born,
+      left = clamp(1 - age / total, 0, 1),
+      open = ease(age / 250),
+      color = f.ally ? "#2aa7df" : "#d95f59",
+      visible = ctx.globalAlpha;
+    area(ctx, f.radius * open, color, 0.07, 0.5);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 5;
+    ctx.setLineDash([22, 12]);
+    ctx.lineDashOffset = t / 40;
+    ring(ctx, f.radius * open);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.lineWidth = 7;
+    ctx.globalAlpha = visible * 0.8;
+    ctx.beginPath();
+    ctx.arc(0, 0, f.radius * open, -Math.PI / 2, -Math.PI / 2 + left * Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = visible;
+    // The pole rises out of the ground as the arena opens.
+    const rise = ease(age / 400);
+    ctx.fillStyle = "#3a3f42";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 9, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    plate(ctx, -2.5, -70 * rise, 5, 70 * rise, 2, STEEL_DARK);
+    ctx.fillStyle = color;
+    ctx.strokeStyle = "#20282b";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    const top = -70 * rise,
+      wave = (x, k) => Math.sin(t / 160 - x / 9 + k) * (2 + x / 7);
+    ctx.moveTo(2, top);
+    for (let x = 0; x <= 40; x += 4) ctx.lineTo(2 + x, top + wave(x, 0));
+    for (let x = 40; x >= 0; x -= 4) ctx.lineTo(2 + x, top + 24 + wave(x, 0.6));
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#ecf7fb";
+    ctx.fillRect(12, top + 8 + wave(14, 0.3), 12, 6);
+  },
   // A crate under a parachute. The ring closes as it lands.
   supply(ctx, f, age, t) {
     const { fall, pickup } = DuelKit.demo.supply,
@@ -487,7 +531,7 @@ function field(ctx, f, s, visible) {
   ctx.globalAlpha = visible;
   const art = zoneArt.get(f.mode);
   if (typeof art === "function") {
-    art(ctx, f, Math.max(0, s.serverTime - f.born), t);
+    art(ctx, { ...f, ally: s.ally(f.owner) }, Math.max(0, s.serverTime - f.born), t);
     ctx.restore();
     return;
   }

@@ -60,6 +60,10 @@ function playerPublic(p) {
     markUntil: p.markUntil,
     supplyUntil: p.supplyUntil,
     bonusHp: p.bonusHp,
+    guardHp: p.guardHp,
+    slamUntil: p.slamUntil,
+    slamX: p.slamX,
+    slamY: p.slamY,
     electricUntil: p.electricUntil,
     dashTicks: p.dashTicks,
     dashAngle: p.dashAngle,
@@ -290,6 +294,11 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1) {
     supplyUntil: 0,
     // Extra health from a supply crate. It takes damage first.
     bonusHp: 0,
+    // Extra health inside the Soldier's own Crushing Slam arena.
+    guardHp: 0,
+    slamUntil: 0,
+    slamX: 0,
+    slamY: 0,
     volleyRounds: 0,
     volleyEnd: 0,
     siegeReadyAt: 0,
@@ -376,9 +385,13 @@ function applyDamage(
     p.capacitorAmp = Math.min(max, p.capacitorAmp + taken(without) * (p.breakdownUntil > now ? breakdownPerPoint : perPoint));
   }
   amount = Math.max(1, Math.round(taken(Kit.armor(p, now))));
-  const absorbed = Math.min(p.bonusHp, amount),
+  // Arena guard goes first, then supply health, then the hull.
+  const guarded = Math.min(p.guardHp, amount),
+    supplied = Math.min(p.bonusHp, amount - guarded),
+    absorbed = guarded + supplied,
     damage = absorbed + Math.min(p.hp, amount - absorbed);
-  p.bonusHp -= absorbed;
+  p.guardHp -= guarded;
+  p.bonusHp -= supplied;
   p.hp -= damage - absorbed;
   p.matchStats.taken += damage;
   if (by && by.team !== p.team) by.matchStats.dealt += damage;
@@ -644,15 +657,13 @@ function action(r, p, m, now = Date.now()) {
     if (p.cooldowns[m.type] > now || Kit.ultLocked(r.startsAt, now)) return;
     if (Kit.has(p, "reserve"))
       heal(p,p,Math.round(p.maxHp * 0.08));
-    if (["breach", "flashover", "railgun"].includes(m.type)) {
+    if (["flashover", "railgun"].includes(m.type)) {
       p.matchStats.ultimates++;
       p.cooldowns[m.type] = now + Kit.ultCooldown(p, ult[2]);
       if (m.type === "flashover") {
         Special.igniteOil(r, p, now);
         p.rushUntil = Math.max(p.rushUntil, now + 2000);
-      } else if (m.type === "railgun") {
-        p.railAt = now + DEMO.rail.windup;
-      } else p.breachUntil = now + 4000;
+      } else p.railAt = now + DEMO.rail.windup;
       broadcast(r, { type: "ability", name: m.type, id: p.id, x: p.x, y: p.y });
       return;
     }
@@ -695,6 +706,7 @@ function action(r, p, m, now = Date.now()) {
       broadcast(r, { type: "shield", id: p.id, duration: 1940 });
       return;
     }
+    if (m.type === "slam") Special.use(r, p, m, now, hitBy(p), broadcast);
   } else if (p.classId === "tesla") {
     if (m.type === "grenadeMode") {
       p.grenadeMode = m.value === "electric" ? "electric" : "magnetic";

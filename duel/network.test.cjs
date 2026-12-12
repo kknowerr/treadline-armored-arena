@@ -437,9 +437,9 @@ test("each chassis has an ultimate; the new class effects change actual combat",
     );
     if (id === "gunner") assert(a.firepowerUntil > start);
     if (id === "soldier") {
-      use(a, "shoot", 10);
-      advance(10, 10);
-      assert(b.maxHp - b.hp >= Math.round(Kit.damage(a) * 1.16));
+      advance(10, Kit.demo.slam.ticks + 2);
+      assert(r.fields.some((f) => f.mode === "slam"));
+      assert.equal(a.guardHp, Kit.demo.slam.guard);
     }
     if (id === "flanker") {
       b.x = a.x + 70;
@@ -2102,7 +2102,7 @@ test("only kills made by an ultimate count toward Ultimate Abuser", () => {
   };
   assert.equal(kills("scout", firing()), 0);
   assert.equal(kills("scout", ({ a, use, advance }) => (use(a, "railgun"), advance(0, 20))), 1);
-  assert.equal(kills("soldier", firing(({ a, use }) => use(a, "breach"))), 1);
+  assert.equal(kills("soldier", ({ a, b, use, advance }) => ((b.x = a.x + 300), use(a, "slam"), advance(0, 40))), 1);
   assert.equal(kills("tesla", firing()), 0);
   assert.equal(
     kills("tesla", firing(({ a, start }) => (a.breakdownUntil = start + 60000))),
@@ -2479,4 +2479,62 @@ test("with a password set, only signed-in browsers get the game", async (t) => {
   assert.equal(await socket({ cookie: "treadline_session=forged" }), false);
   // A sign-in never sends anyone to another site.
   assert.equal((await post(secret, "//example.com")).headers.get("location"), "/");
+});
+
+test("Crushing Slam lands over cover, builds an arena and pulls an enemy back once", () => {
+  const Kit = require("./loadouts.js"),
+    { slam } = Kit.demo;
+  const { a, b, r, start } = duel("soldier", "gunner");
+  arena.use(r.map, r.walls);
+  const { x, y, w, h } = arena.shapes.find((s) => s.cover.h > 200).cover;
+  Object.assign(a, { x: x - 90, y: y + h / 2 });
+  Object.assign(b, { x: x + w + 120, y: y + h / 2 });
+  const spot = { x: x + w + 100, y: y + h / 2 };
+  assert(Math.hypot(spot.x - a.x, spot.y - a.y) <= slam.range);
+  action(r, a, { type: "slam", life: a.life, angle: 0, ...spot }, start);
+  const run = (from, to, input) => {
+    for (let t = from; t < to; t += 1000 / 60) {
+      if (input) b.queue.push({ seq: (b.seq = (b.seq || 0) + 1), ...input });
+      tick(r, start + t);
+    }
+  };
+  run(0, 40 * (1000 / 60));
+  assert(a.x > x + w);
+  assert.equal(b.maxHp - b.hp, Math.round(slam.damage * 0.85));
+  const f = r.fields.find((f) => f.mode === "slam");
+  assert.equal(f.radius, slam.arena);
+  assert.equal(a.guardHp, slam.guard);
+  const now = start + 700;
+  assert(Math.abs(Kit.speed(a, now) / Kit.classes.soldier.speed - 1.2) < 1e-9);
+  // Guard health takes damage before the hull.
+  const hull = a.hp;
+  Object.assign(b, { x: a.x + 150, y: a.y });
+  action(r, b, { type: "shoot", life: b.life, angle: Math.PI }, start + 700);
+  run(700, 800);
+  assert(a.guardHp < slam.guard);
+  assert.equal(a.hp, hull);
+  // Driving out the first time throws the gunner back to the flag. It drives
+  // whichever way is open ground.
+  const [dx, dy] = [[1, 0], [0, 1], [0, -1], [-1, 0]].find(([dx, dy]) =>
+    [0, 40, 80, 120, 160].every((k) =>
+      arena.clear(f.x + dx * (slam.arena - 5 + k), f.y + dy * (slam.arena - 5 + k)),
+    ),
+  );
+  const edge = () => Object.assign(b, { x: f.x + dx * (slam.arena - 5), y: f.y + dy * (slam.arena - 5) });
+  const out = { x: dx, y: dy, angle: 0, fire: false };
+  edge();
+  run(800, 1600, out);
+  assert.equal(f.held[b.id], "pulled");
+  assert(Math.hypot(b.x - f.x, b.y - f.y) < slam.arena);
+  // The second time it is let go.
+  edge();
+  run(1600, 2600, out);
+  assert.equal(f.held[b.id], "free");
+  assert(Math.hypot(b.x - f.x, b.y - f.y) > slam.arena);
+  // Outside the arena, or once it ends, the Soldier loses the boost.
+  const over = f.end - start + 50;
+  run(2600, over);
+  assert.equal(a.guardHp, 0);
+  assert.equal(r.fields.length, 0);
+  assert.equal(Kit.speed(a, start + over), Kit.classes.soldier.speed);
 });

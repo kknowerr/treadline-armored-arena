@@ -10,7 +10,7 @@ const RADIUS = 52,
 const icons = {
   cut: "M4 20 18 6l2-4-4 2L4 16zM3 15l6 6",
   shield: "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z",
-  breach: "M4 9h10l6 3-6 3H4zM8 5l2 2M8 19l2-2",
+  slam: "M12 3v9M8 8l4 4 4-4M3 20c3-3 15-3 18 0M5 16l-2-2M19 16l2-2",
   grenade: "M12 9a6 6 0 1 0 .1 0zM12 9V5h5M15 3v4",
   capacitor: "M9 4v16M15 4v16M2 12h7M15 12h7",
   breakdown: "M13 2 5 13h6l-1 9 9-12h-6z",
@@ -42,7 +42,7 @@ const icons = {
 export const captions = {
   cut: "Cut",
   shield: "Shield",
-  breach: "Breach",
+  slam: "Slam",
   grenade: "Grenade",
   capacitor: "Capacitor",
   breakdown: "Breakdown",

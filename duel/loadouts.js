@@ -49,7 +49,7 @@ const DuelKit = (() => {
     }),
   };
   const ultimates = {
-    soldier: ["Breach salvos", "breach", 26000],
+    soldier: ["Crushing Slam", "slam", 26000],
     flanker: ["Flashover", "flashover", 23000],
     scout: ["Railgun", "railgun", 15000],
     gunner: ["Unnecessary Firepower", "firepower", 26000],
@@ -180,6 +180,11 @@ const DuelKit = (() => {
     lifesteal: { full: 0.15, low: 0.4 },
     // "steer" is how fast movement keys shift the landing point in the air.
     hop: { range: 340, radius: 140, ticks: 48, steer: 150, damage: 85 },
+    // Soldier leaps up to "range" and lands for "damage" within "radius". The
+    // arena around the landing spot lasts "time". Inside it the Soldier gets
+    // "speed" and "guard" extra health. An enemy that leaves it is pulled back
+    // to the middle over "pull" ms the first time, and let go the second.
+    slam: { range: 300, radius: 130, ticks: 36, damage: 110, arena: 275, time: 5000, speed: 0.2, guard: 75, pull: 300 },
     // "rush" is the speed boost while laying oil.
     oil: { rush: 1.4, radius: 52, damage: 6, burnDamage: 12, burnTime: 4000 },
     // A charge attaches to a tank that is inside its blast circle when placed.
@@ -251,7 +256,7 @@ const DuelKit = (() => {
   const describe = {
     cut: "Close sword sweep for 120 damage after a short wind-up",
     shield: "Blocks rounds and missiles from the front for 1.9s",
-    breach: "Explosive shells with 30% more damage for 4s",
+    slam: "Leap up to 300 units, over cover too, for 110 damage. Makes a 5s arena where you are faster and tougher, and pulls back an enemy who leaves it once",
     grenade: "Throws a grenade that leaves a field where it lands",
     capacitor: "+25% armor class for 3s. Damage taken boosts your shots by up to 50%",
     breakdown: "5s of Capacitor Mode that builds shot damage faster, and faster movement",
@@ -538,6 +543,9 @@ const DuelKit = (() => {
   const ultLocked = (startsAt, now) =>
     startsAt > 0 && now < startsAt + demo.round.ultLock;
   const has = (p, id) => p.items?.includes(id);
+  // Whether a Soldier stands inside its own Crushing Slam arena.
+  const inArena = (p, now) =>
+    p.slamUntil > now && Math.hypot(p.x - p.slamX, p.y - p.slamY) <= demo.slam.arena;
   function speed(p, now) {
     if (
       p.siegeReadyAt ||
@@ -561,6 +569,7 @@ const DuelKit = (() => {
       (now < p.breakdownUntil ? 1.15 : 1) *
       (now < p.rushUntil ? demo.oil.rush : 1) *
       (now < p.supplyUntil ? 1 + demo.supply.speed : 1) *
+      (inArena(p, now) ? 1 + demo.slam.speed : 1) *
       (now < p.slowUntil && !(now < p.airUntil) ? 0.48 : 1)
     );
   }
@@ -602,6 +611,7 @@ const DuelKit = (() => {
     dashesReady,
     hermesBonus,
     fits,
+    inArena,
     armor,
     penetration,
     ultCooldown,

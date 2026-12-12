@@ -54,6 +54,10 @@ export function drawPlayerTank(ctx, p, s) {
     ctx.fillStyle = "#e8b23a";
     ctx.fillRect(x - 35, y - 44, (70 * p.bonusHp) / DuelKit.demo.supply.health, 3);
   }
+  if (p.guardHp) {
+    ctx.fillStyle = "#c9d3d6";
+    ctx.fillRect(x - 35, y - 41, (70 * p.guardHp) / DuelKit.demo.slam.guard, 3);
+  }
   if (p.markUntil > s.serverTime || p.snaredUntil > s.serverTime)
     drawMark(ctx, x, y, s.time, p.snaredUntil > s.serverTime);
   ctx.save();

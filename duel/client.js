@@ -124,7 +124,7 @@ let baseZoom = 1,
   zoom = 1;
 const viewWidth = () => innerWidth / zoom,
   viewHeight = () => innerHeight / zoom;
-const targeted = ["grenade", "charge", "hop", "supply"];
+const targeted = ["grenade", "charge", "hop", "supply", "slam"];
 const castRanges = {
   cut: [demo.cut.reach, 0],
   shield: [0, 50],
@@ -145,7 +145,7 @@ const castRanges = {
   firepower: [0, 50],
   station: [0, 145],
   rocket: [demo.rocket.range + demo.rocket.muzzle, demo.rocket.radius],
-  breach: [0, 80],
+  slam: [demo.slam.range, demo.slam.radius],
   flashover: [0, demo.oil.radius],
   railgun: [demo.rail.range, 0],
   seeking: [0, 50],
@@ -735,7 +735,7 @@ function showBars(m, self) {
         p.classId.toUpperCase() +
         "   " +
         p.hp +
-        (p.bonusHp ? " +" + p.bonusHp : "") +
+        (p.bonusHp + p.guardHp ? " +" + (p.bonusHp + p.guardHp) : "") +
         " / " +
         p.maxHp;
       bar.max = p.maxHp;
@@ -1135,7 +1135,7 @@ function updateClock(local, serverTime, storm) {
 // Abilities that show as running, and when each one ends.
 const running = {
   shield: "shieldUntil",
-  breach: "breachUntil",
+  slam: "slamUntil",
   capacitor: "capacitorUntil",
   breakdown: "breakdownUntil",
   frenzy: "frenzyUntil",
@@ -1518,6 +1518,7 @@ function render(now, elapsed) {
         : []),
       ...(local.stunnedUntil > scene.serverTime ? ["Stunned"] : []),
       ...(local.snaredUntil > scene.serverTime ? ["Snared"] : []),
+      ...(DuelKit.inArena(local, scene.serverTime) ? ["In your arena"] : []),
       ...(local.supplyUntil > scene.serverTime
         ? ["Supplied " + Math.ceil((local.supplyUntil - scene.serverTime) / 1000) + "s"]
         : []),
