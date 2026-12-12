@@ -422,6 +422,7 @@ test("each chassis has an ultimate; the new class effects change actual combat",
     const type = Kit.ultimates[id][1];
     a.items = ["vent", "reserve"];
     a.hp -= 100;
+    if (id === "hive") use(a, "launch");
     b.x = a.x + 145;
     // Polar Flip needs a marked enemy.
     if (id === "lodestone") Object.assign(b, { pol: "red", polBy: a.id, polUntil: start + 9000 });
@@ -1073,7 +1074,7 @@ test("the page links to files by build so cached scripts cannot go stale", async
   const links = [...page.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
   // The manifest keeps one address so an installed app always finds it.
   links.splice(links.indexOf("manifest.webmanifest"), 1);
-  assert.equal(links.length, 6);
+  assert.equal(links.length, 7);
   const font = await fetch(base + links.find((l) => l.endsWith(".ttf")));
   assert.equal(font.headers.get("content-type"), "font/ttf");
   // Phones open the game as an app and cannot zoom the page by accident.
@@ -2927,6 +2928,9 @@ test("Hive: drones launch on charges, fire at the target, screen rounds and spli
   r.startsAt = start - 60000;
   Object.assign(a, { x: 2150, y: 2500 });
   Object.assign(b, { x: 2450, y: 2500 });
+  use(a, "swarm");
+  assert(!a.cooldowns.swarm);
+  assert.equal(a.matchStats.ultimates, 0);
   for (let i = 0; i < 4; i++) use(a, "launch", i * 10);
   assert.equal(r.hive.length, Kit.demo.drone.max);
   assert.equal(a.launchCharges, 0);
@@ -2947,7 +2951,7 @@ test("Hive: drones launch on charges, fire at the target, screen rounds and spli
   }
   for (const x of r.hive) x.hp = x.maxHp;
   assert.equal(r.hive.length, 2);
-  // Recall Screen: drones hug the hull and block rounds without taking damage.
+  // Recall Screen: drones hug the hull and intercept rounds and remain destructible.
   Object.assign(b, { x: 2450, y: 2500 });
   use(a, "recall", 6000);
   assert(a.screenUntil > start + 6000);
@@ -2957,10 +2961,10 @@ test("Hive: drones launch on charges, fire at the target, screen rounds and spli
   b.hp = b.maxHp;
   b.angle = 0;
   use(a, "swarm", 9200);
-  assert.equal(r.hive.filter((x) => x.kind === "micro").length, Kit.demo.swarm.count);
+  assert.equal(r.hive.filter((x) => x.kind === "micro").length, (2 * Kit.demo.swarm.perDrone));
   assert.equal(r.hive.filter((x) => x.kind === "drone").length, 0);
   advance(9200, 120);
-  assert.equal(b.maxHp - b.hp, Kit.demo.swarm.count * Math.round(22 * 0.92));
+  assert.equal(b.maxHp - b.hp, (2 * Kit.demo.swarm.perDrone) * Math.round(22 * 0.92));
   assert.equal(r.hive.length, 0);
   // Charges come back one at a time.
   advance(12000, 1);
@@ -2978,7 +2982,7 @@ test("Relay: Hive drones share vision of a tank in grass", () => {
   Object.assign(a, { x: x + w / 2, y: y + h + 300 });
   assert(!Hive.teamSees(r, a.team, b, start));
   // Its drone just outside the grass, close enough to see in.
-  r.hive = [{ id: "d", kind: "drone", owner: a.id, team: a.team, life: a.life, x: b.x, y: b.y + 95, hp: 60, maxHp: 60 }];
+  r.hive = [{ id: "d", kind: "drone", owner: a.id, team: a.team, life: a.life, x: b.x, y: b.y + 95, hp: 40, maxHp: 40 }];
   assert(Hive.teamSees(r, a.team, b, start));
 });
 
@@ -3319,4 +3323,25 @@ test("Hive drones orbit wide and anything hurts them, Recall Screen included", (
   Object.assign(b, { x: d.x + 60, y: d.y });
   assert.equal(Hive.arc(r, b, Math.PI, 120, 0.8, 120, null, start + 2000), 1);
   assert(!r.hive.includes(d));
+});
+
+test("Hive drones take aimed, splash, electric field and melee damage even in Recall Screen", () => {
+  for (const screen of [false, true]) {
+    for (const [id, attack] of [["soldier", "shoot"], ["artillery", "rocket"], ["soldier", "cut"], ["enforcer", "hammer"], ["tesla", "electric"], ["flamer", "shoot"]]) {
+      const { a, b, r, start, use, advance } = duel("hive", id);
+      Object.assign(a, { x: 2260, y: 2500 });
+      use(a, "launch");
+      if (screen) use(a, "recall");
+      const drone = r.hive[0];
+      Object.assign(drone, { x: 2220, y: 2500, hp: 1 });
+      Object.assign(b, { x: 2120, y: 2500 });
+      // Set the swing at its damage frame so orbit position is identical for both modes.
+      if (attack === "hammer") Object.assign(b, { hammerHitAt: start, hammerAngle: 0 });
+      else if (attack === "cut") Object.assign(b, { cutAt: start, cutAngle: 0 });
+      else if (attack === "electric") r.fields.push({ owner: b.id, mode: attack, x: drone.x, y: drone.y, radius: 118, lastTick: 0, end: start + 3000 });
+      else use(b, attack);
+      advance(0, 14);
+      assert(!r.hive.includes(drone), id + " " + attack + " screen=" + screen);
+    }
+  }
 });

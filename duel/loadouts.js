@@ -310,11 +310,12 @@ const DuelKit = (() => {
     // Hive. Up to "max" drones with "hp" circle it "orbit" away and fire at
     // its target within "range": "damage" every "every" ms. Launch holds
     // "charges", one back every "recharge". Drones see within "sight".
-    drone: { max: 3, hp: 60, orbit: 160, spin: 1.1, speed: 380, range: 460, damage: 3, every: 500, charges: 3, recharge: 6000, sight: 360, radius: 24 },
+    drone: { max: 3, hp: 40, orbit: 160, spin: 1.1, speed: 380, range: 460, damage: 3, every: 500, charges: 3, recharge: 6000, sight: 360, radius: 24 },
     // Recall Screen: drones spin "orbit" away for "time" and block rounds.
     screen: { time: 3000, orbit: 50, spin: 5, radius: 22 },
-    // Swarm: "count" micro-drones that home on visible enemies for "damage".
-    swarm: { count: 9, damage: 22, speed: 560, turn: 0.12, life: 4000, radius: 10, range: 900 },
+    // Swarm: each drone still out becomes "perDrone" micro-drones that home on
+    // visible enemies for "damage".
+    swarm: { perDrone: 3, damage: 22, speed: 560, turn: 0.12, life: 4000, radius: 10, range: 900 },
     // Flamer. The stream reaches "range" in a cone "half" wide each side,
     // full damage to "full" then down to "far" of it at the end of its reach.
     flame: { range: 340, half: (15 * Math.PI) / 180, full: 120, far: 0.5 },
@@ -439,14 +440,14 @@ const DuelKit = (() => {
   };
   // One line per ability for the HUD, keyed by ability type.
   const describe = {
-    cut: "Close sword sweep for 120 damage after a short wind-up",
+    cut: "Close sword sweep for 120 damage after a 0.46s wind-up, within 266 units",
     shield: "Blocks rounds and missiles from the front for 3s. You can still fire, 12% slower",
     slam: "Leap up to 300 units, over cover too, for 110 damage. Makes a 5s arena where you are faster and tougher, and pulls back an enemy who leaves it once",
-    grenade: "Throws a grenade that leaves a field where it lands",
+    grenade: "Throw up to 620 units. Electric field: 118 radius, 12 damage every 0.25s for 3s. Magnetic field: 158 radius, pulls for 1s. Charge recharge 6.5s",
     capacitor: "+25% armor class for 3s. Damage taken boosts your shots by up to 50%",
     breakdown: "5s of Capacitor Mode that builds shot damage faster, and faster movement",
     grenadeMode: "Switches fields between pulling and damaging",
-    hammer: "Press to ready, press again to swing for 70 damage and a stun",
+    hammer: "Press to ready, press again to swing for 70 damage and a 0.8s stun (1.4s when empowered)",
     frenzy: "Fire faster for 4s, cooldown starts after. Hits heal 15% of damage, up to 40% at low health",
     blitz: "Charge for 125 damage. Your next hammer stuns for longer. Locks on to a tank in range and chases it until it breaks line of sight",
     oil: "Speed boost for 2.2s that leaves slowing oil behind",
@@ -470,9 +471,9 @@ const DuelKit = (() => {
     rockwall: "Raise a wall of 6 boulders for 7s that blocks tanks and rounds. You can hop over your own",
     ice: "Three icicles orbit you for 6s. Right click fires one: 40 damage and a stack of Cold",
     icicle: "During Ice³, fire an icicle. Each Cold stack slows 10% and fire rate 6%, up to 3",
-    launch: "Launch a 60-health drone that circles you and shoots your target. Up to 3, 3 charges",
-    recall: "Your drones spin close around you for 3s and block rounds",
-    swarm: "Your drones split into 9 homing micro-drones, 22 damage each",
+    launch: "Launch a 40-health drone that circles 160 units out and fires for 3 damage every 0.5s within 460 units. Up to 3, 3 charges. Anything that hits tanks hurts drones",
+    recall: "For 3s your drones circle 50 units out and block rounds, taking the damage",
+    swarm: "Each drone you have out splits into 3 homing micro-drones, 22 damage each. Needs at least one drone",
     heatvent: "Dump your Heat in a 160-unit ring: 30 damage plus 0.9 per Heat, and a push. More if it drives them into cover",
     thermite: "A slow slug that sticks. On cover it melts a hole after 1.2s, on a tank it burns for 90 and adds 4 Scorch",
     meltdown: "6s aura that burns 30 damage a second and melts cover. The stream never overheats. Ends in a 100-damage blast",

@@ -723,8 +723,8 @@ summary {
   touch-action: none;
 }
 .ability.ultimate {
-  --tone: #e2a21c;
-  --edge: #8a5a0c;
+  --tone: #993956;
+  --edge: #57223b;
   width: 64px;
   height: 64px;
   margin: -32px;
@@ -1379,8 +1379,8 @@ button.primary {color:#fff8e6;background:linear-gradient(105deg,#243f35,#345747)
   --lit: #d3b8ff;
 }
 .skill.ultimate {
-  --tone: #c98a12;
-  --lit: #ffe08a;
+  --tone: #993956;
+  --lit: #ffc5d5;
   width: 80px;
 }
 .skill .face {
