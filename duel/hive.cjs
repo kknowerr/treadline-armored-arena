@@ -168,15 +168,25 @@ function stepMicro(r, d, owner, now, hitBy, emit) {
 
 // Anything that hits a drone hurts it, during Recall Screen too.
 function hurt(r, d, amount, emit, now = Date.now()) {
+  // A Mirage's Decoy bursts at the first hit.
+  if (d.kind === "decoy") {
+    r.decoys = (r.decoys || []).filter((x) => x !== d);
+    emit?.(r, { type: "decoyPop", id: d.id, owner: d.owner, x: d.x, y: d.y });
+    return;
+  }
   d.hp -= amount;
   if (d.hp > 0) return;
   r.hive = r.hive.filter((x) => x !== d);
   emit?.(r, { type: "droneDown", x: d.x, y: d.y });
 }
-// Drones that rounds from "p" can hit, with their size.
-const targets = (r, p) =>
-  (r.hive || []).filter((d) => d.kind === "drone" && d.team !== p.team);
-const size = (r, d, now = Date.now()) => (r.players.get(d.owner)?.screenUntil > now ? SCREEN.radius : DRONE.radius);
+// Drones that rounds from "p" can hit, with their size. A Mirage's Decoys
+// stand in the way like drones and burst at the first hit.
+const targets = (r, p) => [
+  ...(r.hive || []).filter((d) => d.kind === "drone" && d.team !== p.team),
+  ...(r.decoys || []).filter((d) => d.team !== p.team),
+];
+const size = (r, d, now = Date.now()) =>
+  d.kind === "decoy" ? Kit.demo.decoy.radius : r.players.get(d.owner)?.screenUntil > now ? SCREEN.radius : DRONE.radius;
 
 // Hurts the enemy drones a blast, swing or beam from "p" reaches. "inside"
 // says whether a drone, allowing for its size, is in the area.

@@ -3,8 +3,12 @@ const terrain = typeof module !== "undefined" ? require("./map.js") : DuelMap;
 const dashKit =
   typeof module !== "undefined" ? require("./loadouts.js") : DuelKit;
 const STEP = 1 / 60;
-// Whether the viewer can't see this tank: grass, smoke or Saboflage.
+// Whether the viewer can't see this tank: grass, smoke, Saboflage or a
+// Mirage's Fade and Ambush. A flame stream lights a Mirage up.
 function unseen(p, viewer, fields, now) {
+  const { fade } = dashKit.demo,
+    shimmer = p.pace > dashKit.classes.mirage.speed * fade.shimmer;
+  if (!(p.litUntil > now) && (p.ambushUntil > now || (p.fadeUntil > now && !shimmer))) return true;
   if (
     p.cloakUntil > now &&
     Math.hypot(p.x - viewer.x, p.y - viewer.y) > dashKit.demo.saboflage.reveal
@@ -35,7 +39,8 @@ const tankList = (tanks) =>
 const RUSH_GRACE = 400;
 function obstacles(p, others, now) {
   const rushing = (t) => t.rushUntil + RUSH_GRACE > now;
-  return rushing(p) ? [] : tankList(others).filter((t) => !rushing(t));
+  // A Juggernaut drives on behind the tank its Plow carries.
+  return rushing(p) ? [] : tankList(others).filter((t) => !rushing(t) && t.id !== p.plowTarget);
 }
 // Whether Blitzkrieg has a clear, visible line to the other tank.
 function blitzClear(p, other, fields, now) {
@@ -159,15 +164,28 @@ function hopStep(p, input, others) {
   p.y += (p.hopY - p.y) / p.hopTicks;
   if (--p.hopTicks === 0) Object.assign(p, openSpot(p.x, p.y, others));
 }
+// Juggernaut's Momentum: driving straight builds it, turning loses it in
+// proportion, and stopping or being stopped loses all of it.
+function gather(p, input, length, speed) {
+  const { build, turn } = dashKit.demo.momentum;
+  if (!length) return (p.momentum = 0);
+  const heading = Math.atan2(input.y, input.x),
+    bend = Math.abs(Math.atan2(Math.sin(heading - p.bodyAngle), Math.cos(heading - p.bodyAngle)));
+  p.momentum = Math.max(0, (p.momentum || 0) * (1 - Math.min(1, bend / turn)));
+  if (speed) p.momentum = Math.min(1, p.momentum + (STEP * 1000) / build);
+}
 function move(p, input, others, speed, airborne = false) {
   if (!p.alive) return;
-  const length = Math.hypot(input.x, input.y);
+  const length = Math.hypot(input.x, input.y),
+    juggernaut = p.classId === "juggernaut" && !p.stampeding;
   if (!p.blitzEnd) p.angle = input.angle;
+  if (juggernaut) gather(p, input, length, speed);
   if (!length || !speed) return;
   const step = (speed * STEP) / length;
   const x = Math.max(30, Math.min(4970, p.x + input.x * step));
   const y = Math.max(30, Math.min(4970, p.y + input.y * step));
-  const passable = airborne ? terrain.inside : (x, y) => terrain.clear(x, y, 30, p.id);
+  // A Stampede drives through cover; the host breaks it.
+  const passable = airborne || p.stampeding ? terrain.inside : (x, y) => terrain.clear(x, y, 30, p.id);
   const clear = (x, y) => !blocked(p, x, y, others);
   const oldX = p.x,
     oldY = p.y;
@@ -178,7 +196,10 @@ function move(p, input, others, speed, airborne = false) {
     if (passable(x, p.y) && clear(x, p.y)) p.x = x;
     if (passable(p.x, y) && clear(p.x, y)) p.y = y;
   }
-  p.trackTravel = (p.trackTravel || 0) + Math.hypot(p.x - oldX, p.y - oldY);
+  const moved = Math.hypot(p.x - oldX, p.y - oldY);
+  p.trackTravel = (p.trackTravel || 0) + moved;
+  // Stopped by cover or a tank.
+  if (juggernaut && moved < speed * STEP * 0.5) p.momentum = 0;
   p.bodyAngle = Math.atan2(input.y, input.x);
 }
 if (typeof module !== "undefined") 

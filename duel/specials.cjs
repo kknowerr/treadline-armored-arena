@@ -6,6 +6,7 @@ const Kit = require("./loadouts.js");
 const { startHop, unseen, blitzClear, blitzTarget } = require("./motion.js");
 const Walls = require("./walls.cjs");
 const Hive = require("./hive.cjs");
+const { grounded } = require("./lodestone.cjs");
 const CRATERS = Kit.demo.wall.craters;
 const { enemies, nearest } = Ballistics;
 const others = (r, p) => [...r.players.values()].filter((t) => t !== p);
@@ -401,8 +402,8 @@ function stepField(r, f, p, now, hit, emit) {
       const inside = distance(f, o) <= f.radius,
         state = f.held[o.id];
       if (inside && !state) f.held[o.id] = "in";
-      // A Grounded Lodestone can't be thrown back.
-      if (inside || o.hopTicks > 0 || o.classId === "lodestone" || !["in", "pulled"].includes(state)) continue;
+      // A Grounded Lodestone, or a braced Juggernaut, can't be thrown back.
+      if (inside || o.hopTicks > 0 || grounded(o) || !["in", "pulled"].includes(state)) continue;
       if (state === "pulled") {
         f.held[o.id] = "free";
         continue;

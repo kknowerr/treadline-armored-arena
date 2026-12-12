@@ -64,7 +64,7 @@ const assets = new Set([
   "style.css",
   "fonts/BlackOpsOne-Regular.ttf",
   "fonts/OFL.txt",
-  ...["common", "special", "soldier", "tesla", "mountaineer", "hive", "flamer", "warden", "sapper", "lodestone", "lancer", "projectiles", "effects", "index"].map(
+  ...["common", "special", "soldier", "tesla", "mountaineer", "hive", "flamer", "warden", "sapper", "lodestone", "lancer", "mirage", "juggernaut", "projectiles", "effects", "index"].map(
     (n) => "renderers/" + n + ".js",
   ),
 ]);

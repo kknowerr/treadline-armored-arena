@@ -114,6 +114,8 @@ const roles = {
   sapper: "Combat engineer",
   lodestone: "Displacement",
   lancer: "Beam specialist",
+  mirage: "Infiltrator",
+  juggernaut: "Shock assault",
 };
 const ids = Object.keys(roles),
   title = (id) => id[0].toUpperCase() + id.slice(1);
@@ -354,10 +356,11 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
       "12 December 2026",
       "Patch notes",
       `
+ <div class="row"><b>New tanks: Mirage and Juggernaut</b><p>Mirage hides with Fade, sends out a Decoy that looks just like it and hits hard out of Ambush. Juggernaut builds speed driving straight, rams for damage, Plows tanks into cover and Stampedes through walls.</p></div>
  <div class="row"><b>Tank animations</b><p>All 15 tanks have new motion effects. Dashes look smoother, and Flamer, Gunner and Soldier have new animations for their abilities.</p></div>
  <div class="row"><b>Tesla grenades</b><p>Magnetic and electric fields have different effects so you can tell the two modes apart at a glance.</p></div>
  <div class="row"><b>Match honors</b><p>The final scoreboard highlights players for damage, healing, speed and more. Players can earn several honors, and tied players share an award.</p></div>
- <div class="row"><b>Tank Info</b><p>Browse all 15 tanks, compare their base stats and review each ability before you enter a room.</p></div>
+ <div class="row"><b>Tank Info</b><p>Browse all 17 tanks, compare their base stats and review each ability before you enter a room.</p></div>
  <button class="secondary" id="seeTanks">Tank Info</button>`,
     );
     $("seeTanks").onclick = () => {

@@ -233,6 +233,8 @@ function renderModel({ id, c, W, H, R, cx, cy, u }) {
     extra.capacitorAmp = energy * 0.5;
   }
   if (id === "flamer") extra.heat = energy * 98;
+  if (id === "juggernaut") extra.momentum = energy;
+  if (id === "mirage" && energy > 0.4) Object.assign(extra, { ambushShots: 3, ambushShotsUntil: 1e12 });
   if (id === "artillery" && energy)
     extra.siegeReadyAt = 20000 + 1000 * u + (1 - energy) * kit.demo.orbital.deploy;
   sprite(b, id, u * 1000, angle, base, travel, shots, extra);
@@ -280,6 +282,25 @@ function fx(c, id, u, e, a, under) {
         sprite(c, "scout", 0, 0, 0);
         c.restore();
       }
+    }
+    if (id === "mirage") {
+      // A decoy peels off to one side while the real tank flickers.
+      c.save();
+      c.translate(-6 - 30 * e, 34 * e);
+      c.globalAlpha = e * 0.32;
+      sprite(c, "mirage", u * 1000, 0, 0);
+      c.restore();
+      c.globalAlpha = e;
+    }
+    if (id === "juggernaut") {
+      // Dust thrown off the treads at full momentum.
+      for (let n = 0; n < 10; n++) {
+        let q = (u * 1.6 + n * 0.1) % 1,
+          j = n % 2 ? 1 : -1;
+        c.globalAlpha = e * (1 - q) * 0.5;
+        dot(c, -34 - 40 * q, j * (24 + 10 * q * hash(n)), 4 + 6 * q, "#c9a27a");
+      }
+      c.globalAlpha = e;
     }
     if (id === "flanker" || id === "scout") {
       let col = id === "scout" ? "#b892ff" : hot;

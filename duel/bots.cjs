@@ -11,6 +11,7 @@ const Hive = require("./hive.cjs");
 const Lodestone = require("./lodestone.cjs");
 
 const SIGHT = 1000, // about what fits on a screen
+  SHIMMER = 350,
   CELL = 50;
 // Difficulty changes only how well a bot plays. Every level has the same tanks,
 // damage, credits and view of the arena.
@@ -44,6 +45,9 @@ const RANGE = {
   sapper: 240,
   lodestone: 300,
   lancer: 430,
+  mirage: 170,
+  // Juggernaut drives into its target.
+  juggernaut: 0,
 };
 // Tanks that shoot cover out of the way when someone hides behind it.
 const BREAKERS = ["artillery", "enforcer", "soldier"];
@@ -189,8 +193,10 @@ function newMind(p, now) {
 }
 // Follows how each visible enemy is moving, so shots can lead it.
 function watch(r, p, mind, now) {
-  const visible = enemies(r, p).filter(
-    (t) => t.alive && gap(t, p) < SIGHT && !unseen(t, p, r.fields, now),
+  // A Mirage's Decoy looks like the tank itself, so bots fall for it too.
+  // A shimmering Mirage is only noticed up close.
+  const visible = [...enemies(r, p), ...(r.decoys || []).filter((d) => d.team !== p.team)].filter(
+    (t) => t.alive && gap(t, p) < (t.fadeUntil > now ? SHIMMER : SIGHT) && !unseen(t, p, r.fields, now),
   );
   for (const id of mind.tracks.keys())
     if (!visible.some((t) => t.id === id)) mind.tracks.delete(id);
@@ -256,8 +262,10 @@ function steer(r, p, mind, now) {
       weak = p.hp < p.maxHp * 0.3 && target.hp > p.hp && p.classId !== "enforcer",
       ideal = RANGE[p.classId] + (weak ? 250 : 0),
       pull = Math.max(-1, Math.min(1, (d - ideal) / 120)),
-      a = toward(p, target),
-      side = ["enforcer", "flamer"].includes(p.classId) && d > 200 ? 0.35 : 0.85;
+      // A Juggernaut drives to where its target is going.
+      a = p.classId === "juggernaut" ? toward(p, lead(mind, target, Math.min(0.8, d / 400))) : toward(p, target),
+      side =
+        p.classId === "juggernaut" ? 0 : ["enforcer", "flamer", "mirage"].includes(p.classId) && d > 200 ? 0.35 : 0.85;
     const heading = Math.atan2(
       Math.sin(a) * pull + Math.cos(a) * mind.strafe * side,
       Math.cos(a) * pull - Math.sin(a) * mind.strafe * side,
@@ -311,7 +319,7 @@ function useKit(r, p, mind, now, aim) {
   if (clear && ready(p, "dash", now)) {
     if (low && hurt && d < 320 && p.classId !== "enforcer")
       mind.dash = toward(t, p) + 0.6 * mind.strafe;
-    else if (["enforcer", "flanker", "flamer"].includes(p.classId) && d > (p.classId === "flamer" ? 250 : 380) && d < 700)
+    else if (["enforcer", "flanker", "flamer", "mirage", "juggernaut"].includes(p.classId) && d > (["flamer", "mirage"].includes(p.classId) ? 250 : 380) && d < 700)
       mind.dash = toward(p, t);
   }
   switch (p.classId) {
@@ -429,6 +437,16 @@ function useKit(r, p, mind, now, aim) {
         return use("lens");
       if (can("ventdash") && clear && d < 260) return use("ventdash", { angle: toward(t, p) + 0.8 * mind.strafe });
       break;
+    case "mirage":
+      if (can("ambush") && clear && d > 260 && d < 750 && !low) return use("ambush");
+      if (can("fade") && ((low && hurt) || (clear && d > 300 && d < 700))) return use("fade");
+      if (can("decoy") && (hurt || (clear && d < 500))) return use("decoy");
+      break;
+    case "juggernaut":
+      if (can("stampede") && clear && d < 650) return use("stampede");
+      if (can("plow") && clear && d > 120 && d < 450) return use("plow");
+      if (can("brace") && hurt && low && d < 400) return use("brace");
+      break;
     case "flamer":
       if (can("meltdown") && clear && d < 320) return use("meltdown");
       if (can("heatvent") && d < Kit.demo.vent.radius + 20 && p.heat > 45) return use("heatvent");
@@ -491,7 +509,9 @@ function drive(r, p, now) {
     t.spawnProtectedUntil <= now &&
     onTarget &&
     d < reach(p, now) &&
-    (open(p, t) || (BREAKERS.includes(p.classId) && breakable(p, t)));
+    (open(p, t) || (BREAKERS.includes(p.classId) && breakable(p, t))) &&
+    // A hidden Mirage waits until it is close.
+    !(p.classId === "mirage" && (p.fadeUntil > now || p.ambushUntil > now) && d > 200);
 
   if (now >= mind.thinkAt) {
     mind.thinkAt = now + think;
@@ -501,15 +521,19 @@ function drive(r, p, now) {
     chooseTarget(p, mind, visible, now);
     mind.heading = steer(r, p, mind, now);
     if (mate && gap(p, mate) > 120) mind.heading = toward(p, waypoint(p, mate));
+    // A Plow carry drives straight on, into whatever cover is ahead.
+    if (p.plowTarget) mind.heading = p.bodyAngle;
     dodge(r, p, mind, now);
     if (p.siegeReadyAt) shell(r, p, mind, now);
     else if (Math.random() < kit) useKit(r, p, mind, now, aim);
   }
+  // A hidden Mirage creeps in short bursts so it doesn't shimmer.
+  const creep = p.fadeUntil > now && (!t || d > 220) && (now / 150) % 5 >= 2;
   p.queue = [
     {
       seq: p.lastProcessedInput + 1,
-      x: Math.cos(mind.heading || 0),
-      y: Math.sin(mind.heading || 0),
+      x: creep ? 0 : Math.cos(mind.heading || 0),
+      y: creep ? 0 : Math.sin(mind.heading || 0),
       angle: aim,
       fire,
       dash: mind.dash,
@@ -526,6 +550,7 @@ function reach(p, now) {
   if (p.classId === "warden") return Kit.demo.beam.range + 20;
   if (p.classId === "sapper") return Kit.demo.rivet.range * (p.bunkerUntil > now ? Kit.demo.bunker.reach : 1) - 10;
   if (p.classId === "lancer") return Kit.demo.lance.range * (p.lensUntil > now ? Kit.demo.lance.lensReach : 1) - 10;
+  if (Kit.demo.pellets[p.classId]) return Kit.demo.pellets[p.classId].range - 20;
   return SIGHT;
 }
 // An enemy drone worth shooting before its Hive: one of the target's own in
@@ -535,6 +560,7 @@ function drone(r, p, t, now) {
   const range = Math.min(reach(p, now), 520);
   return (
     Hive.targets(r, p)
+      .filter((x) => x.kind === "drone")
       .filter((x) => (x.owner === t.id ? gap(p, x) < range : gap(p, x) < 260) && open(p, x))
       .sort((a, b) => gap(p, a) - gap(p, b))[0] || null
   );

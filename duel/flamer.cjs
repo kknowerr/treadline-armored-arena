@@ -7,6 +7,7 @@ const Walls = require("./walls.cjs");
 const { heal } = require("./match-stats.cjs");
 const { STEP } = require("./motion.js");
 const Hive = require("./hive.cjs");
+const { grounded } = require("./lodestone.cjs");
 const { flame: FLAME, heat: HEAT, scorch: SCORCH, flameTwists: TWIST, vent: VENT, thermite: SLUG, meltdown: MELT } =
   Kit.demo;
 
@@ -131,8 +132,8 @@ function vent(r, p, now, hitBy, emit) {
 }
 // Moves a tank up to "distance" along "a". True when cover stops it early.
 function push(o, a, distance) {
-  // A Lodestone is Grounded.
-  if (o.airUntil > Date.now() || o.classId === "lodestone") return false;
+  // A Lodestone, or a braced Juggernaut, is Grounded.
+  if (o.airUntil > Date.now() || grounded(o)) return false;
   const steps = Math.ceil(distance / 8);
   for (let i = 0; i < steps; i++) {
     const x = o.x + Math.cos(a) * (distance / steps),

@@ -3356,6 +3356,133 @@ test("Hive drones take aimed, splash, electric field and melee damage even in Re
     }
   }
 });
+
+test("Mirage: a 5-pellet scattergun, Fade until it fires or shimmers, Opener, Ambush, and a Decoy that bursts when hit", () => {
+  const { snapshot } = require("./combat.cjs");
+  const Hive = require("./hive.cjs");
+  const { a, b, r, use, start, advance } = duel("mirage", "soldier");
+  Object.assign(a, { x: 2000, y: 2500, angle: 0, bodyAngle: 0 });
+  Object.assign(b, { x: 2150, y: 2500 });
+  const wire = (p) => (p.ws = { readyState: 1, bufferedAmount: 0, send(msg) { this.last = JSON.parse(msg); } });
+  const view = wire(b);
+  const seen = (at) => (snapshot(r, at), !view.last.players.find((p) => p.id === a.id).hidden);
+  use(a, "shoot", 0);
+  assert.equal(r.bullets.length, 5);
+  assert(r.bullets.every((x) => x.damage === 9 && x.pellet));
+  advance(0, 20);
+  assert(b.hp < b.maxHp - 30);
+  // Fade hides a still Mirage, but not one moving faster than half speed or lit by flames.
+  use(a, "fade", 1000);
+  assert.equal(seen(start + 1100), false);
+  a.pace = 200;
+  assert.equal(seen(start + 1100), true);
+  a.pace = 0;
+  a.litUntil = start + 1200;
+  assert.equal(seen(start + 1100), true);
+  a.litUntil = 0;
+  // The first shot from stealth gets the Opener bonus and ends Fade.
+  r.bullets = [];
+  use(a, "shoot", 1200);
+  assert.equal(r.bullets[0].damage, 9 * 1.25);
+  assert.equal(seen(start + 1300), true);
+  // Ambush: fully hidden, shimmer or not, then three shots deal 60% more.
+  use(a, "ambush", 2000);
+  a.pace = 300;
+  assert.equal(seen(start + 2100), false);
+  r.bullets = [];
+  use(a, "shoot", 2200);
+  assert.equal(r.bullets[0].damage, 9 * 1.25 * 1.6);
+  assert.equal(a.ambushShots, 2);
+  r.bullets = [];
+  use(a, "shoot", 2700);
+  assert.equal(r.bullets[0].damage, 9 * 1.6);
+  // A Decoy drives on the way the hull faces, looks like the tank and bursts at a hit.
+  b.y = 3000;
+  use(a, "decoy", 3000);
+  assert.equal(r.decoys.length, 1);
+  advance(3000, 30);
+  const d = r.decoys[0];
+  assert(d.x - a.x > 120, `${d.x - a.x}`);
+  snapshot(r, start + 3500);
+  assert.equal(view.last.decoys.length, 1);
+  assert.equal(view.last.decoys[0].owner, a.id);
+  const hp = a.hp;
+  Hive.hurt(r, Hive.targets(r, b).find((x) => x.kind === "decoy"), 10, null);
+  assert.equal(r.decoys.length, 0);
+  assert.equal(a.hp, hp);
+  // Unhit, it fades after 3s.
+  a.cooldowns = {};
+  use(a, "decoy", 5000);
+  advance(5000, 10);
+  assert.equal(r.decoys.length, 1);
+  advance(8100, 2);
+  assert.equal(r.decoys.length, 0);
+});
+
+test("Juggernaut: Momentum, rams by speed, no fire at speed, Plow into cover, Brace and Stampede", () => {
+  const Kit = require("./loadouts.js");
+  const Flamer = require("./flamer.cjs");
+  const { a, b, r, use, start } = duel("juggernaut", "soldier");
+  const drive = (from, steps, x = 1, y = 0) => {
+    for (let i = 0; i < steps; i++) {
+      a.queue.push({ seq: a.lastProcessedInput + 1, x, y, angle: a.angle });
+      tick(r, start + from + (i * 1000) / 60);
+    }
+  };
+  Object.assign(a, { x: 1900, y: 2500, angle: 0, bodyAngle: 0 });
+  Object.assign(b, { x: 3400, y: 3000 });
+  drive(0, 60);
+  assert.equal(Math.round(Kit.speed(a, start + 1000)), 250);
+  drive(1000, 70);
+  assert.equal(a.momentum, 1);
+  assert.equal(Kit.speed(a, start + 2200), 300);
+  // Too fast to fire.
+  use(a, "shoot", 2200);
+  assert.equal(r.bullets.length, 0);
+  // A sharp turn loses it.
+  drive(2300, 1, 0, 1);
+  assert(a.momentum < 0.05);
+  // A ram at full speed: 0.4 × 300, less armor, and a knock back.
+  Object.assign(a, { x: 2000, y: 2500, angle: 0, bodyAngle: 0, momentum: 1 });
+  Object.assign(b, { x: 2072, y: 2500 });
+  drive(3000, 1);
+  assert.equal(b.maxHp - b.hp, Math.round(120 * (1 - Kit.armor(b))));
+  assert(b.x > 2150);
+  assert(a.momentum >= 0.5);
+  // Plow pins the next tank rammed and carries it into cover: stunned, and the cover breaks.
+  b.hp = b.maxHp;
+  Object.assign(a, { x: 2050, y: 2150, angle: 0, bodyAngle: 0, momentum: 1 });
+  Object.assign(b, { x: 2122, y: 2150 });
+  a.cooldowns = {};
+  use(a, "plow", 4000);
+  drive(4000, 1);
+  assert.equal(a.plowTarget, b.id);
+  drive(4020, 40);
+  assert.equal(a.plowTarget, null);
+  assert(b.stunnedUntil > start + 4300);
+  assert(r.walls?.code);
+  // Brace: rooted, 30% less damage, and nothing can push it.
+  use(a, "brace", 5000);
+  assert.equal(Kit.speed(a, start + 5100), 0);
+  const { applyDamage } = require("./combat.cjs");
+  const before = a.hp;
+  a.spawnProtectedUntil = 0;
+  applyDamage(r, a, 100, a.x, a.y);
+  assert.equal(Math.round(before - a.hp), Math.round(100 * 0.7 * (1 - Kit.armor(a))));
+  assert.equal(Flamer.push(a, 0, 200), false);
+  // Stampede: top speed through cover, which breaks, and no stuns.
+  Object.assign(a, { x: 1500, y: 2700, braceUntil: 0, braceRelease: false });
+  a.cooldowns = {};
+  use(a, "stampede", 6000);
+  a.stunnedUntil = start + 9000;
+  const code = r.walls.code;
+  Object.assign(a, { x: 2200, y: 2780 });
+  drive(6000, 50);
+  assert(a.x > 2400, `${a.x}`);
+  assert.notEqual(r.walls.code, code);
+  assert.equal(a.stunnedUntil, 0);
+});
+
 test(
   "Night Ops reserves seats, restores a pending pick and starts on the last lock",
   { timeout: 15000 },

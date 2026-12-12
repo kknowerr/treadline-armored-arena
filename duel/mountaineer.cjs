@@ -171,7 +171,8 @@ function stepIcicle(r, k, owner, now, hitBy, emit) {
       target = o;
     }
   }
-  if (target?.kind === "drone") {
+  // A drone takes the hit; a Decoy bursts.
+  if (target?.kind === "drone" || target?.kind === "decoy") {
     Hive.hurt(r, target, ICE.damage, emit, now);
     return false;
   }

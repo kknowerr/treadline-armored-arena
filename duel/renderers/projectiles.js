@@ -148,6 +148,10 @@ function bullet(ctx, b, c, ally) {
     ctx.beginPath();
     ctx.ellipse(3, -1, 4, 2, 0, 0, Math.PI * 2);
     ctx.fill();
+  } else if (b.pellet) {
+    // Small shotgun pellets with a short streak.
+    trail(t.fill, 1.6, -12, -4, 0.45);
+    round(5, 3.4, 1.2);
   } else if (b.classId === "mountaineer") {
     // Short, frost-tipped burst rounds.
     trail(t.fill, 2.5, -20, -6, 0.5);

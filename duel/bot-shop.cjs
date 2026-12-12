@@ -21,6 +21,8 @@ const BUILDS = {
   sapper: ["belt", "caliber", "plating", "feeder", "core", "fortress", "vent"],
   lodestone: ["belt", "vent", "plating", "feeder", "core", "fortress", "treads"],
   lancer: ["fidelity", "treads", "plating", "vent", "draining", "bulwarkPlate", "core"],
+  mirage: ["belt", "treads", "saboflage", "feeder", "caliber", "core", "plating"],
+  juggernaut: ["fidelity", "plating", "treads", "bulwarkPlate", "belt", "fortress", "core"],
 };
 // Tanks that do well against each tank.
 const COUNTERS = {
@@ -39,6 +41,9 @@ const COUNTERS = {
   sapper: ["artillery", "tracker", "scout"],
   lodestone: ["artillery", "scout", "tracker"],
   lancer: ["mountaineer", "sapper", "flanker"],
+  // Flames and Tripwires show a Mirage. Lodestone can't be moved.
+  mirage: ["flamer", "sapper", "hive"],
+  juggernaut: ["lodestone", "tracker", "scout"],
 };
 // swap: chance to change tanks once the current one keeps losing
 // plan: whether it counters enemies and saves up for better items
