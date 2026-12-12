@@ -22,7 +22,11 @@ import { drawWarden } from "./warden.js";
 import { drawSapper } from "./sapper.js";
 import { drawLodestone } from "./lodestone.js";
 import { drawLancer } from "./lancer.js";
+import { drawMirage } from "./mirage.js";
+import { drawJuggernaut } from "./juggernaut.js";
 const hulls = new Map([
+  ["mirage", drawMirage],
+  ["juggernaut", drawJuggernaut],
   ["lodestone", drawLodestone],
   ["lancer", drawLancer],
   ["warden", drawWarden],

@@ -62,6 +62,12 @@ const icons = {
   lens: "M12 12m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
   ventdash: "M3 12h10M13 8l6 4-6 4zM3 8h4M3 16h4",
   prism: "M12 3 4 19h16zM2 12h6M16 9l6-3M16 12h6M16 15l6 3",
+  decoy: "M4 9h9v8H4zM11 7h9v8h-9zM13 11h5",
+  fade: "M3 12c3-5 15-5 18 0M3 12c3 5 15 5 18 0M4 20 20 4",
+  ambush: "M12 3v4M12 17v4M3 12h4M17 12h4M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0",
+  plow: "M3 18h12l6-12M15 18l4-2M6 14h7M9 10h6",
+  brace: "M5 4h14v6c0 6-4 9-7 10-3-1-7-4-7-10zM12 8v8",
+  stampede: "M2 12h4M2 7h3M2 17h3M8 6h8l5 6-5 6H8z",
 };
 export const captions = {
   cut: "Cut",
@@ -118,6 +124,12 @@ export const captions = {
   lens: "Lens",
   ventdash: "Vent dash",
   prism: "Prism",
+  decoy: "Decoy",
+  fade: "Fade",
+  ambush: "Ambush",
+  plow: "Plow",
+  brace: "Brace",
+  stampede: "Stampede",
 };
 export function icon(type) {
   const ns = "http://www.w3.org/2000/svg",

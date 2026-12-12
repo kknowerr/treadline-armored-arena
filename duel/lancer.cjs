@@ -53,7 +53,7 @@ function beam(r, p, now, gap, hitBy, emit) {
     hits = [];
   for (const a of angles) {
     const { o, wall, end } = trace(r, p, a, now);
-    if (o?.kind === "drone") {
+    if (o?.kind === "drone" || o?.kind === "decoy") {
       // A drone takes the beam at base strength and doesn't build the ramp.
       Hive.hurt(r, o, base, emit, now);
       hits.push({ id: null, drone: true, x: Math.round(end.x), y: Math.round(end.y) });

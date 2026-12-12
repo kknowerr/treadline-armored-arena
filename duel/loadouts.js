@@ -92,6 +92,18 @@ const DuelKit = (() => {
       second: ["Vent Dash", "ventdash", 7000],
       mode: ["Prism Spread", "prism", 24000],
     }),
+    // A scattergun: each shot is several pellets, "damage" apiece.
+    mirage: chassis(400, 275, 420, 9, 1500, ["Ambush", "Stealth", "Burst"], {
+      first: ["Decoy", "decoy", 9000],
+      second: ["Fade", "fade", 11000],
+      mode: ["Ambush", "ambush", 22000],
+    }),
+    // A twin shotgun. "speed" is where Momentum starts.
+    juggernaut: chassis(640, 200, 400, 8, 1400, ["Momentum", "Rams", "Moves enemies"], {
+      first: ["Plow", "plow", 9000],
+      second: ["Brace", "brace", 11000],
+      mode: ["Stampede", "stampede", 26000],
+    }),
   };
   const ultimates = {
     soldier: ["Crushing Slam", "slam", 26000],
@@ -109,6 +121,8 @@ const DuelKit = (() => {
     sapper: classes.sapper.abilities.mode,
     lodestone: classes.lodestone.abilities.mode,
     lancer: classes.lancer.abilities.mode,
+    mirage: classes.mirage.abilities.mode,
+    juggernaut: classes.juggernaut.abilities.mode,
   };
   for (const [id, spec] of Object.entries(ultimates))
     classes[id].abilities.ultimate = spec;
@@ -135,9 +149,11 @@ const DuelKit = (() => {
     sapper: [330, "Salvage · a wall destroyed near you takes 2s off Rampart"],
     lodestone: [330, "Grounded · nothing can push or pull you"],
     lancer: [330, "Overheat · the beam shuts off for 1s after 6s of holding fire"],
+    mirage: [330, "Opener · your first shot from stealth deals 25% more"],
+    juggernaut: [330, "Momentum · driving straight builds speed from 200 to 300 over 2s. Rams deal 0.4 × your speed. You can't fire above 240"],
   };
   for (const [id, c] of Object.entries(classes)) {
-    const demoChassis = ["soldier", "tesla", "artillery", "enforcer", "tracker", "mountaineer", "hive", "flamer", "warden", "sapper", "lodestone", "lancer"].includes(id);
+    const demoChassis = ["soldier", "tesla", "artillery", "enforcer", "tracker", "mountaineer", "hive", "flamer", "warden", "sapper", "lodestone", "lancer", "mirage", "juggernaut"].includes(id);
     c.dash = {
       ticks: demoChassis ? 18 : 15,
       cooldown: demoChassis ? 5000 : 6500,
@@ -158,6 +174,8 @@ const DuelKit = (() => {
       sapper: 0.08,
       lodestone: 0.07,
       lancer: 0.06,
+      mirage: 0.03,
+      juggernaut: 0.12,
       scout: 0,
     }[id];
   }
@@ -200,6 +218,8 @@ const DuelKit = (() => {
         sapper: 1.2,
         lodestone: 0.4,
         lancer: 0.4,
+        mirage: 0.3,
+        juggernaut: 0.6,
         tesla: 0.3,
         gunner: 0.3,
         flanker: 0.3,
@@ -375,6 +395,32 @@ const DuelKit = (() => {
     lance: { range: 520, top: 2.75, ramp: 2500, lens: 3000, lensReach: 1.5, prism: 4000, beams: 3, spread: 0.2, hold: 6000, cool: 1000 },
     // Vent Dash: a short dash with a heat trail that burns "dps" for "time".
     ventDash: { share: 0.7, dps: 20, time: 2500, radius: 26 },
+    // Shotguns fire "count" pellets across "spread" radians that drop after "range".
+    pellets: {
+      mirage: { count: 5, spread: 0.16, range: 380 },
+      juggernaut: { count: 4, spread: 0.26, range: 330 },
+    },
+    // Mirage. A Decoy drives ahead for "time". Fade hides you for up to "time"
+    // until you fire, and moving faster than "shimmer" of your speed, averaged
+    // over "pace" ms, shows a shimmer. Ambush hides you fully for "time", then "shots" shots within
+    // "window" deal "bonus" more. Opener: the first shot from stealth deals "bonus" more.
+    decoy: { time: 3000, radius: 34 },
+    fade: { time: 4000, shimmer: 0.5, pace: 400 },
+    ambush: { time: 3000, shots: 3, bonus: 0.6, window: 3000 },
+    opener: { bonus: 0.25 },
+    // Juggernaut. Momentum builds speed from "min" to "max" over "build" ms of
+    // driving straight; a turn of "turn" radians or more loses all of it. A ram
+    // deals "ram" × speed and knocks the tank "knock" away, once per tank every
+    // "rest" ms, and halves momentum. No firing above "fire" of top speed.
+    momentum: { min: 200, max: 300, build: 2000, turn: Math.PI / 2, ram: 0.4, knock: 110, rest: 600, fire: 0.8, reach: 72 },
+    // Plow: a ram within "ready" pins the tank and carries it for up to
+    // "carry". Driven into cover it's stunned for "stun" and the cover is
+    // smashed "crater" wide. Turning more than "steer" radians at once lets go.
+    plow: { ready: 5000, carry: 2000, stun: 800, crater: 60, steer: 0.6 },
+    // Brace: rooted for "time", taking "cut" less damage.
+    brace: { time: 2000, cut: 0.3 },
+    // Stampede: "time" at top speed through walls, "ram" damage per ram.
+    stampede: { time: 4000, ram: 150, carve: 56 },
     // Opponents see a mine or remote charge fully, then watch it fade.
     conceal: { shown: 1000, fade: 1000 },
     smoke: { radius: 170, time: 3000, cooldown: 10000 },
@@ -488,6 +534,12 @@ const DuelKit = (() => {
     lens: "For 3s your beam reaches 50% farther and keeps its ramp when you switch targets or lose sight",
     ventdash: "A short dash toward your aim that leaves a heat trail burning enemies for 20 damage a second",
     prism: "For 4s your beam splits into 3, each at full ramp",
+    decoy: "Send out a copy of your tank that drives forward for 3s. Enemies can't tell which is real until it's hit",
+    fade: "Invisible for up to 4s, until you fire. Moving faster than half speed shows a shimmer",
+    ambush: "Fully invisible for 3s, then your next 3 shots deal 60% more",
+    plow: "Your next ram within 5s pins the tank and carries it until you stop. Driven into cover, it's stunned for 0.8s and the cover is smashed",
+    brace: "Stop dead for 2s: 30% less damage and nothing can push or pull you. You leave at full speed",
+    stampede: "4s at full speed through walls, immune to slows, pulls and stuns. Every ram deals 150",
     bunker: "Dig in for 8s: you can't move, you have 40% more armor class and your rivets reach twice as far",
     gatling: "Deploys a turret for 5s",
     smoke: "3s cloud around you that blocks sight from outside",
@@ -688,9 +740,12 @@ const DuelKit = (() => {
   const roundCredits = (round, lossStreak = 0) =>
     1 + round + (lossStreak >= 2 ? 1 : 0);
   // Artillery's rockets and the Flamer, Warden and Lancer streams take no gun-round items.
+  // HESH would splash once per pellet, so the shotguns don't take it.
+  const shotgun = (classId) => ["mirage", "juggernaut"].includes(classId);
   const fits = (classId, id) =>
-    !["artillery", "flamer", "warden", "lancer"].includes(classId) ||
-    !["hesh", "shrapnel", "velocity", "seeking"].includes(id);
+    (!["artillery", "flamer", "warden", "lancer"].includes(classId) ||
+      !["hesh", "shrapnel", "velocity", "seeking"].includes(id)) &&
+    !(shotgun(classId) && id === "hesh");
   function restriction(p, id) {
     if (has(p, id)) return "Equipped";
     const parent = store[id][5];
@@ -701,7 +756,7 @@ const DuelKit = (() => {
       )
     )
       return "Upgraded";
-    if (!fits(p.classId, id)) return "Gun rounds only";
+    if (!fits(p.classId, id)) return shotgun(p.classId) ? "Not for shotguns" : "Gun rounds only";
     if (
       (id === "hesh" && has(p, "shrapnel")) ||
       (id === "shrapnel" && has(p, "hesh"))
@@ -788,8 +843,23 @@ const DuelKit = (() => {
   // Whether a Soldier stands inside its own Crushing Slam arena.
   const inArena = (p, now) =>
     p.slamUntil > now && Math.hypot(p.x - p.slamX, p.y - p.slamY) <= demo.slam.arena;
+  // Juggernaut's speed from its momentum, before anything else changes it.
+  const drive = (p) => {
+    const { min, max } = demo.momentum;
+    return min + (max - min) * clamp01(p.momentum || 0);
+  };
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+  // Juggernaut can't fire above part of its top speed, or in a Stampede.
+  const tooFast = (p, now) =>
+    p.classId === "juggernaut" &&
+    !(p.braceUntil > now) &&
+    (p.stampeding || drive(p) > demo.momentum.fire * demo.momentum.max);
   function speed(p, now) {
+    if (p.dashTicks > 0 || p.hopTicks > 0) return 0;
+    // A Stampede ignores slows, snares and stuns.
+    if (p.stampeding) return demo.momentum.max;
     if (
+      p.braceUntil > now ||
       p.siegeReadyAt ||
       p.blitzEnd > now ||
       p.stunnedUntil > now ||
@@ -800,7 +870,7 @@ const DuelKit = (() => {
     )
       return 0;
     return (
-      classes[p.classId].speed *
+      (p.classId === "juggernaut" ? drive(p) : classes[p.classId].speed) *
       (p.classId === "gunner" && now < p.firepowerUntil ? 0.85 : 1) *
       (has(p, "bulwarkPlate") ? 0.95 : 1) *
       (p.shieldUntil > now ? 1 - demo.shield.slow : 1) *
@@ -872,6 +942,9 @@ const DuelKit = (() => {
     dashCooldown,
     has,
     speed,
+    tooFast,
+    drive,
+    shotgun,
     interval,
     damage,
     health,

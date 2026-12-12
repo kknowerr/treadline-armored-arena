@@ -10,6 +10,8 @@ import { drawBeam, drawTether, drawOverhaul } from "./warden.js";
 import { drawBunker, drawTrips } from "./sapper.js";
 import { drawPolarityMark, drawPolarity } from "./lodestone.js";
 import { drawLance, drawLens, drawTrails } from "./lancer.js";
+import { veil, drawMirageEvent, drawDecoyTag } from "./mirage.js";
+import { drawJuggernautState, drawRam } from "./juggernaut.js";
 export { drawRocks } from "./mountaineer.js";
 export { drawStuckCharges, drawSmoke } from "./projectiles.js";
 export {
@@ -26,16 +28,19 @@ export function drawPlayerTank(ctx, p, s) {
     drawLance(ctx, p, s);
   }
   ctx.save();
-  // Your own tank stays faintly visible to you while Saboflage runs.
-  if (s.isLocal && p.cloakUntil > s.serverTime) ctx.globalAlpha = 0.4;
-  if (!s.portrait) drawWake(ctx, p, s);
+  // Your own tank stays faintly visible to you while Saboflage runs, and so
+  // does your own Decoy.
+  if (s.isLocal && (p.cloakUntil > s.serverTime || p.decoy)) ctx.globalAlpha = p.decoy ? 0.6 : 0.4;
+  // A fading Mirage is a faint shimmer to enemies, with no name or health bar.
+  const shown = s.portrait || veil(ctx, p, s);
+  if (!s.portrait && shown) drawWake(ctx, p, s);
   (p.classId === "tesla"
     ? drawTesla
     : p.classId === "soldier"
       ? drawSoldier
       : drawSpecial)(ctx, p, s);
   ctx.restore();
-  if (s.portrait) return;
+  if (s.portrait || !shown) return;
   drawOrbit(ctx, p, s);
   drawFrost(ctx, p, s);
   drawScreen(ctx, p, s);
@@ -43,6 +48,8 @@ export function drawPlayerTank(ctx, p, s) {
   drawBeam(ctx, p, s);
   drawPolarityMark(ctx, p, s);
   drawLens(ctx, p, s);
+  drawJuggernautState(ctx, p, s);
+  drawDecoyTag(ctx, p, s);
   const x = p.x - s.camera.x,
     y = p.y - s.camera.y,
     col = s.isLocal ? "#2aa7df" : "#d95f59";
@@ -354,6 +361,8 @@ export function drawCombatEvents(ctx, events, s) {
       drawBlink(ctx, e, age / 800, s);
     if (e.type === "ability" && ["attract", "repel", "flip"].includes(e.name) && age < 500)
       drawPolarity(ctx, e, age / 500, s);
+    if (e.type === "decoyPop") drawMirageEvent(ctx, e, age, s);
+    if (e.type === "ram" || e.type === "plowed") drawRam(ctx, e, age, s);
     if (e.type === "ability" && e.name === "overhaul" && age < 700)
       drawOverhaul(ctx, e, age / 700, s);
     if (e.type === "rail" && age < 380) {
@@ -422,7 +431,7 @@ export function drawCombatEvents(ctx, events, s) {
 
 const accents = {
   tracker: "#65cd95", mountaineer: "#4fcaff", hive: "#ecac28", flamer: "#ff5822",
-  warden: "#26cc96", sapper: "#d58e48", lodestone: "#cf66de", lancer: "#65abff",
+  warden: "#26cc96", sapper: "#d58e48", lodestone: "#cf66de", lancer: "#65abff", mirage: "#b28cff", juggernaut: "#c9772f",
   soldier: "#ff9c32", tesla: "#00bdf5", enforcer: "#f05535",
   flanker: "#ff721d", artillery: "#ffbf32", scout: "#956aff", gunner: "#ed6944",
 };

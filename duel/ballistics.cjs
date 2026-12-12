@@ -18,6 +18,9 @@ const curves = {
   tracker: [200, 840, -0.25],
   hive: [220, 560, 0.5],
   sapper: [200, 400, 0.3],
+  // Shotgun pellets lose damage quickly with distance.
+  mirage: [180, 200, 0.45],
+  juggernaut: [140, 190, 0.5],
 };
 function primaryDamage(base, travel, cls = "soldier", kind = "shell") {
   const [start, span, loss] = curves[cls] || curves.soldier;
@@ -27,13 +30,14 @@ function primaryDamage(base, travel, cls = "soldier", kind = "shell") {
     base * (1 - loss * clamp((travel / range - start) / span, 0, 1)),
   );
 }
-function shoot(r, p, now, from = p, turret = false) {
+// "bonus" multiplies the damage, for a Mirage's Ambush and Opener.
+function shoot(r, p, now, from = p, turret = false, bonus = 1) {
   const c = Kit.classes[p.classId],
     rocket = !turret && p.classId === "artillery";
   const a = from.angle,
     cos = Math.cos(a),
     sin = Math.sin(a);
-  const offset = !turret && p.classId === "gunner" ? p.barrel * 12 : 0;
+  const offset = turret ? 0 : p.classId === "gunner" ? p.barrel * 12 : p.classId === "juggernaut" ? p.barrel * 9 : 0;
   const muzzle = turret ? 15 : rocket ? Kit.demo.rocket.muzzle : 60;
   const speed = turret
     ? 1350
@@ -48,42 +52,54 @@ function shoot(r, p, now, from = p, turret = false) {
   const bounces = !turret && p.bounceReady,
     { ricochet } = Kit.demo;
   if (bounces) p.bounceReady = false;
-  r.bullets.push({
-    id: randomUUID(),
-    owner: p.id,
-    classId: p.classId,
-    x: from.x + cos * muzzle - sin * offset,
-    y: from.y + sin * muzzle + cos * offset,
-    muzzle: { x: from.x, y: from.y },
-    angle: a,
-    travel: 0,
-    vx: cos * speed,
-    vy: sin * speed,
-    damage: Kit.damage(p) * (turret ? 0.3 : 1 + amp) * (bounces ? 1 + ricochet.bonus : 1),
-    kind: turret
-      ? "turret"
-      : rocket
-        ? "rocket"
-        : Kit.has(p, "hesh")
-          ? "hesh"
-          : "shell",
-    shrapnel: !turret && Kit.has(p, "shrapnel"),
-    born: now,
-    // Sapper's rivets drop after a short flight, twice as far in its Bunker.
-    life: bounces
-      ? ricochet.time
-      : !turret && p.classId === "sapper"
-        ? (1000 * Kit.demo.rivet.range * (p.bunkerUntil > now ? Kit.demo.bunker.reach : 1)) / speed
-        : 1800,
-    // Counts bounces, and "turn" is where the last one happened.
-    ...(bounces && { bounces: 0, turn: null }),
-    tracer,
-    seeking: !turret && !rocket && p.seekingUntil > now,
-    capacitor: amp > 0,
-    breach: !turret && p.breachUntil > now,
-    incendiary: !turret && p.classId === "gunner" && p.incendiaryUntil > now,
-    pol: !turret && p.classId === "lodestone" ? p.polarity : undefined,
-  });
+  // A shotgun fires a fan of pellets that drop after a short flight.
+  const pellets = !turret && Kit.demo.pellets[p.classId],
+    count = pellets ? pellets.count : 1,
+    fan = (i) => (pellets ? pellets.spread * (i / (count - 1) - 0.5) + (Math.random() - 0.5) * 0.03 : 0);
+  for (let i = 0; i < count; i++) {
+    const pa = a + fan(i),
+      pcos = Math.cos(pa),
+      psin = Math.sin(pa);
+    r.bullets.push({
+      id: randomUUID(),
+      owner: p.id,
+      classId: p.classId,
+      x: from.x + cos * muzzle - sin * offset,
+      y: from.y + sin * muzzle + cos * offset,
+      muzzle: { x: from.x, y: from.y },
+      angle: pa,
+      travel: 0,
+      vx: pcos * speed,
+      vy: psin * speed,
+      damage: Kit.damage(p) * (turret ? 0.3 : 1 + amp) * (bounces ? 1 + ricochet.bonus : 1) * bonus,
+      kind: turret
+        ? "turret"
+        : rocket
+          ? "rocket"
+          : Kit.has(p, "hesh")
+            ? "hesh"
+            : "shell",
+      shrapnel: !turret && Kit.has(p, "shrapnel"),
+      born: now,
+      // Sapper's rivets drop after a short flight, twice as far in its Bunker.
+      life: bounces
+        ? ricochet.time
+        : pellets
+          ? (1000 * pellets.range) / speed
+        : !turret && p.classId === "sapper"
+          ? (1000 * Kit.demo.rivet.range * (p.bunkerUntil > now ? Kit.demo.bunker.reach : 1)) / speed
+          : 1800,
+      // Counts bounces, and "turn" is where the last one happened.
+      ...(bounces && { bounces: 0, turn: null }),
+      tracer,
+      seeking: !turret && !rocket && p.seekingUntil > now,
+      capacitor: amp > 0,
+      breach: !turret && p.breachUntil > now,
+      incendiary: !turret && p.classId === "gunner" && p.incendiaryUntil > now,
+      pol: !turret && p.classId === "lodestone" ? p.polarity : undefined,
+      pellet: !!pellets,
+    });
+  }
 }
 // Gunner's Unnecessary Firepower minigun round.
 function minigun(r, p, now) {
@@ -230,7 +246,7 @@ function step(r, now, hit, emit) {
     function damage(entity, amount, blast = false) {
       // Rivets tear through drones and mines.
       if (owner.classId === "sapper" && !foes.includes(entity)) amount *= Kit.demo.rivet.deployables;
-      if (entity.kind === "drone") return Hive.hurt(r, entity, amount, emit, now);
+      if (entity.kind === "drone" || entity.kind === "decoy") return Hive.hurt(r, entity, amount, emit, now);
       if (foes.includes(entity)) {
         const foe = entity,
           { mark } = Kit.demo,

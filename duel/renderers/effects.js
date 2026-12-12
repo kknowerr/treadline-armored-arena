@@ -15,6 +15,8 @@ const GUNS = {
   hive: { casing: 4, smoke: 1, muzzle: 52 },
   sapper: { casing: 3, smoke: 1, muzzle: 44 },
   lodestone: { casing: 5, smoke: 1, muzzle: 50 },
+  mirage: { casing: 7, smoke: 3, muzzle: 46 },
+  juggernaut: { casing: 6, smoke: 2, muzzle: 40 },
   artillery: { casing: 0, smoke: 6, muzzle: 56 },
 };
 let particles = [],
@@ -126,6 +128,8 @@ function react(e, s) {
   else if (e.type === "teleport")
     for (const [x, y] of [[e.x, e.y], [e.toX, e.toY]])
       for (let i = 0; i < 14; i++) spark(x, y, (i * Math.PI) / 7, 160 + spread(50), e.color);
+  else if (e.type === "decoyPop")
+    for (let i = 0; i < 12; i++) spark(e.x, e.y, (i * Math.PI) / 6, 130 + spread(40), "#b28cff");
   else if (!p) return;
   else if (e.type === "shot") fired(p, e, s);
   else if (e.type === "minigun_shot") casing(p, 4, Math.random() < 0.5 ? 1 : -1, 4);
@@ -139,6 +143,8 @@ function react(e, s) {
     for (let i = 0; i < 12; i++) spark(e.x, e.y, (i * Math.PI) / 6, 170 + spread(50), e.type === "thermalShock" ? "#e8fbff" : "#ff8a3c");
   else if (e.type === "tripped")
     for (let i = 0; i < 10; i++) spark(e.x, e.y, (i * Math.PI) / 5, 160 + spread(40), "#ff3b3b");
+  else if (e.type === "ram" || e.type === "plowed")
+    for (let i = 0; i < 10; i++) spark(e.x, e.y, (e.angle || 0) + spread(1.2), 200 + spread(60), e.type === "plowed" ? "#ffd36b" : "#ff8a3c");
   else if (e.type === "attracted" || e.type === "repelled")
     for (let i = 0; i < 10; i++) spark(e.x, e.y, (i * Math.PI) / 5, 150 + spread(40), e.type === "attracted" ? "#ff4d4d" : "#4d8dff");
   else if (e.type === "overhauled")

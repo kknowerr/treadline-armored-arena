@@ -19,6 +19,8 @@ const Warden = require("./warden.cjs");
 const Sapper = require("./sapper.cjs");
 const Lodestone = require("./lodestone.cjs");
 const Lancer = require("./lancer.cjs");
+const Mirage = require("./mirage.cjs");
+const Juggernaut = require("./juggernaut.cjs");
 const CRATERS = DEMO.wall.craters;
 // How far teammates start from the middle lane, by team size.
 const LANES = { 1: [0], 2: [-85, 85], 3: [-150, 0, 150] };
@@ -105,6 +107,17 @@ function playerPublic(p) {
     lensUntil: p.lensUntil,
     prismUntil: p.prismUntil,
     ventUntil: p.ventUntil,
+    fadeUntil: p.fadeUntil,
+    ambushUntil: p.ambushUntil,
+    ambushShots: p.ambushShotsUntil > Date.now() ? p.ambushShots : 0,
+    ambushShotsUntil: p.ambushShotsUntil,
+    pace: Math.round(p.pace || 0),
+    momentum: p.momentum,
+    plowReady: p.plowReady,
+    plowTarget: p.plowTarget,
+    braceUntil: p.braceUntil,
+    stampedeUntil: p.stampedeUntil,
+    stampeding: p.stampeding,
     empUntil: p.empUntil,
     fixUntil: p.fixUntil,
     assaultUntil: p.assaultUntil,
@@ -225,6 +238,8 @@ function seenBy(r, viewer, p, now) {
     hopY: null,
   };
 }
+// A Mirage's Decoy goes out looking like the tank itself.
+const decoyPublic = ({ id, owner, team, x, y, angle, bodyAngle, trackTravel }) => ({ id, owner, team, x, y, angle, bodyAngle, trackTravel });
 function snapshot(r, now = Date.now()) {
   arena.use(r.map, r.walls);
   const { shown, fade } = DEMO.conceal;
@@ -245,6 +260,7 @@ function snapshot(r, now = Date.now()) {
     hive: (r.hive || []).map(({ id, kind, owner, team, x, y, hp, maxHp, angle, screen }) => ({ id, kind, owner, team, x, y, hp, maxHp, angle, screen })),
     rocks: (r.rocks || []).map(({ id, kind, owner, x, y, s, hp, maxHp, born, end }) => ({ id, kind, owner, x, y, s, hp: Math.round(hp), maxHp, born, end })),
     trails: r.trails || [],
+    decoys: (r.decoys || []).map(decoyPublic),
     trips: (r.trips || []).map(({ id, owner, team, ax, ay, bx, by, born, end }) => ({ id, owner, team, ax, ay, bx, by, born, end })),
 
     drones: r.drones || [],
@@ -293,6 +309,7 @@ function snapshot(r, now = Date.now()) {
           missiles: r.missiles.filter((m) => near(r, viewer, m)),
           grenades: r.grenades.filter((g) => near(r, viewer, g)),
           picks: (r.picks || []).filter((k) => near(r, viewer, k)),
+          decoys: (r.decoys || []).filter((d) => near(r, viewer, d)).map(decoyPublic),
           hive: (r.hive || []).filter((d) => near(r, viewer, d)).map(({ id, kind, owner, team, x, y, hp, maxHp, angle, screen }) => ({ id, kind, owner, team, x, y, hp, maxHp, angle, screen })),
         }),
         players,
@@ -413,6 +430,22 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1) {
     lensUntil: 0,
     prismUntil: 0,
     ventUntil: 0,
+    fadeUntil: 0,
+    ambushUntil: 0,
+    ambushShots: 0,
+    ambushShotsUntil: 0,
+    openerSpent: false,
+    pace: 0,
+    momentum: 0,
+    plowReady: 0,
+    plowTarget: null,
+    plowUntil: 0,
+    braceUntil: 0,
+    braceRelease: false,
+    stampedeUntil: 0,
+    stampeding: false,
+    rams: null,
+    carveAt: 0,
     empUntil: 0,
     fixUntil: 0,
     assaultUntil: 0,
@@ -508,6 +541,8 @@ function applyDamage(
     applyDamage(r, warden, moved, warden.x, warden.y, blast, { pen, pierce, by, ult });
     warden.sharing = false;
   }
+  // Brace takes a share off everything.
+  if (p.braceUntil > now) amount *= 1 - DEMO.brace.cut;
   if (blast && Kit.has(p, "era") && !(p.cooldowns.era > now)) {
     amount *= 0.5;
     p.cooldowns.era = now + DEMO.era.cooldown;
@@ -685,7 +720,7 @@ function resetRound(r, fresh = false) {
   r.resigned = null;
   r.round = fresh ? 1 : (r.round || 1) + 1;
   r.winner = null;
-  for (const key of ["fields", "grenades", "missiles", "bullets", "picks", "rocks", "hive", "trips", "trails"]) r[key] = [];
+  for (const key of ["fields", "grenades", "missiles", "bullets", "picks", "rocks", "hive", "trips", "trails", "decoys"]) r[key] = [];
   r.walls = null;
   if (r.mode === "ffa") {
     r.rematchAt = 0;
@@ -881,9 +916,11 @@ function action(r, p, m, now = Date.now()) {
       Flamer.flame(r, p, now, since, hitBy, broadcast);
       return;
     }
+    // Juggernaut can't fire while it goes too fast.
+    if (Kit.tooFast(p, now)) return;
     p.lastShot = late < 25 ? now - late : now;
     p.barrel *= -1;
-    Ballistics.shoot(r, p, now);
+    Ballistics.shoot(r, p, now, p, false, p.classId === "mirage" ? Mirage.shotBonus(p, now) : 1);
     broadcast(r, { type: "shot", id: p.id });
     if (p.classId === "mountaineer") {
       p.burstLeft = DEMO.burst.rounds - 1;
@@ -973,6 +1010,8 @@ function action(r, p, m, now = Date.now()) {
   else if (p.classId === "sapper") Sapper.use(r, p, m, now, broadcast);
   else if (p.classId === "lodestone") Lodestone.use(r, p, m, now, broadcast);
   else if (p.classId === "lancer") Lancer.use(r, p, m, now, broadcast);
+  else if (p.classId === "mirage") Mirage.use(r, p, m, now, broadcast);
+  else if (p.classId === "juggernaut") Juggernaut.use(r, p, m, now, broadcast);
   else if (p.classId === "hive") Hive.use(r, p, m, now, broadcast);
   else if (p.classId === "flamer") Flamer.use(r, p, m, now, hitBy, broadcast);
   else Special.use(r, p, m, now, hitBy(p), broadcast);
@@ -1114,6 +1153,11 @@ function tick(r, now) {
     }
   }
   for (const p of r.players.values()) {
+    p.fromX = p.x;
+    p.fromY = p.y;
+    p.driveSpeed = 0;
+  }
+  for (const p of r.players.values()) {
     const input = p.queue.shift();
     if (input && Number.isFinite(input.dash)) dash(p, input.dash, now);
     // Dashes advance with inputs so the browser can predict them exactly.
@@ -1143,6 +1187,7 @@ function tick(r, now) {
       p.lastProcessedInput = input.seq;
       p.input = input;
       p.inputAt = now;
+      Juggernaut.beforeMove(p, now);
       if (p.blitzEnd > now || p.stunnedUntil > now) continue;
       // A hop moves the tank by itself, toward its landing point.
       if (!p.hopTicks) {
@@ -1162,6 +1207,14 @@ function tick(r, now) {
       }
     }
   }
+  // How fast each tank has been going, smoothed over about "pace" ms: a
+  // Mirage that creeps along in short bursts stays under half speed.
+  for (const p of r.players.values()) {
+    const now = Math.hypot(p.x - p.fromX, p.y - p.fromY) / STEP;
+    p.pace = (p.pace || 0) + (Math.min(now, 1000) - (p.pace || 0)) * Math.min(1, (STEP * 1000) / DEMO.fade.pace);
+  }
+  Juggernaut.step(r, now, hitBy, broadcast);
+  Mirage.step(r, now);
   stepStorm(r, now);
   Ballistics.step(r, now, applyDamage, broadcast);
   Mountain.step(r, now, hitBy, broadcast);

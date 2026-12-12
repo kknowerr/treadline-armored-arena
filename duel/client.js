@@ -135,7 +135,7 @@ let baseZoom = 1,
 const viewWidth = () => innerWidth / zoom,
   viewHeight = () => innerHeight / zoom;
 // Tanks whose ultimate sits on the weapon-mode key, Q by default.
-const modeUlt = (p) => ["mountaineer", "hive", "flamer", "warden", "sapper", "lodestone", "lancer"].includes(p.classId);
+const modeUlt = (p) => ["mountaineer", "hive", "flamer", "warden", "sapper", "lodestone", "lancer", "mirage", "juggernaut"].includes(p.classId);
 const targeted = ["grenade", "charge", "hop", "supply", "slam", "rockwall", "icicle", "tripwire"];
 const castRanges = {
   cut: [demo.cut.reach, 0],
@@ -187,6 +187,12 @@ const castRanges = {
   lens: [demo.lance.range * demo.lance.lensReach, 0],
   ventdash: [160, 0],
   prism: [demo.lance.range, 0],
+  decoy: [0, 50],
+  fade: [0, 50],
+  ambush: [0, 50],
+  plow: [0, demo.momentum.reach],
+  brace: [0, 50],
+  stampede: [0, 50],
   fixer: [0, 50],
   ricochet: [0, 50],
   mark: [0, 50],
@@ -1221,6 +1227,11 @@ const running = {
   bunker: "bunkerUntil",
   lens: "lensUntil",
   prism: "prismUntil",
+  fade: "fadeUntil",
+  ambush: "ambushUntil",
+  plow: "plowReady",
+  brace: "braceUntil",
+  stampede: "stampedeUntil",
 };
 function updateAbilities(local, kit, items, serverTime) {
   const unlock = DuelKit.ultLocked(latest.startsAt, serverTime)
@@ -1412,6 +1423,7 @@ function inputStep(now) {
   if (
     firing &&
     !busy &&
+    !DuelKit.tooFast(predicted, time) &&
     now - lastShot >= DuelKit.interval(predicted, time) + (artillery ? 40 : 0)
   ) {
     const late = now - lastShot - DuelKit.interval(predicted, time);
@@ -1476,10 +1488,26 @@ function render(now, elapsed) {
       local.miniAngle = p.miniAngle;
       return local;
     });
+  // A Decoy is drawn as its Mirage, wherever the Mirage really is.
+  for (const d of end.decoys ? interp("decoys") : []) {
+    const owner = d.owner === seat.id ? local : latest.players.find((p) => p.id === d.owner);
+    if (owner)
+      players.push({
+        ...owner,
+        ...d,
+        decoy: true,
+        alive: true,
+        hidden: false,
+        fadeUntil: 0,
+        ambushUntil: 0,
+        cloakUntil: 0,
+        dashTicks: 0,
+      });
+  }
   // Once your tank is destroyed, you watch a teammate until the round ends.
   const watched =
     (!local.alive &&
-      players.find((p) => p.alive && p.team === local.team)) ||
+      players.find((p) => p.alive && !p.decoy && p.team === local.team)) ||
     local;
   frameCamera(watched, elapsed);
   ctx.fillStyle = "#ddd";
@@ -1623,6 +1651,17 @@ function render(now, elapsed) {
       ...(local.snaredUntil > scene.serverTime ? ["Snared"] : []),
       ...(local.tripUntil > scene.serverTime ? ["Tripped"] : []),
       ...(local.classId === "lancer" && local.lanceOffUntil > scene.serverTime ? ["Beam overheated"] : []),
+      ...(local.fadeUntil > scene.serverTime || local.ambushUntil > scene.serverTime
+        ? [local.ambushUntil > scene.serverTime ? "Ambush" : local.pace > DuelKit.classes.mirage.speed * demo.fade.shimmer ? "Shimmering" : "Faded"]
+        : []),
+      ...(local.ambushShots > 0 && local.ambushShotsUntil > scene.serverTime ? ["Shots +60% ×" + local.ambushShots] : []),
+      ...(local.classId === "juggernaut"
+        ? [
+            "Speed " + Math.round(local.stampeding ? demo.momentum.max : DuelKit.drive(local)),
+            ...(DuelKit.tooFast(local, scene.serverTime) ? ["Too fast to fire"] : []),
+            ...(local.plowReady > scene.serverTime ? ["Plow ready"] : []),
+          ]
+        : []),
       ...(local.pol && local.polUntil > scene.serverTime ? [local.pol === "red" ? "Marked red" : "Marked blue"] : []),
       ...(DuelKit.inArena(local, scene.serverTime) ? ["In your arena"] : []),
       ...(local.supplyUntil > scene.serverTime

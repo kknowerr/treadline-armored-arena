@@ -29,6 +29,9 @@ function gun(id) {
     return [`${dps} → ${Math.round(dps * l.top)}`, `beam DPS, ramping over ${seconds(l.ramp)}`];
   }
   if (id === "warden") return [`${Kit.demo.beam.heal}`, `heal per second · ${dps} damage per second`];
+  const pellets = Kit.demo.pellets[id];
+  if (pellets)
+    return [dps * pellets.count, `gun DPS up close · ${pellets.count} pellets × ${Kit.damage(p, 0)}`];
   return [dps, rounds > 1 ? `gun DPS · ${rounds}-round bursts` : `gun DPS · ${Kit.damage(p, 0)} per round`];
 }
 function reach(id) {
@@ -40,18 +43,23 @@ function reach(id) {
       lancer: d.lance.range,
       sapper: d.rivet.range,
       artillery: d.rocket?.range,
+      mirage: d.pellets.mirage.range,
+      juggernaut: d.pellets.juggernaut.range,
     }[id] || null
   );
 }
 
 function stats(id) {
-  const k = Kit.classes[id],
+  const d = Kit.demo,
+    k = Kit.classes[id],
     p = { classId: id, items: [] },
     [dps, dpsNote] = gun(id),
     list = [
       [Kit.health ? Kit.health(p) : k.hp, "health"],
       [Math.round(Kit.armor(p, 0) * 100) + "%", "armor class"],
-      [Kit.speed(p, 0), "speed"],
+      id === "juggernaut"
+        ? [`${d.momentum.min} → ${d.momentum.max}`, "speed with Momentum"]
+        : [Kit.speed(p, 0), "speed"],
       [dps, dpsNote],
       [k.bulletSpeed ? k.bulletSpeed : "instant", k.bulletSpeed ? "round speed" : "beam or stream"],
       ...(reach(id) ? [[reach(id), "reach"]] : []),
