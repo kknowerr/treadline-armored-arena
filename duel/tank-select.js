@@ -6,14 +6,15 @@ const title = (id) => id[0].toUpperCase() + id.slice(1);
 const ids = Object.keys(DuelKit.classes);
 const swipeStep = 90;
 
-function portrait(canvas, classId) {
+export function portrait(canvas, classId, isLocal = true) {
   const ctx = canvas.getContext("2d");
   ctx.scale(canvas.width / 110, canvas.width / 110);
   drawPlayerTank(
     ctx,
     {
       x: 55,
-      y: 76,
+      // A long barrel needs more room above the tank.
+      y: classId === "tracker" ? 90 : 76,
       bodyAngle: -Math.PI / 2,
       angle: -Math.PI / 2 + 0.3,
       classId,
@@ -27,7 +28,7 @@ function portrait(canvas, classId) {
       time: 0,
       serverTime: Date.now(),
       keys: {},
-      isLocal: true,
+      isLocal,
       portrait: true,
       events: [],
     },

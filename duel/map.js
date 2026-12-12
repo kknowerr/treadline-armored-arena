@@ -1,5 +1,7 @@
 // Shared arena geometry. Coordinates are world units and the two spawns mirror across x=2500.
 const DuelMap = (() => {
+  const kit =
+    typeof module !== "undefined" ? require("./loadouts.js") : DuelKit;
   const frame = ({ x, y, w, h }) => [
     [x - 25, y - 25, w + 50, 25],
     [x - 25, y + h, w + 50, 25],
@@ -45,14 +47,206 @@ const DuelMap = (() => {
     [1880, 2290, 230, 160],
     [2360, 2600, 230, 160],
   ];
-  const maps = { yard, range };
+  // Free-for-all: a wider arena, with spawns spread around it.
+  const mirrored = (boxes) =>
+    boxes.flatMap(([x, y, w, h]) =>
+      [...new Set([x, 5000 - x - w])].flatMap((left) =>
+        [...new Set([y, 5000 - y - h])].map((top) => [left, top, w, h]),
+      ),
+    );
+  const field = { bounds: { x: 900, y: 1400, w: 3200, h: 2200 } };
+  field.walls = [
+    ...frame(field.bounds),
+    ...mirrored([
+      [1250, 1720, 240, 70],
+      [1650, 1950, 75, 260],
+      [2080, 1600, 75, 240],
+      [1200, 2180, 90, 180],
+      [1960, 2270, 220, 70],
+      [1520, 2430, 75, 140],
+      [2380, 2030, 240, 70],
+      [2440, 2440, 120, 120],
+    ]),
+  ];
+  field.grass = mirrored([
+    [1500, 1480, 240, 170],
+    [2390, 1720, 220, 170],
+    [1000, 2410, 180, 180],
+    [1780, 2420, 180, 160],
+  ]);
+  field.spawns = mirrored([
+    [1020, 1520, 0, 0],
+    [1900, 1500, 0, 0],
+    [1040, 2060, 0, 0],
+    [1860, 2060, 0, 0],
+  ]).map(([x, y]) => ({ x, y }));
+  // Teleporters, in the order top left, top right, bottom left, bottom right.
+  yard.pads = [
+    { x: 1610, y: 2280 },
+    { x: 3390, y: 2280 },
+    { x: 1610, y: 2720 },
+    { x: 3390, y: 2720 },
+  ];
+  field.pads = [
+    { x: 1130, y: 1780 },
+    { x: 3870, y: 1780 },
+    { x: 1130, y: 3220 },
+    { x: 3870, y: 3220 },
+  ];
+  const maps = { yard, range, field };
+  // Side to side, then up and down, then corner to corner.
+  const PAIRINGS = [
+    [[0, 1], [2, 3]],
+    [[0, 2], [1, 3]],
+    [[0, 3], [1, 2]],
+  ];
+  // The pads in use "elapsed" ms into a round, each with its partner and colour.
+  function portals(elapsed) {
+    const pads = map.pads;
+    if (!pads.length) return [];
+    const { cycle, colors } = kit.demo.portal,
+      round = Math.floor((Number.isFinite(elapsed) ? Math.max(0, elapsed) : 0) / cycle),
+      pairs = PAIRINGS[round % PAIRINGS.length];
+    return pads.map((pad, i) => {
+      const k = pairs.findIndex((pair) => pair.includes(i)),
+        partner = pads[pairs[k].find((j) => j !== i)];
+      return { ...pad, partner, color: colors[k], changesIn: (round + 1) * cycle - Math.max(0, elapsed || 0) };
+    });
+  }
+  // Cover is a grid of small pieces that can be carved away. "covers" holds each
+  // wall's grid. The border has none and can't be damaged.
+  const { cell: CELL } = kit.demo.wall;
+  for (const m of Object.values(maps)) {
+    m.border = m.walls.slice(0, 4);
+    m.covers = m.walls.slice(4).map(([x, y, w, h], id) => {
+      const cols = Math.round(w / CELL),
+        rows = Math.round(h / CELL);
+      return { id, x, y, w, h, cols, rows, cw: w / cols, ch: h / rows };
+    });
+    m.shapes = m.covers.map((cover) => ({ cover, gone: null, rects: null, code: "" }));
+  }
+  // A room's own walls. Each shape says which pieces of one wall are gone.
+  // "code" is the same thing as text, which the host sends to browsers.
+  function freshWalls(name) {
+    const m = maps[name] || maps.yard;
+    return collect({ map: m, shapes: [...m.shapes] });
+  }
+  // What collisions check: the box around each wall, then its remaining parts.
+  function collect(walls) {
+    const { border } = walls.map,
+      damaged = walls.shapes.some((s) => s.gone);
+    walls.groups = [
+      ...border,
+      ...walls.shapes.map(({ cover: { id, x, y, w, h }, rects }) => [x, y, w, h, id, rects]),
+      ...(walls.rocks || []),
+    ];
+    walls.standing = walls.groups.flatMap((g) => g[5] || [g]);
+    walls.code = damaged ? walls.shapes.map((s) => s.code).join(".") : "";
+    return walls;
+  }
+  const DIGITS = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_";
+  function shapeOf(cover, gone) {
+    if (!gone?.some(Boolean)) return whole(cover);
+    let code = "";
+    for (let i = 0; i < gone.length; i += 6) {
+      let n = 0;
+      for (let k = 0; k < 6; k++) n = n * 2 + (gone[i + k] ? 1 : 0);
+      code += DIGITS[n];
+    }
+    return { cover, gone, rects: boxes(cover, gone), code };
+  }
+  const whole = (cover) => ({ cover, gone: null, rects: null, code: "" });
+  // The standing pieces as few boxes: runs along each row, joined downwards.
+  function boxes({ x, y, cols, rows, cw, ch, id }, gone) {
+    const done = [];
+    let above = new Map();
+    for (let row = 0; row < rows; row++) {
+      const here = new Map();
+      for (let col = 0; col < cols; col++) {
+        if (gone[row * cols + col]) continue;
+        const from = col;
+        while (col + 1 < cols && !gone[row * cols + col + 1]) col++;
+        const key = from + "," + col;
+        let box = above.get(key);
+        if (box) box[3] += ch;
+        else {
+          box = [x + from * cw, y + row * ch, (col + 1 - from) * cw, ch, id];
+          done.push(box);
+        }
+        here.set(key, box);
+      }
+      above = here;
+    }
+    return done;
+  }
+  // Mountaineer's Rock Walls: boulders that block like cover until they break
+  // or crumble. Each is a box whose wall number is "r" and its id, and which
+  // its owner can drive over.
+  function setRocks(walls, rocks) {
+    walls.rocks = rocks.map((k) => [k.x - k.s / 2, k.y - k.s / 2, k.s, k.s, "r" + k.id, null, k.owner]);
+    return collect(walls);
+  }
+  const isRock = (block) => typeof block === "string";
+  // The rock this tank's own Rock Wall has under it, if any.
+  function onOwnRock(p, r = 30) {
+    return (map.groups || []).find((g) => g[6] && g[6] === p.id && near(g, p.x, p.y, r - 4));
+  }
+  // Takes pieces away from one wall, or puts them back.
+  function carve(walls, id, cells, back = false) {
+    const { cover, gone } = walls.shapes[id],
+      next = gone ? gone.slice() : new Uint8Array(cover.cols * cover.rows);
+    for (const i of cells) next[i] = back ? 0 : 1;
+    walls.shapes[id] = shapeOf(cover, next);
+    collect(walls);
+  }
+  // The browser rebuilds a room's walls from the host's text. Walls that did not
+  // change keep their shape from "before".
+  function wallsFrom(name, code, before) {
+    const walls = freshWalls(name);
+    if (!code) return walls;
+    code.split(".").forEach((text, id) => {
+      const old = before?.map === walls.map && before.shapes[id],
+        { cover } = walls.shapes[id];
+      if (!text) return;
+      if (old?.code === text) {
+        walls.shapes[id] = old;
+        return;
+      }
+      const gone = new Uint8Array(cover.cols * cover.rows);
+      for (let i = 0; i < gone.length; i++)
+        gone[i] = (DIGITS.indexOf(text[Math.floor(i / 6)]) >> (5 - (i % 6))) & 1;
+      walls.shapes[id] = shapeOf(cover, gone);
+    });
+    return collect(walls);
+  }
+  const middle = ({ x, y, cols, cw, ch }, i) => [
+    x + ((i % cols) + 0.5) * cw,
+    y + (Math.floor(i / cols) + 0.5) * ch,
+  ];
+  // Where pieces broke off between two versions of the same map, by wall.
+  function broken(before, after) {
+    return after.shapes.flatMap((shape, id) => {
+      const old = before.shapes[id];
+      if (shape === old || !shape.gone) return [];
+      const spots = [];
+      shape.gone.forEach((gone, i) => {
+        if (gone && !old.gone?.[i]) spots.push(middle(shape.cover, i));
+      });
+      return spots.length ? [spots] : [];
+    });
+  }
   // The host runs rooms on different maps, so each tick and action picks one.
-  function use(name) {
+  function use(name, walls) {
     map.name = Object.hasOwn(maps, name) ? name : "yard";
     map.bounds = maps[map.name].bounds;
-    map.walls = maps[map.name].walls;
+    const current = walls || (maps[map.name].intact ||= freshWalls(map.name));
+    map.walls = current.standing;
+    map.groups = current.groups;
+    map.shapes = current.shapes;
     map.grass = maps[map.name].grass;
     map.target = maps[map.name].target;
+    map.spawns = maps[map.name].spawns;
+    map.pads = maps[map.name].pads || [];
   }
   function inside(x, y, r = 30) {
     const { bounds } = map;
@@ -63,12 +257,16 @@ const DuelMap = (() => {
       y <= bounds.y + bounds.h - r
     );
   }
-  function clear(x, y, r = 30) {
+  const near = ([a, b, w, h], x, y, r) =>
+    x > a - r && x < a + w + r && y > b - r && y < b + h + r;
+  function clear(x, y, r = 30, who) {
     return (
       inside(x, y, r) &&
-      !map.walls.some(
-        ([a, b, w, h]) =>
-          x > a - r && x < a + w + r && y > b - r && y < b + h + r,
+      !map.groups.some(
+        (group) =>
+          !(who && group[6] === who) &&
+          near(group, x, y, r) &&
+          (!group[5] || group[5].some((box) => near(box, x, y, r))),
       )
     );
   }
@@ -86,41 +284,66 @@ const DuelMap = (() => {
     );
   }
   function slide(p, x, y, r = 30) {
-    if (clear(x, p.y, r)) p.x = x;
-    if (clear(p.x, y, r)) p.y = y;
+    if (clear(x, p.y, r, p.id)) p.x = x;
+    if (clear(p.x, y, r, p.id)) p.y = y;
   }
-  // First surface touched by a segment, with its normal for reflection.
-  function hit(x, y, ex, ey) {
+  // First surface touched by a segment, with its normal and wall number. The
+  // border has no number. "rocks" false lets the segment pass Rock Walls.
+  function hit(x, y, ex, ey, rocks = true) {
     let best = null;
-    for (const [a, b, w, h] of map.walls) {
-      const dx = ex - x,
-        dy = ey - y;
-      if ((!dx && (x < a || x > a + w)) || (!dy && (y < b || y > b + h)))
-        continue;
-      const tx1 = dx ? (a - x) / dx : -Infinity,
-        tx2 = dx ? (a + w - x) / dx : Infinity;
-      const ty1 = dy ? (b - y) / dy : -Infinity,
-        ty2 = dy ? (b + h - y) / dy : Infinity;
-      const tx = Math.min(tx1, tx2),
-        ty = Math.min(ty1, ty2),
-        t = Math.max(0, tx, ty);
-      if (
-        t > 1 ||
-        t > Math.min(Math.max(tx1, tx2), Math.max(ty1, ty2)) ||
-        (best && t >= best.t)
-      )
-        continue;
-      best = {
-        t,
-        x: x + dx * t,
-        y: y + dy * t,
-        nx: tx >= ty ? -Math.sign(dx) : 0,
-        ny: tx < ty ? -Math.sign(dy) : 0,
-      };
+    for (const group of map.groups) {
+      if (!rocks && group[6]) continue;
+      const found = touch(group, x, y, ex, ey);
+      if (!found || (best && found.t >= best.t)) continue;
+      if (!group[5]) best = found;
+      else
+        for (const box of group[5]) {
+          const part = touch(box, x, y, ex, ey);
+          if (part && (!best || part.t < best.t)) best = part;
+        }
     }
     return best;
   }
-  const map = { use, inside, clear, hidden, slide, hit };
+  function touch([a, b, w, h, block], x, y, ex, ey) {
+    const dx = ex - x,
+      dy = ey - y;
+    if ((!dx && (x < a || x > a + w)) || (!dy && (y < b || y > b + h)))
+      return null;
+    const tx1 = dx ? (a - x) / dx : -Infinity,
+      tx2 = dx ? (a + w - x) / dx : Infinity;
+    const ty1 = dy ? (b - y) / dy : -Infinity,
+      ty2 = dy ? (b + h - y) / dy : Infinity;
+    const tx = Math.min(tx1, tx2),
+      ty = Math.min(ty1, ty2),
+      t = Math.max(0, tx, ty);
+    if (t > 1 || t > Math.min(Math.max(tx1, tx2), Math.max(ty1, ty2)))
+      return null;
+    return {
+      block,
+      t,
+      x: x + dx * t,
+      y: y + dy * t,
+      nx: tx >= ty ? -Math.sign(dx) : 0,
+      ny: tx < ty ? -Math.sign(dy) : 0,
+    };
+  }
+  const map = {
+    use,
+    inside,
+    clear,
+    hidden,
+    slide,
+    hit,
+    freshWalls,
+    wallsFrom,
+    carve,
+    setRocks,
+    isRock,
+    onOwnRock,
+    broken,
+    middle,
+    portals,
+  };
   use("yard");
   return map;
 })();

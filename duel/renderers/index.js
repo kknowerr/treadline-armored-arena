@@ -2,6 +2,15 @@ import { drawSpecial } from "./special.js";
 import { drawSoldier } from "./soldier.js";
 import { drawTesla } from "./tesla.js";
 import { drawProjectileSet } from "./projectiles.js";
+import { drawPicks, drawOrbit, drawFrost } from "./mountaineer.js";
+import { drawDrones, drawScreen } from "./hive.js";
+import { drawStream, drawHeatState, drawSlug } from "./flamer.js";
+import { drawBeam, drawTether, drawOverhaul } from "./warden.js";
+import { drawBunker, drawTrips } from "./sapper.js";
+import { drawPolarityMark, drawPolarity } from "./lodestone.js";
+import { drawLance, drawLens, drawTrails } from "./lancer.js";
+export { drawRocks } from "./mountaineer.js";
+export { drawStuckCharges, drawSmoke } from "./projectiles.js";
 export {
   stepEffects,
   resetEffects,
@@ -9,15 +18,83 @@ export {
   drawHighEffects,
 } from "./effects.js";
 export function drawPlayerTank(ctx, p, s) {
+  if (!s.portrait) {
+    drawStream(ctx, p, s);
+    drawTether(ctx, p, s);
+    drawBunker(ctx, p, s);
+    drawLance(ctx, p, s);
+  }
+  ctx.save();
+  // Your own tank stays faintly visible to you while Saboflage runs.
+  if (s.isLocal && p.cloakUntil > s.serverTime) ctx.globalAlpha = 0.4;
   (p.classId === "tesla"
     ? drawTesla
     : p.classId === "soldier"
       ? drawSoldier
       : drawSpecial)(ctx, p, s);
+  ctx.restore();
   if (s.portrait) return;
+  drawOrbit(ctx, p, s);
+  drawFrost(ctx, p, s);
+  drawScreen(ctx, p, s);
+  drawHeatState(ctx, p, s);
+  drawBeam(ctx, p, s);
+  drawPolarityMark(ctx, p, s);
+  drawLens(ctx, p, s);
   const x = p.x - s.camera.x,
     y = p.y - s.camera.y,
     col = s.isLocal ? "#2aa7df" : "#d95f59";
+  // An item shield is a pale ring. Fix Er' Up shows small green crosses.
+  if (p.barrierHp > 0) {
+    ctx.save();
+    ctx.strokeStyle = "#7fd3ff";
+    ctx.globalAlpha = 0.5 + 0.2 * Math.sin(s.time / 120);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(x, y, 47, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (p.fixUntil > s.serverTime) {
+    ctx.save();
+    ctx.fillStyle = "#4fc46f";
+    for (let i = 0; i < 3; i++) {
+      const t = (s.time / 900 + i / 3) % 1,
+        cx = x + Math.cos(i * 2.1) * 26,
+        cy = y - 10 - 30 * t;
+      ctx.globalAlpha = Math.sin(Math.PI * t);
+      ctx.fillRect(cx - 5, cy - 1.5, 10, 3);
+      ctx.fillRect(cx - 1.5, cy - 5, 3, 10);
+    }
+    ctx.restore();
+  }
+  // EMP: crackling sparks around a disabled tank.
+  if (p.empUntil > s.serverTime) {
+    ctx.save();
+    ctx.strokeStyle = "#8fd6ff";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 4; i++) {
+      const a = s.time / 70 + i * 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * 30, y + Math.sin(a) * 30);
+      ctx.lineTo(x + Math.cos(a + 0.2) * 40, y + Math.sin(a + 0.2) * 36);
+      ctx.lineTo(x + Math.cos(a + 0.35) * 33, y + Math.sin(a + 0.35) * 42);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // Just back in the arena, and safe until it attacks.
+  if (p.spawnProtectedUntil > s.serverTime) {
+    ctx.save();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 4;
+    ctx.globalAlpha = 0.55 + 0.35 * Math.sin(s.time / 90);
+    ctx.beginPath();
+    ctx.arc(x, y, 50, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (p.railAt > s.serverTime) drawRailCharge(ctx, p, s, x, y);
   const aura = p.breachUntil > s.serverTime ? "#d67039" : null;
   if (aura) {
     ctx.save();
@@ -33,8 +110,93 @@ export function drawPlayerTank(ctx, p, s) {
   ctx.fillRect(x - 35, y - 51, 70, 7);
   ctx.fillStyle = col;
   ctx.fillRect(x - 35, y - 51, 70 * Math.max(0, p.hp / p.maxHp), 7);
+  if (p.bonusHp) {
+    ctx.fillStyle = "#e8b23a";
+    ctx.fillRect(x - 35, y - 44, (70 * p.bonusHp) / DuelKit.demo.supply.health, 3);
+  }
+  if (p.barrierHp) {
+    ctx.fillStyle = "#7fd3ff";
+    ctx.fillRect(x - 35, y - 47, (70 * p.barrierHp) / DuelKit.demo.reserve.shield, 3);
+  }
+  if (p.guardHp) {
+    ctx.fillStyle = "#c9d3d6";
+    ctx.fillRect(x - 35, y - 41, (70 * p.guardHp) / DuelKit.demo.slam.guard, 3);
+  }
+  if (p.markUntil > s.serverTime || p.snaredUntil > s.serverTime)
+    drawMark(ctx, x, y, s.time, p.snaredUntil > s.serverTime);
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#ffffffd9";
+  ctx.fillStyle = s.isLocal ? "#14597a" : "#8f3430";
+  for (const [text, font, up] of [
+    [p.classId[0].toUpperCase() + p.classId.slice(1), "12px 'Black Ops One', system-ui", 57],
+    [p.name, "14px 'Black Ops One', system-ui", 72],
+  ]) {
+    ctx.font = font;
+    ctx.strokeText(text, x, y - up);
+    ctx.fillText(text, x, y - up);
+  }
+  if (p.burnStacks) drawHeat(ctx, x, y + 54, p.burnStacks);
+  ctx.restore();
 }
-const teamColor = (s, id) => (id === s.localId ? "#2aa7df" : "#d95f59");
+// A thin line that thickens and brightens while the Railgun charges.
+function drawRailCharge(ctx, p, s, x, y) {
+  const spec = DuelKit.demo.rail,
+    t = 1 - (p.railAt - s.serverTime) / spec.windup;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(p.angle);
+  ctx.strokeStyle = teamColor(s, p.id);
+  ctx.globalAlpha = 0.25 + 0.55 * t;
+  ctx.lineWidth = 2 + 6 * t;
+  ctx.setLineDash([18, 10]);
+  ctx.lineDashOffset = -s.time / 6;
+  ctx.beginPath();
+  ctx.moveTo(40, 0);
+  ctx.lineTo(spec.range, 0);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#fff";
+  ctx.globalAlpha = 0.6 + 0.4 * t;
+  ctx.beginPath();
+  ctx.arc(70, 0, 4 + 8 * t, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+// Turning brackets around a marked tank. They lock shut while it is snared.
+function drawMark(ctx, x, y, time, snared) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(snared ? Math.PI / 4 : time / 900);
+  ctx.strokeStyle = "#e64a8b";
+  ctx.lineWidth = snared ? 6 : 3.5;
+  for (let i = 0; i < 4; i++) {
+    ctx.rotate(Math.PI / 2);
+    ctx.beginPath();
+    ctx.arc(0, 0, snared ? 43 : 50, -0.45, 0.45);
+    ctx.moveTo(snared ? 36 : 43, 0);
+    ctx.lineTo(snared ? 50 : 57, 0);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+// One dot per Incendiary hit, below the tank so damage numbers don't cover
+// them. The tank catches fire when they are all lit.
+function drawHeat(ctx, x, y, stacks) {
+  const { hits } = DuelKit.demo.burn;
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < hits; i++) {
+    ctx.beginPath();
+    ctx.arc(x + (i - (hits - 1) / 2) * 11, y, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = i < stacks ? (stacks > hits - 3 ? "#e0321c" : "#ff8a1f") : "#ffffffb0";
+    ctx.strokeStyle = "#4a2410";
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+const teamColor = (s, id) => (s.ally(id) ? "#2aa7df" : "#d95f59");
 // Fading hull afterimages and a launch ring make each dash read at a glance.
 let dashGhosts = [];
 const dashing = new Map();
@@ -80,6 +242,12 @@ export function drawDashes(ctx, s) {
 }
 export function drawProjectilesAndFields(ctx, s) {
   drawProjectileSet(ctx, s);
+  const picks = s.picks || [];
+  drawPicks(ctx, { ...s, picks: picks.filter((k) => k.kind !== "slug") });
+  for (const k of picks) if (k.kind === "slug") drawSlug(ctx, k, s);
+  drawDrones(ctx, s);
+  drawTrips(ctx, s);
+  drawTrails(ctx, s);
 }
 // Both players see where a Scout left, the path it took and where it landed.
 function drawBlink(ctx, e, t, s) {
@@ -119,13 +287,13 @@ export function drawCombatEvents(ctx, events, s) {
     if (e.type === "damage" && age < 620) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, (620 - age) / 200);
-      ctx.font = "bold 15px system-ui";
+      ctx.font = "15px 'Black Ops One', system-ui";
       ctx.textAlign = "center";
       ctx.lineWidth = 3;
       ctx.strokeStyle = "#fff";
       ctx.fillStyle = "#753328";
       const x = e.x - s.camera.x,
-        y = e.y - s.camera.y - 25 - age * 0.06;
+        y = e.y - s.camera.y - 82 - age * 0.06;
       ctx.strokeText("−" + e.amount, x, y);
       ctx.fillText("−" + e.amount, x, y);
       ctx.restore();
@@ -133,7 +301,7 @@ export function drawCombatEvents(ctx, events, s) {
     if (e.type === "dodge" && age < 620) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, (620 - age) / 200);
-      ctx.font = "bold 14px system-ui";
+      ctx.font = "14px 'Black Ops One', system-ui";
       ctx.textAlign = "center";
       ctx.lineWidth = 3;
       ctx.strokeStyle = "#fff";
@@ -147,6 +315,10 @@ export function drawCombatEvents(ctx, events, s) {
     }
     if (e.type === "ability" && e.name === "blink" && age < 800)
       drawBlink(ctx, e, age / 800, s);
+    if (e.type === "ability" && ["attract", "repel", "flip"].includes(e.name) && age < 500)
+      drawPolarity(ctx, e, age / 500, s);
+    if (e.type === "ability" && e.name === "overhaul" && age < 700)
+      drawOverhaul(ctx, e, age / 700, s);
     if (e.type === "rail" && age < 380) {
       const left = 1 - age / 380,
         spec = DuelKit.demo.rail;

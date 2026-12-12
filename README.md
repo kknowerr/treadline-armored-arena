@@ -1,6 +1,6 @@
 # Treadline online duel
 
-Two players share one room. Pick one of seven tanks from the carousel with the arrows, a swipe or the arrow keys. Each tank shows three descriptors of how it plays. Then create a room and send the invite link. Your opponent opens it, chooses a tank and clicks **Join room**. A four-character code also works when both players open the same host.
+Two players share one room. Pick one of eight tanks from the carousel with the arrows, a swipe or the arrow keys. Each tank shows three descriptors of how it plays. Then create a room and send the invite link. Your opponent opens it, chooses a tank and clicks **Join room**. A four-character code also works when both players open the same host.
 
 ## Host on a desktop
 
@@ -13,6 +13,12 @@ Use a computer that can stay awake while you play. Install Node.js 20 or later a
 The first launch installs the Node dependencies if needed. The toggle starts the game in the background and opens the Treadline Host status page at `http://127.0.0.1:47863`. Open its HTTPS link before creating a room so the invite uses the public address. If Cloudflare rate-limits the request, the local game stays available while the launcher retries. You can close the terminal or status page while the host runs. Run the same launcher again to turn off the server and tunnel. A Quick Tunnel gets a new link on each start. A configured named tunnel keeps the same hostname. The Mac launcher keeps the host awake during idle time, but closing a MacBook lid can still suspend it. For a lid-closed MacBook, run the launcher on a separate awake computer.
 
 For a local network game, run `node hosting/toggle.cjs --lan` and share the printed LAN address. For manual hosting, run `npm ci` and `npm start`. Direct hosting uses port 3000 by default. The toggle uses 3307, or the port set by `TREADLINE_PORT`.
+
+### Password
+
+To make players enter a password before the game loads, put it alone in a file named `password` in the host data folder (`~/.treadline-host/password` on macOS/Linux), then restart hosting. Delete the file and restart to open the game again. For manual hosting, set `TREADLINE_PASSWORD` or point `TREADLINE_PASSWORD_FILE` at a file. Keep the password out of the project folder.
+
+Only the host checks the password. A correct password sets a cookie that keeps that browser signed in for 30 days, or until the password changes. Until then the page, game files and game connection are all refused. `/healthz` stays open for health checks.
 
 ### Keep a bookmarkable Cloudflare address
 
@@ -42,21 +48,61 @@ The build runs as a single Node web service with WebSocket upgrades on `/play`. 
 
 ## Play a match
 
-In **Round duel**, the first player to win five rounds wins the match. Winning does not change your pay. Both players earn 4 credits for round 1, and each later round pays 1 more than the last. Between rounds, you can switch tanks. Your equipment and credits carry over, and equipment the new tank cannot use is refunded. You can also buy an upgrade or save your credits, then select **Ready for next round**. Both players must be ready. Browse 25 items across Utility, Sustain, Munitions and Ability. Tier 1 costs 2 credits, Tier 2 costs 4–5, and Tier 3 costs 7–12. Bulwark and Advanced Plate Targeting replace their purchased prerequisites. Their listed prices are the additional cost. Shrapnel and HESH occupy the same ammo slot. Items apply for the rest of that match. A rematch resets both inventories and balances.
+Type a name before you create or join a room. It can be up to 16 characters, and the browser remembers it. The waiting room shows your tank and the open seat. Once both players are in, the match opens with both tanks side by side for three seconds, then the usual countdown. During play, each tank shows its player's name above its class.
+
+In a **1v1 duel**, the first player to win five rounds wins the match. Both players earn 2 credits for round 1, and each later round pays 1 more than the last. A player who has lost two or more rounds in a row also gets 1 extra credit for each of those losses, starting with the second. Each round ends with a screen showing who won, the score and the credits you earned. The shop opens after 3 seconds, or when you select **Open shop**. Between rounds, you can switch tanks. Your equipment and credits carry over, and equipment the new tank cannot use is refunded. You can also buy an upgrade or save your credits, then select **Ready for next round**. Both players must be ready. Browse 32 items across Utility, Sustain, Munitions and Ability. Tier 1 costs 2 credits, Tier 2 costs 4–5, and Tier 3 costs 7–9. Bulwark, Advanced Plate Targeting, Smash & Dash, Double Dash and Belt Feeder replace their prerequisites, and you pay only the difference: the upgrade's price less what the item it replaces cost. The shop shows that lower price. Shrapnel and HESH occupy the same ammo slot. Artillery, Flamer, Warden and Lancer can't use the gun-round items: Muzzle Velocity, HESH, Shrapnel and Guided Rounds. Items apply for the rest of that match. A rematch resets both inventories and balances.
 
 **Armor class** is the share of damage a tank ignores, so 10% armor class means 10% less damage from weapons and abilities. Armor sources multiply together like resists in Deadlock, so 20% and 10% make 28% and no build becomes immune. **Armor penetration** comes only from items and applies to primary weapons. Its sources combine the same way, and the total is subtracted from the target's armor class. If that goes below zero, the target takes extra damage.
 
-**Relay hunt** uses the same rounds and shop. Two neutral drones patrol the middle of the arena, chase tanks that approach and deal contact damage. Destroying one earns 2 credits, so contesting the drones changes what you can afford after the round.
+Ultimates stay locked for the first 5 seconds of every round. A round lasts 3 minutes. After that, **sudden death** starts: a storm closes in on the middle of the arena, shown on the field and the minimap.
+
+- The safe circle shrinks from the whole arena to a 150-unit radius over 45 seconds. It holds there for 15 seconds, then closes completely over another 15.
+- Outside it, you take 10 damage per second at first, and 1 more per second for every second the storm has lasted. Armor doesn't reduce it.
+- If the storm would destroy several tanks at the same moment, the ones with the smallest share of their health left go first.
+
+The clock stops while a player is disconnected. Training has no clock or storm.
+
+**2v2 and 3v3 team duels** use the same rounds, shop and storm. Your team is blue and the other is red.
+
+- New players fill the smaller team. Anyone can **Switch team** in the waiting room while the other side has an open seat.
+- A round lasts until one team has no tanks left. Destroyed players watch a teammate until the next round.
+- Every player is paid each round, as in a 1v1. The first team to win five rounds takes the match.
+- Nothing you do hurts a teammate, and your rounds pass through them. Teammates still block each other's way. They share a Gunner's field station.
+- You always see your teammates and their mines. You don't see enemies that only a teammate can see.
+- If someone leaves, the match goes on as long as both teams have a player. Whoever takes the seat joins in the next round, with the credits paid so far.
+
+**Free-for-all** puts up to 8 tanks in a larger arena, everyone for themselves. The host starts it once two tanks are in, and people can join while it runs.
+
+- The first to 15 kills wins, or whoever leads after 8 minutes. Deaths break ties.
+- A kill pays 2 credits and being destroyed pays 1. The shop is open while your tank is out, and you can return after 3 seconds. You return on your own after 20.
+- You keep your equipment and cooldowns when you return. You can't be hurt for 2 seconds, or until you attack.
+- There is no storm. If someone disconnects, the match carries on without them.
+
+**Bots** can take empty seats in 1v1, 2v2, 3v3 and free-for-all. The host adds or removes them in the waiting room. They use the same tanks, abilities, shop and rules as players, and only know about tanks they can see. A friend who joins a full room takes over a bot, with its tank, equipment and score.
+
+Between rounds, bots buy items that suit their tank and answer the tanks they face, and may change tanks after poor results. The shop lists what each bot did.
+
+The host picks the **bot difficulty** in the waiting room before the match starts, and the browser remembers it. It applies to every bot in the room. Easy bots react slowly, aim loosely and seldom use abilities. Hard bots react in 0.2s, aim closely, dodge most missiles and use abilities as soon as they can. Every level has the same health, damage and credits. Bot behavior and the levels are in `duel/bots.cjs`.
+
+**Relay hunt** uses the same rounds and shop. Two neutral drones patrol the middle of the arena, chase tanks that approach and deal contact damage. Destroying one earns 1 credit, so contesting the drones changes what you can afford after the round.
 
 | Chassis | HP | What to play around |
 | --- | ---: | --- |
-| Soldier | 500 | A steady cannon, a 105° Devastating Cut and Aegis Shield, which blocks rounds and missiles from the front. |
-| Tesla | 500 | Switch grenade fields between magnetic and electric. Capacitor Mode adds 50% armor class for 3s. Each point of damage you would have taken adds 0.25% to your shots, up to 50%, until 2s after it ends. |
-| Enforcer | 620 | Release E once to ready Reckless Hammer and again to swing. Frenzy speeds up fire and heals on hits. Blitzkrieg channels, rushes and empowers the next swing. |
-| Flanker | 430 | Build speed with Oil Rush, leave slowing oil behind, then hop over hazards and deal damage on landing. Primary shots lose damage quickly at range. |
-| Artillery | 450 | Fire accelerating splash rockets, place up to three mines, or launch a volley of four slow homing missiles that steady movement can dodge. Dashing up to 0.35s before one hits cancels its damage, and up to 0.7s before halves it. Orbital Strike opens a map where you place up to four shots anywhere in the arena. |
-| Scout | 375 | Use high-velocity rounds at range, where they keep at least 60% of their damage. Place a charge and press its ability again to detonate. Blink up to 240 units, passing through cover when there is open ground behind it. |
-| Gunner | 550 | Fire alternating barrels. Damage drops quickly past short range, down to 40% at long range. Incendiary Rounds slow your fire rate for 5.2s, and every eighth hit sets the target burning for 4s. Its ultimate, Unnecessary Firepower, mounts a minigun for 6.5s that spins up while you hold fire and slows the hull by 15%. Deploy a field station for healing and faster fire inside its radius. |
+| Soldier | 500 | A steady cannon, a 105° Devastating Cut that reaches 266 units (5s cooldown) and Aegis Shield, which blocks rounds and missiles from the front for 3s while you keep firing, at 12% less speed (9s cooldown). |
+| Tesla | 500 | Switch grenade fields between magnetic and electric. A magnetic field pulls for 1s and the electric field deals 48 damage per second for 3s. Each spent grenade recharges in 6.5s. Capacitor Mode adds 25% armor class for 3s. Each point of damage you would have taken adds 0.19% to your shots, or 0.25% during Dielectric Breakdown, up to 50%, until 2s after it ends. |
+| Enforcer | 590 | Release E once to ready Reckless Hammer, which takes 0.56s, and again to swing through a 75° arc that reaches 246 units and stuns. Its cooldown is 9s. The area it hits appears once it is ready. Frenzy speeds up fire for 4s, with an 8s cooldown that starts when it ends, and heals you on hits for 15% of the damage dealt, rising evenly to 40% as your health drops to 1. Blitzkrieg channels, rushes and makes the next swing stun for 1.4s instead of 0.8s. It locks on to a tank it can see within 428 units. |
+| Flanker | 400 | Build speed with Oil Rush, drive straight through the other tank, leave slowing oil behind, then aim a hop up to 340 units away, over cover and hazards, and deal damage on landing. Primary shots lose damage quickly at range. |
+| Artillery | 450 | Fire accelerating splash rockets, place up to three mines, or launch a volley of four homing missiles that travel 660 units. Fast tanks can dodge them by driving steadily. Slower tanks need distance, cover or a dash. Dashing up to 0.35s before one hits cancels its damage, and up to 0.7s before halves it. Orbital Strike pulls the camera back over the whole arena, where you place up to four shots anywhere. |
+| Scout | 375 | Use high-velocity rounds at range, where they keep at least 60% of their damage. Place a charge up to 200 units away, and press its ability again to light a 0.7s fuse. The blast destroys a tank that is below 20% health. If a tank is inside the blast circle when you place the charge, it sticks to that tank, unless cover is in the way. Blink up to 240 units, passing through cover when there is open ground behind it. |
+| Gunner | 550 | Fire alternating barrels. Damage drops quickly past short range, down to 40% at long range. Incendiary Rounds last 3.5s, with a 9s cooldown that starts when they end, and every tenth hit sets the target burning for 20 damage per second over 4s, before armor. Dots below the target show how many hits it has taken, and minigun rounds add none. Its ultimate, Unnecessary Firepower, mounts a minigun for 6.5s that spins up while you hold fire and slows the hull by 15%. Deploy a field station for healing and faster fire inside its radius. |
+| Tracker | 440 | A sniper with one 68-damage shot every 0.8s. Damage starts rising at 200 units and reaches 25% more at 1040. Bouncing Round loads a shot that bounces off walls for 4s and deals 25% more damage, and a dotted line shows its path. Mark makes your barrel glow for 3s, and your first hit in that time tags the target for 5s. The hit after that deals 40 more damage and stops the target from moving or dashing for 0.8s, though it can still shoot. |
+| Mountaineer | 465 | Fires three-round bursts, about 95 damage per second, that lose up to 45% of their damage at range. It drives a little slower than average. Ice-a-Rang (E) throws a spinning ice pick up to 540 units. It speeds up, slows near the turn, curves back and speeds home, dealing 70 damage on the way out and 55 on the way back, so one tank can take both. Cover turns it around early, Rock Walls don't stop it, and on the way back it passes through everything. Rock Wall (R) raises six boulders across your aim for 7s, up to 260 units away. Each has 220 health. Explosive rounds deal 2.5 times their damage to boulders, and blasts from abilities deal 150. The wall stops tanks and every gun's rounds, yours too. Drive into your own wall to hop over it: for 0.3s you can't fire or use abilities, then you are 10% faster for 2s. |
+| Hive | 460 | A drone carrier with a light cannon: 8 damage every 0.11s, about 73 damage per second. Launch (E) sends out a 60-health drone that circles you and shoots your last target, or the nearest enemy your team can see, for 6 damage per second. It holds 3 charges, and each comes back after 6s. Drones circle 160 units out. Up to 3 fly at once, each shows a health bar, and anything that hurts tanks hurts them too: rounds, blasts, fields, swings, flames and beams. Recall Screen (R) pulls your drones in to spin close around you for 3s, where they block rounds but still take damage. Relay: your team sees anything your drones can see within 360 units, grass included. |
+| Flamer | 520 | Hold fire for a flame stream: a cone 30° wide that reaches 340 units and ticks every 0.1s for 10 damage, 100 per second point blank. Damage starts dropping at 120 units, to half at 340. Flamer stores two dashes, which recharge one at a time, 3.5s each. It hits every enemy in the cone, wears away cover at half a gun's rate, and stops at cover and Rock Walls. Aegis Shield blocks it from the front. Firing builds Heat by 25 a second. After 0.4s without firing, Heat drops by 35 a second. At 100 the stream stops for 1.5s. Above 60 Heat, Running Hot adds 10% armor class. Every 0.5s in the stream adds a Scorch stack, up to 4. Each stack cuts healing received by 12%, until 2.5s after the flame stops. The stream shows tanks inside smoke while it touches them, sets enemy Flanker oil burning for 2s, and on a tank with three Cold stacks clears them and deals 25% more for 1s. Heat Vent (E) dumps your Heat in a 160-unit ring for 30 damage plus 0.9 per point of Heat, pushes tanks 120 units, and deals 20 more to a tank it drives into cover. Thermite Slug (R) flies slowly up to 380 units and sticks to the first cover or tank. On cover it melts a 90-unit hole after 1.2s and destroys a Rock Wall boulder outright. On a tank it burns for 90 over 1.5s and adds 4 Scorch stacks. |
+| Warden | 520 | A support tank. Hold fire for a repair beam that reaches 180 units and locks on to the tank nearest your aim, then holds it while you keep firing and it stays in reach and in the open. On a teammate it heals 60 health per second. On an enemy it deals 30 damage per second, so it is a weak duelist by design. Scorch cuts its healing. Field Medic: you heal for 25% of the healing you give. Tether (E) links you for 5s to the teammate within 450 units nearest your aim, and you take 30% of the damage they take. It breaks past 700 units. Bulkhead (R) drops a wall of 3 steel plates 120 units ahead, 250 health each, for 8s. They block tanks and rounds like Rock Wall boulders. |
+| Sapper | 500 | A builder with a rivet gun: 12 damage every 0.12s, 100 per second, but rivets drop after 300 units. Rivets do double damage to cover, Rock Walls, Bulkhead plates, Ramparts, Hive drones and mines. Rampart (E) places a 300-health block 90 units ahead for 20s. You can have 3 at once, and a fourth replaces the oldest. Tripwire (R) sets two posts 260 units apart across your aim, up to 220 units ahead, with a laser between them for 15s. The laser stops at cover. An enemy that crosses it is slowed 30% and seen by your team for 2s. A new Tripwire replaces the old one. Salvage: each Rock Wall boulder, plate or Rampart destroyed within 350 units of you takes 2s off Rampart's cooldown. |
+| Lodestone | 540 | A displacement tank. Its polarity rounds deal 15 damage every 0.16s, about 94 per second, and mark what they hit red or blue for 5s, alternating each shot. Grounded: nothing can push or pull you. Attract (E) pulls every enemy you've marked red within 600 units up to 200 toward you. Repel (R) pushes every enemy you've marked blue within 300 units 250 away, and one driven into cover is stunned for 0.6s. Each needs a marked enemy in range. |
+| Lancer | 480 | Hold fire for a beam that reaches 520 units. It deals 40 damage per second, rising to 110 after 2.5s on the same target, and starts over when you switch targets or lose sight. Cover stops it and Aegis Shield blocks it from the front. Overheat: after 6s of firing, the beam shuts off for 1s. Focus Lens (E): for 3s the beam reaches 50% farther and keeps its ramp. Vent Dash (R): a short dash that leaves a heat trail burning enemies for 20 damage per second. |
 
 ### Training
 
@@ -72,31 +118,79 @@ The readout at the top shows damage dealt and taken, damage per second and how l
 
 ### Arena and ultimates
 
-The duel yard has a clear center lane and mirrored cover on both flanks. Gun rounds stop at the first wall or tank they touch. Explosive rounds detonate on contact, and shrapnel splits into three short-lived fragments. The minimap shows cover, neutral drones, your tank and opponents in direct line of sight. Tracer hits mark the last impact location in cyan for 2.5 seconds.
+**Teleporters** sit near the four corners of the duel yard and the free-for-all arena. Drive onto one to come out beside its partner, facing the same way. Partner pads share a colour, and the minimap joins them with a dotted line. Every 15s the pairs change, from side to side to up and down to corner to corner. Pad rims flash for 2s before each change. A tank can't use a pad again for 1.2s, and tanks in the air pass over them. Training has no teleporters.
+
+**Cover can be destroyed.** Walls wear away bit by bit where they are hit, and you can shoot or drive through any hole that is big enough. The outer wall never breaks. Most guns only chip at cover. Rockets, missiles, mines, charges, hammers, hops and Orbital Strike carve round holes, the sword peels off a strip, and the Railgun bores a straight tunnel. Every round starts with whole walls. In free-for-all broken pieces return after 45 seconds, once no tank is near that wall. The numbers are under `wall` in `duel/loadouts.js`.
+
+The duel yard has a clear center lane and mirrored cover on both flanks. Gun rounds stop at the first wall or tank they touch. Explosive rounds detonate on contact. The minimap shows cover, neutral drones, your tank and opponents in direct line of sight.
 
 Tall grass hides a tank from anyone outside the same patch, including on the minimap. Homing missiles, guided rounds and Gatling Turrets cannot track a tank they cannot see. Shots and hits still show, tracer pings still work, and tanks within 100 units of each other are always visible. The HUD says **Hidden in grass** while the opponent cannot see you.
 
-Artillery mines and Scout remote charges stay visible to the opponent for a second, then fade out over the next second. The owner can always see them. Mines have 25 HP and can be shot even after they disappear. Both players see a trail when a Scout blinks. Flanker can hop over cover. If the hop ends inside a wall, the tank returns to its takeoff point.
+Artillery mines and Scout remote charges stay visible to the opponent for a second, then fade out over the next second. The owner can always see them. Mines have 25 HP and can be shot even after they disappear. Both players see a trail when a Scout blinks. Flanker can hop over cover. Hold the key to see the landing point, then release to jump. Movement keys shift the landing point while you are in the air. Both players see where you will land. A hop aimed at a wall lands on the nearest open ground. Scout charges that are stuck to a tank or have a lit fuse stay visible to both players.
 
 Hold **F** to preview your ultimate and release to cast. Tesla, Enforcer and Artillery also keep their original ultimate keys. Cooldowns reset at the start of each round.
 
 | Tank | Ultimate | Base cooldown |
 | --- | --- | --- |
-| Soldier | Breach Salvos gives primary fire explosive shells with 30% more damage for 4s. | 26s |
-| Tesla | Dielectric Breakdown runs Capacitor Mode for 5s, speeds up movement and grants three grenade charges. | 24s |
-| Enforcer | Blitzkrieg rushes forward, deals impact damage and empowers the next hammer swing. | 22s |
-| Flanker | Flashover leaves a 3.2s burning area and starts a 2s oil rush. | 23s |
-| Artillery | Orbital Strike roots the tank and opens the arena map. Click to place four shots, which land 0.65s after their warning appears. You gain 50% armor class while the map is open. The map closes after the fourth click, after 8s, or when you press the key again. The tank can then move at once, placed shots still land, and the cooldown starts. | 26s |
-| Scout | Railgun instantly fires a beam through cover for 125 damage, ignoring armor. | 12s |
-| Gunner | Unnecessary Firepower mounts a spin-up minigun for 6.5s. The hull moves 15% slower while it is mounted. | 26s |
+| Soldier | Crushing Slam leaps up to 300 units, over cover too, and lands for 110 damage within 130 units. It raises a flag and a 275-unit arena for 5s. Inside it the Soldier is 20% faster and has 75 extra health, which takes damage first. The first time an enemy leaves the arena, it is thrown back to the flag. The second time, it gets away. | 26s |
+| Tesla | Dielectric Breakdown runs Capacitor Mode for 5s, builds its shot bonus faster and speeds up movement. Grenades keep recharging as usual. | 24s |
+| Enforcer | Blitzkrieg rushes 360 units, deals 125 impact damage and makes the next hammer swing stun for longer. If the other tank is visible within 428 units with no cover between you, brackets appear around it and the rush follows it. Once locked, the rush keeps chasing the target for up to 0.9s past its normal range, so driving away doesn't escape it. Breaking line of sight with cover, grass, smoke or Saboflage does. With no lock, it rushes straight along your aim. | 22s |
+| Flanker | Flashover sets every oil spot you have on the map on fire for 4s and starts a 2s oil rush that lays burning oil and lets you drive through the other tank. Driving through lasts 0.4s past the end of any rush. Burning oil deals 48 damage per second and slows. | 23s |
+| Artillery | Orbital Strike roots the tank and zooms out until the whole arena fits on screen, with both tanks still moving live. Click to place four shots, which land 0.65s after their warning appears. You gain 50% armor class while deployed. The camera returns after the fourth click, after 8s, or when you press the key again. The tank can then move at once, placed shots still land, and the cooldown starts. Tanks hidden by grass, smoke or Saboflage stay hidden. | 20s |
+| Scout | Railgun charges for 0.3s, with a growing line that every player can see, then fires a beam through cover for 125 damage, ignoring armor. It fires wherever the turret points when the charge ends. | 14s |
+| Gunner | Unnecessary Firepower mounts a spin-up minigun for 6.5s. Its rounds wear cover away three times as fast as before. The hull moves 15% slower while it is mounted. | 26s |
+| Tracker | Supply Drop lands a crate up to 650 units away after 0.9s. It crushes cover and deals 140 damage to enemies within 100 units. The first teammate to drive over it gets 75 extra health and 10% more speed for 8s. The crate waits for 10s. | 24s |
+| Mountaineer | Ice³ (Q, or F) puts three icicles in orbit for 6s. Right click fires one at a time toward your aim, for 40 damage and a stack of Cold. Rock Walls and cover stop icicles. Each Cold stack slows the target 10% and its fire rate 6%, up to three stacks, and each hit refreshes the 5s. Frost grows on the target with each stack. | 24s |
+| Hive | Swarm (Q, or F) turns your drones into 9 micro-drones that home on enemies your team can see, within 900 units, for 22 damage each. You launch fresh drones after it. | 25s |
+| Flamer | Meltdown (Q, or F) surrounds you with a 220-unit aura for 6s that deals 30 damage per second and melts cover. The stream never overheats, and you move 10% slower. It ends in a 200-unit blast for 100 damage. | 24s |
+| Warden | Overhaul (Q, or F) heals you and every teammate within 400 units for 150, and clears burn, slows, stuns, Cold and Scorch. | 25s |
+| Sapper | Bunker (Q, or F) digs you in for 8s: you can't move or dash, you have 40% more armor class, and your rivets reach 600 units. | 26s |
+| Lodestone | Polar Flip (Q, or F) swaps places with the marked enemy within 700 units nearest your aim, then Attracts and Repels every marked enemy at once. | 24s |
+| Lancer | Prism Spread (Q, or F) splits your beam into 3 for 4s, each at full ramp. | 24s |
 
-The two active shop items use **1** for Guided Round System and **2** for Gatling Turret. Both bindings are customizable. Explosive Reactive Armor halves one blast every 8 seconds. Active Protection intercepts one nearby incoming rocket or missile every 12 seconds.
+The active shop items use **1** for Guided Round System, **2** for Gatling Turret, **3** for Smoke Canisters, **4** for Saboflage, **5** for EMP and **6** for Fix Er' Up. All the bindings are customizable.
+
+The Utility items change how you move and what the other player can see:
+
+| Item | Tier | Credits | Effect |
+| --- | ---: | ---: | --- |
+| Light Treads | 1 | 2 | 6% more movement speed. |
+| Dash Coupler | 1 | 2 | Dash recharges 10% faster. |
+| Smoke Canisters | 2 | 5 | Every 10s, leave a 170-unit smoke cloud where you stand for 3s. Anyone inside is hidden from tanks outside it. Shots pass through. |
+| Hermes Rounds | 2 | 5 | Each gun hit on a tank adds 1% movement speed, up to 15% after 15 hits. The bonus ends 3s after your last hit. Shrapnel fragments and turret rounds don't count. |
+| Sprint Drive | 2 | 4 | Dashes go 15% further and recharge 10% faster. |
+| Smash & Dash | 3 | 8 (4 after Sprint Drive), needs Sprint Drive | Dashes pass through the other tank and deal 40 damage, once per dash. A hit gives you a 25-health shield for 4s. Keeps Sprint Drive's bonuses. |
+| Double Dash | 3 | 8 (6 after Dash Coupler), needs Dash Coupler | Store two dashes, which recharge one at a time, 13% faster. |
+| EMP | 2 | 5 | Every 25s, send out a pulse that spreads 280 units in 0.4s. Enemies it reaches can't use abilities, ultimates or items, and move 20% slower, for 2.75s. Guns and dashes still work. |
+| Saboflage | 3 | 8 | Every 25s, turn invisible for 4s. Any damage ends it. The other tank still sees you within 300 units. Firing doesn't reveal you, but your shots are visible. |
+
+Explosive Reactive Armor halves one blast every 7 seconds. Active Protection intercepts one nearby incoming rocket or missile every 12 seconds.
+
+Other items, with the numbers from `store` in `duel/loadouts.js`:
+
+- **Sustain:** Fortress Hull (9) adds 22% health and 5% armor class. Bulwark (7) adds 15% armor class and 10% health, but costs 5% speed and 10% dash distance. Fix Er' Up (5, key 6) repairs 16 health a second for 6s, stops when you take damage and has a 20s cooldown.
+- **Munitions:** Shrapnel Rounds (4) add 13% gun damage and slow a target hit from within 400 units by 15% for 1s. HESH (8) adds 17% with splash, and its blast reaches tanks behind cover up to 24 units thick at half strength. Enhanced Belt (2) adds 8% fire rate, and Belt Feeder (4) replaces it with 18%. Enhanced Caliber (2) shreds 7% of armor class. Advanced Plate Targeting (7) gives 15% penetration, and steady hits open a 3s weak spot on the side you hit, where gun rounds deal 20% more. Enhanced Muzzle Velocity (2) adds 20% round speed. Draining Rounds (4) heal you for 15% of gun damage and add 8% round speed. Impact Core (8) adds 28% gun damage. Guided Round System has a 22s cooldown. Assault Turbine (9) adds 10% speed and 14% shorter firing intervals, and dealing 250 damage within 5s gives 8% penetration for 4s.
+- **Ability:** Field Patch (2) heals 1.25% of maximum health after each dash. Reserve Cell (4) gives a 50-health shield for 5s when you use your ultimate. Cycle Vent (8) cuts ultimate cooldowns by 24%. Item shields take damage before health and don't stack.
+
+Reactive Weave and Tracer Rounds are out of the shop for now.
 
 ### Controls and settings
 
-WASD moves and Space dashes as soon as you press it. **Settings → Dash direction** picks between your held movement keys (the default, using aim when you stand still) and your aim. Hold an ability to see its reach and affected area, then release to cast. Primary weapons, including Artillery rockets, keep firing while held. Each round starts after a three-second countdown. Press **T** or click **Autofire** to keep your primary weapon firing. The HUD lists the current tank's abilities, what they do and your bindings. You can hide the descriptions in Settings.
+WASD moves and Space dashes as soon as you press it. **Settings → Dash direction** picks between your held movement keys (the default, using aim when you stand still) and your aim. Hold an ability to see its reach and affected area, then release to cast. On desktop, a row of buttons shows each ability with its key. A used ability goes dark, counts down the seconds and lights up again when it is ready. Primary weapons, including Artillery rockets, keep firing while held. Each round starts after a three-second countdown, and the first one shows both tanks beforehand. Press **T** or click **Autofire** to keep your primary weapon firing. The HUD lists the current tank's abilities, what they do and your bindings. You can hide the descriptions in Settings.
 
-Press **Esc** or click **Settings** to remap keyboard and mouse buttons, switch aim mode or enable high-contrast sights and HUD. In trackpad mode, click the arena to capture the pointer and swipe to turn your turret. While aiming a grenade or remote charge, scroll to change placement distance. In mouse mode, point at the target. Settings persist in the same browser.
+Press **Esc** or click **Settings** to remap keyboard and mouse buttons, switch aim mode or enable high-contrast sights and HUD. In trackpad mode, click the arena to capture the pointer and swipe to turn your turret. A reticle shows where it points. While aiming a grenade, remote charge or hop, scroll to change placement distance. In mouse mode, point at the target. **Sound effects** sets the volume of hits, kills and round results, and 0 turns them off. Settings persist in the same browser.
+
+**Phones and tablets** get on-screen controls instead, and matches are played sideways. The left stick appears wherever your thumb lands and moves the tank. The right stick aims, and fires for as long as you hold it. Each ability has a button that shows its cooldown: tap to cast where you are aiming, or drag to aim and let go to cast. Drag back to the middle to cancel. Tesla's grenade button is different: tap it to switch between magnetic and electric, and drag to throw. The game goes full screen when you create or join a room, and the page does not zoom. Safari on iPhone cannot show web pages full screen, so tap **Share → Add to Home Screen** and open Treadline from the new icon. The view zooms out on small screens. Computers, including laptops with touchscreens, keep the keyboard and mouse controls.
+
+### Chat, votes and spectating
+
+Press **Enter** in a match, or tap **Chat** on a phone, to type a message of up to 140 characters. **Tab** switches between team chat and all-chat in team matches, Enter sends and Esc closes. Messages fade after 10 seconds. Anyone who sends more than five messages in 10 seconds has to wait.
+
+**Vote to pause** stops the match for up to 60 seconds. The pause starts only when most of the human players on every team vote yes, so one side can't freeze the other. In a 1v1 the other player has to agree. **Vote to resume** ends a pause early by the same rule. Each team can call two pauses a match. Bots don't vote. A vote stays open for 15 seconds, and whoever called a vote that failed waits 20 seconds before calling another.
+
+**Resign** ends the match as a loss for your team, during a round or between rounds. Alone on your team, you only confirm it. In a team match most of your human teammates have to agree. Free-for-all and Training have no resign vote.
+
+To watch a match, enter its room code and choose **Watch**. Up to eight spectators can watch a room. A spectator sees the match through one tank's eyes, the same as that player sees it, so spectators can't tell either side about anything hidden from it. Switch tanks with the arrow keys or the arrows on the bar at the bottom. Spectators can read and write all-chat but not team chat, and they can't vote or act in the match. Training rooms can't be watched.
 
 ### Friends and reconnects
 
@@ -113,3 +207,11 @@ Refresh or reconnect in the same tab within 30 seconds to reclaim your seat. Lea
 ### Multiplayer checks
 
 The host simulates combat at 60 steps per second and sends 20 snapshots per second during play. The browser predicts local movement and interpolates remote movement. The host checks bullet travel between simulation steps, applies damage falloff and armor, confirms hits and validates purchases. Run `npm test` for the combat and network checks. The earlier farming sandbox is available in `Treadline.html` and through `node server.cjs`.
+
+### Match scoreboard and honors
+
+Open **Scoreboard** during combat or hold **Tab** in the arena. The final report ranks tanks by kills and shows damage dealt and taken, damage per second of time alive in combat, effective healing, highest driving speed, ultimate activations and ultimate kills. Ultimate Abuser goes to the most ultimate kills. Those are kills made by an ultimate's own damage, by a hammer swing that Blitzkrieg empowered, or by anything Tesla does during Dielectric Breakdown. Light Treads measures actual driving speed, including movement buffs and excluding teleports and dashes. Healing counts only HP restored. Players can earn several honors, and positive ties share the award. Garbage Can on Wheels goes to anyone who leads no category.
+
+## Font
+
+The game uses Black Ops One, stored in `duel/fonts/` with its license, the SIL Open Font License 1.1.

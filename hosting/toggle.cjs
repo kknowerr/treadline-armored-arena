@@ -264,6 +264,8 @@ ${lanUrls.map((url) => `<p><a href="${url}">${url}</a></p>`).join("")}
             HOST: lan ? "0.0.0.0" : loopback,
             PORT: String(gamePort),
             TREADLINE_FRIENDS_FILE: path.join(folder, "friends.json"),
+            // The game asks for a password only if this file exists.
+            TREADLINE_PASSWORD_FILE: path.join(folder, "password"),
           },
           stdio: ["ignore", "pipe", "inherit"],
         },

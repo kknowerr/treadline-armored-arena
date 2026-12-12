@@ -48,7 +48,7 @@ export function drawSoldier(ctx, p, s) {
 function drawShield(ctx, p, s, x, y) {
   const t = s.time,
     remaining = p.shieldUntil - s.serverTime,
-    deploy = clamp((1940 - remaining) / 220, 0, 1),
+    deploy = clamp((DuelKit.demo.shield.time - remaining) / 220, 0, 1),
     fade = clamp(remaining / 220, 0, 1),
     a = Math.min(deploy, fade);
   ctx.save();

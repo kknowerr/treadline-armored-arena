@@ -1,26 +1,91 @@
+import { drawPulse } from "./mountaineer.js";
 import { clamp, ease, OUTLINE, plate, shape, STEEL, STEEL_DARK } from "./common.js";
 export function drawProjectileSet(ctx, s) {
   const { bullets, missiles, grenades, fields, camera, time } = s;
-  for (const f of fields) field(ctx, f, s, fading(f, s));
+  for (const f of fields)
+    if (f.mode !== "smoke") field(ctx, carried(f, s), s, fading(f, s));
   for (const b of bullets)
-    if (b.kind === "rocket") missile(ctx, b, camera, s.localId);
-    else bullet(ctx, b, camera, s.localId);
-  for (const m of missiles) missile(ctx, m, camera, s.localId);
+    if (b.kind === "rocket") missile(ctx, b, camera, s.ally(b.owner));
+    else bullet(ctx, b, camera, s.ally(b.owner));
+  for (const m of missiles) missile(ctx, m, camera, s.ally(m.owner));
   for (const g of grenades) grenade(ctx, g, camera);
+}
+// A stuck charge moves with the tank on screen, not with the last snapshot.
+function carried(f, s) {
+  const tank = f.stuck && s.players.find((p) => p.id === f.stuck);
+  return tank ? { ...f, x: tank.x, y: tank.y } : f;
+}
+// Drawn over the tanks so a charge on your hull is hard to miss.
+export function drawStuckCharges(ctx, s) {
+  for (const f of s.fields) {
+    if (f.mode !== "charge" || !f.stuck) continue;
+    const at = carried(f, s);
+    ctx.save();
+    ctx.translate(at.x - s.camera.x, at.y - s.camera.y);
+    ctx.scale(0.8, 0.8);
+    chargeBody(ctx, s.time, f.boomAt ? 90 : 500);
+    ctx.restore();
+  }
+}
+// Drawn over everything, because tanks inside can't be seen from outside. It
+// turns thin while your own tank is in the same cloud.
+export function drawSmoke(ctx, s) {
+  const self = s.players.find((p) => p.id === s.localId);
+  for (const f of s.fields) {
+    const left = f.end - s.serverTime,
+      age = s.serverTime - f.born;
+    if (f.mode !== "smoke" || left <= 0) continue;
+    const inside =
+      self && Math.hypot(self.x - f.x, self.y - f.y) <= f.radius + 30;
+    const puff = (px, py, r, color) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    ctx.save();
+    ctx.translate(f.x - s.camera.x, f.y - s.camera.y);
+    ctx.globalAlpha = (inside ? 0.16 : 0.9) * Math.min(1, age / 150 + 0.4, left / 250);
+    puff(0, 0, f.radius * 0.94, "#a9b1b4");
+    for (let i = 0; i < 16; i++) {
+      const angle = i * 2.4 + s.time / 5000,
+        reach = f.radius * (0.25 + 0.55 * ((i * 0.618) % 1)),
+        size = f.radius * (0.22 + 0.05 * Math.sin(s.time / 500 + i));
+      puff(
+        Math.cos(angle) * reach,
+        Math.sin(angle) * reach,
+        size,
+        ["#bcc3c5", "#9aa3a7", "#c9cfd0"][i % 3],
+      );
+    }
+    ctx.globalAlpha = 0.5;
+    ctx.strokeStyle = "#7d878b";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, f.radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
 }
 // Opponents' mines and remote charges fade out shortly after they are placed.
 function fading(f, s) {
-  if (f.owner === s.localId || !["mine", "charge"].includes(f.mode)) return 1;
+  if (
+    s.ally(f.owner) ||
+    f.stuck ||
+    f.boomAt ||
+    !["mine", "charge"].includes(f.mode)
+  )
+    return 1;
   const { shown, fade } = DuelKit.demo.conceal;
   return Math.max(0, Math.min(1, 1 - (s.serverTime - f.born - shown) / fade));
 }
-// Gun rounds use the shooter's team colour: blue for you, red for the opponent.
+// Gun rounds use the shooter's team colour: blue for your team, red for the other.
 const TEAM = {
   ally: { fill: "#2aa7df", edge: "#17739b", glow: "#9fdcf5" },
   foe: { fill: "#d95f59", edge: "#8f3430", glow: "#f5b0a8" },
 };
-function bullet(ctx, b, c, localId) {
-  const t = b.owner === localId ? TEAM.ally : TEAM.foe;
+function bullet(ctx, b, c, ally) {
+  const t = ally ? TEAM.ally : TEAM.foe;
   const x = b.x - c.x,
     y = b.y - c.y;
   ctx.save();
@@ -53,6 +118,7 @@ function bullet(ctx, b, c, localId) {
   } else if (
     b.tracer ||
     b.seeking ||
+    b.bounces !== undefined ||
     b.kind === "hesh" ||
     b.breach ||
     b.incendiary
@@ -63,6 +129,8 @@ function bullet(ctx, b, c, localId) {
         ? "#00d7e1"
         : b.seeking
           ? "#9575cf"
+          : b.bounces !== undefined
+            ? "#2fbf8a"
           : b.incendiary
             ? "#e56f32"
             : "#d47731",
@@ -76,6 +144,16 @@ function bullet(ctx, b, c, localId) {
     ctx.beginPath();
     ctx.ellipse(3, -1, 4, 2, 0, 0, Math.PI * 2);
     ctx.fill();
+  } else if (b.classId === "mountaineer") {
+    // Short, frost-tipped burst rounds.
+    trail(t.fill, 2.5, -20, -6, 0.5);
+    round(9, 4.5, 1.6);
+    ctx.fillStyle = "#bff0ff";
+    ctx.fillRect(5, -1, 4, 2);
+  } else if (b.classId === "tracker") {
+    // A long, thin rifle round with a streak behind it.
+    trail(t.fill, 3, -46, -8, 0.4);
+    round(13, 4, 1.8);
   } else if (b.classId === "tesla") {
     trail(t.fill, 2.5, -13, -5);
     round(7.5, 4.5, 1.2);
@@ -98,7 +176,7 @@ function bullet(ctx, b, c, localId) {
   } else round(10, 6, 2);
   ctx.restore();
 }
-function missile(ctx, m, c, localId) {
+function missile(ctx, m, c, ally) {
   ctx.save();
   ctx.translate(m.x - c.x, m.y - c.y);
   ctx.rotate(m.angle);
@@ -117,7 +195,7 @@ function missile(ctx, m, c, localId) {
   ctx.fill();
   ctx.fillStyle = m.tracer
     ? "#00d7e1"
-    : (m.owner === localId ? TEAM.ally : TEAM.foe).fill;
+    : (ally ? TEAM.ally : TEAM.foe).fill;
   ctx.beginPath();
   ctx.moveTo(10, -5);
   ctx.lineTo(19, 0);
@@ -177,6 +255,37 @@ const noise = (f, k) => {
   const n = Math.sin(f.x * 12.9898 + f.y * 78.233 + k * 37.719) * 43758.5453;
   return n - Math.floor(n);
 };
+function chargeBody(ctx, t, beat) {
+  plate(ctx, -14, -10, 28, 20, 4, STEEL_DARK);
+  for (const x of [-11, -3, 5]) plate(ctx, x, -7, 6, 14, 2, "#ce4951");
+  ring(ctx, 3.5);
+  ctx.fillStyle = t % beat < beat / 2 ? "#fff3c9" : "#7c2a2f";
+  ctx.fill();
+}
+function flames(ctx, f, t, count, alpha) {
+  for (let k = 0; k < count; k++) {
+    const angle = noise(f, k) * Math.PI * 2 + t * 0.0006,
+      d = Math.sqrt(noise(f, k + 50)) * f.radius * 0.95,
+      life = (t / 620 + noise(f, k + 90)) % 1,
+      size = 21 * Math.sin(life * Math.PI);
+    ctx.save();
+    ctx.translate(Math.cos(angle) * d, Math.sin(angle) * d - life * 16);
+    for (const [scale, color] of [
+      [1, "#e8702f"],
+      [0.5, "#ffd071"],
+    ]) {
+      const n = size * scale;
+      ctx.globalAlpha = 0.75 * alpha;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(0, -n * 1.5);
+      ctx.quadraticCurveTo(n, -n * 0.2, 0, n * 0.6);
+      ctx.quadraticCurveTo(-n, -n * 0.2, 0, -n * 1.5);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
 const zones = {
   mine(ctx, f, age, t) {
     const { trigger } = DuelKit.demo.mine,
@@ -210,14 +319,10 @@ const zones = {
   },
   charge(ctx, f, age, t) {
     const left = Math.max(0, f.end - f.born - age),
-      beat = left < 3000 ? 220 : 800;
+      beat = f.boomAt ? 90 : left < 3000 ? 220 : 800;
     area(ctx, f.radius, "#ce4951", 0.08, 0.5);
     pulse(ctx, 16, f.radius, (t % (beat * 2)) / (beat * 2), "#e0666d");
-    plate(ctx, -14, -10, 28, 20, 4, STEEL_DARK);
-    for (const x of [-11, -3, 5]) plate(ctx, x, -7, 6, 14, 2, "#ce4951");
-    ring(ctx, 3.5);
-    ctx.fillStyle = t % beat < beat / 2 ? "#fff3c9" : "#7c2a2f";
-    ctx.fill();
+    chargeBody(ctx, t, beat);
   },
   station(ctx, f, age, t) {
     const total = f.end - f.born,
@@ -288,32 +393,10 @@ const zones = {
       puddle(0.35 + 0.18 * k + 0.04 * Math.sin(t / 400 + k));
       ctx.stroke();
     });
-  },
-  firestorm(ctx, f, age, t) {
-    const left = clamp((f.end - f.born - age) / 400, 0, 1) * ctx.globalAlpha;
-    ctx.globalAlpha = left;
-    area(ctx, f.radius, "#d56633", 0.2, 0.7);
-    for (let k = 0; k < 46; k++) {
-      const angle = noise(f, k) * Math.PI * 2 + t * 0.0006,
-        d = Math.sqrt(noise(f, k + 50)) * f.radius * 0.95,
-        life = (t / 620 + noise(f, k + 90)) % 1,
-        size = 21 * Math.sin(life * Math.PI);
-      ctx.save();
-      ctx.translate(Math.cos(angle) * d, Math.sin(angle) * d - life * 16);
-      for (const [scale, color] of [
-        [1, "#e8702f"],
-        [0.5, "#ffd071"],
-      ]) {
-        const n = size * scale;
-        ctx.globalAlpha = 0.75 * left;
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.moveTo(0, -n * 1.5);
-        ctx.quadraticCurveTo(n, -n * 0.2, 0, n * 0.6);
-        ctx.quadraticCurveTo(-n, -n * 0.2, 0, -n * 1.5);
-        ctx.fill();
-      }
-      ctx.restore();
+    if (f.burning) {
+      ctx.globalAlpha = left * visible;
+      area(ctx, f.radius, "#d56633", 0.2, 0.5);
+      flames(ctx, f, t, 8, left * visible);
     }
   },
   gatling(ctx, f, age, t) {
@@ -329,6 +412,91 @@ const zones = {
     const back = f.lastTick && f.born + age - f.lastTick < 70 ? 3 : 0;
     for (const y of [-6, 2]) plate(ctx, 6 - back, y, 24, 4, 1, STEEL);
     plate(ctx, -13, -11, 24, 22, 5, "#547e95");
+  },
+  // The Crushing Slam arena: a ring that runs down with the time left, and a
+  // flag in the middle that billows in the wind.
+  slam(ctx, f, age, t) {
+    const total = f.end - f.born,
+      left = clamp(1 - age / total, 0, 1),
+      open = ease(age / 250),
+      color = f.ally ? "#2aa7df" : "#d95f59",
+      visible = ctx.globalAlpha;
+    area(ctx, f.radius * open, color, 0.07, 0.5);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 5;
+    ctx.setLineDash([22, 12]);
+    ctx.lineDashOffset = t / 40;
+    ring(ctx, f.radius * open);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.lineWidth = 7;
+    ctx.globalAlpha = visible * 0.8;
+    ctx.beginPath();
+    ctx.arc(0, 0, f.radius * open, -Math.PI / 2, -Math.PI / 2 + left * Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = visible;
+    // The pole rises out of the ground as the arena opens.
+    const rise = ease(age / 400);
+    ctx.fillStyle = "#3a3f42";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 9, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    plate(ctx, -2.5, -70 * rise, 5, 70 * rise, 2, STEEL_DARK);
+    ctx.fillStyle = color;
+    ctx.strokeStyle = "#20282b";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    const top = -70 * rise,
+      wave = (x, k) => Math.sin(t / 160 - x / 9 + k) * (2 + x / 7);
+    ctx.moveTo(2, top);
+    for (let x = 0; x <= 40; x += 4) ctx.lineTo(2 + x, top + wave(x, 0));
+    for (let x = 40; x >= 0; x -= 4) ctx.lineTo(2 + x, top + 24 + wave(x, 0.6));
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#ecf7fb";
+    ctx.fillRect(12, top + 8 + wave(14, 0.3), 12, 6);
+  },
+  // A crate under a parachute. The ring closes as it lands.
+  supply(ctx, f, age, t) {
+    const { fall, pickup } = DuelKit.demo.supply,
+      near = clamp(age / fall, 0, 1),
+      visible = ctx.globalAlpha;
+    if (near < 1) {
+      area(ctx, f.radius, "#d0552a", 0.1 + 0.16 * near, 0.85);
+      ctx.strokeStyle = "#a84925";
+      ctx.lineWidth = 4;
+      ring(ctx, f.radius * (1.5 - 0.95 * near));
+      ctx.stroke();
+      ctx.globalAlpha = visible * (0.2 + 0.4 * near);
+      ctx.fillStyle = "#3a2a24";
+      plate(ctx, -20 * near, -20 * near, 40 * near, 40 * near, 4, "#3a2a24");
+      ctx.globalAlpha = visible;
+      ctx.translate(0, -300 * (1 - near));
+      ctx.strokeStyle = "#6b5a40";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (const x of [-36, -14, 14, 36]) {
+        ctx.moveTo(x, -52);
+        ctx.lineTo(Math.sign(x) * 14, -16);
+      }
+      ctx.stroke();
+      ctx.fillStyle = "#e2a21c";
+      ctx.strokeStyle = "#8a5a0c";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, -52, 38, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else pulse(ctx, 26, pickup, (t / 1400) % 1, "#e8b23a", 4);
+    plate(ctx, -20, -20, 40, 40, 4, "#b98a4a");
+    ctx.fillStyle = "#8a6230";
+    ctx.fillRect(-18, -9, 36, 4);
+    ctx.fillRect(-18, 7, 36, 4);
+    ctx.fillStyle = "#f4ecd2";
+    ctx.fillRect(-9, -3, 18, 6);
+    ctx.fillRect(-3, -9, 6, 18);
   },
   // The closing ring meets the target as the shell lands.
   orbital(ctx, f, age, t) {
@@ -368,9 +536,14 @@ function field(ctx, f, s, visible) {
   ctx.save();
   ctx.translate(f.x - s.camera.x, f.y - s.camera.y);
   ctx.globalAlpha = visible;
+  if (f.mode === "emp") {
+    ctx.restore();
+    drawPulse(ctx, f, s);
+    return;
+  }
   const art = zoneArt.get(f.mode);
   if (typeof art === "function") {
-    art(ctx, f, Math.max(0, s.serverTime - f.born), t);
+    art(ctx, { ...f, ally: s.ally(f.owner) }, Math.max(0, s.serverTime - f.born), t);
     ctx.restore();
     return;
   }

@@ -3,6 +3,7 @@
 const arena = require("./map.js");
 const Kit = require("./loadouts.js");
 const { makePlayer, respawn, action, killOwned } = require("./combat.cjs");
+const { unseen } = require("./motion.js");
 const BURST = 3000;
 const meter = () => ({ total: 0, opening: 0, hits: 0, first: 0, last: 0 });
 const isTank = (id) => Object.hasOwn(Kit.classes, id);
@@ -10,6 +11,7 @@ const isTank = (id) => Object.hasOwn(Kit.classes, id);
 function start(r, player) {
   const target = makePlayer(null, "soldier", 1);
   target.bot = true;
+  target.name = "Target";
   r.players.set(target.id, target);
   const view = {
     moves: false,
@@ -36,7 +38,7 @@ function start(r, player) {
       if (p === target && !lifeStart) lifeStart = now;
       if (p.hp > 0) return;
       p.hp = p.maxHp;
-      p.burnUntil = p.burnStacks = 0;
+      p.burnUntil = p.burnStacks = p.markUntil = 0;
       if (p !== target) return;
       view.destroyed++;
       view.killTime = now - lifeStart;
@@ -88,6 +90,7 @@ function command(r, p, m) {
     if (typeof m[key] === "boolean") t.view[key] = m[key];
   if (m.reset === true) {
     for (const key of ["fields", "grenades", "missiles", "bullets"]) r[key] = [];
+    r.walls = null;
     rebuild(r, p);
     rebuild(r, t.target);
   }
@@ -97,7 +100,7 @@ function step(r, now) {
   const t = r.training;
   if (!t) return;
   const { target, player, view } = t;
-  arena.use(r.map);
+  arena.use(r.map, r.walls);
   if (view.noCooldowns) {
     // Items that trigger by themselves keep their normal timing.
     const { era, aps } = player.cooldowns;
@@ -105,6 +108,9 @@ function step(r, now) {
     player.lastCut = player.lastShield = 0;
     player.lastCapacitor = player.lastBreakdown = 0;
     player.grenadeCharges = Math.max(2, player.grenadeCharges);
+    player.launchCharges = Math.max(Kit.demo.drone.charges, player.launchCharges || 0);
+    player.heat = 0;
+    player.overheatUntil = 0;
   }
   const dx = target.spawnX - target.x,
     dy = target.spawnY - target.y;
@@ -113,7 +119,7 @@ function step(r, now) {
   const angle = Math.atan2(player.y - target.y, player.x - target.x);
   const fire =
     view.fires &&
-    !arena.hidden(player, target) &&
+    !unseen(player, target, r.fields, now) &&
     !arena.hit(target.x, target.y, player.x, player.y);
   target.queue = [
     {

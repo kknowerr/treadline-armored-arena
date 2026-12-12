@@ -1,0 +1,10 @@
+{
+  "name": "Treadline",
+  "short_name": "Treadline",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#dddddd",
+  "theme_color": "#16211f"
+}

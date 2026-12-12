@@ -14,12 +14,27 @@ import {
   sweep,
   teamPaint,
 } from "./common.js";
+import { drawMountaineer } from "./mountaineer.js";
+import { drawHive } from "./hive.js";
+import { drawFlamer } from "./flamer.js";
+import { drawWarden } from "./warden.js";
+import { drawSapper } from "./sapper.js";
+import { drawLodestone } from "./lodestone.js";
+import { drawLancer } from "./lancer.js";
 const hulls = new Map([
+  ["lodestone", drawLodestone],
+  ["lancer", drawLancer],
+  ["warden", drawWarden],
+  ["sapper", drawSapper],
+  ["hive", drawHive],
+  ["flamer", drawFlamer],
+  ["mountaineer", drawMountaineer],
   ["enforcer", drawEnforcer],
   ["flanker", drawFlanker],
   ["artillery", drawArtillery],
   ["scout", drawScout],
   ["gunner", drawGunner],
+  ["tracker", drawTracker],
 ]);
 export function drawSpecial(ctx, p, s) {
   const paint = teamPaint(s.isLocal),
@@ -29,7 +44,9 @@ export function drawSpecial(ctx, p, s) {
   const lift =
     p.airUntil > s.serverTime
       ? 16 * Math.sin((Math.PI * (p.airUntil - s.serverTime)) / 800)
-      : 0;
+      : p.vaultUntil > s.serverTime
+        ? 14 * Math.sin((Math.PI * (p.vaultUntil - s.serverTime)) / DuelKit.demo.rock.vault)
+        : 0;
   if (lift > 0) {
     ctx.fillStyle = "rgba(40,50,55,.25)";
     ctx.beginPath();
@@ -37,27 +54,45 @@ export function drawSpecial(ctx, p, s) {
     ctx.fill();
   }
   ctx.translate(0, -lift);
+  if (p.frenzyUntil > s.serverTime) drawFrenzyAura(ctx, x, y, s.time);
   drawTreads(ctx, p, { ...s, color: paint.body, dark: paint.dark });
   ctx.translate(x, y);
   ctx.rotate(p.angle);
   const rect = (...box) => plate(ctx, ...box);
   const art = hulls.get(p.classId);
   if (typeof art === "function") art(ctx, p, s, paint, rect);
-  if (p.frenzyUntil > s.serverTime) {
-    ctx.strokeStyle = "#ffac49";
-    for (const [radius, alpha, width] of [
-      [43, 1, 5],
-      [50 + 3 * Math.sin(s.time / 60), 0.35, 4],
-    ]) {
-      ctx.globalAlpha = alpha;
-      ctx.lineWidth = width;
-      ctx.beginPath();
-      ctx.arc(0, 0, radius, -1.35, 1.35);
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
-  }
   if (p.classId === "enforcer") drawHammer(ctx, p, s);
+  ctx.restore();
+}
+// A pulsing glow with embers drifting outward, under the tank.
+function drawFrenzyAura(ctx, x, y, time) {
+  const pulse = Math.sin(time / 130),
+    radius = 92 + 6 * pulse,
+    glow = ctx.createRadialGradient(x, y, 18, x, y, radius);
+  glow.addColorStop(0, "rgba(255,90,20,.95)");
+  glow.addColorStop(0.55, "rgba(255,140,40,.6)");
+  glow.addColorStop(1, "rgba(255,170,70,0)");
+  ctx.save();
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fill();
+  for (let i = 0; i < 22; i++) {
+    const t = (time / 900 + i * 0.37) % 1,
+      angle = i * 2.4 + time / 1600,
+      reach = 36 + 54 * t;
+    ctx.globalAlpha = Math.sin(Math.PI * t);
+    ctx.fillStyle = i % 2 ? "#ff7a2e" : "#ffc25c";
+    ctx.beginPath();
+    ctx.arc(
+      x + Math.cos(angle) * reach,
+      y + Math.sin(angle) * reach - 8 * t,
+      4.6 - 2.6 * t,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fill();
+  }
   ctx.restore();
 }
 const lastShot = (p, s, length = 260) =>
@@ -149,6 +184,42 @@ function drawScout(ctx, p, s, { body, dark, light }, rect) {
   ctx.stroke();
   ctx.restore();
 }
+// A long rifle with a muzzle brake, bipod and scope on a slim hull.
+function drawTracker(ctx, p, s, { body, dark, light }, rect) {
+  const shot = lastShot(p, s, 420),
+    back = 12 * kick(shot, s.time, 420),
+    loaded = p.bounceReady ? "#8ff0c4" : p.markReady ? "#ff7fb2" : null;
+  ctx.strokeStyle = STEEL_DARK;
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  for (const side of [-1, 1]) {
+    ctx.moveTo(34 - back, 0);
+    ctx.lineTo(44 - back, side * 11);
+  }
+  ctx.stroke();
+  rect(5 - back, -6, 28, 12, 3, STEEL_DARK);
+  barrel(ctx, 20 - back, 0, 60, 6.5);
+  rect(76 - back, -6, 11, 12, 2, STEEL_DARK);
+  ctx.fillStyle = loaded || "#20282b";
+  for (const x of [79, 83]) ctx.fillRect(x - back, -4, 1.8, 8);
+  if (loaded) {
+    ctx.globalAlpha = 0.55 + 0.35 * Math.sin(s.time / 110);
+    ctx.fillRect(36 - back, -1.5, 38, 3);
+    ctx.globalAlpha = 1;
+  }
+  muzzleFlash(ctx, shot, s.time, 90 - back, 0, 20);
+  shape(ctx, [[-27, -13], [-17, -21], [10, -17], [25, -7], [25, 7], [10, 17], [-17, 21], [-27, 13]], body);
+  for (const side of [-1, 1])
+    shape(ctx, [[-20, side * 11], [4, side * 9], [-2, side * 16], [-16, side * 18]], dark);
+  shape(ctx, [[12, -8], [22, -4], [22, 4], [12, 8]], light);
+  // The scope sits beside the breech, with its lens toward the muzzle.
+  rect(0, -13.5, 22, 7, 3, STEEL);
+  rect(18, -15, 6, 10, 2, STEEL_DARK);
+  ctx.fillStyle = "#bff0ff";
+  ctx.fillRect(21.5, -13, 2, 6);
+  hatch(ctx, -10, dark, light);
+}
 function drawGunner(ctx, p, s, { body, dark, light }, rect) {
   for (const side of [-1, 1]) {
     const shot = s.events.findLast(
@@ -188,7 +259,7 @@ function drawGunner(ctx, p, s, { body, dark, light }, rect) {
 function drawGunnerEffects(ctx,p,s,rect){
  const now=s.serverTime,hot=now<p.incendiaryUntil;if(hot){ctx.save();ctx.globalAlpha=.3;ctx.strokeStyle="#e58a46";ctx.lineWidth=2;for(const y of[-12,12]){ctx.beginPath();ctx.roundRect(4,y-9,58,18,5);ctx.stroke()}ctx.restore()}
  if(!(now<p.firepowerUntil))return;const age=now-p.firepowerStart,h=ease(clamp(age/190,0,1)),mount=ease(clamp((age-150)/220,0,1)),rear=ease(clamp((age-300)/210,0,1)),mid=ease(clamp((age-460)/210,0,1)),front=ease(clamp((age-620)/210,0,1)),muzzle=ease(clamp((age-770)/130,0,1));
- ctx.save();ctx.globalAlpha=h;rect(-10-h*8,-8,8,16,3,"#344652");rect(2+h*8,-8,8,16,3,"#344652");ctx.restore();if(mount<=.01)return;ctx.save();ctx.translate(0,(1-mount)*11);rect(-7,-8,18,16,5,"#4f5960");const spin=s.time*.02*(p.miniSpin||0),r=4.6,e1=13+10*rear,e2=e1+10*mid,e3=e2+10*front;for(let k=0;k<3;k++){const ph=spin+k*Math.PI*2/3,y=Math.sin(ph)*r;ctx.strokeStyle="#59656a";ctx.lineWidth=3.2;ctx.beginPath();ctx.moveTo(11,y);ctx.lineTo(e3,y);ctx.stroke()}if(muzzle>.01){ctx.globalAlpha=muzzle;rect(e3-3,-7,6,14,2.5,"#59656a");for(let k=0;k<3;k++){const ph=spin+k*Math.PI*2/3,y=Math.sin(ph)*r;ctx.fillStyle="#20272b";ctx.beginPath();ctx.roundRect(e3+.2,y-1.25,2.8,2.5,1.1);ctx.fill()}}ctx.restore();
+ ctx.save();ctx.globalAlpha=h;rect(-10-h*8,-8,8,16,3,"#344652");rect(2+h*8,-8,8,16,3,"#344652");ctx.restore();if(mount<=.01)return;ctx.save();ctx.translate(0,(1-mount)*11);rect(-7,-8,18,16,5,"#4f5960");const spin=(p.miniAngle||0),r=4.6,e1=13+10*rear,e2=e1+10*mid,e3=e2+10*front;for(let k=0;k<3;k++){const ph=spin+k*Math.PI*2/3,y=Math.sin(ph)*r;ctx.strokeStyle="#59656a";ctx.lineWidth=3.2;ctx.beginPath();ctx.moveTo(11,y);ctx.lineTo(e3,y);ctx.stroke()}if(muzzle>.01){ctx.globalAlpha=muzzle;rect(e3-3,-7,6,14,2.5,"#59656a");for(let k=0;k<3;k++){const ph=spin+k*Math.PI*2/3,y=Math.sin(ph)*r;ctx.fillStyle="#20272b";ctx.beginPath();ctx.roundRect(e3+.2,y-1.25,2.8,2.5,1.1);ctx.fill()}}ctx.restore();
 }
 
 function drawArtillery(ctx, p, s, { body, dark, light }, rect) {
@@ -269,7 +340,7 @@ function drawHammer(ctx, p, s) {
         s.time - e.start < length,
     );
   const ready = p.hammerReadied
-    ? ease(clamp(1 - (p.hammerReadyAt - s.serverTime) / 280, 0, 1))
+    ? ease(clamp(1 - (p.hammerReadyAt - s.serverTime) / DuelKit.demo.hammer.prep, 0, 1))
     : 0;
   const powered = swing ? swing.empowered : p.hammerEmpowered,
     glow = powered ? "#fff1b1" : "#a8def3";
@@ -280,7 +351,7 @@ function drawHammer(ctx, p, s) {
   ctx.globalAlpha = p.hammerReadied ? 1 : 0.75;
   if (swing) {
     const { reach, halfAngle } = DuelKit.demo.hammer,
-      range = reach * (powered ? 2 : 1),
+      range = reach,
       age = Math.max(0, s.time - swing.start),
       t = 1 - (1 - clamp(age / 150, 0, 1)) ** 3,
       fade = 1 - ease(clamp((age - 150) / (length - 150), 0, 1));

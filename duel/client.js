@@ -1,19 +1,35 @@
-import { drawYard, drawGrass, drawRadar, drawStrikeMap } from "./renderers/arena.js";
+import {
+  drawYard,
+  drawPortals,
+  drawGrass,
+  drawRadar,
+  drawStorm,
+  drawStrikeMarks,
+} from "./renderers/arena.js";
 import { friends } from "./social.js";
+import { setupMatchTools } from "./match-tools.js";
 import { setupSettings, keyName } from "./settings.js";
 import { showArmory } from "./armory.js";
 import { setupTankSelect } from "./tank-select.js";
+import { setupTouch, goFullscreen } from "./touch.js";
 import { setupTraining, toggleTraining, updateTraining } from "./training.js";
 import {
   drawPlayerTank,
+  drawRocks,
   drawProjectilesAndFields,
   drawCombatEvents,
   drawDashes,
   stepEffects,
+  drawStuckCharges,
   resetEffects,
   drawLowEffects,
   drawHighEffects,
+  drawSmoke,
 } from "./renderers/index.js";
+import { play, purchaseSound } from "./sound.js";
+import { showMatchup, showLineup } from "./matchup.js";
+import { showSkills } from "./skills.js";
+import { matchReport, showBoard } from "./board.js";
 
 const $ = (id) => document.getElementById(id),
   field = $("field"),
@@ -89,12 +105,37 @@ function drawTrail(players, now) {
   }
   ctx.restore();
 }
+const ffa = () => latest?.mode === "ffa";
 let preview = null,
   aimRange = 360,
   aimTrace = null;
 const settings = setupSettings(stopInput);
+const tools = setupMatchTools({
+  send: (m) => send(m),
+  seat: () => seat,
+  latest: () => latest,
+  playing: () => started,
+});
 const demo = DuelKit.demo;
-const targeted = ["grenade", "charge"];
+const touch = setupTouch({
+  press: (slot, token) => pressSlot(slot, token),
+  release: (slot, token, cancel) => releaseSlot(slot, token, cancel),
+  aimAt(angle, reach) {
+    aim = angle;
+    aimX = 36 * Math.cos(aim);
+    aimY = 36 * Math.sin(aim);
+    if (reach !== undefined && targeted.includes(preview?.type))
+      aimRange = reach * castRanges[preview.type][0];
+  },
+});
+// Phones see about as much of the arena as a computer does.
+let baseZoom = 1,
+  zoom = 1;
+const viewWidth = () => innerWidth / zoom,
+  viewHeight = () => innerHeight / zoom;
+// Tanks whose ultimate sits on the weapon-mode key, Q by default.
+const modeUlt = (p) => ["mountaineer", "hive", "flamer", "warden", "sapper", "lodestone", "lancer"].includes(p.classId);
+const targeted = ["grenade", "charge", "hop", "supply", "slam", "rockwall", "icicle", "tripwire"];
 const castRanges = {
   cut: [demo.cut.reach, 0],
   shield: [0, 50],
@@ -105,21 +146,50 @@ const castRanges = {
   blitz: [demo.blitz.range, 0],
   frenzy: [0, 43],
   oil: [-28, 52],
-  hop: [0, 140],
+  hop: [demo.hop.range, demo.hop.radius],
   mine: [0, demo.mine.radius],
   volley: [(demo.miniMissile.speed * demo.miniMissile.life) / 1000, 0],
   siege: [0, 50],
-  charge: [390, 150],
+  charge: [demo.charge.range, demo.charge.radius],
   blink: [240, 0],
   incendiary: [0, 50],
   firepower: [0, 50],
   station: [0, 145],
   rocket: [demo.rocket.range + demo.rocket.muzzle, demo.rocket.radius],
-  breach: [0, 80],
-  flashover: [0, 175],
+  slam: [demo.slam.range, demo.slam.radius],
+  flashover: [0, demo.oil.radius],
   railgun: [demo.rail.range, 0],
   seeking: [0, 50],
   gatling: [0, 520],
+  smoke: [0, demo.smoke.radius],
+  saboflage: [0, 50],
+  emp: [0, demo.emp.radius],
+  icerang: [demo.icerang.range, 0],
+  rockwall: [demo.rock.range, 0],
+  ice: [0, demo.ice.orbit],
+  icicle: [demo.ice.speed * (demo.ice.life / 1000), 0],
+  launch: [0, demo.drone.orbit],
+  recall: [0, demo.screen.orbit],
+  swarm: [0, demo.swarm.range],
+  heatvent: [0, demo.vent.radius],
+  thermite: [demo.thermite.range, 0],
+  meltdown: [0, demo.meltdown.radius],
+  tether: [0, demo.tether.range],
+  bulkhead: [demo.bulkhead.range, 0],
+  overhaul: [0, demo.overhaul.radius],
+  rampart: [demo.rampart.range, 0],
+  tripwire: [demo.tripwire.range, 0],
+  bunker: [0, 50],
+  attract: [0, demo.polarity.range],
+  repel: [0, demo.polarity.near],
+  flip: [0, demo.polarity.flip],
+  lens: [demo.lance.range * demo.lance.lensReach, 0],
+  ventdash: [160, 0],
+  prism: [demo.lance.range, 0],
+  fixer: [0, 50],
+  ricochet: [0, 50],
+  mark: [0, 50],
+  supply: [demo.supply.range, demo.supply.radius],
 };
 function sight(type) {
   const [reach, radius] = castRanges[type] || [60, 0];
@@ -131,9 +201,7 @@ function sight(type) {
       ? 0
       : targeted.includes(type)
         ? Math.min(reach, aimRange)
-        : type === "hammer" && predicted.hammerEmpowered
-          ? reach + demo.hammer.reach
-          : reach,
+        : reach,
     r:
       type === "grenade"
         ? predicted.grenadeMode === "magnetic"
@@ -143,17 +211,91 @@ function sight(type) {
     charge,
   };
 }
+const steering = () =>
+  touch.move || {
+    x: (keys.right ? 1 : 0) - (keys.left ? 1 : 0),
+    y: (keys.down ? 1 : 0) - (keys.up ? 1 : 0),
+  };
 function dashAngle() {
-  const x = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-  const y = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+  const { x, y } = steering();
   return settings.prefs.dash === "move" && (x || y) ? Math.atan2(y, x) : aim;
 }
+const myTeam = () => predicted?.team;
+const enemiesIn = (players) => players.filter((p) => p.team !== myTeam());
+// The tanks this one can bump into. Hidden ones have no known position.
+const tanksAround = (players) =>
+  players.filter((p) => p.id !== seat.id && !p.hidden);
+// Shows the real landing spot, after cover and other tanks are avoided.
+function drawHopAim(local) {
+  if (local.hopTicks > 0) return;
+  const d = sight("hop").d,
+    spot = hopTarget(
+      local,
+      local.x + d * Math.cos(aim),
+      local.y + d * Math.sin(aim),
+      tanksAround(latest.players),
+    );
+  ctx.save();
+  ctx.strokeStyle = settings.prefs.contrast ? "#111" : "#147697";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([8, 5]);
+  ctx.beginPath();
+  ctx.moveTo(local.x - camera.x, local.y - camera.y);
+  ctx.lineTo(spot.x - camera.x, spot.y - camera.y);
+  ctx.stroke();
+  ctx.restore();
+  landingMark(spot, "#147697");
+}
+// Corner brackets around the tank Blitzkrieg is locked on to.
+function drawLock(target, color, now) {
+  ctx.save();
+  ctx.translate(target.x - camera.x, target.y - camera.y);
+  ctx.rotate(now / 700);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 5;
+  const size = 50 + 3 * Math.sin(now / 90);
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath();
+    ctx.arc(0, 0, size, (i * Math.PI) / 2 - 0.45, (i * Math.PI) / 2 + 0.45);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+function landingMark(spot, color) {
+  ctx.save();
+  ctx.translate(spot.x - camera.x, spot.y - camera.y);
+  ctx.strokeStyle = ctx.fillStyle = color;
+  ctx.lineWidth = 3;
+  for (const r of [demo.hop.radius, 30]) {
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.globalAlpha = 0.1;
+    ctx.fill();
+    ctx.globalAlpha = 0.8;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+const lockable = (local, players, fields, time) =>
+  blitzTarget(local, enemiesIn(players), fields, time, aim);
 function drawSight(local, now) {
+  const hammerReady =
+    local.hammerReadied && serverNow(now) >= local.hammerReadyAt;
   const type =
-    preview?.type ||
+    (preview?.type !== "hammer" && preview?.type) ||
+    (hammerReady && "hammer") ||
     (fire && local.classId === "artillery" && !local.siegeReadyAt && "rocket") ||
     ((aimTrace?.until || 0) > now && aimTrace.type);
-  if (!type) return;
+  // The hammer shows its reach only once it can swing.
+  if (!type || (type === "hammer" && !hammerReady)) return;
+  if (type === "hop") return drawHopAim(local);
+  if (
+    type === "blitz" &&
+    (local.blitzLock && serverNow(now) < local.blitzEnd
+      ? true
+      : lockable(local, latest.players, latest.fields, serverNow(now)))
+  )
+    return;
   const { d, r, charge } = sight(type),
     x = local.x - camera.x,
     y = local.y - camera.y;
@@ -195,7 +337,7 @@ function drawSight(local, now) {
   ctx.restore();
   if (end > 450) {
     ctx.save();
-    ctx.font = "bold 13px system-ui";
+    ctx.font = "13px 'Black Ops One', system-ui";
     ctx.textAlign = "center";
     ctx.fillStyle = "#173c50";
     ctx.fillText(
@@ -206,9 +348,78 @@ function drawSight(local, now) {
     ctx.restore();
   }
 }
+// A round that hit a wall between two snapshots goes by way of that wall.
+function bounced(a, b, q) {
+  const { turn } = b,
+    first = Math.hypot(turn.x - a.x, turn.y - a.y),
+    second = Math.hypot(b.x - turn.x, b.y - turn.y),
+    along = q * (first + second),
+    [from, to, share] =
+      along < first ? [a, turn, along / (first || 1)] : [turn, b, (along - first) / (second || 1)];
+  return {
+    ...b,
+    x: from.x + (to.x - from.x) * share,
+    y: from.y + (to.y - from.y) * share,
+    angle: along < first ? a.angle : b.angle,
+  };
+}
+// Shows where a loaded Bouncing Round would go, over its first few bounces.
+function drawBounces(local) {
+  if (!local.bounceReady || !local.alive) return;
+  let { x, y } = local,
+    left = 1300,
+    dx = Math.cos(aim),
+    dy = Math.sin(aim);
+  ctx.save();
+  ctx.strokeStyle = settings.prefs.contrast ? "#111" : "#147697";
+  ctx.lineWidth = 2;
+  ctx.globalAlpha = 0.65;
+  ctx.setLineDash([4, 9]);
+  ctx.beginPath();
+  ctx.moveTo(x - camera.x, y - camera.y);
+  for (let i = 0; i < 4 && left > 0; i++) {
+    const wall = DuelMap.hit(x, y, x + dx * left, y + dy * left);
+    if (wall) {
+      left *= 1 - wall.t;
+      x = wall.x + wall.nx * 0.5;
+      y = wall.y + wall.ny * 0.5;
+      if (wall.nx) dx = -dx;
+      else dy = -dy;
+    } else {
+      x += dx * left;
+      y += dy * left;
+      left = 0;
+    }
+    ctx.lineTo(x - camera.x, y - camera.y);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+// Trackpad aiming hides the pointer, so this shows where the turret points.
+function drawReticle(local) {
+  if (touch.on || settings.prefs.aim !== "trackpad" || latest.phase !== "fight" ||
+    !local.alive || deployed()) return;
+  const x = local.x - camera.x + 190 * Math.cos(aim),
+    y = local.y - camera.y + 190 * Math.sin(aim);
+  ctx.save();
+  ctx.lineCap = "round";
+  for (const [color, width] of [["#ffffffe0", 5], [settings.prefs.contrast ? "#111" : "#14597a", 2]]) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.arc(x, y, 9, 0, Math.PI * 2);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      ctx.moveTo(x + 6 * dx, y + 6 * dy);
+      ctx.lineTo(x + 14 * dx, y + 14 * dy);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 const social = friends(send);
 function stopInput() {
   for (const key of Object.keys(keys)) delete keys[key];
+  touch.reset();
   fire = false;
   dashQueued = null;
   preview = null;
@@ -217,16 +428,63 @@ function stopInput() {
   pending = [];
   debt = 0;
 }
+function scoreboard(open) {
+  $("liveReport").hidden = !open;
+  $("scoreToggle").setAttribute("aria-expanded", String(open));
+  if (open && latest && seat) matchReport($("liveRows"),latest.players,seat,false);
+}
+$("scoreToggle").onclick = () => scoreboard($("liveReport").hidden);
+$("closeBoard").onclick = () => scoreboard(false);
+let peeking = false;
+addEventListener("keydown", e => {
+  if (e.code !== "Tab" || !started || latest?.phase !== "fight" || settings.dialog.open ||
+    !$("training").hidden || !$("strike").hidden || !$("armory").hidden ||
+    (document.activeElement !== document.body && document.activeElement !== field && !document.pointerLockElement)) return;
+  e.preventDefault();
+  if (!e.repeat && $("liveReport").hidden) { peeking = true; scoreboard(true); }
+});
+function endPeek() { if (peeking) scoreboard(false); peeking = false; }
+addEventListener("keyup", e => { if (e.code === "Tab") endPeek(); });
+addEventListener("blur", endPeek);
+let receiptTimer;
+function receipt(id, balance, paid) {
+  const [name, tier, listed] = DuelKit.store[id],
+    price = paid ?? listed;
+  purchaseSound(price);
+  const box = $("receipt");
+  box.textContent = name + " equipped · −" + price + " credits · " + balance + " left";
+  box.dataset.tier = tier;
+  box.hidden = false;
+  box.getAnimations().forEach(a => a.cancel());
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    box.animate([{transform:"translateY(7px)",opacity:.3},{transform:"translateY(0)",opacity:1}],{duration:200+price*26,easing:"ease-out"});
+    box.animate([{boxShadow:"inset 0 0 "+(8+price*3)+"px var(--reward)"},{boxShadow:"inset 0 0 0 transparent"}],{duration:300+price*60});
+  }
+  clearTimeout(receiptTimer);
+  receiptTimer = setTimeout(()=>box.hidden=true,2200);
+}
+document.addEventListener("click",e => {
+  const b=e.target.closest("button");
+  if(b && !b.disabled && !b.dataset.item) play(b.closest("#tankSelect, #tanks") ? "chassis" : "menu");
+});
 function showGame(active) {
   if (active !== started) {
+    scoreboard(false);
+    $("receipt").hidden=true;
+    overview = 0;
+    document.body.classList.remove("deployed");
     stopInput();
     frames = [];
     events = [];
+    feed = [];
     smoothX = smoothY = 0;
   }
   started = active;
+  if (!active) hideRoundEnd();
   if (!active) $("armory").hidden = $("strike").hidden = $("training").hidden = true;
   field.hidden = $("hud").hidden = !active;
+  // Matches draw the touch controls, so the menu has to put them away.
+  if (!active) touch.update(false);
   $("lobby").hidden = active;
   if (!active && document.pointerLockElement === field)
     document.exitPointerLock();
@@ -235,10 +493,12 @@ function showGame(active) {
 }
 function buttons() {
   const disabled = ws?.readyState !== WebSocket.OPEN || lifecycleBusy;
-  $("create").disabled = $("join").disabled = disabled;
+  $("create").disabled = $("join").disabled = $("watch").disabled = disabled;
 }
 function forget() {
   seat = null;
+  tools.reset();
+  document.body.classList.remove("watching");
   sessionStorage.removeItem("treadline-seat");
   predicted = latest = null;
   frames = [];
@@ -258,7 +518,8 @@ function connect() {
     $("net").textContent = "Connected";
     lifecycleBusy = !!seat;
     buttons();
-    if (seat) send({ type: "resume", code: seat.code, token: seat.token });
+    if (seat?.spectator) send({ type: "watch", code: seat.code, name: $("playerName").value });
+    else if (seat) send({ type: "resume", code: seat.code, token: seat.token });
     else $("status").textContent = "";
   };
   ws.onclose = () => {
@@ -277,6 +538,7 @@ function connect() {
     const m = JSON.parse(e.data),
       now = performance.now();
     if (social.receive(m, seat)) return;
+    if (tools.receive(m)) return;
     if (m.type === "pong") {
       ping = Math.round(now - m.sent);
       $("stats").textContent =
@@ -291,7 +553,9 @@ function connect() {
       return;
     }
     if (m.type === "joined") {
-      seat = { id: m.id, code: m.code, token: m.token };
+      seat = m.spectator
+        ? { id: m.id, code: m.code, spectator: true }
+        : { id: m.id, code: m.code, token: m.token };
       sessionStorage.setItem("treadline-seat", JSON.stringify(seat));
       lifecycleBusy = false;
       buttons();
@@ -301,7 +565,7 @@ function connect() {
       link.search = "";
       link.searchParams.set("room", m.code);
       $("invite").value = link.href;
-      $("status").textContent = "Waiting for the second player…";
+      $("status").textContent = "";
       return;
     }
     if (m.type === "waiting") {
@@ -314,21 +578,128 @@ function connect() {
       updateState(m, now);
       return;
     }
+    if (m.type === "purchased") { receipt(m.item,m.credits,m.paid); return; }
+    if (started && m.id === seat.id && m.type === "shot") play("cannon");
+    if (started && m.id === seat.id && ["ability","breakdown","shield","capacitor","grenade_launch"].includes(m.type)) play("ability");
+    if (started && m.type === "damage")
+      play(m.id === seat.id ? "hurt" : "hit");
+    if (started && m.type === "death")
+      announceDeath(m, now);
     if (started && !(m.type === "shot" && m.id === seat.id))
       events.push({ ...m, start: now });
   };
+}
+// In free-for-all the kill sound is for your own kills, and a feed names both.
+let feed = [];
+function announceDeath(m, now) {
+  const tank = (id) => latest?.players.find((p) => p.id === id),
+    out = tank(m.id),
+    by = tank(m.by);
+  if (!ffa()) return play(out?.team === myTeam() ? "death" : "kill");
+  if (m.id === seat.id) play("death");
+  else if (m.by === seat.id) play("kill");
+  if (m.id === seat.id) destroyedBy = by?.name || "";
+  feed.push({ by, out, until: now + 5000 });
+}
+let destroyedBy = "",
+  cover = null;
+// Says what bots changed while they shopped: in the shop between rounds, or in
+// the feed during free-for-all.
+let botNews = [];
+function watchBots(m, now) {
+  if (m.phase === "fight" && latest?.phase !== "fight") botNews = [];
+  for (const p of m.players) {
+    const before = p.bot && latest?.players.find((q) => q.id === p.id);
+    if (!before || !latest.started) continue;
+    const swapped = p.classId !== before.classId,
+      tank = p.classId[0].toUpperCase() + p.classId.slice(1),
+      bought = (p.items || []).filter((id) => before.items && !before.items.includes(id));
+    if (m.mode === "ffa") {
+      if (swapped) feed.push({ by: p, text: " switched to " + tank, until: now + 5000 });
+      continue;
+    }
+    if (m.phase !== "buy" || !(swapped || bought.length)) continue;
+    let news = botNews.find((n) => n.id === p.id);
+    if (!news) botNews.push((news = { id: p.id, name: p.name, bought: [] }));
+    if (swapped) news.tank = tank;
+    news.bought.push(...bought.map((id) => DuelKit.store[id][0]));
+  }
+  $("botNews").hidden = m.phase !== "buy" || !botNews.length;
+  $("botNews").textContent = botNews
+    .map(
+      ({ name, tank, bought }) =>
+        name +
+        (tank ? " switched to " + tank : "") +
+        (tank && bought.length ? " and" : "") +
+        (bought.length ? " bought " + bought.join(", ") : ""),
+    )
+    .join("\n");
+}
+function showFeed(now) {
+  feed = feed.filter((f) => f.until > now).slice(-4);
+  const stamp = feed.map((f) => f.until).join();
+  if ($("feed").dataset.stamp === stamp) return;
+  $("feed").dataset.stamp = stamp;
+  $("feed").replaceChildren(
+    ...feed.map(({ by, out, text }) => {
+      const row = document.createElement("div"),
+        name = (p) => {
+          const b = document.createElement("b");
+          b.textContent = p?.name || "Someone";
+          b.className = p?.id === seat.id ? "you" : "";
+          return b;
+        };
+      if (text) {
+        row.append(name(by), text);
+        return row;
+      }
+      row.append(...(by ? [name(by), " destroyed "] : []), name(out));
+      if (!by) row.append(" was destroyed");
+      return row;
+    }),
+  );
 }
 function speed(p, serverTime) {
   return DuelKit.speed(p, serverTime);
 }
 // Mirrors how the host applies one input, including dashes.
-function simulate(p, input, other, serverTime) {
+function simulate(p, input, others, serverTime) {
   if (Number.isFinite(input.dash)) startDash(p, input.dash, serverTime);
-  dashStep(p, other, serverTime);
-  const airborne = p.airUntil > serverTime;
-  move(p, input, airborne ? null : other, speed(p, serverTime), airborne);
+  dashStep(p, others, serverTime);
+  hopStep(p, input, others);
+  if (!p.hopTicks)
+    move(p, input, obstacles(p, others, serverTime), speed(p, serverTime));
+}
+// Rebuilds the walls when a piece breaks off, and throws debris from the spot.
+function updateCover(m, now) {
+  rebuildCover(m, now);
+  // Rock Wall boulders join the walls the browser predicts against.
+  const key = (m.rocks || []).map((k) => k.id).join();
+  if (cover.rocks !== key) {
+    DuelMap.setRocks(cover.walls, m.rocks || []);
+    cover.rocks = key;
+  }
+}
+function rebuildCover(m, now) {
+  if (cover?.map === m.map && cover.walls.code === m.walls) return;
+  const before = cover?.map === m.map && cover.walls,
+    walls = DuelMap.wallsFrom(m.map, m.walls, before);
+  cover = { map: m.map, walls };
+  if (!before || !started) return;
+  for (const spots of DuelMap.broken(before, walls)) {
+    const [x, y] = spots[spots.length >> 1];
+    events.push({ type: "wall", spots, start: now });
+    if (spots.length > 5 && predicted && Math.hypot(x - predicted.x, y - predicted.y) < 900)
+      play("crumble");
+  }
 }
 function updateState(m, now) {
+  // A spectator sees through whichever tank it follows.
+  if (seat.spectator && m.spectating && m.spectating.follow !== seat.id) {
+    seat.id = m.spectating.follow;
+    predicted = null;
+  }
+  document.body.classList.toggle("watching", !!seat.spectator);
   const self = m.players.find((p) => p.id === seat.id);
   if (!self) return;
   const reset =
@@ -336,8 +707,10 @@ function updateState(m, now) {
     !predicted ||
     self.life !== predicted.life ||
     self.alive !== predicted.alive;
-  showGame(m.started);
-  DuelMap.use(m.map);
+  showGame(m.started || !!m.held);
+  if (!m.started && !m.held) showWaiting(m, self);
+  updateCover(m, now);
+  DuelMap.use(m.map, cover.walls);
   if (reset) {
     treadPrints = [];
     lastPrint.clear();
@@ -351,9 +724,8 @@ function updateState(m, now) {
   }
   pending = pending.filter((i) => i.seq > self.lastProcessedInput);
   const next = { ...self, cooldowns: { ...self.cooldowns } },
-    other = m.players.find((p) => p.id !== seat.id);
-  for (const i of pending)
-    simulate(next, i, other, m.serverTime);
+    others = tanksAround(m.players);
+  for (const i of pending) simulate(next, i, others, m.serverTime);
   if (!reset) {
     smoothX += predicted.x - next.x;
     smoothY += predicted.y - next.y;
@@ -364,33 +736,175 @@ function updateState(m, now) {
     stopInput();
     if (document.pointerLockElement) document.exitPointerLock();
   }
+  if (m.training && m.training.destroyed > (latest?.training?.destroyed ?? 0))
+    play("kill");
+  if (m.phase !== "fight" && latest?.phase === "fight")
+    showRoundEnd(m, self, now);
+  watchBots(m, now);
   latest = { ...m, arrival: now };
-  showArmory(m, self, send);
-  updateTraining(m, self, other);
-  $("leaveGame").textContent = m.training ? "Leave training" : "Leave duel";
+  if (m.phase === "fight" || now >= roundEndUntil) hideRoundEnd();
+  if ($("roundEnd").hidden && !seat.spectator) showArmory(m, self, send, destroyedBy);
+  updateTraining(
+    m,
+    self,
+    m.players.find((p) => p.team !== self.team),
+  );
+  $("leaveGame").textContent = seat.spectator
+    ? "Stop watching"
+    : m.training
+      ? "Leave training"
+      : "Leave duel";
+  tools.update(m, m.serverTime);
   $("trainingToggle").textContent =
-    "Training panel · " + keyName(settings.prefs.binds.training);
+    "Training panel" +
+    (touch.on ? "" : " · " + keyName(settings.prefs.binds.training));
   frames.push(latest);
   if (frames.length > 10) frames.shift();
-  $("meLabel").textContent =
-    "YOU · " +
-    self.classId.toUpperCase() +
-    "   " +
-    self.hp +
-    " / " +
-    self.maxHp;
-  $("meHp").max = self.maxHp;
-  $("meHp").value = self.hp;
-  if (other) {
-    $("foeLabel").textContent =
-      other.classId.toUpperCase() + "   " + other.hp + " / " + other.maxHp;
-    $("foeHp").max = other.maxHp;
-    $("foeHp").value = other.hp;
+  if (m.started) showBars(m, self);
+  if (m.phase !== "fight") scoreboard(false);
+  else if (!$("liveReport").hidden) matchReport($("liveRows"),m.players,self,false);
+}
+// One health bar per tank, yours first.
+let barsHeight = 36;
+function showBars(m, self) {
+  const mates = m.players.filter((p) => p.team === self.team && p !== self);
+  $("board").hidden = m.mode !== "ffa";
+  $("theirs").hidden = m.mode === "ffa";
+  if (m.mode === "ffa") showBoard($("board"), m.players, self, 5);
+  for (const [box, tanks] of [
+    [$("ours"), [self, ...mates]],
+    [
+      $("theirs"),
+      m.mode === "ffa" ? [] : m.players.filter((p) => p.team !== self.team),
+    ],
+  ]) {
+    const resized = box.children.length !== tanks.length;
+    while (box.children.length > tanks.length) box.lastChild.remove();
+    while (box.children.length < tanks.length) {
+      const row = document.createElement("div");
+      row.append(
+        document.createElement("b"),
+        document.createElement("progress"),
+      );
+      box.append(row);
+    }
+    tanks.forEach((p, i) => {
+      const [label, bar] = box.children[i].children;
+      box.children[i].className = p.alive ? "" : "out";
+      label.textContent =
+        p.name +
+        " · " +
+        p.classId.toUpperCase() +
+        "   " +
+        p.hp +
+        (p.bonusHp + p.guardHp + p.barrierHp ? " +" + (p.bonusHp + p.guardHp + p.barrierHp) : "") +
+        " / " +
+        p.maxHp;
+      bar.max = p.maxHp;
+      bar.value = p.hp;
+    });
+    if (!resized) continue;
+    document.body.classList.toggle("teams", m.teamSize > 1);
+    barsHeight = $("ours").offsetHeight;
+    document.body.style.setProperty("--bars", barsHeight + "px");
   }
 }
+// The waiting room: who is in, and how many seats are still open.
+const hostSeats = {
+  add: (team) => send({ type: "bot", add: true, team }),
+  remove: (id) => send({ type: "bot", remove: id }),
+};
+$("botLevel").value = localStorage.duelBots || "normal";
+if (!$("botLevel").value) $("botLevel").value = "normal";
+$("botLevel").onchange = () => {
+  const level = $("botLevel").value;
+  try {
+    localStorage.duelBots = level;
+  } catch {}
+  send({ type: "bot", level });
+};
+function showWaiting(m, self) {
+  const size = m.mode === "ffa" ? demo.ffa.seats : 2 * m.teamSize,
+    open = size - m.players.length,
+    mine = m.players.filter((p) => p.team === self.team).length,
+    isHost = m.host === seat.id && !m.live && !seat.spectator,
+    seats = isHost && m.mode !== "relay" ? hostSeats : null;
+  $("botLevelRow").hidden = !seats;
+  $("fillBots").hidden = !seats || open < 1;
+  $("startMatch").hidden = !isHost || m.mode !== "ffa";
+  $("startMatch").disabled = m.players.length < 2;
+  if (m.mode === "ffa") {
+    showLineup($("lineup"), m.players, seat.id, size, seats, m.botLevel);
+    $("switchTeam").hidden = true;
+    $("inviteHelp").textContent =
+      `Up to ${size} tanks can play. Friends can join with this link at any time, and take over a bot if the room is full.`;
+    if (!m.live)
+      $("status").textContent = !isHost
+        ? "Waiting for the host to start…"
+        : m.players.length < 2
+          ? "Invite someone or add a bot to start."
+          : "Start when everyone is in.";
+    return;
+  }
+  showMatchup($("lineup"), m.players, seat.id, m.teamSize, seats, m.botLevel);
+  $("switchTeam").hidden =
+    m.live ||
+    seat.spectator || m.teamSize === 1 || m.players.length - mine >= m.teamSize;
+  $("inviteHelp").textContent =
+    (m.teamSize === 1
+      ? "Send this link to your opponent. The duel starts when both seats are filled."
+      : `Send this link to the other players. The match starts when all ${size} seats are filled.`) +
+    (seats ? " Bots can fill any seat." : "");
+  if (!m.live && open > 0)
+    $("status").textContent =
+      open === 1 ? "Waiting for one more player…" : `Waiting for ${open} more players…`;
+}
+// Says how the round went before the shop opens over the arena.
+let roundEndUntil = 0;
+function showRoundEnd(m, self, now) {
+  const won = m.winner === self.team,
+    other = m.players.find((p) => p.team !== self.team),
+    finished = m.phase === "finished";
+  roundEndUntil = now + (finished ? 4000 : 3000);
+  const place = DuelKit.standings(m.players).indexOf(self) + 1;
+  $("roundEnd").hidden = false;
+  // Free-for-all can end while the shop is open.
+  $("armory").hidden = true;
+  $("roundEnd").className = won ? "won" : "lost";
+  $("roundResult").textContent =
+    (finished ? "Match" : "Round") + (won ? " won" : " lost");
+  $("roundScore").textContent =
+    (m.teamSize > 1 ? "Your team" : self.name) +
+    "  " +
+    self.wins +
+    " – " +
+    (other?.wins || 0) +
+    "  " +
+    (m.teamSize > 1 ? "Enemy team" : other?.name || "");
+  $("roundPay").textContent = finished
+    ? ""
+    : "+" + DuelKit.roundCredits(m.round, self.lossStreak) + " credits";
+  if (m.mode === "ffa") {
+    $("roundResult").textContent = won ? "You win" : DuelKit.ordinal(place) + " place";
+    $("roundScore").textContent =
+      (won ? "" : m.players.find((p) => p.team === m.winner)?.name + " wins · ") +
+      "You destroyed " + self.kills + " and were destroyed " +
+      (self.deaths === 1 ? "once" : self.deaths + " times");
+  }
+  $("victoryHonors").hidden = !finished;
+  if (finished) matchReport($("victoryHonors"),m.players,self,true);
+  $("roundSkip").textContent = finished ? "Continue" : "Open shop";
+  play(won ? "win" : "lose");
+}
+function hideRoundEnd() {
+  $("roundEnd").hidden = true;
+  roundEndUntil = 0;
+}
+$("roundSkip").onclick = () => (roundEndUntil = 0);
 function enter(type) {
+  if (touch.on) goFullscreen();
   const code = $("code").value.trim().toUpperCase();
-  if (type === "join" && !/^[A-Z0-9]{4}$/.test(code)) {
+  if (type !== "create" && !/^[A-Z0-9]{4}$/.test(code)) {
     $("status").textContent = "Enter a four-character room code.";
     return;
   }
@@ -398,16 +912,25 @@ function enter(type) {
     type,
     code,
     classId: selected,
+    name: $("playerName").value,
     mode: $("rules").value,
+    botLevel: $("botLevel").value,
   });
   buttons();
 }
+$("playerName").value = localStorage.duelName || "";
+$("playerName").oninput = () => {
+  try {
+    localStorage.duelName = $("playerName").value.trim();
+  } catch {}
+};
 $("rules").onchange = () => {
   $("create").textContent =
     $("rules").value === "training" ? "Start training" : "Create room";
 };
 setupTraining(send);
 $("create").onclick = () => enter("create");
+$("watch").onclick = () => enter("watch");
 $("joinForm").onsubmit = (e) => {
   e.preventDefault();
   enter("join");
@@ -428,8 +951,14 @@ function leave() {
   $("status").textContent = "";
   buttons();
 }
-$("leaveWait").onclick = $("leaveGame").onclick = leave;
+$("leaveWait").onclick =
+  $("leaveGame").onclick =
+  $("leaveTurn").onclick =
+    leave;
 $("leaveMatch").onclick = leave;
+$("switchTeam").onclick = () => send({ type: "team" });
+$("fillBots").onclick = () => send({ type: "bot", fill: true });
+$("startMatch").onclick = () => send({ type: "start" });
 setupTankSelect(selected, (id) => (selected = id));
 const serverNow = (now) => latest.serverTime + now - latest.arrival;
 // Each round opens with a countdown before anyone can move or fire.
@@ -439,7 +968,9 @@ function act(type, extra = {}) {
     send({ type, life: predicted.life, angle: aim, ...extra });
 }
 field.oncontextmenu = (e) => e.preventDefault();
-function press(code) {
+const press = (code) => pressSlot(settings.action(code), code);
+function pressSlot(slot, code) {
+  if (seat?.spectator || latest?.held || tools.typing()) return;
   if (
     !started ||
     latest?.phase !== "fight" ||
@@ -447,7 +978,6 @@ function press(code) {
     !predicted?.alive
   )
     return;
-  const slot = settings.action(code);
   if (!slot) return;
   if (["up", "down", "right", "left"].includes(slot)) {
     keys[slot] = true;
@@ -467,18 +997,18 @@ function press(code) {
     dashQueued = dashAngle();
     return;
   }
-  // While deployed, Artillery targets on the map instead.
+  // While deployed, clicks place Orbital Strike shots instead.
   if (slot === "fire" && predicted.siegeReadyAt) return;
   if (slot === "fire") {
     fire = true;
     return;
   }
   const type =
-    ["seeking", "gatling"].includes(slot) && predicted.items.includes(slot)
+    DuelKit.actives.includes(slot) && predicted.items.includes(slot)
       ? slot
       : DuelKit.classes[predicted.classId].abilities[slot]?.[1];
   if (!type) return;
-  if (settings.prefs.aim === "trackpad" && targeted.includes(type))
+  if ((touch.on || settings.prefs.aim === "trackpad") && targeted.includes(type))
     aimRange = 360;
   if (type === "grenadeMode") {
     act(type, {
@@ -488,14 +1018,15 @@ function press(code) {
   }
   preview = { code, type };
 }
-function release(code) {
-  const slot = settings.action(code);
+const release = (code) => releaseSlot(settings.action(code), code);
+function releaseSlot(slot, code, cancel = false) {
   delete keys[slot];
   if (slot === "fire") fire = false;
   if (preview?.code !== code) return;
   const type = preview.type;
   preview = null;
   if (
+    cancel ||
     !started ||
     latest?.phase !== "fight" ||
     settings.dialog.open ||
@@ -512,7 +1043,12 @@ function release(code) {
   aimTrace = { type, until: performance.now() + 220 };
 }
 field.onmousedown = (e) => {
-  if (settings.dialog.open || latest?.phase !== "fight") return;
+  if (deployed()) {
+    if (e.button === 0 && !settings.dialog.open)
+      act("strike", worldPoint({ x: e.clientX, y: e.clientY }));
+    return;
+  }
+  if (touch.on || settings.dialog.open || latest?.phase !== "fight") return;
   if (
     settings.prefs.aim === "trackpad" &&
     document.pointerLockElement !== field
@@ -523,7 +1059,9 @@ field.onmousedown = (e) => {
   press("Mouse" + e.button);
 };
 field.onmousemove = (e) => {
-  if (!started || settings.dialog.open || latest?.phase !== "fight") return;
+  if (deployed() && !touch.on) strikeCursor = { x: e.clientX, y: e.clientY };
+  if (touch.on || !started || settings.dialog.open || latest?.phase !== "fight")
+    return;
   if (settings.prefs.aim === "trackpad") {
     const x = aimX + e.movementX,
       y = aimY + e.movementY,
@@ -550,9 +1088,9 @@ field.addEventListener(
   { passive: false },
 );
 function aimAtMouse() {
-  if (settings.prefs.aim !== "mouse" || !mousePosition || !predicted) return;
-  const dx = mousePosition.x - (predicted.x - camera.x);
-  const dy = mousePosition.y - (predicted.y - camera.y);
+  if (touch.on || settings.prefs.aim !== "mouse" || !mousePosition || !predicted) return;
+  const dx = mousePosition.x / zoom - (predicted.x - camera.x);
+  const dy = mousePosition.y / zoom - (predicted.y - camera.y);
   aimRange = Math.hypot(dx, dy);
   if (aimRange > 0) aim = Math.atan2(dy, dx);
   aimX = 36 * Math.cos(aim);
@@ -565,23 +1103,15 @@ document.addEventListener("visibilitychange", () => {
 });
 $("autofire").onmousedown = (e) => e.preventDefault();
 $("autofire").onclick = () => settings.toggleAutofire();
-let strikeCursor = null;
-const strikeMap = $("strikeMap");
-function strikePoint(e) {
-  const box = strikeMap.getBoundingClientRect(),
-    { x, y, w, h } = DuelMap.bounds;
-  return {
-    x: x + ((e.clientX - box.left) / box.width) * w,
-    y: y + ((e.clientY - box.top) / box.height) * h,
-  };
+// While Artillery is deployed the camera pulls back over the whole arena.
+let overview = 0,
+  strikeCursor = null;
+const deployed = () => !$("strike").hidden;
+function worldPoint({ x, y }) {
+  return { x: camera.x + x / zoom, y: camera.y + y / zoom };
 }
-strikeMap.onmousemove = (e) => (strikeCursor = strikePoint(e));
-strikeMap.onmouseleave = () => (strikeCursor = null);
-strikeMap.onmousedown = (e) => {
-  if (e.button === 0) act("strike", strikePoint(e));
-};
 $("strikeClose").onclick = () => act("siege");
-function updateStrikeMap(local, players, fields, serverTime) {
+function updateStrike(local, serverTime) {
   const left = local.siegeRounds;
   const open =
     started &&
@@ -589,43 +1119,203 @@ function updateStrikeMap(local, players, fields, serverTime) {
     local.alive &&
     local.siegeReadyAt > 0 &&
     serverTime < local.siegeEnd;
-  if (open && $("strike").hidden && document.pointerLockElement)
+  if (open && !deployed() && document.pointerLockElement)
     document.exitPointerLock();
+  if (!open) strikeCursor = null;
   $("strike").hidden = !open;
+  document.body.classList.toggle("deployed", open);
   if (!open) return;
   const wait = local.siegeReadyAt - serverTime;
   $("strikeInfo").textContent =
-    "Click to place " +
+    (touch.on ? "Tap" : "Click") +
+    " to place " +
     left +
     (left === 1 ? " more shot" : " more shots") +
     " · " +
     (wait > 0
       ? "ready in " + (wait / 1000).toFixed(1) + "s"
       : Math.ceil((local.siegeEnd - serverTime) / 1000) + "s left") +
-    " · +50% armor class while deployed";
-  drawStrikeMap(
-    strikeMap,
-    local,
-    players,
-    latest.drones || [],
-    fields,
-    strikeCursor,
-    serverTime,
-  );
+    " · +50% armor class";
+}
+// Moves the camera between the tank and a view that fits the arena.
+function frameCamera(local, elapsed) {
+  const target = deployed() ? 1 : 0;
+  overview += (target - overview) * (1 - Math.exp(-elapsed / 90));
+  if (Math.abs(target - overview) < 0.002) overview = target;
+  const { x, y, w, h } = DuelMap.bounds,
+    margin = touch.on ? 10 : 58,
+    fit = Math.min(
+      baseZoom,
+      innerWidth / (w + 40),
+      (innerHeight - 2 * margin) / h,
+    );
+  zoom = baseZoom + (fit - baseZoom) * overview;
+  const middle = (tank, arena, size) =>
+    Math.max(
+      0,
+      Math.min(5000 - size, tank + (arena - tank) * overview - size / 2),
+    );
+  camera.x = middle(local.x, x + w / 2, viewWidth());
+  camera.y = middle(local.y, y + h / 2, viewHeight());
+  const scale = field.width / innerWidth;
+  ctx.setTransform(scale * zoom, 0, 0, scale * zoom, 0, 0);
 }
 function updateCountdown(serverTime) {
   const wait = latest.startsAt - serverTime,
-    show = latest.phase === "fight" && latest.startsAt > 0 && wait > -700;
-  $("countdown").hidden = !show;
+    show = latest.phase === "fight" && latest.startsAt > 0 && wait > -700,
+    intro = show && wait > 3000;
+  // A new match shows both tanks before the countdown.
+  $("versus").hidden = !intro;
+  if (intro)
+    showMatchup($("versus"), latest.players, seat.id, latest.teamSize);
+  $("countdown").hidden = !show || intro;
   if (show)
     $("countdown").textContent = wait > 0 ? Math.ceil(wait / 1000) : "Fight!";
 }
+// Time left in the round, then how long until the storm closes.
+let stormSeen = false;
+function updateClock(local, serverTime, storm) {
+  const { time } = ffa() ? demo.ffa : demo.round,
+    { shrink, wait, close } = demo.storm,
+    show = latest.phase === "fight" && latest.startsAt > 0 && !latest.training,
+    left = storm
+      ? shrink + wait + close - storm.age
+      : Math.min(time, latest.startsAt + time - serverTime),
+    seconds = Math.max(0, Math.ceil(left / 1000)),
+    danger = !!storm && local.alive && DuelKit.outside(local, storm),
+    [big, small] = $("clock").children;
+  $("clock").hidden = !show;
+  if (storm && show && !stormSeen) play("storm");
+  stormSeen = !!storm && show;
+  if (!show) return;
+  $("clock").className = danger ? "danger" : storm ? "storm" : left <= 30000 ? "soon" : "";
+  big.textContent =
+    Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+  small.textContent = !storm
+    ? ""
+    : danger
+      ? "Get inside the circle! " + Math.round(storm.dps) + " damage a second"
+      : "Sudden death · stay inside the circle";
+}
+// Abilities that show as running, and when each one ends.
+const running = {
+  shield: "shieldUntil",
+  slam: "slamUntil",
+  capacitor: "capacitorUntil",
+  breakdown: "breakdownUntil",
+  frenzy: "frenzyUntil",
+  blitz: "blitzEnd",
+  oil: "rushUntil",
+  incendiary: "incendiaryUntil",
+  firepower: "firepowerUntil",
+  seeking: "seekingUntil",
+  saboflage: "cloakUntil",
+  fixer: "fixUntil",
+  ice: "iceUntil",
+  icicle: "iceUntil",
+  recall: "screenUntil",
+  meltdown: "meltdownUntil",
+  tether: "tetherUntil",
+  bunker: "bunkerUntil",
+  lens: "lensUntil",
+  prism: "prismUntil",
+};
+function updateAbilities(local, kit, items, serverTime) {
+  const unlock = DuelKit.ultLocked(latest.startsAt, serverTime)
+    ? latest.startsAt + demo.round.ultLock
+    : 0;
+  const ability = (slot, [name, type], kind) => ({
+    slot,
+    name,
+    type,
+    kind,
+    until: Math.max(
+      local.cooldowns?.[type] || 0,
+      slot === "ultimate" ? unlock : 0,
+    ),
+    active:
+      (type === "hammer" && local.hammerReadied) ||
+      (type === "ricochet" && local.bounceReady) ||
+      (type === "mark" && local.markReady) ||
+      (type === "siege" && local.siegeReadyAt > 0) ||
+      local[running[type]] > serverTime,
+    badge:
+      type === "grenade"
+        ? local.grenadeCharges
+        : type === "icicle"
+          ? local.icicles
+        : type === "launch"
+          ? local.launchCharges
+        : type === "dash" && DuelKit.dashStore(local) > 1
+          ? DuelKit.dashesReady(local, serverTime)
+          : undefined,
+    // One salvo button does both jobs: tap to switch grenades, drag to throw.
+    ...(type === "grenade" && {
+      tap: () => pressSlot("mode", "touch"),
+      caption: local.grenadeMode === "magnetic" ? "Magnetic" : "Electric",
+      tone: local.grenadeMode,
+    }),
+  });
+  const ultimate = kit.abilities.ultimate,
+    visible =
+      latest.phase === "fight" &&
+      local.alive &&
+      $("strike").hidden &&
+      $("training").hidden &&
+      !settings.dialog.open;
+  if (!touch.on) {
+    const desktop = (slot, spec, kind) => {
+      const entry = ability(slot, spec, kind);
+      entry.key = keyName(
+        settings.prefs.binds[slot === "ultimate" && modeUlt(local) ? "mode" : slot],
+      );
+      // With no grenades left, count down to the next one.
+      if (spec[1] === "grenade" && !local.grenadeCharges)
+        entry.until = local.grenadeRechargeAt;
+      if (spec[1] === "launch" && !local.launchCharges)
+        entry.until = local.launchRechargeAt;
+      return entry;
+    };
+    const order = ["secondary", "first", "second", "mode"];
+    showSkills(
+      visible,
+      [
+        desktop("dash", ["Dash", "dash"], "dash"),
+        ...order
+          .filter((slot) => kit.abilities[slot] && kit.abilities[slot] !== ultimate)
+          .filter((slot) => kit.abilities[slot][1] !== "icicle" || local.iceUntil > serverTime)
+          .map((slot) => desktop(slot, kit.abilities[slot], "normal")),
+        ...items.map(([slot, spec]) => desktop(slot, spec, "item")),
+        desktop("ultimate", ultimate, "ultimate"),
+      ],
+      serverTime,
+    );
+    return;
+  }
+  touch.update(
+    visible,
+    [
+      ability("dash", ["Dash", "dash"], "dash"),
+      ...Object.entries(kit.abilities)
+        .filter(([, spec]) => spec !== ultimate && spec[1] !== "grenadeMode")
+        .filter(([, spec]) => spec[1] !== "icicle" || local.iceUntil > serverTime)
+        .map(([slot, spec]) => ability(slot, spec, "normal")),
+      ability("ultimate", ultimate, "ultimate"),
+      ...items.map(([slot, spec]) => ability(slot, spec, "item")),
+    ],
+    serverTime,
+  );
+}
 // Rebuilds the ability list only when something on it changes.
 let controlsStamp = "";
+const status = (r) =>
+  r.locked ? ` (locked ${r.locked}s)` : r.wait ? ` (${r.wait}s)` : "";
 function updateControls(summary, rows) {
   const { autofire, describe, binds } = settings.prefs;
   const label =
-    "Autofire " + (autofire ? "on" : "off") + " · " + keyName(binds.autofire);
+    "Autofire " +
+    (autofire ? "on" : "off") +
+    (touch.on ? "" : " · " + keyName(binds.autofire));
   if ($("autofire").textContent !== label) {
     $("autofire").textContent = label;
     $("autofire").setAttribute("aria-pressed", autofire);
@@ -634,10 +1324,9 @@ function updateControls(summary, rows) {
   if (stamp === controlsStamp) return;
   controlsStamp = stamp;
   if (!describe) {
-    $("controls").textContent = [
-      summary,
-      ...rows.map((r) => r.key + " " + r.name + (r.wait ? ` (${r.wait}s)` : "")),
-    ].join(" · ");
+    const title = document.createElement("strong");
+    title.textContent = summary;
+    $("controls").replaceChildren(title);
     return;
   }
   $("controls").replaceChildren(
@@ -646,8 +1335,8 @@ function updateControls(summary, rows) {
       const row = document.createElement("div"),
         name = document.createElement("b");
       name.textContent =
-        r.key + " · " + r.name + (r.wait ? ` (${r.wait}s)` : "");
-      row.className = r.wait ? "cooling" : "";
+        r.key + " · " + r.name + status(r);
+      row.className = r.wait || r.locked ? "cooling" : "";
       row.append(name, r.text ? " — " + r.text : "");
       return row;
     }),
@@ -686,6 +1375,9 @@ addEventListener("keydown", (e) => {
 addEventListener("keyup", (e) => release(e.code));
 function inputStep(now) {
   if (
+    seat?.spectator ||
+    latest?.held ||
+    tools.typing() ||
     !predicted.alive ||
     latest.phase !== "fight" ||
     settings.dialog.open ||
@@ -698,19 +1390,13 @@ function inputStep(now) {
     firing = fire || settings.prefs.autofire;
   const i = {
     seq: ++seq,
-    x: (keys.right ? 1 : 0) - (keys.left ? 1 : 0),
-    y: (keys.down ? 1 : 0) - (keys.up ? 1 : 0),
+    ...steering(),
     angle: aim,
     fire: firing,
   };
   if (dashQueued !== null) i.dash = dashQueued;
   dashQueued = null;
-  simulate(
-    predicted,
-    i,
-    latest.players.find((p) => p.id !== seat.id),
-    serverNow(now),
-  );
+  simulate(predicted, i, tanksAround(latest.players), serverNow(now));
   pending.push(i);
   outbox.push(i);
   if (
@@ -720,15 +1406,14 @@ function inputStep(now) {
     outbox = [];
   const time = serverNow(now);
   // Rockets are sent one by one. The margin keeps jitter from wasting a shot.
-  const busy = artillery
-    ? predicted.siegeReadyAt || predicted.volleyEnd > time
-    : predicted.shieldUntil > time;
+  const busy = artillery && (predicted.siegeReadyAt || predicted.volleyEnd > time);
   if (
     firing &&
     !busy &&
     now - lastShot >= DuelKit.interval(predicted, time) + (artillery ? 40 : 0)
   ) {
-    lastShot = now;
+    const late = now - lastShot - DuelKit.interval(predicted, time);
+    lastShot = late < 25 ? now - late : now;
     if (artillery) act("rocket");
     events.push({ type: "shot", id: seat.id, start: now });
   }
@@ -739,6 +1424,8 @@ function blended(a, b, q) {
   const result = { ...b, x: a.x + (b.x - a.x) * q, y: a.y + (b.y - a.y) * q };
   if (Number.isFinite(b.trackTravel))
     result.trackTravel = a.trackTravel + (b.trackTravel - a.trackTravel) * q;
+  if (Number.isFinite(a.miniAngle) && Number.isFinite(b.miniAngle))
+    result.miniAngle = a.miniAngle + (b.miniAngle - a.miniAngle) * q;
   for (const k of ["angle", "bodyAngle"])
     if (Number.isFinite(a[k]) && Number.isFinite(b[k]))
       result[k] =
@@ -759,7 +1446,7 @@ function render(now, elapsed) {
   const interp = (key) =>
     end[key].map((b) =>
       blended(
-        begin[key].find((a) => a.id === b.id),
+        begin[key]?.find((a) => a.id === b.id),
         b,
         q,
       ),
@@ -771,32 +1458,40 @@ function render(now, elapsed) {
     ...predicted,
     x: predicted.x + smoothX,
     y: predicted.y + smoothY,
-    angle: aim,
+    // Blitzkrieg steers the tank by itself.
+    angle: serverNow(now) < predicted.blitzEnd ? predicted.angle : aim,
   };
-  camera.x = Math.max(0, Math.min(5000 - innerWidth, local.x - innerWidth / 2));
-  camera.y = Math.max(
-    0,
-    Math.min(5000 - innerHeight, local.y - innerHeight / 2),
-  );
+  // The host sends no position for a hidden tank.
+  const players = interp("players")
+    .filter((p) => !p.hidden)
+    .map((p) => {
+      if (p.id !== seat.id) return p;
+      local.miniAngle = p.miniAngle;
+      return local;
+    });
+  // Once your tank is destroyed, you watch a teammate until the round ends.
+  const watched =
+    (!local.alive &&
+      players.find((p) => p.alive && p.team === local.team)) ||
+    local;
+  frameCamera(watched, elapsed);
   ctx.fillStyle = "#ddd";
-  ctx.fillRect(0, 0, innerWidth, innerHeight);
+  ctx.fillRect(0, 0, viewWidth(), viewHeight());
   ctx.beginPath();
   ctx.strokeStyle = "#c8c8c8";
   ctx.lineWidth = 1;
-  for (let x = -camera.x % 50; x < innerWidth; x += 50) {
+  for (let x = -camera.x % 50; x < viewWidth(); x += 50) {
     ctx.moveTo(x, 0);
-    ctx.lineTo(x, innerHeight);
+    ctx.lineTo(x, viewHeight());
   }
-  for (let y = -camera.y % 50; y < innerHeight; y += 50) {
+  for (let y = -camera.y % 50; y < viewHeight(); y += 50) {
     ctx.moveTo(0, y);
-    ctx.lineTo(innerWidth, y);
+    ctx.lineTo(viewWidth(), y);
   }
   ctx.stroke();
-  // The host sends no position for a tank hidden in grass.
-  const players = interp("players")
-    .filter((p) => !p.hidden)
-    .map((p) => (p.id === seat.id ? local : p));
   drawYard(ctx, camera);
+  drawRocks(ctx, camera, end.rocks, serverNow(now));
+  drawPortals(ctx, camera, serverNow(now) - latest.startsAt, now);
   drawTrail(players, now);
   const scene = {
     camera,
@@ -805,10 +1500,20 @@ function render(now, elapsed) {
     keys,
     events,
     players,
-    localId: seat.id,
+    localId: watched.id,
+    ally: (id) =>
+      latest.players.find((p) => p.id === id)?.team === local.team,
   };
-  const bullets = interp("bullets"),
-    missiles = interp("missiles");
+  const bullets = end.bullets.map((b) => {
+      const a = begin.bullets.find((a) => a.id === b.id);
+      return a && b.turn && a.bounces !== b.bounces ? bounced(a, b, q) : blended(a, b, q);
+    }),
+    missiles = interp("missiles"),
+    picks = end.picks ? interp("picks") : [];
+  scene.picks = picks;
+  scene.hive = end.hive ? interp("hive") : [];
+  scene.trips = end.trips || [];
+  scene.trails = end.trails || [];
   stepEffects({ ...scene, bullets, missiles });
   drawProjectilesAndFields(ctx, {
     ...scene,
@@ -820,29 +1525,58 @@ function render(now, elapsed) {
   drawLowEffects(ctx, scene);
   drawDashes(ctx, scene);
   for (const p of players)
+    if (p.alive && p.hopTicks > 0)
+      landingMark({ x: p.hopX, y: p.hopY }, p.team === local.team ? "#147697" : "#c2403a");
+  for (const p of players)
     if (p.alive)
-      drawPlayerTank(ctx, p, { ...scene, isLocal: p.id === seat.id });
+      drawPlayerTank(ctx, p, { ...scene, isLocal: p.team === local.team });
+  drawStuckCharges(ctx, { ...scene, fields: end.fields });
   drawHighEffects(ctx, scene);
+  for (const p of players) {
+    const target =
+      p.blitzEnd > scene.serverTime
+        ? players.find((o) => o.id === p.blitzLock)
+        : p === local && preview?.type === "blitz"
+          ? lockable(local, players, end.fields, scene.serverTime)
+          : null;
+    if (target)
+      drawLock(target, p.team === local.team ? "#147697" : "#c2403a", now);
+  }
   drawGrass(ctx, camera);
+  drawSmoke(ctx, { ...scene, fields: end.fields });
+  const storm = latest.training || ffa()
+    ? null
+    : DuelKit.storm(latest.phase === "fight" && latest.startsAt, scene.serverTime);
+  if (storm) drawStorm(ctx, camera, storm, now, zoom);
   drawCombatEvents(ctx, events, scene);
   events = events.filter((e) => now - e.start < 1500);
   drawSight(local, now);
+  drawReticle(local);
+  drawBounces(local);
   const kit = DuelKit.classes[local.classId],
     remaining = local.cooldowns || {};
-  const activeItems = ["seeking", "gatling"]
+  const activeItems = DuelKit.actives
     .filter((id) => local.items.includes(id))
     .map((id) => [id, [DuelKit.store[id][0], id]]);
   const wait = (type) =>
     Math.max(0, Math.ceil(((remaining[type] || 0) - scene.serverTime) / 1000));
+  const ultWait =
+    DuelKit.ultLocked(latest.startsAt, scene.serverTime) &&
+    Math.ceil(
+      (latest.startsAt + demo.round.ultLock - scene.serverTime) / 1000,
+    );
   const rows = [
     ...Object.entries(kit.abilities).filter(
       ([slot, spec]) => slot === "ultimate" || spec !== kit.abilities.ultimate,
     ),
     ...activeItems,
   ].map(([slot, [name, type]]) => ({
-    key: keyName(settings.prefs.binds[slot]),
+    key: keyName(
+      settings.prefs.binds[slot === "ultimate" && modeUlt(local) ? "mode" : slot],
+    ),
     name: slot === "ultimate" ? "Ult: " + name : name,
     wait: wait(type),
+    locked: slot === "ultimate" && ultWait,
     text: DuelKit.describe[type],
   }));
   if (local.classId === "artillery")
@@ -854,34 +1588,87 @@ function render(now, elapsed) {
     });
   rows.push({
     key: keyName(settings.prefs.binds.dash),
-    name: "Dash",
+    name:
+      DuelKit.dashStore(local) > 1
+        ? "Dash ×" + DuelKit.dashesReady(local, scene.serverTime)
+        : "Dash",
     wait: wait("dash"),
     text: "Quick burst of speed",
   });
-  const opponent = latest.players.find((p) => p.id !== seat.id);
+  const foes = enemiesIn(latest.players);
   updateControls(
     [
       ...(latest.training
         ? ["Training"]
         : [
-            "Round " + latest.round,
-            local.wins + "–" + (opponent?.wins || 0),
+            ffa()
+              ? "First to " + demo.ffa.kills
+              : "Round " + latest.round,
+            ffa()
+              ? local.kills + (local.kills === 1 ? " kill" : " kills")
+              : local.wins + "–" + (foes[0]?.wins || 0),
             local.credits + " credits",
           ]),
       ...(local.hammerReadied
         ? [local.hammerEmpowered ? "Hammer empowered" : "Hammer readied"]
         : []),
       ...(local.stunnedUntil > scene.serverTime ? ["Stunned"] : []),
+      ...(local.snaredUntil > scene.serverTime ? ["Snared"] : []),
+      ...(local.tripUntil > scene.serverTime ? ["Tripped"] : []),
+      ...(local.classId === "lancer" && local.lanceOffUntil > scene.serverTime ? ["Beam overheated"] : []),
+      ...(local.pol && local.polUntil > scene.serverTime ? [local.pol === "red" ? "Marked red" : "Marked blue"] : []),
+      ...(DuelKit.inArena(local, scene.serverTime) ? ["In your arena"] : []),
+      ...(local.supplyUntil > scene.serverTime
+        ? ["Supplied " + Math.ceil((local.supplyUntil - scene.serverTime) / 1000) + "s"]
+        : []),
       ...(local.ampUntil > scene.serverTime
         ? ["Shots +" + Math.round(local.capacitorAmp * 100) + "%"]
         : []),
-      ...(opponent && DuelMap.hidden(local, opponent) ? ["Hidden in grass"] : []),
+      ...(local.cloakUntil > scene.serverTime
+        ? [
+            "Saboflage " +
+              Math.ceil((local.cloakUntil - scene.serverTime) / 1000) +
+              "s",
+          ]
+        : []),
+      ...(DuelKit.hermesBonus(local, scene.serverTime)
+        ? [
+            "Hermes +" +
+              (100 * DuelKit.hermesBonus(local, scene.serverTime)).toFixed(1) +
+              "% speed",
+          ]
+        : []),
+      ...(foes.length &&
+      local.alive &&
+      foes.every(
+        (p) =>
+          !p.alive ||
+          !Number.isFinite(p.x) ||
+          unseen(local, p, end.fields, scene.serverTime),
+      )
+        ? ["Hidden"]
+        : []),
     ].join(" · "),
     rows,
   );
   updateCountdown(scene.serverTime);
-  $("respawn").hidden = true;
-  updateStrikeMap(local, players, end.fields, scene.serverTime);
+  showFeed(now);
+  updateClock(local, scene.serverTime, storm);
+  updateAbilities(local, kit, activeItems, scene.serverTime);
+  $("respawn").hidden = watched === local || latest.phase !== "fight";
+  $("respawn").textContent =
+    "Destroyed · watching " + watched.name + " until the next round";
+  updateStrike(local, scene.serverTime);
+  if (deployed())
+    drawStrikeMarks(
+      ctx,
+      camera,
+      zoom,
+      local,
+      end.fields,
+      strikeCursor && worldPoint(strikeCursor),
+      scene.serverTime,
+    );
   for (const d of latest.drones || []) {
     ctx.save();
     ctx.translate(d.x - camera.x, d.y - camera.y);
@@ -890,20 +1677,33 @@ function render(now, elapsed) {
     ctx.fillRect(-11, -11, 22, 22);
     ctx.restore();
   }
+  // The minimap keeps its size when the arena is zoomed out. The overview
+  // already shows everything it would.
+  if (deployed()) return;
+  ctx.save();
+  ctx.scale(1 / zoom, 1 / zoom);
   drawRadar(
     ctx,
-    local,
+    watched,
     players,
     latest.drones || [],
     latest.ping,
     scene.serverTime,
+    touch.on,
+    storm,
+    (ffa() ? $("board").offsetHeight : barsHeight) + 36,
   );
+  ctx.restore();
 }
+let sizedFor = "";
 function resize() {
+  sizedFor = innerWidth + "x" + innerHeight;
   const scale = Math.min(devicePixelRatio || 1, 2);
   field.width = innerWidth * scale;
   field.height = innerHeight * scale;
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  baseZoom = touch.on
+    ? Math.max(0.5, Math.min(1, Math.min(innerWidth, innerHeight) / 640))
+    : 1;
 }
 resize();
 addEventListener("resize", resize);
@@ -917,6 +1717,8 @@ function frame(now) {
       inputStep(now);
       debt -= 1000 / 60;
     }
+    // iPhones can report the old size while the phone is still turning.
+    if (sizedFor !== innerWidth + "x" + innerHeight) resize();
     render(now, elapsed);
   }
   requestAnimationFrame(frame);

@@ -10,6 +10,11 @@ const GUNS = {
   flanker: { casing: 5, smoke: 1, muzzle: 48 },
   scout: { casing: 6, smoke: 1, muzzle: 70 },
   gunner: { casing: 6, smoke: 1, muzzle: 60, tubes: 12 },
+  tracker: { casing: 9, smoke: 3, muzzle: 88 },
+  mountaineer: { casing: 6, smoke: 2, muzzle: 66 },
+  hive: { casing: 4, smoke: 1, muzzle: 52 },
+  sapper: { casing: 3, smoke: 1, muzzle: 44 },
+  lodestone: { casing: 5, smoke: 1, muzzle: 50 },
   artillery: { casing: 0, smoke: 6, muzzle: 56 },
 };
 let particles = [],
@@ -93,6 +98,17 @@ function burst(e) {
     spark(e.x, e.y, angle + 2, size * (2 + 2 * Math.random()));
   }
 }
+// Pieces of wall breaking off. Big holes also throw up dust.
+function crumble({ spots }) {
+  const every = Math.ceil(spots.length / 14);
+  for (let i = 0; i < spots.length; i += every) {
+    const [x, y] = spots[i],
+      angle = Math.random() * Math.PI * 2;
+    spark(x, y, angle, 70 + spread(50), "#c3cccd");
+    if (spots.length > 5)
+      smoke(x, y, angle, 25 + spread(20), 11, 700, "#7d8a8d", 0.45);
+  }
+}
 function ignite(p, color) {
   for (let i = 0; i < 14; i++) {
     const angle = (i * Math.PI) / 7;
@@ -103,10 +119,35 @@ function ignite(p, color) {
 function react(e, s) {
   const p = s.players.find((p) => p.id === e.id && p.alive);
   if (e.type === "explosion") burst(e);
+  else if (e.type === "wall") crumble(e);
+  else if (e.type === "rockBreak") crumble({ spots: Array.from({ length: 8 }, () => [e.x + spread(16), e.y + spread(16)]) });
+  else if (e.type === "shatter" || e.type === "pickHit" || e.type === "chilled")
+    for (let i = 0; i < 10; i++) spark(e.x, e.y, (i * Math.PI) / 5, 150 + spread(50), "#bff0ff");
+  else if (e.type === "teleport")
+    for (const [x, y] of [[e.x, e.y], [e.toX, e.toY]])
+      for (let i = 0; i < 14; i++) spark(x, y, (i * Math.PI) / 7, 160 + spread(50), e.color);
   else if (!p) return;
   else if (e.type === "shot") fired(p, e, s);
   else if (e.type === "minigun_shot") casing(p, 4, Math.random() < 0.5 ? 1 : -1, 4);
   else if (e.type === "ignite") ignite(p, "#ff8a3c");
+  else if (e.type === "droneShot") add("beam", e.x, e.y, 0, 0, { tx: e.tx, ty: e.ty, life: 110 });
+  else if (e.type === "droneDown" || e.type === "fizzle")
+    for (let i = 0; i < 10; i++) spark(e.x, e.y, (i * Math.PI) / 5, 140 + spread(50), "#f3b33d");
+  else if (e.type === "vent")
+    for (let i = 0; i < 28; i++) spark(e.x + Math.cos(i * 0.224) * 40, e.y + Math.sin(i * 0.224) * 40, i * 0.224, 380 + spread(60), i % 2 ? "#ff8a3c" : "#ffd36b");
+  else if (e.type === "overheat" || e.type === "thermalShock" || e.type === "stuck" || e.type === "slammed")
+    for (let i = 0; i < 12; i++) spark(e.x, e.y, (i * Math.PI) / 6, 170 + spread(50), e.type === "thermalShock" ? "#e8fbff" : "#ff8a3c");
+  else if (e.type === "tripped")
+    for (let i = 0; i < 10; i++) spark(e.x, e.y, (i * Math.PI) / 5, 160 + spread(40), "#ff3b3b");
+  else if (e.type === "attracted" || e.type === "repelled")
+    for (let i = 0; i < 10; i++) spark(e.x, e.y, (i * Math.PI) / 5, 150 + spread(40), e.type === "attracted" ? "#ff4d4d" : "#4d8dff");
+  else if (e.type === "overhauled")
+    for (let i = 0; i < 10; i++) spark(e.x, e.y, (i * Math.PI) / 5, 120 + spread(40), "#5fe08a");
+  else if (e.type === "emped")
+    for (let i = 0; i < 12; i++) spark(p.x, p.y, (i * Math.PI) / 6, 200 + spread(40), "#8fd6ff");
+  else if (["marked", "snare", "supplied"].includes(e.type))
+    for (let i = 0; i < 12; i++)
+      spark(p.x, p.y, (i * Math.PI) / 6, 170 + spread(40), e.type === "supplied" ? "#ffd76a" : "#e64a8b");
   else if (e.type === "ability" && e.name === "incendiary")
     for (const side of [-12, 12])
       for (let i = 0; i < 7; i++) {
@@ -114,7 +155,7 @@ function react(e, s) {
         flame(x, y, p.angle + spread(0.5), 110 + spread(60), 8, 380);
       }
   else if (e.type === "ability" && e.name === "hammer") {
-    const reach = DuelKit.demo.hammer.reach * (e.empowered ? 2 : 1);
+    const reach = DuelKit.demo.hammer.reach;
     for (let i = 0; i < (e.empowered ? 18 : 10); i++) {
       const angle = e.angle + spread(DuelKit.demo.hammer.halfAngle),
         d = reach * (0.6 + 0.35 * Math.random());
@@ -238,6 +279,16 @@ const draw = {
     ctx.arc(q.x, q.y, r, 0, Math.PI * 2);
     ctx.fill();
   },
+  // A drone's quick tracer to its target.
+  beam(ctx, q, t) {
+    ctx.globalAlpha = 0.9 * (1 - t);
+    ctx.strokeStyle = "#f3b33d";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(q.x, q.y);
+    ctx.lineTo(q.tx, q.ty);
+    ctx.stroke();
+  },
   spark(ctx, q, t) {
     ctx.globalAlpha = 1 - t;
     ctx.strokeStyle = q.color;
@@ -274,4 +325,4 @@ function paint(ctx, s, kinds) {
   ctx.restore();
 }
 export const drawLowEffects = (ctx, s) => paint(ctx, s, ["smoke", "casing"]);
-export const drawHighEffects = (ctx, s) => paint(ctx, s, ["flame", "spark"]);
+export const drawHighEffects = (ctx, s) => paint(ctx, s, ["flame", "spark", "beam"]);
