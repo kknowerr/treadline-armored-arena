@@ -24,6 +24,7 @@ const {
   hostOf,
 } = require("./combat.cjs");
 const Kit = require("./loadouts.js");
+const arena = require("./map.js");
 const Training = require("./training.cjs");
 const Bots = require("./bots.cjs");
 const contacts = require("./contacts.cjs");
@@ -338,7 +339,7 @@ function botCommand(room, player, m) {
       team = chosen ? m.team : openTeam(room),
       tank = Bots.makeBot(room, team);
     seat(room, tank, team);
-    respawn(tank);
+    respawn(tank, {}, room.map);
     room.players.set(tank.id, tank);
   }
   refresh(room);
@@ -446,10 +447,10 @@ sockets.on("connection", (ws) => {
           players: new Map(),
           started: false,
           live: false,
-          teamSize: { "2v2": 2, "3v3": 3 }[m.mode] || 1,
+          teamSize: m.mode === "2v2" ? 2 : m.mode === "3v3" ? 3 : 1,
           mode: ["relay", "training", "ffa"].includes(m.mode) ? m.mode : "duel",
           botLevel: Object.hasOwn(Bots.LEVELS, m.botLevel) ? m.botLevel : "normal",
-          map: { training: "range", ffa: "field" }[m.mode] || "yard",
+          map: m.mode === "training" ? "range" : m.mode === "ffa" ? "field" : "yard",
           round: 1,
           phase: "fight",
           bullets: [],
@@ -458,6 +459,12 @@ sockets.on("connection", (ws) => {
           fields: [],
           snapshotSeq: 0,
         };
+        if (room.mode === "duel" && room.teamSize <= 2 && typeof m.map === "string") {
+          if (m.map === "random") {
+            room.rotation = [];
+            room.map = arena.nextArena(room);
+          } else if (Object.hasOwn(arena.arenas, m.map)) room.map = m.map;
+        }
         rooms.set(code, room);
       } else room = rooms.get(String(m.code).toUpperCase());
       if (!room)
@@ -488,7 +495,7 @@ sockets.on("connection", (ws) => {
           team,
         );
         seat(room, player, team);
-        respawn(player);
+        respawn(player, {}, room.map);
         // Reserve a real seat while the hangar is open. Clients that already
         // picked a tank and players joining a live match enter as before.
         player.choosing = m.choose === true && !room.live && room.mode !== "training";
@@ -522,7 +529,7 @@ sockets.on("connection", (ws) => {
       if (typeof m.classId !== "string" || !Object.hasOwn(Kit.classes, m.classId)) return;
       player.classId = m.classId;
       player.choosing = false;
-      respawn(player);
+      respawn(player, {}, room.map);
       refresh(room);
       snapshot(room);
       return;

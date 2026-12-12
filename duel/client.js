@@ -941,6 +941,7 @@ function enter(type, classId) {
     choose: true,
     name: $("playerName").value,
     mode: $("mode").value,
+    map: $("mode").dataset.arena,
     botLevel: $("botLevel").value,
   });
   buttons();

@@ -8,27 +8,82 @@ const DuelMap = (() => {
     [x - 25, y, 25, h],
     [x + w, y, 25, h],
   ];
-  const yard = { bounds: { x: 1500, y: 1850, w: 2000, h: 1300 } };
-  yard.walls = frame(yard.bounds);
-  for (const [x, y, w, h] of [
-    [1940, 2200, 200, 70],
-    [2260, 2080, 75, 260],
-    [1700, 2420, 90, 160],
-  ]) {
-    for (const left of new Set([x, 5000 - x - w]))
-      for (const top of new Set([y, 5000 - y - h]))
-        yard.walls.push([left, top, w, h]);
+  // Only these layouts are selectable. A single quadrant defines all four
+  // approaches, including equal distances to cover, grass and portal exits.
+  const mirrored = (boxes) =>
+    boxes.flatMap(([x, y, w, h]) =>
+      [...new Set([x, 5000 - x - w])].flatMap((left) =>
+        [...new Set([y, 5000 - y - h])].map((top) => [left, top, w, h]),
+      ),
+    );
+  function layout(title, hint, width, height, spawn, pad, cover, grass) {
+    const bounds = { x: 2500 - width / 2, y: 2500 - height / 2, w: width, h: height };
+    return {
+      title, hint, bounds, spawn,
+      walls: [...frame(bounds), ...mirrored(cover)],
+      grass: mirrored(grass),
+      pads: [pad[1], 5000 - pad[1]].flatMap((y) => [pad[0], 5000 - pad[0]].map((x) => ({ x, y }))),
+    };
   }
-  // Tall grass hides a tank from anyone outside the same patch. The patches
-  // mirror across both axes, like the walls.
-  yard.grass = [];
-  for (const [x, y, w, h] of [
-    [2390, 1890, 220, 160],
-    [1550, 1950, 230, 170],
-  ])
-    for (const left of new Set([x, 5000 - x - w]))
-      for (const top of new Set([y, 5000 - y - h]))
-        yard.grass.push([left, top, w, h]);
+  const arenas = {
+    yard: layout("The Yard", "Open middle · covered flanks", 2000, 1300, 350, [1610, 2280], [
+      [1940, 2200, 200, 70],
+      [2260, 2120, 75, 220],
+      [1700, 2420, 90, 160],
+      [1820, 2010, 220, 65],
+    ], [
+      [2390, 1890, 220, 160],
+      [1550, 1950, 230, 170],
+      [1740, 2200, 140, 140],
+    ]),
+    foundry: layout("Foundry", "Close quarters · winding lanes", 1800, 1200, 480, [1730, 2160], [
+      [2210, 2350, 90, 300],
+      [1840, 2230, 230, 80],
+      [2190, 2020, 80, 200],
+      [2410, 2140, 180, 80],
+      [1710, 2440, 130, 120],
+    ], [
+      [2390, 2320, 220, 110],
+      [1840, 1980, 210, 160],
+      [1660, 2260, 120, 120],
+    ]),
+    badlands: layout("Badlands", "Long sightlines · scattered cover", 2100, 1400, 600, [1590, 2070], [
+      [1690, 2420, 95, 160],
+      [2070, 2110, 135, 95],
+      [2280, 2280, 100, 90],
+      [2440, 1930, 120, 90],
+    ], [
+      [1780, 1940, 200, 130],
+      [2110, 2430, 160, 140],
+      [1490, 2300, 130, 170],
+    ]),
+    crossroads: layout("Crossroads", "Four gates · central courtyard", 2000, 1400, 540, [1640, 1950], [
+      [2190, 2230, 205, 100],
+      [2190, 2330, 100, 80],
+      [1800, 2050, 90, 240],
+      [2050, 1940, 260, 70],
+      [1690, 2460, 135, 80],
+    ], [
+      [2380, 2060, 240, 120],
+      [2000, 2140, 130, 165],
+      [2340, 2380, 105, 105],
+    ]),
+  };
+  // Draw without replacement and avoid a repeat across shuffle boundaries.
+  function nextArena(room) {
+    if (!room.rotation.length) room.rotation = Object.keys(arenas);
+    const choices = room.rotation.filter((id) => id !== room.map);
+    const id = choices[Math.floor(Math.random() * choices.length)];
+    room.rotation.splice(room.rotation.indexOf(id), 1);
+    return id;
+  }
+  const lanes = { 1: [0], 2: [-85, 85], 3: [-150, 0, 150] };
+  function spawnPoint(name, team, teamSize, lane) {
+    const offset = (arenas[name] || arenas.yard).spawn;
+    const x = 2500 + (team ? offset : -offset);
+    const y = 2500 + lanes[teamSize][lane];
+    return { x, y, spawnX: x, spawnY: y };
+  }
   // Training ground: an open lane around the target, with cover on both sides.
   const range = {
     bounds: { x: 1300, y: 1700, w: 2700, h: 1600 },
@@ -48,12 +103,6 @@ const DuelMap = (() => {
     [2360, 2600, 230, 160],
   ];
   // Free-for-all: a wider arena, with spawns spread around it.
-  const mirrored = (boxes) =>
-    boxes.flatMap(([x, y, w, h]) =>
-      [...new Set([x, 5000 - x - w])].flatMap((left) =>
-        [...new Set([y, 5000 - y - h])].map((top) => [left, top, w, h]),
-      ),
-    );
   const field = { bounds: { x: 900, y: 1400, w: 3200, h: 2200 } };
   field.walls = [
     ...frame(field.bounds),
@@ -81,19 +130,13 @@ const DuelMap = (() => {
     [1860, 2060, 0, 0],
   ]).map(([x, y]) => ({ x, y }));
   // Teleporters, in the order top left, top right, bottom left, bottom right.
-  yard.pads = [
-    { x: 1610, y: 2280 },
-    { x: 3390, y: 2280 },
-    { x: 1610, y: 2720 },
-    { x: 3390, y: 2720 },
-  ];
   field.pads = [
     { x: 1130, y: 1780 },
     { x: 3870, y: 1780 },
     { x: 1130, y: 3220 },
     { x: 3870, y: 3220 },
   ];
-  const maps = { yard, range, field };
+  const maps = { ...arenas, range, field };
   // Side to side, then up and down, then corner to corner.
   const PAIRINGS = [
     [[0, 1], [2, 3]],
@@ -328,6 +371,9 @@ const DuelMap = (() => {
     };
   }
   const map = {
+    arenas,
+    nextArena,
+    spawnPoint,
     use,
     inside,
     clear,

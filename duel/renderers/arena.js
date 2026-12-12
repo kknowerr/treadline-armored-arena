@@ -10,6 +10,55 @@ function drawRange(ctx, target) {
     ctx.fillText(distance, target.x - distance, target.y - 8);
   }
 }
+// Painted markings stay beneath the tracks, grass and destructible cover.
+function paintDistrict(ctx, x, y, w, h) {
+  const id = DuelMap.name;
+  ctx.save();
+  if (id === "foundry") {
+    ctx.fillStyle = "#52677438";
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = "#a96e3099";
+    ctx.lineWidth = 12;
+    ctx.beginPath();
+    for (const rail of [2310, 2690])
+      for (let i = x + 15; i < x + w - 30; i += 42) {
+        ctx.moveTo(i, rail - 13);
+        ctx.lineTo(i + 20, rail + 13);
+      }
+    ctx.stroke();
+    ctx.strokeStyle = "#67798266";
+    ctx.lineWidth = 3;
+    for (const dx of [-54, -38, 38, 54]) ctx.strokeRect(2500 + dx, y, 1, h);
+  } else if (id === "badlands") {
+    ctx.fillStyle = "#e9bb7966";
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = "#b186532e";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    for (const { cover: c } of DuelMap.shapes) {
+      const cx = c.x + c.w / 2, cy = c.y + c.h / 2;
+      for (const r of [22, 48, 78]) {
+        ctx.moveTo(cx + c.w / 2 + r, cy);
+        ctx.ellipse(cx, cy, c.w / 2 + r, c.h / 2 + r * 0.8, 0, 0, Math.PI * 2);
+      }
+    }
+    ctx.stroke();
+  } else if (id === "crossroads") {
+    ctx.fillStyle = "#65958932";
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = "#eff5ed66";
+    ctx.fillRect(x, 2410, w, 180);
+    ctx.fillRect(2410, y, 180, h);
+    ctx.strokeStyle = "#567c7880";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(2500, 2500, 182, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([25, 20]);
+    ctx.strokeRect(2410, y, 180, h);
+  }
+  ctx.restore();
+}
 function drawLanes(ctx, x, w) {
   for (const cy of [2350, 2650]) {
     ctx.setLineDash([18, 22]);
@@ -23,7 +72,8 @@ function drawLanes(ctx, x, w) {
   ctx.arc(2500, 2500, 95, 0, Math.PI * 2);
   ctx.stroke();
   if (DuelMap.spawns) return;
-  for (const sx of [2150, 2850]) {
+  for (const side of [0, 1]) {
+    const sx = DuelMap.spawnPoint(DuelMap.name, side, 1, 0).x;
     ctx.strokeStyle = "#a5b3b5";
     ctx.strokeRect(sx - 62, 2438, 124, 124);
   }
@@ -170,7 +220,10 @@ export function drawYard(ctx, camera) {
   ctx.strokeStyle = "#b3bdbe";
   ctx.lineWidth = 3;
   if (DuelMap.target) drawRange(ctx, DuelMap.target);
-  else drawLanes(ctx, x, w);
+  else {
+    paintDistrict(ctx, x, y, w, h);
+    drawLanes(ctx, x, w);
+  }
   ctx.fillStyle = "#b9c9a4";
   for (const [a, b, width, height] of DuelMap.grass) {
     ctx.beginPath();

@@ -22,8 +22,6 @@ const Lancer = require("./lancer.cjs");
 const Mirage = require("./mirage.cjs");
 const Juggernaut = require("./juggernaut.cjs");
 const CRATERS = DEMO.wall.craters;
-// How far teammates start from the middle lane, by team size.
-const LANES = { 1: [0], 2: [-85, 85], 3: [-150, 0, 150] };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const broadcast = (r, o) => {
   const msg = JSON.stringify(o);
@@ -322,10 +320,8 @@ function snapshot(r, now = Date.now()) {
     );
   }
 }
-function makePlayer(ws, classId, team, lane = 0, teamSize = 1) {
+function makePlayer(ws, classId, team, lane = 0, teamSize = 1, map = "yard") {
   const c = CLASS[classId],
-    x = 2500 + (team ? 350 : -350),
-    y = 2500 + LANES[teamSize][lane],
     a = team ? Math.PI : 0;
   return {
     team,
@@ -481,10 +477,7 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1) {
     barrel: 1,
     ws,
     classId,
-    x,
-    y,
-    spawnX: x,
-    spawnY: y,
+    ...arena.spawnPoint(map, team, teamSize, lane),
     angle: a,
     bodyAngle: a,
     hp: c.hp,
@@ -705,6 +698,8 @@ function resign(r, team) {
   }
 }
 function resetRound(r, fresh = false) {
+  if (fresh && r.rotation && r.rotationStarted) r.map = arena.nextArena(r);
+  if (fresh && r.rotation) r.rotationStarted = true;
   r.drones =
     r.mode === "relay"
       ? [-1, 1].map((side, i) => ({
@@ -740,12 +735,12 @@ function resetRound(r, fresh = false) {
       matchStats: fresh ? freshStats() : p.matchStats,
       lossStreak: fresh ? 0 : p.lossStreak,
       items: fresh ? [] : p.items,
-    });
+    }, r.map);
   }
 }
 // Rebuilds a tank at its spawn. "keep" overrides the fresh values.
-function respawn(p, keep) {
-  Object.assign(p, makePlayer(p.ws, p.classId, p.team, p.lane, p.teamSize), {
+function respawn(p, keep, map) {
+  Object.assign(p, makePlayer(p.ws, p.classId, p.team, p.lane, p.teamSize, map), {
     id: p.id,
     token: p.token,
     name: p.name,
