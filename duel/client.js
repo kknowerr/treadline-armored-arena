@@ -60,6 +60,7 @@ let pending = [],
   dashQueued = null;
 let previous = performance.now(),
   debt = 0,
+  dashFrame = null,
   smoothX = 0,
   smoothY = 0,
   ping = 0,
@@ -715,6 +716,7 @@ function updateState(m, now) {
     treadPrints = [];
     lastPrint.clear();
     resetEffects();
+    dashFrame = null;
     stopInput();
     seq = Math.max(seq, self.lastProcessedInput);
     smoothX = smoothY = 0;
@@ -1461,6 +1463,11 @@ function render(now, elapsed) {
     // Blitzkrieg steers the tank by itself.
     angle: serverNow(now) < predicted.blitzEnd ? predicted.angle : aim,
   };
+  if (dashFrame && local.alive) {
+    const remaining = 1 - debt / (1000 / 60);
+    local.x -= dashFrame.dx * remaining;
+    local.y -= dashFrame.dy * remaining;
+  }
   // The host sends no position for a hidden tank.
   const players = interp("players")
     .filter((p) => !p.hidden)
@@ -1514,11 +1521,11 @@ function render(now, elapsed) {
   scene.hive = end.hive ? interp("hive") : [];
   scene.trips = end.trips || [];
   scene.trails = end.trails || [];
-  stepEffects({ ...scene, bullets, missiles });
+  scene.bullets = bullets;
+  scene.missiles = missiles;
+  stepEffects(scene);
   drawProjectilesAndFields(ctx, {
     ...scene,
-    bullets,
-    missiles,
     grenades: interp("grenades"),
     fields: end.fields.filter((f) => !(f.born > scene.serverTime)),
   });
@@ -1714,7 +1721,13 @@ function frame(now) {
   if (started && predicted && latest) {
     debt += elapsed;
     while (debt >= 1000 / 60) {
+      // Interpolate only the rendered dash, leaving prediction and collision
+      // on the same fixed steps as the host.
+      const { x, y, dashTicks } = predicted;
       inputStep(now);
+      dashFrame = dashTicks || predicted.dashTicks
+        ? { dx: predicted.x - x, dy: predicted.y - y }
+        : null;
       debt -= 1000 / 60;
     }
     // iPhones can report the old size while the phone is still turning.

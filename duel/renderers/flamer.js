@@ -1,5 +1,5 @@
 // Flamer's hull, its flame stream, Heat, Scorch, Thermite Slugs and Meltdown.
-import { clamp, hatch, shape, STEEL, STEEL_DARK } from "./common.js";
+import { glow, clamp, hatch, shape, STEEL, STEEL_DARK } from "./common.js";
 
 const FIRE = "#ff8a3c",
   EMBER = "#ffd36b",
@@ -53,6 +53,9 @@ export function drawFlamer(ctx, p, s, { body, dark, light }, rect) {
   ctx.globalAlpha = 1;
   rect(-6, -8, 16, 16, 5, STEEL);
   hatch(ctx, -3, dark, light);
+  if (heat > 0) {
+    for (const y of [-14, 14]) glow(ctx, -23, y, 21, "#ff4711", heat * 0.7);
+  }
 }
 
 // The stream, drawn in world space so it reaches the first wall.
@@ -81,6 +84,29 @@ export function drawStream(ctx, p, s) {
   ctx.quadraticCurveTo(reach * 0.6, Math.tan(half) * reach * 0.9, 46, 5);
   ctx.closePath();
   ctx.fill();
+  // Clip the moving layers to the same reach as the stream.
+  ctx.clip();
+  ctx.save();
+  ctx.globalAlpha = 0.76;
+  // Work in nozzle coordinates even when the wall is right against the hull.
+  const layers = ["#d83916", "#ff6114", "#ffab19", "#ffe765", "#fffbd6"];
+  for (const [j, color] of layers.entries()) {
+    const length = Math.max(0, reach - 46) * (1 - j * 0.17);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (const side of [-1, 1]) {
+      for (let i = 0; i <= 36; i++) {
+        const q = side < 0 ? i / 36 : 1 - i / 36;
+        const d = 46 + length * q;
+        const phase = d * 0.09 - s.time * 0.019 + side * 3 + j;
+        const ripple = 0.78 + 0.18 * Math.sin(phase) + 0.13 * Math.sin(phase * 1.7);
+        const width = (4 + q * length * Math.tan(half)) * Math.min(1, (1 - q) * 4);
+        ctx.lineTo(d, side * width * ripple);
+      }
+    }
+    ctx.fill();
+  }
+  ctx.restore();
   // Licks of flame racing along it.
   for (let i = 0; i < 14; i++) {
     const t = ((s.time / 260 + i / 14) % 1),
@@ -116,6 +142,16 @@ export function drawHeatState(ctx, p, s) {
     ctx.lineWidth = 3;
     ctx.setLineDash([14, 10]);
     ctx.lineDashOffset = s.time / 10;
+    for (let i = 0; i < 54; i++) {
+      const a = i * 2.4 + s.time * 0.00035;
+      const q = (s.time / 900 + i * 0.618) % 1;
+      ctx.fillStyle = i % 2 ? EMBER : FIRE;
+      ctx.globalAlpha = 1 - q;
+      ctx.beginPath();
+      ctx.arc(x + radius * Math.cos(a), y + radius * Math.sin(a) - 30 * q, 4 - 3 * q, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 0.4 + 0.4 * pulse;
     ctx.beginPath();
     ctx.arc(x, y, radius, 0, Math.PI * 2);
     ctx.stroke();
@@ -173,6 +209,17 @@ export function drawSlug(ctx, k, s) {
   ctx.fill();
   ctx.globalCompositeOperation = "source-over";
   ctx.rotate(k.angle);
+  if (!k.stuck) {
+    ctx.fillStyle = "#ff8229ac";
+    ctx.fillRect(-36, -2, 32, 4);
+  } else if (k.meltAt) {
+    const left = clamp((k.meltAt - s.serverTime) / DuelKit.demo.thermite.fuse, 0, 1);
+    ctx.strokeStyle = EMBER;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 17, -Math.PI / 2, Math.PI * (2 * left - 0.5));
+    ctx.stroke();
+  }
   ctx.fillStyle = "#6b6f72";
   ctx.fillRect(-8, -4, 14, 8);
   ctx.fillStyle = EMBER;

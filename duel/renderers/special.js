@@ -7,6 +7,7 @@ import {
   hatch,
   kick,
   muzzleFlash,
+  glow,
   plate,
   shape,
   STEEL,
@@ -254,6 +255,13 @@ function drawGunner(ctx, p, s, { body, dark, light }, rect) {
   ctx.fillStyle = "#ecf7fb";
   ctx.fillRect(20, -9, 4, 18);
   drawGunnerEffects(ctx, p, s, rect);
+  const burst = eventFor(s.events, "minigun_shot", p.id, s.time, 80);
+  if (burst && p.firepowerUntil > s.serverTime) {
+    const fade = 1 - (s.time - burst.start) / 80;
+    glow(ctx, 48, 0, 22, "#ffac18", fade);
+    ctx.fillStyle = "#fff5ac";
+    ctx.fillRect(47, -1.5, 7 + 12 * fade, 3);
+  }
 }
 
 function drawGunnerEffects(ctx,p,s,rect){

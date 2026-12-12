@@ -112,7 +112,9 @@ function bullet(ctx, b, c, ally) {
     ctx.globalAlpha = 1;
   };
   if (b.miniGun) {
-    trail(t.fill, 3, -10, -4);
+    glow(ctx, 0, 0, 12, "#ffad18", 0.8);
+    trail("#ffbe39", 4, -23, -3, 0.8);
+    trail("#fff3ac", 1.5, -19, -2, 1);
     round(4.6, 2.6, 1.5);
   } else if (b.kind === "fragment") {
     trail(t.fill, 3, -14, 2, 0.8);
@@ -124,6 +126,7 @@ function bullet(ctx, b, c, ally) {
     b.breach ||
     b.incendiary
   ) {
+    if (b.incendiary) glow(ctx, 0, 0, 19, "#ff6911", 0.9);
     // Effect rounds keep a coloured streak so the effect stays readable.
     trail(
       b.tracer
@@ -344,6 +347,7 @@ const zones = {
       left = clamp(1 - age / total, 0, 1),
       open = ease(age / 300),
       visible = ctx.globalAlpha;
+    glow(ctx, 0, 0, 56, "#45ffac", open * (0.5 + 0.2 * Math.sin(t / 170)));
     area(ctx, f.radius * open, "#29aa70", 0.12, 0.35);
     for (const shift of [0, 0.5])
       pulse(ctx, 24, f.radius, (t / 1800 + shift) % 1, "#4ccb90", 4);
@@ -436,6 +440,13 @@ const zones = {
       open = ease(age / 250),
       color = f.ally ? "#2aa7df" : "#d95f59",
       visible = ctx.globalAlpha;
+    if (age < 550) {
+      const q = age / 550;
+      ctx.save();
+      ctx.globalAlpha *= 1 - q;
+      discharge(ctx, DuelKit.demo.slam.radius * (1 - (1 - q) ** 3), f.born, color, 30);
+      ctx.restore();
+    }
     area(ctx, f.radius * open, color, 0.07, 0.5);
     ctx.strokeStyle = color;
     ctx.lineWidth = 5;
