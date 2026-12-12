@@ -1,3 +1,4 @@
+import { insignia, itemMarks } from "./armory-icons.js";
 import {
   drawYard,
   drawPortals,
@@ -459,6 +460,7 @@ function receipt(id, balance, paid) {
   purchaseSound(price);
   const box = $("receipt");
   box.textContent = name + " equipped · −" + price + " credits · " + balance + " left";
+  box.prepend(insignia(itemMarks[id]));
   box.dataset.tier = tier;
   box.hidden = false;
   box.getAnimations().forEach(a => a.cancel());

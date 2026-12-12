@@ -1,3 +1,4 @@
+import { insignia, itemMarks, tankMarks } from "./armory-icons.js";
 import { matchReport, showBoard } from "./board.js";
 
 export function showArmory(state, self, send, destroyedBy) {
@@ -104,7 +105,10 @@ export function showArmory(state, self, send, destroyedBy) {
   document.getElementById("tanks").replaceChildren(
     ...Object.entries(DuelKit.classes).map(([id, c]) => {
       const b = document.createElement("button");
-      b.textContent = id[0].toUpperCase() + id.slice(1) + " · " + c.hp + " HP";
+      const label = document.createElement("b"), hp = document.createElement("small");
+      label.textContent = id[0].toUpperCase() + id.slice(1);
+      hp.textContent = c.hp + " HP";
+      b.append(insignia(tankMarks[id]), label, hp);
       b.dataset.tank = id;
       b.disabled = self.ready;
       b.setAttribute("aria-pressed", id === self.classId);
@@ -124,6 +128,7 @@ export function showArmory(state, self, send, destroyedBy) {
   }
   $("loadoutPages").hidden = finished;
   $("showTanks").textContent = "Tank · " + self.classId[0].toUpperCase() + self.classId.slice(1);
+  $("showTanks").prepend(insignia(tankMarks[self.classId]));
   $("showShop").textContent = "Shop · " + self.credits + " cr";
   $("showTanks").onclick = () => page("tank");
   $("showShop").onclick = () => page("shop");
@@ -157,6 +162,9 @@ function showShop(panel, state, self, send) {
     const reason = DuelKit.restriction(self, id);
     $("itemName").textContent = name + " · Tier " + tier;
     $("itemEffect").textContent = effect;
+    $("itemDetail").dataset.tier = tier;
+    $("itemDetail").querySelector(".insignia")?.remove();
+    $("itemDetail").prepend(insignia(itemMarks[id]));
     buy.disabled = self.ready || !!reason || cost > self.credits;
     buy.textContent = reason || (cost > self.credits
       ? "Need " + (cost - self.credits) + " more cr"
@@ -187,7 +195,7 @@ function showShop(panel, state, self, send) {
       label.textContent = name;
       price.textContent = reason === "Equipped" || reason === "Upgraded"
         ? reason : cost + " cr";
-      card.append(label, price);
+      card.append(insignia(itemMarks[id]), label, price);
       card.onclick = () => select(id);
       shelf.append(card);
     }
@@ -200,6 +208,7 @@ function showShop(panel, state, self, send) {
     if (!Object.hasOwn(purchases, id)) continue;
     const undo = document.createElement("button");
     undo.textContent = "Refund " + store[id][0] + " · +" + purchases[id] + " cr";
+    undo.prepend(insignia(itemMarks[id]));
     undo.disabled = self.ready;
     undo.onclick = () => {
       undo.disabled = true;

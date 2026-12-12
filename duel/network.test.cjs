@@ -1092,7 +1092,7 @@ test("the page links to files by build so cached scripts cannot go stale", async
   const style = links.find((l) => l.endsWith("/style.css")),
     nested = style.replace(/[^/]+$/, "renderers/index.js");
   assert.equal((await fetch(base + nested)).status, 200);
-  for (const file of ["hangar.js", "selection.js", "tank-art.js", "vista.js", "night-ops.css",
+  for (const file of ["armory-icons.js", "hangar.js", "selection.js", "tank-art.js", "vista.js", "night-ops.css",
     "fonts/Barlow500.ttf", "fonts/Barlow700.ttf", "fonts/BarlowCondensed700.ttf"]) {
     const response = await fetch(base + style.replace(/[^/]+$/, file));
     assert.equal(response.status, 200, file);
@@ -3717,5 +3717,19 @@ test("Artillery launches four missiles after half a second and recovers at 1.1s"
   for (let i = 0; i < 4; i++) {
     tick(r, start + 500 + 75 * i);
     assert.equal(r.missiles.length, i + 1);
+  }
+});
+
+test("every tank and item has a distinct armory insignia", async () => {
+  const { classes, store } = require("./loadouts.js");
+  const { tankMarks, itemMarks } = await import("./armory-icons.js");
+  const seen = new Set();
+  for (const [catalog, marks] of [[classes, tankMarks], [store, itemMarks]]) {
+    assert.deepEqual(Object.keys(marks).sort(), Object.keys(catalog).sort());
+    for (const [id, paths] of Object.entries(marks)) {
+      assert.equal(paths.length, 2, id);
+      assert(!seen.has(paths.join(" ")), id);
+      seen.add(paths.join(" "));
+    }
   }
 });

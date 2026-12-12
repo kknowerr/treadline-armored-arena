@@ -40,6 +40,7 @@ const assets = new Set([
   "loadouts.js",
   "settings.js",
   "armory.js",
+  "armory-icons.js",
   "training.js",
   "tanks.html",
   "tanks.js",
