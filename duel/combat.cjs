@@ -13,6 +13,8 @@ const CLASS = Kit.classes,
   INTRO = 3000;
 const DEMO = Kit.demo;
 const Mountain = require("./mountaineer.cjs");
+const Hive = require("./hive.cjs");
+const Flamer = require("./flamer.cjs");
 const CRATERS = DEMO.wall.craters;
 // How far teammates start from the middle lane, by team size.
 const LANES = { 1: [0], 2: [-85, 85], 3: [-150, 0, 150] };
@@ -70,6 +72,17 @@ function playerPublic(p) {
     coldUntil: p.coldUntil,
     vaultUntil: p.vaultUntil,
     vaultBoostUntil: p.vaultBoostUntil,
+    launchCharges: p.launchCharges,
+    launchRechargeAt: p.launchRechargeAt,
+    screenUntil: p.screenUntil,
+    heat: Math.round(p.heat || 0),
+    overheatUntil: p.overheatUntil,
+    flameAt: p.flameAt,
+    scorch: p.scorchUntil > Date.now() ? p.scorch : 0,
+    scorchUntil: p.scorchUntil,
+    shockUntil: p.shockUntil,
+    litUntil: p.litUntil,
+    meltdownUntil: p.meltdownUntil,
     empUntil: p.empUntil,
     fixUntil: p.fixUntil,
     assaultUntil: p.assaultUntil,
@@ -145,7 +158,7 @@ const near = (r, viewer, o) =>
 function seenBy(r, viewer, p, now) {
   const state = playerPublic(p);
   if (r.mode === "ffa" && p !== viewer) {
-    if (p.alive && near(r, viewer, p) && !unseen(p, viewer, r.fields, now))
+    if (p.alive && near(r, viewer, p) && (!unseen(p, viewer, r.fields, now) || Hive.spotted(r, viewer.team, p, r.fields, now)))
       return state;
     // Just enough for the scoreboard.
     const { id, name, bot, team, classId, kills, deaths, alive, life, ready } =
@@ -169,7 +182,8 @@ function seenBy(r, viewer, p, now) {
     p.team === viewer.team ||
     !p.alive ||
     (r.phase && r.phase !== "fight") ||
-    !unseen(p, viewer, r.fields, now)
+    !unseen(p, viewer, r.fields, now) ||
+    Hive.spotted(r, viewer.team, p, r.fields, now)
   )
     return state;
   return {
@@ -203,6 +217,7 @@ function snapshot(r, now = Date.now()) {
     missiles: r.missiles,
     grenades: r.grenades,
     picks: r.picks || [],
+    hive: (r.hive || []).map(({ id, kind, owner, team, x, y, hp, maxHp, angle, screen }) => ({ id, kind, owner, team, x, y, hp, maxHp, angle, screen })),
     rocks: (r.rocks || []).map(({ id, owner, x, y, s, hp, maxHp, end }) => ({ id, owner, x, y, s, hp: Math.round(hp), maxHp, end })),
 
     drones: r.drones || [],
@@ -251,6 +266,7 @@ function snapshot(r, now = Date.now()) {
           missiles: r.missiles.filter((m) => near(r, viewer, m)),
           grenades: r.grenades.filter((g) => near(r, viewer, g)),
           picks: (r.picks || []).filter((k) => near(r, viewer, k)),
+          hive: (r.hive || []).filter((d) => near(r, viewer, d)).map(({ id, kind, owner, team, x, y, hp, maxHp, angle, screen }) => ({ id, kind, owner, team, x, y, hp, maxHp, angle, screen })),
         }),
         players,
         fields,
@@ -332,6 +348,21 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1) {
     vaultBoostUntil: 0,
     burstLeft: 0,
     burstAt: 0,
+    launchCharges: Kit.demo.drone.charges,
+    launchRechargeAt: 0,
+    screenUntil: 0,
+    droneTarget: null,
+    heat: 0,
+    overheatUntil: 0,
+    flameAt: 0,
+    scorch: 0,
+    scorchUntil: 0,
+    scorchStepAt: 0,
+    flameTouchAt: 0,
+    shockUntil: 0,
+    litUntil: 0,
+    meltdownUntil: 0,
+    meltNext: 0,
     empUntil: 0,
     fixUntil: 0,
     assaultUntil: 0,
@@ -595,7 +626,7 @@ function resetRound(r, fresh = false) {
   r.resigned = null;
   r.round = fresh ? 1 : (r.round || 1) + 1;
   r.winner = null;
-  for (const key of ["fields", "grenades", "missiles", "bullets", "picks", "rocks"]) r[key] = [];
+  for (const key of ["fields", "grenades", "missiles", "bullets", "picks", "rocks", "hive"]) r[key] = [];
   r.walls = null;
   if (r.mode === "ffa") {
     r.rematchAt = 0;
@@ -771,6 +802,13 @@ function action(r, p, m, now = Date.now()) {
   ) {
     // Shots wait for the next simulation step. Carrying that wait over keeps
     // the true rate of fire, so small fire-rate bonuses count.
+    if (p.classId === "flamer") {
+      if (p.overheatUntil > now) return;
+      const since = Math.min(gap * 2, now - p.lastShot);
+      p.lastShot = late < 25 ? now - late : now;
+      Flamer.flame(r, p, now, since, hitBy, broadcast);
+      return;
+    }
     p.lastShot = late < 25 ? now - late : now;
     p.barrel *= -1;
     Ballistics.shoot(r, p, now);
@@ -859,6 +897,8 @@ function action(r, p, m, now = Date.now()) {
       return;
     }
   } else if (p.classId === "mountaineer") Mountain.use(r, p, m, now, broadcast);
+  else if (p.classId === "hive") Hive.use(r, p, m, now, broadcast);
+  else if (p.classId === "flamer") Flamer.use(r, p, m, now, hitBy, broadcast);
   else Special.use(r, p, m, now, hitBy(p), broadcast);
 }
 // A tank on a pad comes out beside its partner pad, facing the same way.
@@ -1015,6 +1055,8 @@ function tick(r, now) {
     }
     if (p.landing) p.airUntil = now + p.hopTicks * STEP * 1000;
     if (p.alive) Special.stepPlayer(r, p, now, hitBy(p), broadcast);
+    Hive.stepPlayer(r, p, now);
+    Flamer.stepPlayer(r, p, now, hitBy, broadcast);
     Mountain.stepPlayer(r, p, now, () => {
       Ballistics.shoot(r, p, now);
       broadcast(r, { type: "shot", id: p.id });
@@ -1045,6 +1087,7 @@ function tick(r, now) {
   stepStorm(r, now);
   Ballistics.step(r, now, applyDamage, broadcast);
   Mountain.step(r, now, hitBy, broadcast);
+  Hive.step(r, now, hitBy, broadcast);
   Walls.expireRocks(r, now);
   for (const e of r.rockEvents?.splice(0) || []) broadcast(r, e);
   for (let i = r.missiles.length - 1; i >= 0; i--) {
@@ -1191,7 +1234,9 @@ function tick(r, now) {
     }
     const owner = r.players.get(f.owner);
     if (!["magnetic", "electric"].includes(f.mode)) {
-      Special.stepField(r, f, owner, now, hitBy(owner), broadcast);
+      // Oil that a Flamer set alight burns that Flamer's enemies instead.
+      const by = (f.mode === "oil" && f.litBy && r.players.get(f.litBy)?.alive && r.players.get(f.litBy)) || owner;
+      Special.stepField(r, f, by, now, hitBy(by), broadcast);
       continue;
     }
     const shocks = f.mode === "electric" && now - f.lastTick >= 250;

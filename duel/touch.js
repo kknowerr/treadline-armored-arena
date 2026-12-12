@@ -44,6 +44,12 @@ const icons = {
   rockwall: "M2 20l3-7 4 2 3-8 4 6 3-3 3 10z",
   ice: "M12 2v20M3 7l18 10M3 17 21 7M9 3l3 3 3-3M9 21l3-3 3 3",
   icicle: "M4 4l16 4-12 12zM8 8l6 2",
+  launch: "M12 3l7 4v8l-7 4-7-4V7zM12 8v6M9 11h6",
+  recall: "M12 4a8 8 0 1 0 8 8M20 4v6h-6M12 9a3 3 0 1 0 .1 0z",
+  swarm: "M4 6l3 2-3 2zM11 4l3 2-3 2zM17 8l3 2-3 2zM6 14l3 2-3 2zM13 15l3 2-3 2z",
+  heatvent: "M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M5 19l3-3M16 8l3-3",
+  thermite: "M3 12h10l4-4v8l-4-4M19 9c2 1 2 5 0 6",
+  meltdown: "M12 2c3 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3 0-3-1-5 0-7z",
 };
 export const captions = {
   cut: "Cut",
@@ -82,6 +88,12 @@ export const captions = {
   rockwall: "Rock wall",
   ice: "Ice³",
   icicle: "Icicle",
+  launch: "Drone",
+  recall: "Screen",
+  swarm: "Swarm",
+  heatvent: "Vent",
+  thermite: "Thermite",
+  meltdown: "Meltdown",
 };
 export function icon(type) {
   const ns = "http://www.w3.org/2000/svg",

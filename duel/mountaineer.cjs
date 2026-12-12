@@ -5,6 +5,7 @@ const arena = require("./map.js");
 const Walls = require("./walls.cjs");
 const { STEP } = require("./motion.js");
 const { enemies } = require("./ballistics.cjs");
+const Flamer = require("./flamer.cjs");
 const { burst, icerang: PICK, rock: ROCK, ice: ICE, cold: COLD } = Kit.demo;
 
 function use(r, p, m, now, emit) {
@@ -91,6 +92,7 @@ function step(r, now, hitBy, emit) {
   r.picks = r.picks.filter((k) => {
     const owner = r.players.get(k.owner);
     if (!owner?.alive) return false;
+    if (k.kind === "slug") return Flamer.stepSlug(r, k, owner, now, hitBy, emit);
     return k.kind === "pick" ? stepPick(r, k, owner, now, hitBy, emit) : stepIcicle(r, k, owner, now, hitBy, emit);
   });
 }

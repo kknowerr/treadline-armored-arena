@@ -116,6 +116,15 @@ function crater(r, { x, y }, radius, rockDamage = ROCK.crater) {
       );
   }
 }
+// Meltdown wears every piece of cover within "radius" by "amount".
+function melt(r, { x, y }, radius, amount) {
+  blastRocks(r, { x, y }, radius, amount);
+  for (const { cover } of arena.shapes) {
+    const dx = Math.max(cover.x - x, 0, x - cover.x - cover.w),
+      dy = Math.max(cover.y - y, 0, y - cover.y - cover.h);
+    if (Math.hypot(dx, dy) < radius) wear(r, cover.id, x, y, radius, (d) => (d < radius ? amount : 0));
+  }
+}
 // Where rays across a swing first meet a wall.
 function reached(p, angle, reach, halfAngle, count) {
   const spots = [];
@@ -168,4 +177,4 @@ function round(r, b, wall) {
     d < 8 ? amount : Math.max(0, (amount * (chip - d)) / (chip - 8)),
   );
 }
-module.exports = { regrow, crater, slash, smash, beam, round, syncRocks, hurtRock, expireRocks, blastRocks };
+module.exports = { melt, regrow, crater, slash, smash, beam, round, syncRocks, hurtRock, expireRocks, blastRocks };

@@ -15,7 +15,11 @@ import {
   teamPaint,
 } from "./common.js";
 import { drawMountaineer } from "./mountaineer.js";
+import { drawHive } from "./hive.js";
+import { drawFlamer } from "./flamer.js";
 const hulls = new Map([
+  ["hive", drawHive],
+  ["flamer", drawFlamer],
   ["mountaineer", drawMountaineer],
   ["enforcer", drawEnforcer],
   ["flanker", drawFlanker],

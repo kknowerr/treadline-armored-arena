@@ -12,8 +12,10 @@ function unseen(p, viewer, fields, now) {
     return true;
   const within = (tank, f, edge) =>
     Math.hypot(tank.x - f.x, tank.y - f.y) <= f.radius + edge;
-  // Smoke hides whoever is inside from anyone whose hull is fully outside.
+  // Smoke hides whoever is inside from anyone whose hull is fully outside,
+  // unless a flame stream is lighting it up.
   if (
+    !(p.litUntil > now) &&
     fields.some(
       (f) =>
         f.mode === "smoke" &&

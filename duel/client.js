@@ -133,6 +133,8 @@ let baseZoom = 1,
   zoom = 1;
 const viewWidth = () => innerWidth / zoom,
   viewHeight = () => innerHeight / zoom;
+// Tanks whose ultimate sits on the weapon-mode key, Q by default.
+const modeUlt = (p) => ["mountaineer", "hive", "flamer"].includes(p.classId);
 const targeted = ["grenade", "charge", "hop", "supply", "slam", "rockwall", "icicle"];
 const castRanges = {
   cut: [demo.cut.reach, 0],
@@ -166,6 +168,12 @@ const castRanges = {
   rockwall: [demo.rock.range, 0],
   ice: [0, demo.ice.orbit],
   icicle: [demo.ice.speed * (demo.ice.life / 1000), 0],
+  launch: [0, demo.drone.orbit],
+  recall: [0, demo.screen.orbit],
+  swarm: [0, demo.swarm.range],
+  heatvent: [0, demo.vent.radius],
+  thermite: [demo.thermite.range, 0],
+  meltdown: [0, demo.meltdown.radius],
   fixer: [0, 50],
   ricochet: [0, 50],
   mark: [0, 50],
@@ -1193,6 +1201,8 @@ const running = {
   fixer: "fixUntil",
   ice: "iceUntil",
   icicle: "iceUntil",
+  recall: "screenUntil",
+  meltdown: "meltdownUntil",
 };
 function updateAbilities(local, kit, items, serverTime) {
   const unlock = DuelKit.ultLocked(latest.startsAt, serverTime)
@@ -1218,6 +1228,8 @@ function updateAbilities(local, kit, items, serverTime) {
         ? local.grenadeCharges
         : type === "icicle"
           ? local.icicles
+        : type === "launch"
+          ? local.launchCharges
         : type === "dash" && DuelKit.dashStore(local) > 1
           ? DuelKit.dashesReady(local, serverTime)
           : undefined,
@@ -1238,13 +1250,14 @@ function updateAbilities(local, kit, items, serverTime) {
   if (!touch.on) {
     const desktop = (slot, spec, kind) => {
       const entry = ability(slot, spec, kind);
-      // Mountaineer's ultimate sits on the weapon-mode key, Q by default.
       entry.key = keyName(
-        settings.prefs.binds[slot === "ultimate" && local.classId === "mountaineer" ? "mode" : slot],
+        settings.prefs.binds[slot === "ultimate" && modeUlt(local) ? "mode" : slot],
       );
       // With no grenades left, count down to the next one.
       if (spec[1] === "grenade" && !local.grenadeCharges)
         entry.until = local.grenadeRechargeAt;
+      if (spec[1] === "launch" && !local.launchCharges)
+        entry.until = local.launchRechargeAt;
       return entry;
     };
     const order = ["secondary", "first", "second", "mode"];
@@ -1482,6 +1495,7 @@ function render(now, elapsed) {
     missiles = interp("missiles"),
     picks = end.picks ? interp("picks") : [];
   scene.picks = picks;
+  scene.hive = end.hive ? interp("hive") : [];
   stepEffects({ ...scene, bullets, missiles });
   drawProjectilesAndFields(ctx, {
     ...scene,
@@ -1540,7 +1554,7 @@ function render(now, elapsed) {
     ...activeItems,
   ].map(([slot, [name, type]]) => ({
     key: keyName(
-      settings.prefs.binds[slot === "ultimate" && local.classId === "mountaineer" ? "mode" : slot],
+      settings.prefs.binds[slot === "ultimate" && modeUlt(local) ? "mode" : slot],
     ),
     name: slot === "ultimate" ? "Ult: " + name : name,
     wait: wait(type),

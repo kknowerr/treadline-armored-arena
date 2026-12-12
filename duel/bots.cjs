@@ -36,6 +36,8 @@ const RANGE = {
   gunner: 430,
   tracker: 720,
   mountaineer: 420,
+  hive: 480,
+  flamer: 200,
 };
 // Tanks that shoot cover out of the way when someone hides behind it.
 const BREAKERS = ["artillery", "enforcer", "soldier"];
@@ -383,6 +385,18 @@ function useKit(r, p, mind, now, aim) {
       if (can("rockwall") && (low && hurt ? d < 600 : d < 260)) return use("rockwall", { range: Math.min(d / 2, Kit.demo.rock.range) });
       break;
     }
+    case "hive": {
+      const drones = (r.hive || []).filter((x) => x.owner === p.id && x.kind === "drone").length;
+      if (p.launchCharges > 0 && drones < Kit.demo.drone.max) return use("launch");
+      if (can("swarm") && clear && drones >= 2 && d < 700) return use("swarm");
+      if (can("recall") && drones && hurt && d < 600) return use("recall");
+      break;
+    }
+    case "flamer":
+      if (can("meltdown") && clear && d < 320) return use("meltdown");
+      if (can("heatvent") && d < Kit.demo.vent.radius + 20 && p.heat > 45) return use("heatvent");
+      if (can("thermite") && clear && d < Kit.demo.thermite.range) return use("thermite");
+      break;
     case "gunner":
       if (can("firepower") && clear && d < 520) return use("firepower");
       if (can("incendiary") && clear && d < 700) return use("incendiary");
@@ -431,7 +445,7 @@ function drive(r, p, now) {
     now - mind.noticed > reaction &&
     t.spawnProtectedUntil <= now &&
     onTarget &&
-    d < (artillery ? Kit.demo.rocket.range : SIGHT) &&
+    d < (artillery ? Kit.demo.rocket.range : p.classId === "flamer" ? Kit.demo.flame.range + 30 : SIGHT) &&
     (open(p, t) || (BREAKERS.includes(p.classId) && breakable(p, t)));
 
   if (now >= mind.thinkAt) {

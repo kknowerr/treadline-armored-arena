@@ -54,6 +54,18 @@ const DuelKit = (() => {
       second: ["Rock Wall", "rockwall", 11000],
       mode: ["Ice³", "ice", 24000],
     }),
+    // Launches up to three gun drones that follow it and fire at its target.
+    hive: chassis(460, 245, 110, 8, 1500, ["Drone carrier", "Vision", "Pressure"], {
+      first: ["Launch", "launch", 6000],
+      second: ["Recall Screen", "recall", 10000],
+      mode: ["Swarm", "swarm", 25000],
+    }),
+    // Hold fire for a flame stream: "fireRate" is the time between flame ticks.
+    flamer: chassis(520, 235, 100, 10, 0, ["Close range", "Breaks cover", "Cuts healing"], {
+      first: ["Heat Vent", "heatvent", 8000],
+      second: ["Thermite Slug", "thermite", 11000],
+      mode: ["Meltdown", "meltdown", 24000],
+    }),
   };
   const ultimates = {
     soldier: ["Crushing Slam", "slam", 26000],
@@ -65,6 +77,8 @@ const DuelKit = (() => {
     artillery: classes.artillery.abilities.mode,
     enforcer: classes.enforcer.abilities.mode,
     mountaineer: classes.mountaineer.abilities.mode,
+    hive: classes.hive.abilities.mode,
+    flamer: classes.flamer.abilities.mode,
   };
   for (const [id, spec] of Object.entries(ultimates))
     classes[id].abilities.ultimate = spec;
@@ -85,9 +99,11 @@ const DuelKit = (() => {
     gunner: [240, "Reinforced hull · 15% armor class"],
     tracker: [330, "Long shot · up to 30% more damage with distance"],
     mountaineer: [330, "Climber · drives over its own Rock Wall in a short hop, 10% faster for 2s after"],
+    hive: [330, "Relay · your drones see for you and your team"],
+    flamer: [330, "Running Hot · 10% more armor class above 60 Heat"],
   };
   for (const [id, c] of Object.entries(classes)) {
-    const demoChassis = ["soldier", "tesla", "artillery", "enforcer", "tracker", "mountaineer"].includes(id);
+    const demoChassis = ["soldier", "tesla", "artillery", "enforcer", "tracker", "mountaineer", "hive", "flamer"].includes(id);
     c.dash = {
       ticks: demoChassis ? 18 : 15,
       cooldown: demoChassis ? 5000 : 6500,
@@ -102,6 +118,8 @@ const DuelKit = (() => {
       flanker: 0.04,
       tracker: 0.04,
       mountaineer: 0.05,
+      hive: 0.05,
+      flamer: 0.08,
       scout: 0,
     }[id];
   }
@@ -135,6 +153,8 @@ const DuelKit = (() => {
         scout: 0.2,
         tracker: 0.35,
         mountaineer: 0.4,
+        hive: 0.3,
+        flamer: 0.5,
         tesla: 0.3,
         gunner: 0.3,
         flanker: 0.3,
@@ -242,6 +262,36 @@ const DuelKit = (() => {
     ice: { time: 6000, count: 3, damage: 40, speed: 1300, radius: 18, orbit: 54, life: 900 },
     // Each Cold stack slows movement by "move" and fire rate by "fire", up to "max".
     cold: { move: 0.1, fire: 0.06, max: 3, time: 5000 },
+    // Hive. Up to "max" drones with "hp" circle it "orbit" away and fire at
+    // its target within "range": "damage" every "every" ms. Launch holds
+    // "charges", one back every "recharge". Drones see within "sight".
+    drone: { max: 3, hp: 60, orbit: 78, spin: 1.6, speed: 330, range: 460, damage: 3, every: 500, charges: 3, recharge: 6000, sight: 360, radius: 18 },
+    // Recall Screen: drones spin "orbit" away for "time" and block rounds.
+    screen: { time: 3000, orbit: 50, spin: 5, radius: 22 },
+    // Swarm: "count" micro-drones that home on visible enemies for "damage".
+    swarm: { count: 9, damage: 22, speed: 560, turn: 0.12, life: 4000, radius: 10, range: 900 },
+    // Flamer. The stream reaches "range" in a cone "half" wide each side,
+    // full damage to "full" then down to "far" of it at the end of its reach.
+    flame: { range: 300, half: (15 * Math.PI) / 180, full: 120, far: 0.5 },
+    // Heat rises by "gain" a second while firing and falls by "drain" a second
+    // after "idle" ms without firing. At "max" the stream stops for "lock".
+    // Above "hot", Running Hot adds "armor".
+    heat: { gain: 25, drain: 35, idle: 400, max: 100, lock: 1500, hot: 60, armor: 0.1 },
+    // Each "every" ms in the stream adds a Scorch stack, up to "max". Each cuts
+    // healing by "cut", up to "cap", until "time" after the last flame tick.
+    scorch: { every: 500, max: 4, cut: 0.12, cap: 0.5, time: 2500 },
+    // Enemy oil the stream touches burns for "oil" ms. Against 3 Cold stacks
+    // the stream clears them and deals "shock" more for "shockTime".
+    flameTwists: { oil: 2000, shock: 0.25, shockTime: 1000, reveal: 200 },
+    // Heat Vent: "base" plus "perHeat" for each point of Heat within "radius",
+    // pushes "push" away, "slam" more if that drives a tank into cover.
+    vent: { radius: 160, base: 30, perHeat: 0.9, push: 120, slam: 20 },
+    // Thermite Slug flies "speed" up to "range". On cover it melts a
+    // "crater" after "fuse". On a tank it burns "damage" over "burn".
+    thermite: { speed: 520, range: 380, radius: 12, fuse: 1200, crater: 90, damage: 90, burn: 1500, ticks: 6 },
+    // Meltdown: "time" of aura within "radius" for "dps", wearing cover by
+    // "wear" every half second. 10% slower. Ends in a "blast" for "damage".
+    meltdown: { time: 6000, radius: 220, dps: 30, wear: 10, slow: 0.1, blast: 200, damage: 100, crater: 70 },
     // Opponents see a mine or remote charge fully, then watch it fade.
     conceal: { shown: 1000, fade: 1000 },
     smoke: { radius: 170, time: 3000, cooldown: 10000 },
@@ -338,6 +388,12 @@ const DuelKit = (() => {
     rockwall: "Raise a wall of 6 boulders for 7s that blocks tanks and rounds. You can hop over your own",
     ice: "Three icicles orbit you for 6s. Right click fires one: 40 damage and a stack of Cold",
     icicle: "During Ice³, fire an icicle. Each Cold stack slows 10% and fire rate 6%, up to 3",
+    launch: "Launch a 60-health drone that circles you and shoots your target. Up to 3, 3 charges",
+    recall: "Your drones spin close around you for 3s and block rounds",
+    swarm: "Your drones split into 9 homing micro-drones, 22 damage each",
+    heatvent: "Dump your Heat in a 160-unit ring: 30 damage plus 0.9 per Heat, and a push. More if it drives them into cover",
+    thermite: "A slow slug that sticks. On cover it melts a hole after 1.2s, on a tank it burns for 90 and adds 4 Scorch",
+    meltdown: "6s aura that burns 30 damage a second and melts cover. The stream never overheats. Ends in a 100-damage blast",
     gatling: "Deploys a turret for 5s",
     smoke: "3s cloud around you that blocks sight from outside",
     saboflage: "Invisible for 4s, until hit or within 300 units of the enemy",
@@ -536,8 +592,9 @@ const DuelKit = (() => {
   // Later rounds pay more. Losing two or more rounds in a row adds a credit.
   const roundCredits = (round, lossStreak = 0) =>
     1 + round + (lossStreak >= 2 ? 1 : 0);
+  // Artillery's rockets and Flamer's stream take no gun-round items.
   const fits = (classId, id) =>
-    classId !== "artillery" ||
+    !["artillery", "flamer"].includes(classId) ||
     !["hesh", "shrapnel", "velocity", "seeking"].includes(id);
   function restriction(p, id) {
     if (has(p, id)) return "Equipped";
@@ -570,6 +627,7 @@ const DuelKit = (() => {
       p.classId === "enforcer" && p.hp < p.maxHp / 3 ? 0.15 : 0,
       p.siegeReadyAt ? demo.orbital.guard : 0,
       p.capacitorUntil > now ? demo.capacitor.armor : 0,
+      p.classId === "flamer" && p.heat > demo.heat.hot ? demo.heat.armor : 0,
     ]);
   // Only items give penetration. The combined total is subtracted from armor
   // class, which can go negative and add damage.
@@ -661,6 +719,7 @@ const DuelKit = (() => {
       (inArena(p, now) ? 1 + demo.slam.speed : 1) *
       (p.coldUntil > now ? 1 - demo.cold.move * p.cold : 1) *
       (p.vaultBoostUntil > now ? 1 + demo.rock.boost : 1) *
+      (p.meltdownUntil > now ? 1 - demo.meltdown.slow : 1) *
       (now < p.slowUntil && !(now < p.airUntil) ? 0.48 : 1)
     );
   }

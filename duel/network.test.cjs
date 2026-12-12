@@ -2900,3 +2900,185 @@ test("Mountaineer: bursts, the Ice-a-Rang both ways, Rock Wall and Ice³ Cold", 
   // Cold wears off.
   assert.equal(Kit.speed(b, start + 9000), Kit.classes.soldier.speed);
 });
+
+test("Hive: drones launch on charges, fire at the target, screen rounds and split into a Swarm", () => {
+  const Kit = require("./loadouts.js");
+  const { a, b, r, use, advance, start } = duel("hive", "soldier");
+  r.startsAt = start - 60000;
+  Object.assign(a, { x: 2150, y: 2500 });
+  Object.assign(b, { x: 2450, y: 2500 });
+  for (let i = 0; i < 4; i++) use(a, "launch", i * 10);
+  assert.equal(r.hive.length, Kit.demo.drone.max);
+  assert.equal(a.launchCharges, 0);
+  assert.equal(a.cooldowns.launch, start + Kit.demo.drone.recharge);
+  // Drones circle the Hive and shoot the soldier: 3 damage each half second.
+  advance(0, 150);
+  assert(r.hive.every((d) => Math.abs(Math.hypot(d.x - a.x, d.y - a.y) - Kit.demo.drone.orbit) < 1));
+  const dealt = b.maxHp - b.hp;
+  assert(dealt >= 7 * 3 && dealt <= 15 * 3, "drone damage " + dealt);
+  // Rounds can destroy a drone.
+  const d = r.hive[0];
+  d.hp = 10;
+  Object.assign(b, { x: a.x, y: a.y - 300 });
+  for (let i = 0; i < 6 && r.hive.includes(d); i++) {
+    use(b, "shoot", 2600 + i * 400, Math.atan2(d.y - b.y, d.x - b.x));
+    advance(2600 + i * 400, 20);
+  }
+  assert.equal(r.hive.length, 2);
+  // Recall Screen: drones hug the hull and block rounds without taking damage.
+  Object.assign(b, { x: 2450, y: 2500 });
+  use(a, "recall", 6000);
+  assert(a.screenUntil > start + 6000);
+  advance(6000, 30);
+  assert(r.hive.every((x) => Math.abs(Math.hypot(x.x - a.x, x.y - a.y) - Kit.demo.screen.orbit) < 1));
+  // Swarm: drones become nine micro-drones that home in for 22 each.
+  b.hp = b.maxHp;
+  b.angle = 0;
+  use(a, "swarm", 9200);
+  assert.equal(r.hive.filter((x) => x.kind === "micro").length, Kit.demo.swarm.count);
+  assert.equal(r.hive.filter((x) => x.kind === "drone").length, 0);
+  advance(9200, 120);
+  assert.equal(b.maxHp - b.hp, Kit.demo.swarm.count * Math.round(22 * 0.92));
+  assert.equal(r.hive.length, 0);
+  // Charges come back one at a time.
+  advance(12000, 1);
+  assert.equal(a.launchCharges, 2);
+});
+
+test("Relay: Hive drones share vision of a tank in grass", () => {
+  const Hive = require("./hive.cjs"),
+    arena = require("./map.js");
+  const { a, b, r, start } = duel("hive", "soldier");
+  arena.use(r.map, r.walls);
+  // Put the soldier in grass, far from the Hive.
+  const [x, y, w, h] = arena.grass[0];
+  Object.assign(b, { x: x + w / 2, y: y + h / 2 });
+  Object.assign(a, { x: x + w / 2, y: y + h + 300 });
+  assert(!Hive.teamSees(r, a.team, b, start));
+  // Its drone just outside the grass, close enough to see in.
+  r.hive = [{ id: "d", kind: "drone", owner: a.id, team: a.team, life: a.life, x: b.x, y: b.y + 95, hp: 60, maxHp: 60 }];
+  assert(Hive.teamSees(r, a.team, b, start));
+});
+
+test("Flamer: the stream, Heat, Scorch, Heat Vent, Thermite Slug and Meltdown", () => {
+  const Kit = require("./loadouts.js"),
+    { heal } = require("./match-stats.cjs");
+  const { a, b, r, use, advance, start } = duel("flamer", "enforcer");
+  r.startsAt = start - 60000;
+  Object.assign(a, { x: 2300, y: 2500, angle: 0 });
+  Object.assign(b, { x: 2400, y: 2500 });
+  const hold = (from, steps) => {
+    for (let i = 0; i < steps; i++) {
+      a.queue.push({ seq: a.lastProcessedInput + 1, x: 0, y: 0, angle: 0, fire: true });
+      tick(r, start + from + (i * 1000) / 60);
+    }
+  };
+  // Point blank: 10 a tick, every 0.1s, less Enforcer armor.
+  hold(0, 60);
+  const close = b.maxHp - b.hp;
+  assert(close >= 80 && close <= 100, "close " + close);
+  assert(Math.abs(a.heat - 25) < 3, "heat " + a.heat);
+  assert(b.scorch >= 1);
+  // Half damage at the end of its reach, and nothing past it.
+  b.hp = b.maxHp;
+  b.x = 2300 + Kit.demo.flame.range;
+  hold(1000, 60);
+  assert(b.maxHp - b.hp < close * 0.6);
+  b.hp = b.maxHp;
+  b.x = 2300 + Kit.demo.flame.range + 60;
+  hold(2000, 30);
+  assert.equal(b.hp, b.maxHp);
+  // Overheat at 100 Heat stops the stream, and Running Hot adds armor.
+  a.heat = 99;
+  b.x = 2400;
+  hold(3000, 6);
+  assert(a.overheatUntil > start + 3000);
+  assert(Kit.armor(a, start + 3100) > Kit.classes.flamer.armor + 0.09);
+  b.hp = b.maxHp;
+  hold(3100, 30);
+  assert.equal(b.hp, b.maxHp);
+  // Scorch: four stacks cut healing by 48%.
+  b.scorch = 4;
+  b.scorchUntil = Date.now() + 2000;
+  b.hp = 100;
+  heal(b, b, 100);
+  assert.equal(b.hp, 152);
+  // Heat Vent scales with Heat and pushes.
+  b.hp = b.maxHp;
+  a.heat = 50;
+  a.overheatUntil = 0;
+  use(a, "heatvent", 5000);
+  assert.equal(b.maxHp - b.hp, Math.round((30 + 45) * 0.91));
+  assert.equal(b.x, 2520);
+  assert.equal(a.heat, 0);
+  // Thermite Slug sticks to the tank: 90 over 1.5s and four Scorch stacks.
+  b.hp = b.maxHp;
+  use(a, "thermite", 6000);
+  advance(6000, 150);
+  assert(Math.abs(b.maxHp - b.hp - 90 * 0.91) < 4);
+  assert.equal(b.scorch, 4);
+  // Meltdown: the stream never overheats, and it ends in a blast.
+  b.hp = b.maxHp;
+  b.x = 2450;
+  use(a, "meltdown", 9000);
+  a.heat = 90;
+  hold(9000, 120);
+  assert.equal(a.overheatUntil, 0);
+  assert(Kit.speed(a, start + 9500) < Kit.classes.flamer.speed);
+  const before = b.hp;
+  advance(11000, 300);
+  assert(before - b.hp >= Math.round(100 * 0.91) + 4 * 7, "aura and blast " + (before - b.hp));
+  assert.equal(a.meltdownUntil, 0);
+});
+
+test("Flamer twists: thermal shock, lit smoke, enemy oil, Aegis and Rock Walls", () => {
+  const Kit = require("./loadouts.js"),
+    { unseen } = require("./motion.js"),
+    Special = require("./specials.cjs");
+  let { a, b, r, use, advance, start } = duel("flamer", "mountaineer");
+  r.startsAt = start - 60000;
+  Object.assign(a, { x: 2300, y: 2500, angle: 0 });
+  Object.assign(b, { x: 2400, y: 2500 });
+  // Three Cold stacks: the stream clears them for 25% more damage.
+  b.cold = 3;
+  b.coldUntil = start + 5000;
+  use(a, "shoot", 0);
+  assert.equal(b.cold, 0);
+  assert(b.shockUntil > start);
+  assert.equal(b.maxHp - b.hp, Math.round(10 * 1.25 * 0.95));
+  // A tank in smoke shows while the stream touches it.
+  b.x = 2450;
+  const smoke = Special.zone(r, b, "smoke", 170, 3000, start + 100);
+  const c = { x: 1800, y: 2500, team: 0 };
+  assert(unseen(b, c, r.fields, start + 200));
+  use(a, "shoot", 200);
+  assert(!unseen(b, c, r.fields, start + 250));
+  r.fields = r.fields.filter((f) => f !== smoke);
+  // Rock Walls stop it.
+  b.hp = b.maxHp;
+  action(r, b, { type: "rockwall", life: b.life, angle: Math.PI, range: 100 }, start + 300);
+  assert(r.rocks.length);
+  use(a, "shoot", 400);
+  assert.equal(b.hp, b.maxHp);
+  // Aegis Shield blocks it from the front.
+  ({ a, b, r, use, advance, start } = duel("flamer", "soldier"));
+  r.startsAt = start - 60000;
+  Object.assign(a, { x: 2300, y: 2500, angle: 0 });
+  Object.assign(b, { x: 2400, y: 2500, angle: Math.PI });
+  use(b, "shield", 0, Math.PI);
+  use(a, "shoot", 50);
+  assert.equal(b.hp, b.maxHp);
+  // Enemy Flanker oil catches fire and burns the Flanker.
+  ({ a, b, r, use, advance, start } = duel("flamer", "flanker"));
+  r.startsAt = start - 60000;
+  Object.assign(a, { x: 2300, y: 2500, angle: 0 });
+  Object.assign(b, { x: 2420, y: 2500 });
+  const oil = Special.zone(r, b, "oil", Kit.demo.oil.radius, 2000, start);
+  use(a, "shoot", 10);
+  assert.equal(oil.litBy, a.id);
+  const hp = b.hp;
+  a.x = 1900;
+  advance(500, 30);
+  assert(b.hp < hp - 20);
+  assert.equal(a.hp, a.maxHp);
+});

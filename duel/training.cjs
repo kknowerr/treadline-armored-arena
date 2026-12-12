@@ -108,6 +108,9 @@ function step(r, now) {
     player.lastCut = player.lastShield = 0;
     player.lastCapacitor = player.lastBreakdown = 0;
     player.grenadeCharges = Math.max(2, player.grenadeCharges);
+    player.launchCharges = Math.max(Kit.demo.drone.charges, player.launchCharges || 0);
+    player.heat = 0;
+    player.overheatUntil = 0;
   }
   const dx = target.spawnX - target.x,
     dy = target.spawnY - target.y;

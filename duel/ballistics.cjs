@@ -4,6 +4,7 @@ const Kit = require("./loadouts.js");
 const Walls = require("./walls.cjs");
 const arena = require("./map.js");
 const { STEP, unseen } = require("./motion.js");
+const Hive = require("./hive.cjs");
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const curves = {
   soldier: [240, 660, 0.5],
@@ -14,6 +15,7 @@ const curves = {
   gunner: [220, 520, 0.6],
   // Tracker gains damage with distance instead of losing it.
   tracker: [200, 840, -0.25],
+  hive: [220, 560, 0.5],
 };
 function primaryDamage(base, travel, cls = "soldier", kind = "shell") {
   const [start, span, loss] = curves[cls] || curves.soldier;
@@ -186,6 +188,7 @@ function step(r, now, hit, emit) {
     };
     for (const foe of foes) consider(foe, 37);
     for (const d of r.drones || []) consider(d, 18);
+    for (const d of Hive.targets(r, owner)) consider(d, Hive.size(r, d, now));
     for (const f of r.fields)
       if (f.mode === "mine" && hostile(r, f, owner) && f.end > now)
         consider(f, 16);
@@ -215,6 +218,7 @@ function step(r, now, hit, emit) {
     const ping = b.tracer && target && target.mode !== "mine";
     if (ping) owner.ping = { x: target.x, y: target.y, until: now + 2500 };
     function damage(entity, amount, blast = false) {
+      if (entity.kind === "drone") return Hive.hurt(r, entity, amount, emit, now);
       if (foes.includes(entity)) {
         const foe = entity,
           { mark } = Kit.demo,
@@ -246,6 +250,7 @@ function step(r, now, hit, emit) {
           foe.markUntil = now + mark.time;
           emit(r, { type: "marked", id: foe.id, x: foe.x, y: foe.y });
         }
+        if (dealt && owner.classId === "hive") owner.droneTarget = foe.id;
         if (dealt && gun && Kit.has(owner, "draining"))
           heal(owner, owner, Math.round(dealt * Kit.demo.draining.share));
         if (dealt && b.shrapnel && b.travel <= Kit.demo.shrapnel.range)
@@ -306,6 +311,7 @@ function step(r, now, hit, emit) {
       for (const obj of [
         ...foes,
         ...(r.drones || []),
+        ...Hive.targets(r, owner),
         ...r.fields.filter((f) => f.mode === "mine" && hostile(r, f, owner)),
       ]) {
         const d = Math.max(
