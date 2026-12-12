@@ -1,5 +1,7 @@
 import {
   barrel,
+  glow,
+  discharge,
   clamp,
   drawTreads,
   ease,
@@ -20,6 +22,17 @@ export function drawSoldier(ctx, p, s) {
     x = p.x - s.camera.x,
     y = p.y - s.camera.y,
     { body, dark, light } = teamPaint(s.isLocal);
+  const remaining = p.airUntil - s.serverTime;
+  const duration = DuelKit.demo.slam.ticks * 1000 / 60;
+  ctx.save();
+  if (remaining > 0) {
+    const lift = Math.sin(Math.PI * clamp(remaining / duration, 0, 1));
+    ctx.fillStyle = "#09162160";
+    ctx.beginPath();
+    ctx.ellipse(x, y, 36, 30, 0, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.translate(0, -32 * lift);
+  }
   drawTreads(ctx, p, { ...s, color: body, dark });
   ctx.save();
   ctx.translate(x, y);
@@ -44,6 +57,7 @@ export function drawSoldier(ctx, p, s) {
   if (s.serverTime < p.shieldUntil) drawShield(ctx, p, s, x, y);
   const cut = eventFor(events, "cut", p.id, time, 900);
   if (cut) drawCut(ctx, p, s, x, y, cut);
+  ctx.restore();
 }
 function drawShield(ctx, p, s, x, y) {
   const t = s.time,
@@ -62,16 +76,55 @@ function drawShield(ctx, p, s, x, y) {
   ctx.fill();
   ctx.restore();
   ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(p.angle);
+  ctx.translate(45, 0);
+  const edge = ease(a) * Math.PI / 2;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.arc(0, 0, 43, -edge, edge);
+  ctx.clip();
+  ctx.strokeStyle = "#50cfee";
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 6; i++) {
+    for (let j = -4; j <= 4; j++) {
+      const cy = (j + (i % 2) / 2) * 6 * Math.sqrt(3);
+      ctx.globalAlpha = a * (0.45 + 0.3 * Math.sin(t * 0.006 + cy * 0.11));
+      ctx.beginPath();
+      for (let n = 0; n <= 6; n++) {
+        const b = n * Math.PI / 3;
+        ctx.lineTo(i * 9 + 6 * Math.cos(b), cy + 6 * Math.sin(b));
+      }
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+  for (const side of [-1, 1])
+    glow(ctx, 43 * Math.cos(edge), side * 43 * Math.sin(edge), 17, "#00bcff", a);
+  // Light up the nearest shield segment as visible hostile rounds approach.
+  for (const rounds of [s.bullets || [], s.missiles || []]) {
+    for (const b of rounds) {
+      const dx = b.x - p.x, dy = b.y - p.y;
+      if (dx * dx + dy * dy > 110 ** 2 || s.ally(b.owner) === s.ally(p.id)) continue;
+      if (Math.cos(p.angle - b.angle - Math.PI) <= 0.4) continue;
+      const angle = Math.atan2(dy, dx) - p.angle;
+      const rx = Math.hypot(dx, dy) * Math.cos(angle) - 45;
+      const ry = Math.hypot(dx, dy) * Math.sin(angle);
+      if (rx < 0 || Math.abs(Math.hypot(rx, ry) - 43) > 19) continue;
+      ctx.save();
+      ctx.translate(rx, ry);
+      glow(ctx, 0, 0, 24, "#42eaff", a);
+      discharge(ctx, 23, t / 100, "#6affff", 8);
+      ctx.restore();
+    }
+  }
   ctx.globalAlpha = 0.18 * a;
   ctx.strokeStyle = "#8bdcf5";
   ctx.lineWidth = 12;
   ctx.beginPath();
   ctx.arc(
-    x + Math.cos(p.angle) * 45,
-    y + Math.sin(p.angle) * 45,
-    43,
-    p.angle - Math.PI / 2,
-    p.angle + Math.PI / 2,
+    0, 0, 43, -edge, edge,
   );
   ctx.stroke();
   ctx.globalAlpha = 0.62 * a;
@@ -119,5 +172,6 @@ function drawCut(ctx, p, s, x, y, e) {
   }
   ctx.rotate(turn);
   drawBlade(ctx, 60 + (reach - 60) * ready);
+  if (age >= 350) glow(ctx, reach, 0, 26, "#60daff", fade);
   ctx.restore();
 }

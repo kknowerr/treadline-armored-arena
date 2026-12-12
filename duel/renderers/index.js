@@ -1,4 +1,4 @@
-import { glow, eventFor } from "./common.js";
+import { glow, eventFor, ease, discharge } from "./common.js";
 import { drawSpecial } from "./special.js";
 import { drawSoldier } from "./soldier.js";
 import { drawTesla } from "./tesla.js";
@@ -203,19 +203,25 @@ const teamColor = (s, id) => (s.ally(id) ? "#2aa7df" : "#d95f59");
 let dashGhosts = [];
 const dashing = new Map();
 export function drawDashes(ctx, s) {
+  for (const id of dashing.keys())
+    if (!s.players.some(p => p.id === id)) dashing.delete(id);
   for (const p of s.players) {
     const active = p.alive && p.dashTicks > 0;
     if (active) {
       const ghost = { x: p.x, y: p.y, angle: p.dashAngle, at: s.time };
       ghost.color = teamColor(s, p.id);
-      ghost.launch = !dashing.get(p.id);
-      dashGhosts.push(ghost);
-    }
-    dashing.set(p.id, active);
+      const last = dashing.get(p.id);
+      ghost.launch = !last;
+      // Sample by distance so high refresh rates don't stack opaque ghosts.
+      if (!last || Math.hypot(last.x - p.x, last.y - p.y) >= 10) {
+        dashGhosts.push(ghost);
+        dashing.set(p.id, ghost);
+      }
+    } else dashing.delete(p.id);
   }
   dashGhosts = dashGhosts.filter((g) => s.time - g.at < 320);
   for (const g of dashGhosts) {
-    const left = 1 - (s.time - g.at) / 320;
+    const left = 1 - ease((s.time - g.at) / 320);
     ctx.save();
     ctx.translate(g.x - s.camera.x, g.y - s.camera.y);
     ctx.strokeStyle = ctx.fillStyle = g.color;
@@ -286,6 +292,35 @@ function drawBlink(ctx, e, t, s) {
 export function drawCombatEvents(ctx, events, s) {
   for (const e of events) {
     const age = s.time - e.start;
+    if (age < 600 && (e.type === "vent" || e.melt)) {
+      const q = age / 600;
+      ctx.save();
+      ctx.translate(e.x - s.camera.x, e.y - s.camera.y);
+      ctx.globalAlpha = 1 - q;
+      glow(ctx, 0, 0, e.radius, "#ff6012", 0.55);
+      const r = e.radius * (1 - (1 - q) ** 3);
+      ctx.strokeStyle = "#ff771a";
+      ctx.lineWidth = 9 - 7 * q;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, 2 * Math.PI);
+      ctx.stroke();
+      discharge(ctx, r, e.start, "#ffb13a", 30);
+      ctx.restore();
+    }
+    if (e.type === "pulled" && age < DuelKit.demo.slam.pull) {
+      const target = s.players.find(p => p.id === e.id);
+      if (target) {
+        ctx.save();
+        ctx.globalAlpha = 1 - age / DuelKit.demo.slam.pull;
+        ctx.strokeStyle = "#76efff";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(e.x - s.camera.x, e.y - s.camera.y);
+        ctx.lineTo(target.x - s.camera.x, target.y - s.camera.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
     if (e.type === "damage" && age < 620) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, (620 - age) / 200);
