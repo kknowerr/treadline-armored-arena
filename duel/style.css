@@ -1103,9 +1103,9 @@ button.primary {color:#fff8e6;background:linear-gradient(105deg,#243f35,#345747)
 #armory {grid-template-columns:minmax(0,1fr);}
 #armory .card {width:min(840px,100%);min-width:0;}
 #shelf {grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:9px;scrollbar-color:#778878 #e5dfcc;}
-#shelf button,#receipt {--reward:#9fc7ad;}
-#shelf [data-tier="2"],#receipt[data-tier="2"] {--reward:#72c9d6;}
-#shelf [data-tier="3"],#receipt[data-tier="3"] {--reward:#efbf69;}
+#shelf button,#receipt,#itemDetail {--reward:#9fc7ad;}
+#shelf [data-tier="2"],#receipt[data-tier="2"],#itemDetail[data-tier="2"] {--reward:#72c9d6;}
+#shelf [data-tier="3"],#receipt[data-tier="3"],#itemDetail[data-tier="3"] {--reward:#efbf69;}
 #shelf button {position:relative;display:grid;align-content:start;border:1px solid #40554c;border-left:4px solid var(--reward);border-radius:4px;background:linear-gradient(135deg,#364d40,#192922);color:#fff6df;padding:12px;}
 #shelf button small,#shelf button strong {color:var(--reward);font:700 11px var(--font);}
 #shelf button b {font:bold 18px/1.13 var(--font);}
@@ -1463,8 +1463,8 @@ body.watching #touch {
   grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px;
   margin:8px 0; padding:3px; max-height:32svh;
 }
-#shelf button {display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px;min-height:54px;}
-#shelf button b {font-size:15px;}
+#shelf button {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;align-content:center;gap:7px;padding:8px;min-height:56px;}
+#shelf button b {font-size:14px;overflow-wrap:anywhere;}
 #shelf button strong {font-size:13px;white-space:nowrap;}
 #shelf button[data-locked=true] {background:#45534a;color:#e1e6dd;}
 #shelf button[aria-pressed=true] {outline:2px solid #986616;outline-offset:1px;}
@@ -1484,11 +1484,51 @@ body.watching #touch {
 @media (max-width:680px) {
   #armory .card {padding:12px;}
   #shopPage #shelf {grid-template-columns:repeat(2,minmax(0,1fr));}
-  #shelf button {flex-direction:column;align-items:start;gap:3px;padding:7px;}
+  #shelf button {padding:6px;}
   #shelf button strong {margin:0;}
   #categories button {font-size:12px;}
-  #itemDetail {display:grid;gap:6px;}
-  #purchase {max-width:none;}
+  #itemDetail {display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px;}
+  #purchase {max-width:none;grid-column:1/-1;}
   #armory .shopActions button {font-size:13px;padding:10px 6px;}
   #armory .shopActions {bottom:-12px;}
+}
+
+/* Armory insignia use a dark backing so the same mark reads on either page. */
+#armory .insignia {
+  width:34px; height:34px; flex:none; padding:4px; pointer-events:none;
+  background:#162e29; color:var(--reward,#ffca73); border-radius:6px;
+  box-shadow:inset 0 0 0 1px #ffffff21;
+}
+.insignia path:first-child {
+  fill:none; stroke:#fffae9; stroke-width:2.3; stroke-linecap:round; stroke-linejoin:round;
+}
+.insignia path:last-child {fill:currentColor;}
+#armory #tanks {grid-template-columns:repeat(auto-fit,minmax(min(148px,100%),1fr));}
+#tanks button {
+  display:grid;grid-template-columns:auto 1fr;gap:2px 7px;align-items:center;
+  text-align:left; padding:7px; background:#fffdf6; border-color:#bbb59f;
+}
+#tanks .insignia {grid-row:1/3;}
+#tanks b {font-size:13px;line-height:1.1;}
+#tanks small {font:700 12px/1.1 system-ui;color:#50665e;}
+#armory #tanks button[aria-pressed=true] {background:#213e34;border-color:#20352b;}
+#tanks button[aria-pressed=true] small {color:#ffdc9b;}
+#armory #tanks button[aria-pressed=true] .insignia {box-shadow:inset 0 0 0 1px #efbf69;}
+#armory :is(#showTanks,#receipt,#refunds) .insignia {
+  width:25px;height:25px;padding:3px;vertical-align:middle;margin-right:7px;
+}
+#armory #itemDetail .insignia {width:44px;height:44px;padding:6px;}
+#itemDetail > div {flex:1;}
+@media(max-width:800px) {
+  #shelf button {grid-template-columns:auto minmax(0,1fr);gap:2px 6px;}
+  #shelf .insignia {grid-row:1/3;}
+  #shelf button strong {grid-column:2;margin:0;}
+  #shelf button b {font-size:13px;}
+}
+@media(max-width:420px) {
+  #armory #tanks {grid-template-columns:repeat(2,minmax(0,1fr));}
+  #armory :is(#shelf,#tanks) .insignia {width:28px;height:28px;padding:3px;}
+  #tanks button {gap:2px 4px;padding:6px 4px;}
+  #tanks b {font-size:clamp(10px,3vw,12px);overflow-wrap:anywhere;}
+  #loadoutPages button {font-size:13px;}
 }
