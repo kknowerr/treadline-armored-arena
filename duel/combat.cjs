@@ -17,6 +17,8 @@ const Hive = require("./hive.cjs");
 const Flamer = require("./flamer.cjs");
 const Warden = require("./warden.cjs");
 const Sapper = require("./sapper.cjs");
+const Lodestone = require("./lodestone.cjs");
+const Lancer = require("./lancer.cjs");
 const CRATERS = DEMO.wall.craters;
 // How far teammates start from the middle lane, by team size.
 const LANES = { 1: [0], 2: [-85, 85], 3: [-150, 0, 150] };
@@ -86,11 +88,23 @@ function playerPublic(p) {
     litUntil: p.litUntil,
     meltdownUntil: p.meltdownUntil,
     beamTarget: p.beamTarget,
+    beamDrone: p.beamDrone,
     beamAt: p.beamAt,
     tetherTo: p.tetherTo,
     tetherUntil: p.tetherUntil,
     bunkerUntil: p.bunkerUntil,
     tripUntil: p.tripUntil,
+    pol: p.polUntil > Date.now() ? p.pol : null,
+    polarity: p.classId === "lodestone" ? p.polarity : undefined,
+    polBy: p.polBy,
+    polUntil: p.polUntil,
+    lanceAt: p.lanceAt,
+    lanceHits: p.lanceHits,
+    lanceRamp: p.lanceRamp,
+    lanceOffUntil: p.lanceOffUntil,
+    lensUntil: p.lensUntil,
+    prismUntil: p.prismUntil,
+    ventUntil: p.ventUntil,
     empUntil: p.empUntil,
     fixUntil: p.fixUntil,
     assaultUntil: p.assaultUntil,
@@ -230,6 +244,7 @@ function snapshot(r, now = Date.now()) {
     picks: r.picks || [],
     hive: (r.hive || []).map(({ id, kind, owner, team, x, y, hp, maxHp, angle, screen }) => ({ id, kind, owner, team, x, y, hp, maxHp, angle, screen })),
     rocks: (r.rocks || []).map(({ id, kind, owner, x, y, s, hp, maxHp, born, end }) => ({ id, kind, owner, x, y, s, hp: Math.round(hp), maxHp, born, end })),
+    trails: r.trails || [],
     trips: (r.trips || []).map(({ id, owner, team, ax, ay, bx, by, born, end }) => ({ id, owner, team, ax, ay, bx, by, born, end })),
 
     drones: r.drones || [],
@@ -383,6 +398,21 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1) {
     tripUntil: 0,
     revealUntil: 0,
     revealTeam: null,
+    polarity: "blue",
+    pol: null,
+    polBy: null,
+    polUntil: 0,
+    lanceAt: 0,
+    lanceSince: 0,
+    lanceHits: null,
+    lanceRamp: 0,
+    lanceTarget: null,
+    lanceHitAt: 0,
+    rampFrom: 0,
+    lanceOffUntil: 0,
+    lensUntil: 0,
+    prismUntil: 0,
+    ventUntil: 0,
     empUntil: 0,
     fixUntil: 0,
     assaultUntil: 0,
@@ -655,7 +685,7 @@ function resetRound(r, fresh = false) {
   r.resigned = null;
   r.round = fresh ? 1 : (r.round || 1) + 1;
   r.winner = null;
-  for (const key of ["fields", "grenades", "missiles", "bullets", "picks", "rocks", "hive", "trips"]) r[key] = [];
+  for (const key of ["fields", "grenades", "missiles", "bullets", "picks", "rocks", "hive", "trips", "trails"]) r[key] = [];
   r.walls = null;
   if (r.mode === "ffa") {
     r.rematchAt = 0;
@@ -831,6 +861,12 @@ function action(r, p, m, now = Date.now()) {
   ) {
     // Shots wait for the next simulation step. Carrying that wait over keeps
     // the true rate of fire, so small fire-rate bonuses count.
+    if (p.classId === "lancer") {
+      if (p.lanceOffUntil > now) return;
+      p.lastShot = late < 25 ? now - late : now;
+      Lancer.beam(r, p, now, gap, hitBy, broadcast);
+      return;
+    }
     if (p.classId === "warden") {
       p.lastShot = late < 25 ? now - late : now;
       Warden.beam(r, p, now, hitBy, broadcast);
@@ -933,6 +969,8 @@ function action(r, p, m, now = Date.now()) {
   } else if (p.classId === "mountaineer") Mountain.use(r, p, m, now, broadcast);
   else if (p.classId === "warden") Warden.use(r, p, m, now, broadcast);
   else if (p.classId === "sapper") Sapper.use(r, p, m, now, broadcast);
+  else if (p.classId === "lodestone") Lodestone.use(r, p, m, now, broadcast);
+  else if (p.classId === "lancer") Lancer.use(r, p, m, now, broadcast);
   else if (p.classId === "hive") Hive.use(r, p, m, now, broadcast);
   else if (p.classId === "flamer") Flamer.use(r, p, m, now, hitBy, broadcast);
   else Special.use(r, p, m, now, hitBy(p), broadcast);
@@ -1061,6 +1099,7 @@ function tick(r, now) {
         )
           hitBy(p)(r, o, 120);
       }
+      if (p.alive) Hive.arc(r, p, p.cutAngle, DEMO.cut.reach, DEMO.cut.halfAngle, 120, broadcast, now);
       if (p.alive)
         Walls.slash(
           r,
@@ -1126,6 +1165,7 @@ function tick(r, now) {
   Mountain.step(r, now, hitBy, broadcast);
   Hive.step(r, now, hitBy, broadcast);
   Sapper.step(r, now, broadcast);
+  Lancer.step(r, now, hitBy);
   Walls.expireRocks(r, now);
   for (const e of r.rockEvents?.splice(0) || []) {
     Sapper.salvage(r, e, now);
@@ -1204,6 +1244,13 @@ function tick(r, now) {
         y: m.y,
         radius: 30,
       });
+      Hive.zone(r, owner, m.x, m.y, 30, DEMO.miniMissile.damage, broadcast, now);
+      r.missiles.splice(i, 1);
+      continue;
+    }
+    // A missile that meets a drone bursts on it.
+    if (Hive.zone(r, owner, m.x, m.y, 12, DEMO.miniMissile.damage, broadcast, now)) {
+      broadcast(r, { type: "explosion", x: m.x, y: m.y, radius: 30 });
       r.missiles.splice(i, 1);
       continue;
     }
@@ -1266,6 +1313,7 @@ function tick(r, now) {
           target.y + 95 * Math.sin(angle),
         );
       }
+      if (owner) Hive.zone(r, owner, f.x, f.y, f.radius, 100, broadcast, now);
       Walls.crater(r, f, CRATERS.orbital);
       broadcast(r, { type: "explosion", x: f.x, y: f.y, radius: f.radius });
     }
@@ -1281,8 +1329,12 @@ function tick(r, now) {
       continue;
     }
     const shocks = f.mode === "electric" && now - f.lastTick >= 250;
+    if (shocks) {
+      f.lastTick = now;
+      Hive.zone(r, owner, f.x, f.y, f.radius, DEMO.grenade.electricDamage, broadcast, now);
+    }
     for (const o of enemies(r, owner)) {
-      if (o.airUntil > now) continue;
+      if (o.airUntil > now || (f.mode === "magnetic" && Lodestone.grounded(o))) continue;
       const dx = o.x - f.x,
         dy = o.y - f.y,
         dist = Math.hypot(dx, dy);
@@ -1303,7 +1355,6 @@ function tick(r, now) {
       } else {
         o.electricUntil = now + 40;
         if (shocks) {
-          f.lastTick = now;
           hitBy(owner)(r, o, DEMO.grenade.electricDamage, o.x, o.y);
         }
       }

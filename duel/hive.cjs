@@ -163,10 +163,8 @@ function stepMicro(r, d, owner, now, hitBy, emit) {
   return true;
 }
 
-// A round that meets a drone. Screening drones block it and take nothing.
+// Anything that hits a drone hurts it, during Recall Screen too.
 function hurt(r, d, amount, emit, now = Date.now()) {
-  const owner = r.players.get(d.owner);
-  if (owner?.screenUntil > now) return;
   d.hp -= amount;
   if (d.hp > 0) return;
   r.hive = r.hive.filter((x) => x !== d);
@@ -177,4 +175,48 @@ const targets = (r, p) =>
   (r.hive || []).filter((d) => d.kind === "drone" && d.team !== p.team);
 const size = (r, d, now = Date.now()) => (r.players.get(d.owner)?.screenUntil > now ? SCREEN.radius : DRONE.radius);
 
-module.exports = { use, step, stepPlayer, hurt, targets, size, spotted, teamSees };
+// Hurts the enemy drones a blast, swing or beam from "p" reaches. "inside"
+// says whether a drone, allowing for its size, is in the area.
+function area(r, p, amount, inside, emit, now = Date.now()) {
+  let hit = 0;
+  for (const d of targets(r, p))
+    if (inside(d, size(r, d, now))) {
+      hurt(r, d, amount, emit, now);
+      hit++;
+    }
+  return hit;
+}
+const zone = (r, p, x, y, radius, amount, emit, now) =>
+  area(r, p, amount, (d, s) => Math.hypot(d.x - x, d.y - y) <= radius + s, emit, now);
+const arc = (r, p, angle, reach, half, amount, emit, now) =>
+  area(
+    r,
+    p,
+    amount,
+    (d, s) => {
+      const dist = Math.hypot(d.x - p.x, d.y - p.y),
+        a = Math.atan2(d.y - p.y, d.x - p.x) - angle;
+      return (
+        dist <= reach + s &&
+        Math.cos(a) >= Math.cos(Math.min(Math.PI, half + Math.atan2(s, Math.max(dist, 1)))) &&
+        !arena.hit(p.x, p.y, d.x, d.y)
+      );
+    },
+    emit,
+    now,
+  );
+const line = (r, p, angle, range, width, amount, emit, now) =>
+  area(
+    r,
+    p,
+    amount,
+    (d, s) => {
+      const along = (d.x - p.x) * Math.cos(angle) + (d.y - p.y) * Math.sin(angle),
+        side = Math.abs((d.y - p.y) * Math.cos(angle) - (d.x - p.x) * Math.sin(angle));
+      return along > 0 && along <= range && side <= width + s;
+    },
+    emit,
+    now,
+  );
+
+module.exports = { use, step, stepPlayer, hurt, targets, size, spotted, teamSees, zone, arc, line };

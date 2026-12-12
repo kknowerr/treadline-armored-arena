@@ -77,13 +77,15 @@ function drone(ctx, d, color, time) {
   ctx.beginPath();
   ctx.arc(0, 0, 2.6, 0, Math.PI * 2);
   ctx.fill();
-  if (d.hp < d.maxHp) {
-    ctx.strokeStyle = "#4fc46f";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, 0, 16, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * d.hp) / d.maxHp);
-    ctx.stroke();
-  }
+}
+// A small health bar under each gun drone, so it reads as a target.
+function droneBar(ctx, d) {
+  const w = 26,
+    left = Math.max(0, Math.min(1, d.hp / d.maxHp));
+  ctx.fillStyle = "rgba(20,25,30,.7)";
+  ctx.fillRect(-w / 2 - 1, 21, w + 2, 5);
+  ctx.fillStyle = left > 0.5 ? "#4fc46f" : left > 0.25 ? "#e3b341" : "#e0574f";
+  ctx.fillRect(-w / 2, 22, w * left, 3);
 }
 // A micro-drone: a glowing dart.
 function micro(ctx, d, color) {
@@ -117,7 +119,11 @@ export function drawDrones(ctx, s) {
         ctx.fill();
         ctx.globalAlpha = 1;
       }
+      ctx.save();
+      ctx.scale(1.3, 1.3);
       drone(ctx, d, color, s.time);
+      ctx.restore();
+      droneBar(ctx, d);
     }
     ctx.restore();
   }

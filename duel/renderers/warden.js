@@ -47,7 +47,7 @@ export function drawWarden(ctx, p, s, { body, dark, light }, rect) {
 // The beam, in world space, from the dish to the tank it holds.
 export function drawBeam(ctx, p, s) {
   if (p.classId !== "warden" || !lit(p, s)) return;
-  const target = s.players?.find((o) => o.id === p.beamTarget && o.alive),
+  const target = s.players?.find((o) => o.id === p.beamTarget && o.alive) || (p.beamDrone && { ...p.beamDrone, team: null }),
     sx = p.x + Math.cos(p.angle) * 38 - s.camera.x,
     sy = p.y + Math.sin(p.angle) * 38 - s.camera.y;
   ctx.save();

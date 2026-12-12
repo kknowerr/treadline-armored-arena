@@ -7,6 +7,8 @@ const { makePlayer, action } = require("./combat.cjs");
 const { shop } = require("./bot-shop.cjs");
 const { unseen, blitzTarget } = require("./motion.js");
 const { enemies } = require("./ballistics.cjs");
+const Hive = require("./hive.cjs");
+const Lodestone = require("./lodestone.cjs");
 
 const SIGHT = 1000, // about what fits on a screen
   CELL = 50;
@@ -40,6 +42,8 @@ const RANGE = {
   flamer: 110,
   warden: 150,
   sapper: 240,
+  lodestone: 300,
+  lancer: 430,
 };
 // Tanks that shoot cover out of the way when someone hides behind it.
 const BREAKERS = ["artillery", "enforcer", "soldier"];
@@ -409,6 +413,22 @@ function useKit(r, p, mind, now, aim) {
       if (can("tripwire") && t && d < 700 && d > 150) return use("tripwire", { range: Math.min(d / 2, Kit.demo.tripwire.range) });
       if (can("rampart") && clear && hurt && d > 160 && d < 600) return use("rampart");
       break;
+    case "lodestone": {
+      const mine = (c) => enemies(r, p).filter((o) => Lodestone.marked(o, p, now, c));
+      if (can("flip") && clear && Lodestone.marked(t, p, now) && d > 250 && d < Kit.demo.polarity.flip && !low)
+        return use("flip", { angle: toward(p, t) });
+      if (can("repel") && mine("blue").some((o) => gap(p, o) < Kit.demo.polarity.near - 20)) return use("repel");
+      if (can("attract") && mine("red").some((o) => gap(p, o) > 330 && gap(p, o) < Kit.demo.polarity.range) && !low)
+        return use("attract");
+      break;
+    }
+    case "lancer":
+      if (can("prism") && clear && d < Kit.demo.lance.range && enemies(r, p).length > 1) return use("prism");
+      if (can("prism") && clear && d < Kit.demo.lance.range - 60 && t.hp < t.maxHp * 0.6) return use("prism");
+      if (can("lens") && clear && d > Kit.demo.lance.range - 40 && d < Kit.demo.lance.range * Kit.demo.lance.lensReach)
+        return use("lens");
+      if (can("ventdash") && clear && d < 260) return use("ventdash", { angle: toward(t, p) + 0.8 * mind.strafe });
+      break;
     case "flamer":
       if (can("meltdown") && clear && d < 320) return use("meltdown");
       if (can("heatvent") && d < Kit.demo.vent.radius + 20 && p.heat > 45) return use("heatvent");
@@ -448,9 +468,11 @@ function drive(r, p, now) {
     d = t ? gap(p, t) : 0,
     // A Warden turns its beam on a hurt teammate unless an enemy is in reach.
     mate = p.classId === "warden" ? patient(r, p, t, now) : null,
+    // Drones first: the Hive's own, or any that come close.
+    pest = !mate && t ? drone(r, p, t, now) : null,
     artillery = p.classId === "artillery",
     speed = p.firepowerUntil > now ? 1000 : Kit.classes[p.classId].bulletSpeed,
-    spot = mate || (t && lead(mind, t, leads * Math.min(1.1, d / speed))),
+    spot = mate || pest || (t && lead(mind, t, leads * Math.min(1.1, d / speed))),
     steady = Math.max(0, 1 - (now - mind.noticed) / 2500),
     // The aim sways across the target and settles the longer it tracks it.
     sway = Math.sin(now / 310 + mind.wobble) + 0.6 * Math.sin(now / 127 + 2 * mind.wobble),
@@ -458,9 +480,11 @@ function drive(r, p, now) {
     wanted = spot ? toward(p, spot) + error : (mind.heading ?? p.angle);
   const aim = p.angle + Math.max(-turn, Math.min(turn, turnTo(p.angle, wanted)));
   // It shoots when it thinks it is on target, sway and all.
-  const onTarget = !!spot && Math.abs(turnTo(aim, wanted)) < Math.atan2(40, Math.max(gap(p, mate || t || p), 1)) + 0.03;
+  const onTarget = !!spot && Math.abs(turnTo(aim, wanted)) < Math.atan2(pest ? 26 : 40, Math.max(gap(p, mate || pest || t || p), 1)) + 0.03;
   const fire = mate
     ? onTarget && gap(p, mate) < Kit.demo.beam.range + 20 && open(p, mate)
+    : pest
+    ? onTarget && now - mind.noticed > reaction
     : !!t &&
     now - mind.noticed > reaction &&
     t.spawnProtectedUntil <= now &&
@@ -500,7 +524,19 @@ function reach(p, now) {
   if (p.classId === "flamer") return flameReach(p, now);
   if (p.classId === "warden") return Kit.demo.beam.range + 20;
   if (p.classId === "sapper") return Kit.demo.rivet.range * (p.bunkerUntil > now ? Kit.demo.bunker.reach : 1) - 10;
+  if (p.classId === "lancer") return Kit.demo.lance.range * (p.lensUntil > now ? Kit.demo.lance.lensReach : 1) - 10;
   return SIGHT;
+}
+// An enemy drone worth shooting before its Hive: one of the target's own in
+// reach, unless the Hive is nearly dead, or any drone close by.
+function drone(r, p, t, now) {
+  if (t.classId === "hive" && t.hp < t.maxHp * 0.3) return null;
+  const range = Math.min(reach(p, now), 520);
+  return (
+    Hive.targets(r, p)
+      .filter((x) => (x.owner === t.id ? gap(p, x) < range : gap(p, x) < 260) && open(p, x))
+      .sort((a, b) => gap(p, a) - gap(p, b))[0] || null
+  );
 }
 // The most hurt teammate in the open nearby, while no enemy is in beam reach
 // or the teammate is in real trouble.

@@ -423,6 +423,8 @@ test("each chassis has an ultimate; the new class effects change actual combat",
     a.items = ["vent", "reserve"];
     a.hp -= 100;
     b.x = a.x + 145;
+    // Polar Flip needs a marked enemy.
+    if (id === "lodestone") Object.assign(b, { pol: "red", polBy: a.id, polUntil: start + 9000 });
     use(a, type);
     const hp = a.hp;
     assert.equal(a.barrierHp, Kit.demo.reserve.shield);

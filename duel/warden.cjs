@@ -5,6 +5,7 @@ const arena = require("./map.js");
 const Walls = require("./walls.cjs");
 const { heal } = require("./match-stats.cjs");
 const { unseen } = require("./motion.js");
+const Hive = require("./hive.cjs");
 const { beam: BEAM, tether: TETHER, bulkhead: PLATE, overhaul: OVERHAUL } = Kit.demo;
 
 const off = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
@@ -45,7 +46,20 @@ function beam(r, p, now, hitBy, emit) {
   }
   p.beamAt = now;
   p.beamTarget = o?.id || null;
-  if (!o) return;
+  p.beamDrone = null;
+  // With no tank to lock on to, it burns the enemy drone nearest the aim.
+  if (!o) {
+    const d = Hive.targets(r, p)
+      .filter((d) => gap(p, d) <= BEAM.range + Hive.size(r, d, now) && !arena.hit(p.x, p.y, d.x, d.y))
+      .map((d) => ({ d, miss: off(Math.atan2(d.y - p.y, d.x - p.x), p.angle) - Math.atan2(Hive.size(r, d, now), Math.max(gap(p, d), 1)) }))
+      .filter(({ miss }) => miss <= BEAM.cone)
+      .sort((a, b) => a.miss - b.miss)[0]?.d;
+    if (d) {
+      p.beamDrone = { x: Math.round(d.x), y: Math.round(d.y) };
+      Hive.hurt(r, d, Kit.damage(p), emit, now);
+    }
+    return;
+  }
   const amount = Kit.damage(p);
   if (o.team === p.team) {
     mend(p, o, (amount * BEAM.heal) / (Kit.classes.warden.damage * (1000 / Kit.classes.warden.fireRate)));

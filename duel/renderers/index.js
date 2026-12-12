@@ -7,6 +7,8 @@ import { drawDrones, drawScreen } from "./hive.js";
 import { drawStream, drawHeatState, drawSlug } from "./flamer.js";
 import { drawBeam, drawTether, drawOverhaul } from "./warden.js";
 import { drawBunker, drawTrips } from "./sapper.js";
+import { drawMark, drawPolarity } from "./lodestone.js";
+import { drawLance, drawLens, drawTrails } from "./lancer.js";
 export { drawRocks } from "./mountaineer.js";
 export { drawStuckCharges, drawSmoke } from "./projectiles.js";
 export {
@@ -20,6 +22,7 @@ export function drawPlayerTank(ctx, p, s) {
     drawStream(ctx, p, s);
     drawTether(ctx, p, s);
     drawBunker(ctx, p, s);
+    drawLance(ctx, p, s);
   }
   ctx.save();
   // Your own tank stays faintly visible to you while Saboflage runs.
@@ -36,6 +39,8 @@ export function drawPlayerTank(ctx, p, s) {
   drawScreen(ctx, p, s);
   drawHeatState(ctx, p, s);
   drawBeam(ctx, p, s);
+  drawMark(ctx, p, s);
+  drawLens(ctx, p, s);
   const x = p.x - s.camera.x,
     y = p.y - s.camera.y,
     col = s.isLocal ? "#2aa7df" : "#d95f59";
@@ -242,6 +247,7 @@ export function drawProjectilesAndFields(ctx, s) {
   for (const k of picks) if (k.kind === "slug") drawSlug(ctx, k, s);
   drawDrones(ctx, s);
   drawTrips(ctx, s);
+  drawTrails(ctx, s);
 }
 // Both players see where a Scout left, the path it took and where it landed.
 function drawBlink(ctx, e, t, s) {
@@ -309,6 +315,8 @@ export function drawCombatEvents(ctx, events, s) {
     }
     if (e.type === "ability" && e.name === "blink" && age < 800)
       drawBlink(ctx, e, age / 800, s);
+    if (e.type === "ability" && ["attract", "repel", "flip"].includes(e.name) && age < 500)
+      drawPolarity(ctx, e, age / 500, s);
     if (e.type === "ability" && e.name === "overhaul" && age < 700)
       drawOverhaul(ctx, e, age / 700, s);
     if (e.type === "rail" && age < 380) {

@@ -6,6 +6,7 @@ const Walls = require("./walls.cjs");
 const { STEP } = require("./motion.js");
 const { enemies } = require("./ballistics.cjs");
 const Flamer = require("./flamer.cjs");
+const Hive = require("./hive.cjs");
 const { burst, icerang: PICK, rock: ROCK, ice: ICE, cold: COLD } = Kit.demo;
 
 function use(r, p, m, now, emit) {
@@ -132,6 +133,11 @@ function stepPick(r, k, owner, now, hitBy, emit) {
       hitBy(owner)(r, o, k.back ? PICK.back : PICK.out, k.x, k.y);
       emit(r, { type: "pickHit", id: o.id, x: k.x, y: k.y });
     }
+  for (const d of Hive.targets(r, owner))
+    if (!k.hits.includes(d.id) && Math.hypot(d.x - k.x, d.y - k.y) < PICK.radius + Hive.size(r, d, now)) {
+      k.hits.push(d.id);
+      Hive.hurt(r, d, k.back ? PICK.back : PICK.out, emit, now);
+    }
   if (!k.back && k.travel >= PICK.range) {
     k.back = true;
     k.hits = [];
@@ -156,6 +162,18 @@ function stepIcicle(r, k, owner, now, hitBy, emit) {
       first = t;
       target = o;
     }
+  }
+  for (const o of Hive.targets(r, owner)) {
+    const t = Math.max(0, Math.min(1, ((o.x - k.x) * (ex - k.x) + (o.y - k.y) * (ey - k.y)) / (d * d))),
+      gap = Math.hypot(k.x + (ex - k.x) * t - o.x, k.y + (ey - k.y) * t - o.y);
+    if (gap < ICE.radius + Hive.size(r, o, now) && t < first) {
+      first = t;
+      target = o;
+    }
+  }
+  if (target?.kind === "drone") {
+    Hive.hurt(r, target, ICE.damage, emit, now);
+    return false;
   }
   if (target) {
     hitBy(owner)(r, target, ICE.damage, target.x, target.y);

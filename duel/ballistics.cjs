@@ -5,6 +5,7 @@ const Walls = require("./walls.cjs");
 const arena = require("./map.js");
 const { STEP, unseen } = require("./motion.js");
 const Hive = require("./hive.cjs");
+const Lodestone = require("./lodestone.cjs");
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const curves = {
   soldier: [240, 660, 0.5],
@@ -42,6 +43,8 @@ function shoot(r, p, now, from = p, turret = false) {
   const tracer = !turret && Kit.has(p, "tracer") && !(p.tracerAt > now);
   if (tracer) p.tracerAt = now + 7000;
   const amp = !turret && p.ampUntil > now ? p.capacitorAmp : 0;
+  // Lodestone's rounds are red and blue in turn.
+  if (!turret && p.classId === "lodestone") p.polarity = p.polarity === "red" ? "blue" : "red";
   const bounces = !turret && p.bounceReady,
     { ricochet } = Kit.demo;
   if (bounces) p.bounceReady = false;
@@ -79,6 +82,7 @@ function shoot(r, p, now, from = p, turret = false) {
     capacitor: amp > 0,
     breach: !turret && p.breachUntil > now,
     incendiary: !turret && p.classId === "gunner" && p.incendiaryUntil > now,
+    pol: !turret && p.classId === "lodestone" ? p.polarity : undefined,
   });
 }
 // Gunner's Unnecessary Firepower minigun round.
@@ -259,6 +263,7 @@ function step(r, now, hit, emit) {
           emit(r, { type: "marked", id: foe.id, x: foe.x, y: foe.y });
         }
         if (dealt && owner.classId === "hive") owner.droneTarget = foe.id;
+        if (dealt && b.pol) Lodestone.mark(foe, owner, b.pol, now);
         if (dealt && gun && Kit.has(owner, "draining"))
           heal(owner, owner, Math.round(dealt * Kit.demo.draining.share));
         if (dealt && b.shrapnel && b.travel <= Kit.demo.shrapnel.range)

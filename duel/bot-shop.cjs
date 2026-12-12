@@ -19,6 +19,8 @@ const BUILDS = {
   flamer: ["fidelity", "treads", "sleeve", "plating", "draining", "bulwarkPlate", "core"],
   warden: ["belt", "plating", "vent", "fortress", "feeder", "core", "fixer"],
   sapper: ["belt", "caliber", "plating", "feeder", "core", "fortress", "vent"],
+  lodestone: ["belt", "vent", "plating", "feeder", "core", "fortress", "treads"],
+  lancer: ["fidelity", "treads", "plating", "vent", "draining", "bulwarkPlate", "core"],
 };
 // Tanks that do well against each tank.
 const COUNTERS = {
@@ -35,6 +37,8 @@ const COUNTERS = {
   flamer: ["enforcer", "flanker", "gunner", "hive"],
   warden: ["flamer", "scout", "tracker"],
   sapper: ["artillery", "tracker", "scout"],
+  lodestone: ["artillery", "scout", "tracker"],
+  lancer: ["mountaineer", "sapper", "flanker"],
 };
 // swap: chance to change tanks once the current one keeps losing
 // plan: whether it counters enemies and saves up for better items

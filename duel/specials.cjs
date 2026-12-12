@@ -5,6 +5,7 @@ const { randomUUID } = require("node:crypto");
 const Kit = require("./loadouts.js");
 const { startHop, unseen, blitzClear, blitzTarget } = require("./motion.js");
 const Walls = require("./walls.cjs");
+const Hive = require("./hive.cjs");
 const CRATERS = Kit.demo.wall.craters;
 const { enemies, nearest } = Ballistics;
 const others = (r, p) => [...r.players.values()].filter((t) => t !== p);
@@ -260,6 +261,7 @@ function fireRail(r, p, hit, emit) {
     )
       hit(r, t, spec.damage, t.x, t.y, false, { pierce: true, ult: true });
   }
+  Hive.line(r, p, p.angle, spec.range, spec.width / 2, spec.damage, emit);
   Walls.beam(r, p, p.angle, spec.range, CRATERS.railgun);
 }
 
@@ -297,6 +299,7 @@ function stepPlayer(r, p, now, hit, emit) {
       t.stunnedUntil = now + (empowered ? 1400 : 800);
       t.dashTicks = 0;
     }
+    Hive.arc(r, p, p.hammerAngle, spec.reach, spec.halfAngle, 70, emit, now);
     Walls.smash(r, p, p.hammerAngle, spec.reach, spec.halfAngle, CRATERS.hammer);
   }
   if (p.blitzEnd) {
@@ -359,6 +362,7 @@ function stepPlayer(r, p, now, hit, emit) {
     p.landing = false;
     for (const t of enemies(r, p))
       if (distance(p, t) < radius) hit(r, t, damage, p.x, p.y, true, { ult: true });
+    Hive.zone(r, p, p.x, p.y, radius, damage, emit, now);
     const f = zone(r, p, "slam", size, time, now);
     // "held" says, for each enemy, whether it is inside, was pulled back or is free.
     f.held = {};
@@ -370,6 +374,7 @@ function stepPlayer(r, p, now, hit, emit) {
     p.landing = false;
     for (const t of enemies(r, p))
       if (distance(p, t) < radius) hit(r, t, damage);
+    Hive.zone(r, p, p.x, p.y, radius, damage, emit, now);
     Walls.crater(r, p, CRATERS.hop);
     emit(r, { type: "explosion", x: p.x, y: p.y, radius });
   }
@@ -396,7 +401,8 @@ function stepField(r, f, p, now, hit, emit) {
       const inside = distance(f, o) <= f.radius,
         state = f.held[o.id];
       if (inside && !state) f.held[o.id] = "in";
-      if (inside || o.hopTicks > 0 || !["in", "pulled"].includes(state)) continue;
+      // A Grounded Lodestone can't be thrown back.
+      if (inside || o.hopTicks > 0 || o.classId === "lodestone" || !["in", "pulled"].includes(state)) continue;
       if (state === "pulled") {
         f.held[o.id] = "free";
         continue;
@@ -439,6 +445,7 @@ function stepField(r, f, p, now, hit, emit) {
         if (o.hp < o.maxHp * execute) hit(r, o, o.hp + o.bonusHp, f.x, f.y, false, { pierce: true });
         else hit(r, o, damage, f.x, f.y, true);
       }
+    Hive.zone(r, p, f.x, f.y, radius, damage, emit, now);
     Walls.crater(r, f, CRATERS.charge);
     emit(r, { type: "explosion", x: f.x, y: f.y, radius });
     f.end = now;
@@ -452,6 +459,7 @@ function stepField(r, f, p, now, hit, emit) {
       f.landed = true;
       for (const o of foes)
         if (distance(f, o) <= f.radius + 25) hit(r, o, damage, f.x, f.y, true, { ult: true });
+      Hive.zone(r, p, f.x, f.y, f.radius, damage, emit, now);
       Walls.crater(r, f, CRATERS.supply);
       emit(r, { type: "explosion", x: f.x, y: f.y, radius: f.radius });
     }
@@ -498,6 +506,7 @@ function stepField(r, f, p, now, hit, emit) {
     caught.some((o) => distance(f, o) <= Kit.demo.mine.trigger + 30)
   ) {
     for (const o of caught) hit(r, o, 82, f.x, f.y, true);
+    Hive.zone(r, p, f.x, f.y, f.radius, 82, emit, now);
     Walls.crater(r, f, CRATERS.mine);
     emit(r, { type: "explosion", x: f.x, y: f.y, radius: f.radius });
     f.end = now;

@@ -14,6 +14,7 @@ const GUNS = {
   mountaineer: { casing: 6, smoke: 2, muzzle: 66 },
   hive: { casing: 4, smoke: 1, muzzle: 52 },
   sapper: { casing: 3, smoke: 1, muzzle: 44 },
+  lodestone: { casing: 5, smoke: 1, muzzle: 50 },
   artillery: { casing: 0, smoke: 6, muzzle: 56 },
 };
 let particles = [],
@@ -138,6 +139,8 @@ function react(e, s) {
     for (let i = 0; i < 12; i++) spark(e.x, e.y, (i * Math.PI) / 6, 170 + spread(50), e.type === "thermalShock" ? "#e8fbff" : "#ff8a3c");
   else if (e.type === "tripped")
     for (let i = 0; i < 10; i++) spark(e.x, e.y, (i * Math.PI) / 5, 160 + spread(40), "#ff3b3b");
+  else if (e.type === "attracted" || e.type === "repelled")
+    for (let i = 0; i < 10; i++) spark(e.x, e.y, (i * Math.PI) / 5, 150 + spread(40), e.type === "attracted" ? "#ff4d4d" : "#4d8dff");
   else if (e.type === "overhauled")
     for (let i = 0; i < 10; i++) spark(e.x, e.y, (i * Math.PI) / 5, 120 + spread(40), "#5fe08a");
   else if (e.type === "emped")

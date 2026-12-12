@@ -56,6 +56,12 @@ const icons = {
   rampart: "M4 9h16v11H4zM4 9l2-4h12l2 4M8 13h8",
   tripwire: "M4 6v14M20 6v14M4 12h16M2 6h4M18 6h4",
   bunker: "M3 18a9 9 0 0 1 18 0zM8 14h8M12 9v5",
+  attract: "M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4zM12 20v-2",
+  repel: "M12 2v6M12 16v6M2 12h6M16 12h6M5 5l3 3M16 16l3 3M5 19l3-3M16 8l3-3",
+  flip: "M4 8h13l-3-3M20 16H7l3 3",
+  lens: "M12 12m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
+  ventdash: "M3 12h10M13 8l6 4-6 4zM3 8h4M3 16h4",
+  prism: "M12 3 4 19h16zM2 12h6M16 9l6-3M16 12h6M16 15l6 3",
 };
 export const captions = {
   cut: "Cut",
@@ -106,6 +112,12 @@ export const captions = {
   rampart: "Rampart",
   tripwire: "Tripwire",
   bunker: "Bunker",
+  attract: "Attract",
+  repel: "Repel",
+  flip: "Polar Flip",
+  lens: "Lens",
+  ventdash: "Vent dash",
+  prism: "Prism",
 };
 export function icon(type) {
   const ns = "http://www.w3.org/2000/svg",

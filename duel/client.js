@@ -134,7 +134,7 @@ let baseZoom = 1,
 const viewWidth = () => innerWidth / zoom,
   viewHeight = () => innerHeight / zoom;
 // Tanks whose ultimate sits on the weapon-mode key, Q by default.
-const modeUlt = (p) => ["mountaineer", "hive", "flamer", "warden", "sapper"].includes(p.classId);
+const modeUlt = (p) => ["mountaineer", "hive", "flamer", "warden", "sapper", "lodestone", "lancer"].includes(p.classId);
 const targeted = ["grenade", "charge", "hop", "supply", "slam", "rockwall", "icicle", "tripwire"];
 const castRanges = {
   cut: [demo.cut.reach, 0],
@@ -180,6 +180,12 @@ const castRanges = {
   rampart: [demo.rampart.range, 0],
   tripwire: [demo.tripwire.range, 0],
   bunker: [0, 50],
+  attract: [0, demo.polarity.range],
+  repel: [0, demo.polarity.near],
+  flip: [0, demo.polarity.flip],
+  lens: [demo.lance.range * demo.lance.lensReach, 0],
+  ventdash: [160, 0],
+  prism: [demo.lance.range, 0],
   fixer: [0, 50],
   ricochet: [0, 50],
   mark: [0, 50],
@@ -1211,6 +1217,8 @@ const running = {
   meltdown: "meltdownUntil",
   tether: "tetherUntil",
   bunker: "bunkerUntil",
+  lens: "lensUntil",
+  prism: "prismUntil",
 };
 function updateAbilities(local, kit, items, serverTime) {
   const unlock = DuelKit.ultLocked(latest.startsAt, serverTime)
@@ -1505,6 +1513,7 @@ function render(now, elapsed) {
   scene.picks = picks;
   scene.hive = end.hive ? interp("hive") : [];
   scene.trips = end.trips || [];
+  scene.trails = end.trails || [];
   stepEffects({ ...scene, bullets, missiles });
   drawProjectilesAndFields(ctx, {
     ...scene,
@@ -1606,6 +1615,8 @@ function render(now, elapsed) {
       ...(local.stunnedUntil > scene.serverTime ? ["Stunned"] : []),
       ...(local.snaredUntil > scene.serverTime ? ["Snared"] : []),
       ...(local.tripUntil > scene.serverTime ? ["Tripped"] : []),
+      ...(local.classId === "lancer" && local.lanceOffUntil > scene.serverTime ? ["Beam overheated"] : []),
+      ...(local.pol && local.polUntil > scene.serverTime ? [local.pol === "red" ? "Marked red" : "Marked blue"] : []),
       ...(DuelKit.inArena(local, scene.serverTime) ? ["In your arena"] : []),
       ...(local.supplyUntil > scene.serverTime
         ? ["Supplied " + Math.ceil((local.supplyUntil - scene.serverTime) / 1000) + "s"]

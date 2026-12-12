@@ -79,6 +79,19 @@ const DuelKit = (() => {
       second: ["Tripwire", "tripwire", 10000],
       mode: ["Bunker", "bunker", 26000],
     }),
+    // Polarity rounds mark what they hit red or blue, in turn.
+    lodestone: chassis(540, 230, 160, 15, 1450, ["Displacement", "Pulls", "Pushes"], {
+      first: ["Attract", "attract", 8000],
+      second: ["Repel", "repel", 8000],
+      mode: ["Polar Flip", "flip", 24000],
+    }),
+    // Hold fire for a beam that grows stronger on the same target. "damage" is
+    // each tick before the ramp.
+    lancer: chassis(480, 235, 100, 4, 0, ["Beam", "Ramps up", "Long reach"], {
+      first: ["Focus Lens", "lens", 9000],
+      second: ["Vent Dash", "ventdash", 7000],
+      mode: ["Prism Spread", "prism", 24000],
+    }),
   };
   const ultimates = {
     soldier: ["Crushing Slam", "slam", 26000],
@@ -94,6 +107,8 @@ const DuelKit = (() => {
     flamer: classes.flamer.abilities.mode,
     warden: classes.warden.abilities.mode,
     sapper: classes.sapper.abilities.mode,
+    lodestone: classes.lodestone.abilities.mode,
+    lancer: classes.lancer.abilities.mode,
   };
   for (const [id, spec] of Object.entries(ultimates))
     classes[id].abilities.ultimate = spec;
@@ -118,9 +133,11 @@ const DuelKit = (() => {
     flamer: [330, "Running Hot · 10% more armor class above 60 Heat. Stores two dashes"],
     warden: [330, "Field Medic · healing you give heals you for 25% of it"],
     sapper: [330, "Salvage · a wall destroyed near you takes 2s off Rampart"],
+    lodestone: [330, "Grounded · nothing can push or pull you"],
+    lancer: [330, "Overheat · the beam shuts off for 1s after 6s of holding fire"],
   };
   for (const [id, c] of Object.entries(classes)) {
-    const demoChassis = ["soldier", "tesla", "artillery", "enforcer", "tracker", "mountaineer", "hive", "flamer", "warden", "sapper"].includes(id);
+    const demoChassis = ["soldier", "tesla", "artillery", "enforcer", "tracker", "mountaineer", "hive", "flamer", "warden", "sapper", "lodestone", "lancer"].includes(id);
     c.dash = {
       ticks: demoChassis ? 18 : 15,
       cooldown: demoChassis ? 5000 : 6500,
@@ -139,6 +156,8 @@ const DuelKit = (() => {
       flamer: 0.08,
       warden: 0.1,
       sapper: 0.08,
+      lodestone: 0.07,
+      lancer: 0.06,
       scout: 0,
     }[id];
   }
@@ -179,6 +198,8 @@ const DuelKit = (() => {
         warden: 0,
         // Rivets do double the damage to walls a Soldier's shells do.
         sapper: 1.2,
+        lodestone: 0.4,
+        lancer: 0.4,
         tesla: 0.3,
         gunner: 0.3,
         flanker: 0.3,
@@ -289,7 +310,7 @@ const DuelKit = (() => {
     // Hive. Up to "max" drones with "hp" circle it "orbit" away and fire at
     // its target within "range": "damage" every "every" ms. Launch holds
     // "charges", one back every "recharge". Drones see within "sight".
-    drone: { max: 3, hp: 60, orbit: 78, spin: 1.6, speed: 330, range: 460, damage: 3, every: 500, charges: 3, recharge: 6000, sight: 360, radius: 18 },
+    drone: { max: 3, hp: 60, orbit: 160, spin: 1.1, speed: 380, range: 460, damage: 3, every: 500, charges: 3, recharge: 6000, sight: 360, radius: 24 },
     // Recall Screen: drones spin "orbit" away for "time" and block rounds.
     screen: { time: 3000, orbit: 50, spin: 5, radius: 22 },
     // Swarm: "count" micro-drones that home on visible enemies for "damage".
@@ -340,6 +361,19 @@ const DuelKit = (() => {
     bunker: { time: 8000, armor: 0.4, reach: 2 },
     // Salvage: a wall destroyed within "radius" takes "refund" ms off Rampart.
     salvage: { radius: 350, refund: 2000 },
+    // Lodestone. A polarity mark lasts "time". Attract pulls red-marked tanks
+    // within "range" by "pull". Repel pushes blue-marked tanks within "near" by
+    // "push", and a tank driven into cover is stunned for "stun". Polar Flip
+    // swaps with a marked enemy within "flip".
+    polarity: { time: 5000, range: 600, pull: 200, near: 300, push: 250, stun: 600, flip: 700 },
+    // Lancer. The beam reaches "range" and its damage grows from the base to
+    // "top" times it over "ramp" ms on one target. Focus Lens: "lensReach"
+    // times the reach and no ramp loss for "lens". Prism Spread: "beams" beams
+    // "spread" radians apart at full ramp for "prism". Overheat: after "hold"
+    // ms of firing, the beam stops for "cool".
+    lance: { range: 520, top: 2.75, ramp: 2500, lens: 3000, lensReach: 1.5, prism: 4000, beams: 3, spread: 0.2, hold: 6000, cool: 1000 },
+    // Vent Dash: a short dash with a heat trail that burns "dps" for "time".
+    ventDash: { share: 0.7, dps: 20, time: 2500, radius: 26 },
     // Opponents see a mine or remote charge fully, then watch it fade.
     conceal: { shown: 1000, fade: 1000 },
     smoke: { radius: 170, time: 3000, cooldown: 10000 },
@@ -447,6 +481,12 @@ const DuelKit = (() => {
     overhaul: "Heal every teammate within 400 for 150 and clear burn, slows, stuns, Cold and Scorch",
     rampart: "Place a 300-health wall block ahead of you for 20s. Up to 3 at once",
     tripwire: "Two posts with a laser between them for 15s. An enemy crossing it is slowed 30% and seen for 2s",
+    attract: "Pull every enemy you've marked red within 600 up to 200 toward you",
+    repel: "Push every enemy you've marked blue within 300 up to 250 away. Into cover, it's stunned for 0.6s",
+    flip: "Swap places with a marked enemy within 700, then Attract and Repel every marked enemy at once",
+    lens: "For 3s your beam reaches 50% farther and keeps its ramp when you switch targets or lose sight",
+    ventdash: "A short dash toward your aim that leaves a heat trail burning enemies for 20 damage a second",
+    prism: "For 4s your beam splits into 3, each at full ramp",
     bunker: "Dig in for 8s: you can't move, you have 40% more armor class and your rivets reach twice as far",
     gatling: "Deploys a turret for 5s",
     smoke: "3s cloud around you that blocks sight from outside",
@@ -646,9 +686,9 @@ const DuelKit = (() => {
   // Later rounds pay more. Losing two or more rounds in a row adds a credit.
   const roundCredits = (round, lossStreak = 0) =>
     1 + round + (lossStreak >= 2 ? 1 : 0);
-  // Artillery's rockets, Flamer's stream and Warden's beam take no gun-round items.
+  // Artillery's rockets and the Flamer, Warden and Lancer streams take no gun-round items.
   const fits = (classId, id) =>
-    !["artillery", "flamer", "warden"].includes(classId) ||
+    !["artillery", "flamer", "warden", "lancer"].includes(classId) ||
     !["hesh", "shrapnel", "velocity", "seeking"].includes(id);
   function restriction(p, id) {
     if (has(p, id)) return "Equipped";
