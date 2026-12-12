@@ -1532,3 +1532,18 @@ body.watching #touch {
   #tanks b {font-size:clamp(10px,3vw,12px);overflow-wrap:anywhere;}
   #loadoutPages button {font-size:13px;}
 }
+
+#networkMeter {
+  position: fixed;
+  top: 30%;
+  left: 12px;
+  z-index: 20;
+  pointer-events: none;
+  padding: 9px 12px;
+  white-space: pre;
+  color: #d6ffeb;
+  background: #102a25ec;
+  border-left: 3px solid #e9b550;
+  border-radius: 4px;
+  font: 600 12px/1.55 ui-monospace, monospace;
+}

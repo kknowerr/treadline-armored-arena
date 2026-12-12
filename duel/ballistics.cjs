@@ -31,6 +31,8 @@ function primaryDamage(base, travel, cls = "soldier", kind = "shell") {
   );
 }
 // "bonus" multiplies the damage, for a Mirage's Ambush and Opener.
+const Latency = require("./latency.cjs");
+const rewinds = new WeakMap();
 function shoot(r, p, now, from = p, turret = false, bonus = 1) {
   const c = Kit.classes[p.classId],
     rocket = !turret && p.classId === "artillery";
@@ -99,6 +101,11 @@ function shoot(r, p, now, from = p, turret = false, bonus = 1) {
       pol: !turret && p.classId === "lodestone" ? p.polarity : undefined,
       pellet: !!pellets,
     });
+    const b = r.bullets.at(-1);
+    if (from === p && b.kind === "shell" && !b.breach && !b.seeking && !bounces) {
+      const ms = Latency.lookback(p);
+      if (ms >= 4) rewinds.set(b, ms);
+    }
   }
 }
 // Gunner's Unnecessary Firepower minigun round.
@@ -205,14 +212,20 @@ function step(r, now, hit, emit) {
     const wall = arena.hit(x, y, x + dx, y + dy);
     let first = wall?.t ?? Infinity,
       target = null;
-    const consider = (obj, radius) => {
-      const t = intersect(x, y, dx, dy, obj, radius);
+    const consider = (obj, radius, pos = obj) => {
+      const t = intersect(x, y, dx, dy, pos, radius);
       if (t < first) {
         first = t;
         target = obj;
       }
     };
-    for (const foe of foes) consider(foe, 37);
+    // Fade out compensation over the first 150 ms of flight. Rockets,
+    // splash, homing shots, autonomous fire and ricochets stay in real time.
+    const ms = (rewinds.get(b) || 0) * Math.max(0, 1 - (now - b.born) / 150);
+    for (const foe of foes) {
+      const pos = ms ? Latency.position(foe, now, ms) : foe;
+      consider(foe, 37, pos !== foe && arena.hit(x, y, foe.x, foe.y) ? foe : pos);
+    }
     for (const d of r.drones || []) consider(d, 18);
     for (const d of Hive.targets(r, owner)) consider(d, Hive.size(r, d, now));
     for (const f of r.fields)

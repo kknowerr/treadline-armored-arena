@@ -3809,3 +3809,70 @@ test("Hive shots animate even when the drone ID has no matching player", async (
   assert.equal(heads.length, 2);
   resetEffects();
 });
+
+test("adaptive timeline shrinks on stable links, cushions jitter and never runs backwards", async () => {
+  const { networkClock } = await import("./network-clock.js");
+  const c = networkClock();
+  let cursor = -Infinity;
+  for (let i = 0; i < 150; i++) {
+    const at = i * 1000 / 30 + (i >= 100 && i % 2 ? 29 : 0);
+    c.sample(at, 100000 + i * 1000 / 30);
+    const t = c.drawTime(at);
+    assert(t >= cursor && t <= 100000 + i * 1000 / 30);
+    cursor = t;
+    if (i === 99) assert(c.delay >= 35 && c.delay < 36);
+  }
+  assert(c.delay > 70 && c.delay <= 85);
+  c.sample(9000, 200000);
+  assert.equal(c.drawTime(9000), 199950);
+});
+
+test("only a server probe can establish bounded latency compensation", () => {
+  const L = require("./latency.cjs");
+  let nonce;
+  const ws = { ping: data => nonce = data };
+  L.probe(ws);
+  assert.equal(L.acknowledge(ws, Buffer.from("bogus")), false);
+  assert.equal(L.acknowledge(ws, nonce), true);
+  assert.equal(L.acknowledge(ws, nonce), false);
+  ws.roundTrip = 500;
+  assert.equal(L.lookback({ ws }), 65);
+  assert.equal(L.lookback({ bot: true, ws }), 0);
+  assert.equal(L.lookback({}), 0);
+});
+
+test("server history interpolates movement and rejects swaps, respawns, stale and discontinuous positions", () => {
+  const L = require("./latency.cjs");
+  const { b, start } = duel();
+  Object.assign(b, { x: 2450, y: 2500 });
+  for (let i = 0; i <= 5; i++) {
+    b.x = 2450 + i * 4;
+    L.record(b, start + i * 16);
+  }
+  assert.equal(L.position(b, start + 80, 40).x, 2460);
+  assert.equal(L.position(b, start + 300, 60), b);
+  b.wingSide = 1;
+  assert.equal(L.position(b, start + 80, 40), b);
+  b.wingSide = 0;
+  b.x += 120;
+  assert.equal(L.position(b, start + 80, 40), b);
+  b.x -= 120;
+  b.life++;
+  assert.equal(L.position(b, start + 80, 40), b);
+});
+
+test("measured delay helps direct rounds and instant Scout shots, client timestamps do not", () => {
+  const L = require("./latency.cjs");
+  for (const type of ["shoot", "railgun"]) for (const lag of [0, 120]) {
+    const { a, b, r, start, advance } = duel("scout", "scout");
+    Object.assign(a, { x: 2400, y: 2500, ws: { roundTrip: lag } });
+    Object.assign(b, { x: 2490, y: 2544 });
+    for (let i = 4; i >= 0; i--) {
+      b.y = 2544 - 4 * i;
+      L.record(b, start - 16 * i);
+    }
+    action(r, a, { type, life: a.life, angle: 0, sent: start - 500, ping: 500 }, start);
+    advance(0, 2);
+    assert.equal(b.hp < b.maxHp, lag > 0, type + " " + lag);
+  }
+});

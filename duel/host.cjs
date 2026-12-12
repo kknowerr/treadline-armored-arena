@@ -23,6 +23,7 @@ const {
   connected,
   hostOf,
 } = require("./combat.cjs");
+const Latency = require("./latency.cjs");
 const Kit = require("./loadouts.js");
 const arena = require("./map.js");
 const Training = require("./training.cjs");
@@ -34,6 +35,7 @@ const rooms = new Map(),
 const assets = new Set([
   "index.html",
   "client.js",
+  "network-clock.js",
   "motion.js",
   "map.js",
   "renderers/arena.js",
@@ -399,8 +401,9 @@ sockets.on("connection", (ws) => {
   let room, player, watcher;
   ws.alive = true;
   ws.on("error", () => {});
-  ws.on("pong", () => {
-    ws.alive = true;
+  Latency.probe(ws);
+  ws.on("pong", (data) => {
+    if (Latency.acknowledge(ws, data)) ws.alive = true;
   });
   ws.on("message", (raw) => {
     let m;
@@ -412,7 +415,7 @@ sockets.on("connection", (ws) => {
     if (!m || typeof m !== "object") return;
     if (contacts.handle(ws, m, player ? room : null)) return;
     const error = (detail) => send(ws, { type: "error", detail });
-    if (m.type === "ping") return send(ws, { type: "pong", sent: m.sent });
+    if (m.type === "ping") return send(ws, { type: "pong", sent: m.sent, ...timing });
     if (watcher) {
       if (m.type === "leave") {
         Tools.unwatch(room, ws);
@@ -613,6 +616,8 @@ sockets.on("connection", (ws) => {
       );
   });
 });
+const timing = { hz: 0, tickMs: 0 };
+let measureAt = performance.now(), ticks = 0, peak = 0;
 let then = performance.now(),
   debt = 0,
   frame = 0;
@@ -621,7 +626,9 @@ setInterval(() => {
     wall = Date.now();
   debt += Math.min(100, now - then);
   then = now;
+  const due = new Set();
   while (debt >= 1000 / 60) {
+    const began = performance.now();
     debt -= 1000 / 60;
     frame++;
     for (const room of rooms.values()) {
@@ -633,8 +640,18 @@ setInterval(() => {
         Bots.step(room, wall);
         tick(room, wall);
       }
-      if (frame % (room.started || room.held ? 3 : 60) === 0) snapshot(room);
+      if (frame % (room.started || room.held ? 2 : 60) === 0) due.add(room);
     }
+    ticks++;
+    peak = Math.max(peak, performance.now() - began);
+  }
+  // When catching up, only transmit the final state of this batch.
+  for (const room of due) snapshot(room, wall);
+  if (now - measureAt >= 1000) {
+    timing.hz = Math.round(ticks * 1000 / (now - measureAt));
+    timing.tickMs = Math.round(peak * 100) / 100;
+    ticks = peak = 0;
+    measureAt = now;
   }
 }, 8);
 setInterval(() => {
@@ -644,7 +661,7 @@ setInterval(() => {
       continue;
     }
     socket.alive = false;
-    socket.ping();
+    Latency.probe(socket);
   }
 }, 10000).unref();
 server.listen(

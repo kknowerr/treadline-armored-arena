@@ -1,3 +1,4 @@
+import { networkClock } from "./network-clock.js";
 import { insignia, itemMarks } from "./armory-icons.js";
 import {
   drawYard,
@@ -65,6 +66,34 @@ let previous = performance.now(),
   smoothY = 0,
   ping = 0,
   retry = 400;
+const netClock = networkClock();
+let hostHz = 0, tickPeak = 0, lastMeter = 0, painted = 0, received = 0;
+function networkMeter(now) {
+  if ($("networkMeter").hidden) return;
+  painted++;
+  const span = now - lastMeter;
+  if (span < 1000) return;
+  const rate = count => Math.round(count * 1000 / span);
+  $("networkMeter").textContent = [
+    rate(painted) + " FPS  ·  " + rate(received) + " updates/s",
+    (ping || "…") + " ms ping  ·  " + netClock.jitter.toFixed(1) + " ms jitter",
+    Math.round(netClock.delay) + " ms buffer  ·  " + pending.length + " pending",
+    (hostHz || "…") + " Hz host  ·  " + tickPeak.toFixed(2) + " ms peak step",
+  ].join("\n");
+  painted = received = 0;
+  lastMeter = now;
+}
+addEventListener("keydown", e => {
+  if (e.code !== "F3" || !started || settings.dialog.open || e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (e.repeat) return;
+  const panel = $("networkMeter");
+  panel.hidden = !panel.hidden;
+  panel.textContent = "Measuring connection…";
+  lastMeter = performance.now();
+  painted = received = 0;
+}, true);
 const send = (m) => {
   if (ws?.readyState !== WebSocket.OPEN || ws.bufferedAmount > 65536)
     return false;
@@ -506,6 +535,7 @@ function connect() {
   );
   ws.onopen = () => {
     retry = 400;
+    ping = hostHz = tickPeak = 0;
     social.identify();
     $("net").textContent = "Connected";
     lifecycleBusy = !!seat;
@@ -534,6 +564,8 @@ function connect() {
     if (tools.receive(m)) return;
     if (m.type === "pong") {
       ping = Math.round(now - m.sent);
+      hostHz = m.hz || 0;
+      tickPeak = m.tickMs || 0;
       $("stats").textContent =
         "Room " + (seat?.code || "") + " · " + ping + " ms";
       return;
@@ -747,6 +779,10 @@ function updateState(m, now) {
   if (m.phase !== "fight" && latest?.phase === "fight")
     showRoundEnd(m, self, now);
   watchBots(m, now);
+  if (reset || latest?.phase !== m.phase || now - latest.arrival > 300 || m.serverTime < latest.serverTime)
+    frames = [];
+  netClock.sample(now, m.serverTime);
+  received++;
   latest = { ...m, arrival: now };
   if (m.phase === "fight" || now >= roundEndUntil) hideRoundEnd();
   if ($("roundEnd").hidden && !seat.spectator) showArmory(m, self, send, destroyedBy);
@@ -1403,10 +1439,7 @@ function inputStep(now) {
   simulate(predicted, i, tanksAround(latest.players), serverNow(now));
   pending.push(i);
   outbox.push(i);
-  if (
-    outbox.length >= 2 &&
-    send({ type: "inputs", samples: outbox.slice(-8), life: predicted.life })
-  )
+  if (send({ type: "inputs", samples: outbox.slice(-8), life: predicted.life }))
     outbox = [];
   const time = serverNow(now);
   // Rockets are sent one by one. The margin keeps jitter from wasting a shot.
@@ -1438,14 +1471,14 @@ function blended(a, b, q) {
   return result;
 }
 function render(now, elapsed) {
-  const drawTime = now - 85;
-  const end = frames.find((f) => f.arrival >= drawTime) || latest,
+  const drawTime = netClock.drawTime(now);
+  const end = frames.find((f) => f.serverTime >= drawTime) || latest,
     begin = frames[Math.max(0, frames.indexOf(end) - 1)] || end;
   const q = Math.max(
     0,
     Math.min(
       1,
-      (drawTime - begin.arrival) / Math.max(1, end.arrival - begin.arrival),
+      (drawTime - begin.serverTime) / Math.max(1, end.serverTime - begin.serverTime),
     ),
   );
   const interp = (key) =>
@@ -1794,6 +1827,7 @@ function frame(now) {
     // iPhones can report the old size while the phone is still turning.
     if (sizedFor !== innerWidth + "x" + innerHeight) resize();
     render(now, elapsed);
+    networkMeter(now);
   }
   requestAnimationFrame(frame);
 }

@@ -226,7 +226,7 @@ Refresh or reconnect in the same tab within 30 seconds to reclaim your seat. Lea
 
 ### Multiplayer checks
 
-The host simulates combat at 60 steps per second and sends 20 snapshots per second during play. The browser predicts local movement and interpolates remote movement. The host checks bullet travel between simulation steps, applies damage falloff and armor, confirms hits and validates purchases. Run `npm test` for the combat and network checks. The earlier farming sandbox is available in `Treadline.html` and through `node server.cjs`.
+The host simulates combat at 60 steps per second and targets 30 snapshots per second during play. The browser sends inputs at up to 60 Hz and predicts local movement. Remote interpolation adjusts between 35 and 85 ms. The host uses measured latency to look back up to 65 ms for direct shell hits and Scout’s instant beam. Press F3 during play to see frame rate, updates, ping, jitter, buffer, pending inputs, host rate and peak simulation step time. The host checks bullet travel between simulation steps, applies damage falloff and armor, confirms hits and validates purchases. Run `npm test` for the combat and network checks. The earlier farming sandbox is available in `Treadline.html` and through `node server.cjs`.
 
 ### Match scoreboard and honors
 

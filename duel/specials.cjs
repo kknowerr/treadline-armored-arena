@@ -1,3 +1,4 @@
+const Latency = require("./latency.cjs");
 const { heal } = require("./match-stats.cjs");
 const arena = require("./map.js");
 const Ballistics = require("./ballistics.cjs");
@@ -238,14 +239,16 @@ function packUp(p, now) {
   p.cooldowns.siege = now + Kit.ultCooldown(p, Kit.ultimates.artillery[2]);
 }
 // Resolve the release angle immediately, ignoring cover, armor and falloff.
-function fireRail(r, p, hit, emit) {
+function fireRail(r, p, hit, emit, now) {
+  const ms = Latency.lookback(p);
   const spec = Kit.demo.rail,
     cos = Math.cos(p.angle),
     sin = Math.sin(p.angle);
   emit(r, { type: "rail", id: p.id, x: p.x, y: p.y, angle: p.angle });
   for (const t of enemies(r, p)) {
-    const dx = t.x - p.x,
-      dy = t.y - p.y,
+    const pos = Latency.position(t, now, ms);
+    const dx = pos.x - p.x,
+      dy = pos.y - p.y,
       along = dx * cos + dy * sin;
     if (
       along > 0 &&

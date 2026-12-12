@@ -1,4 +1,5 @@
 const { freshStats, heal, publicStats } = require("./match-stats.cjs");
+const Latency = require("./latency.cjs");
 const Flanker = require("./flanker.cjs");
 const Ballistics = require("./ballistics.cjs");
 const arena = require("./map.js");
@@ -898,7 +899,7 @@ function action(r, p, m, now = Date.now()) {
       if (m.type === "flashover") {
         Special.igniteOil(r, p, now);
         p.rushUntil = Math.max(p.rushUntil, now + 2000);
-      } else Special.fireRail(r, p, hitBy(p), broadcast);
+      } else Special.fireRail(r, p, hitBy(p), broadcast, now);
       broadcast(r, { type: "ability", name: m.type, id: p.id, x: p.x, y: p.y });
       return;
     }
@@ -1238,6 +1239,7 @@ function tick(r, now) {
   Juggernaut.step(r, now, hitBy, broadcast);
   Mirage.step(r, now);
   stepStorm(r, now);
+  for (const p of r.players.values()) Latency.record(p, now);
   Ballistics.step(r, now, applyDamage, broadcast);
   Mountain.step(r, now, hitBy, broadcast);
   Hive.step(r, now, hitBy, broadcast);
