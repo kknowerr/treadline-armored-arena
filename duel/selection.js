@@ -74,7 +74,12 @@ export function setupSelection({
     $("menuScreens").inert = false;
     $("panel").close();
   }
-  function open(n, match) {
+  function modeName(m) {
+    const name = modes[modeIndex(m)];
+    return m.mode === "duel" && m.teamSize <= 2 ? name + " · " + DuelMap.arenas[m.map].title : name;
+  }
+  function open(room, match) {
+    const n = modeIndex(room);
     currentMode = n;
     $("menuScreens").inert = true;
     flow.hidden = false;
@@ -83,7 +88,7 @@ export function setupSelection({
     flow.classList.toggle("showdown", match);
     flow.classList.toggle("calm", reduced());
     document.body.classList.add("inFlow");
-    $("matchMode").innerHTML = modeBadge(n) + modes[n];
+    $("matchMode").innerHTML = modeBadge(n) + modeName(room);
   }
   function roster(m, self) {
     const players = [
@@ -170,7 +175,7 @@ export function setupSelection({
   function draft(m, self) {
     if (flow.hidden || !reveal.hidden) {
       close();
-      open(modeIndex(m), false);
+      open(m, false);
       draftId = self.classId;
       $("lock").disabled = false;
       $("copyDraft").hidden = currentMode === 5;
@@ -346,7 +351,7 @@ export function setupSelection({
       const self = m.players.find((p) => p.id === seat.id);
       if (!self) return false;
       close();
-      open(modeIndex(m), true);
+      open(m, true);
       $("round").textContent = ffa ? "Free-for-all" : "Round 01";
       $("objective").textContent = ffa
         ? "First to " + kit.demo.ffa.kills + " kills"
@@ -404,5 +409,5 @@ export function setupSelection({
       $("lock").click();
     }
   });
-  return { train, draft, close, reset, countdown, modeName: (m) => modes[modeIndex(m)] };
+  return { train, draft, close, reset, countdown, modeName };
 }

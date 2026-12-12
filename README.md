@@ -129,7 +129,18 @@ The readout at the top shows damage dealt and taken, damage per second and how l
 
 **Cover can be destroyed.** Walls wear away bit by bit where they are hit, and you can shoot or drive through any hole that is big enough. The outer wall never breaks. Most guns only chip at cover. Rockets, missiles, mines, charges, hammers, hops and Orbital Strike carve round holes, the sword peels off a strip, and the Railgun bores a straight tunnel. Every round starts with whole walls. In free-for-all broken pieces return after 45 seconds, once no tank is near that wall. The numbers are under `wall` in `duel/loadouts.js`.
 
-The duel yard has a clear center lane and mirrored cover on both flanks. Gun rounds stop at the first wall or tank they touch. Explosive rounds detonate on contact. The minimap shows cover, neutral drones, your tank and opponents in direct line of sight.
+In 1v1 and 2v2, select **Choose arena** in the hangar. The preview shows blue and red spawns, pale cover, green grass and gold teleporter pads. Select a layout and press **Create room**. Both teams see the arena name in Tank Select. **Shuffle** draws a new map on each rematch, using all four before repeating. The arena stays the same between rounds.
+
+| Arena | Layout | Opening move |
+| --- | --- | --- |
+| The Yard | Clear middle lane with new outer barricades and flank grass | Move around the ends of the shortened inner walls to change lanes. |
+| Foundry | Compact corridors with two walls blocking the first shot across the center | Split around the furnace walls and watch the grass between them. |
+| Badlands | Wide gaps, isolated cover and distant spawns | Cross open ground in short bursts between outcrops. |
+| Crossroads | Four corner barricades around a contested courtyard | Take a side gate to support your teammate from another angle. |
+
+3v3 and Relay Hunt use The Yard. Training and Free-for-all keep their own maps.
+
+Gun rounds stop at the first wall or tank they touch. Explosive rounds detonate on contact. The minimap shows cover, neutral drones, your tank and opponents in direct line of sight.
 
 Tall grass hides a tank from anyone outside the same patch, including on the minimap. Homing missiles, guided rounds and Gatling Turrets cannot track a tank they cannot see. Shots and hits still show, tracer pings still work, and tanks within 100 units of each other are always visible. The HUD says **Hidden in grass** while the opponent cannot see you.
 

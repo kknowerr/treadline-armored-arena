@@ -238,7 +238,52 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
     b.value = rules[n];
     b.innerHTML = modeBadge(n) + "<span>" + modes[n] + "</span>" + svg("down");
     b.setAttribute("aria-label", "Game mode, " + modes[n]);
-    $("action").textContent = n === 5 ? "Start training" : "Create room";
+    $("action").textContent = n === 5 ? "Start training" : n < 2 ? "Choose arena" : "Create room";
+  }
+  // Preview the same collision boxes the server uses, without changing the
+  // active map. The room host chooses once, before sending the create request.
+  function arenaPicker() {
+    const teams = $("mode").value === "2v2" ? 2 : 1;
+    modal(modes[teams - 1], "Choose arena",
+      '<div id="arenaCards" role="group" aria-label="Arena"></div>' +
+      '<button class="major" id="hostArena">Create room</button>');
+    const cards = $("arenaCards");
+    let choice = $("mode").dataset.arena || "yard";
+    function select(id) {
+      choice = id;
+      for (const card of cards.children) card.setAttribute("aria-pressed", card.value === id);
+      $("hostArena").textContent = "Create room · " + (DuelMap.arenas[id]?.title || "Shuffle");
+    }
+    for (const [id, layout] of [...Object.entries(DuelMap.arenas), ["random", null]]) {
+      const card = document.createElement("button");
+      card.value = id;
+      card.onclick = () => {
+        card.focus({ preventScroll: true });
+        select(id);
+      };
+      if (layout) {
+        const { x, y, w, h } = layout.bounds;
+        const boxes = (list, color) => list.map(([a, b, width, height]) =>
+          `<rect x="${a}" y="${b}" width="${width}" height="${height}" rx="9" fill="${color}"/>`).join("");
+        const dots = (points, color, radius) => points.map((p) =>
+          `<circle cx="${p.x}" cy="${p.y}" r="${radius}" fill="${color}" stroke="#102434" stroke-width="12"/>`).join("");
+        const spawns = (side) => Array.from({ length: teams }, (_, i) => DuelMap.spawnPoint(id, side, teams, i));
+        card.innerHTML = `<svg aria-hidden="true" viewBox="${x} ${y} ${w} ${h}">
+          ${boxes(layout.grass, "#508269")}${boxes(layout.walls.slice(4), "#b8c7cf")}
+          ${dots(layout.pads, "#eab158", 34)}${dots(spawns(0), "#5ecfff", 55)}${dots(spawns(1), "#ff796e", 55)}
+          </svg><b>${layout.title}</b><small>${layout.hint}</small>`;
+      } else {
+        card.innerHTML = "<b>Shuffle</b><small>New arena each rematch · all four before repeats</small>";
+      }
+      cards.append(card);
+    }
+    select(choice);
+    cards.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+    $("hostArena").onclick = () => {
+      $("mode").dataset.arena = choice;
+      panel.close();
+      enter("create", selected);
+    };
   }
   function modePicker() {
     modal("Hangar", "Game mode", '<div id="choices"></div>');
@@ -472,6 +517,7 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
   });
   $("create").onclick = () => {
     if ($("mode").value === "training") selection.train(selected);
+    else if (["duel", "2v2"].includes($("mode").value)) arenaPicker();
     else enter("create", selected);
   };
   $("keys").onclick = () =>

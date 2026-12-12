@@ -1758,6 +1758,94 @@ test("teammates are always visible, and a destroyed player sees what a teammate 
   assert(seen(us[0], them[0]));
 });
 
+test("every duel layout has symmetric, navigable flanks, clear spawns and portal exits", () => {
+  const { portal } = require("./loadouts.js").demo;
+  for (const [name, layout] of Object.entries(arena.arenas)) {
+    arena.use(name);
+    assert(arena.clear(2500, 2500, 90), name);
+    for (const boxes of [layout.walls.slice(4), layout.grass]) {
+      for (const [x, y, w, h] of boxes) {
+        assert(boxes.some(([a, b, c, d]) => a === 5000 - x - w && y === b && w === c && h === d), name);
+      }
+    }
+    // Flood fill from the storm center at tank radius, without using portals.
+    const visited = new Set(["2500,2500"]), queue = [[2500, 2500]];
+    for (const [x, y] of queue) {
+      for (const [a, b] of [[x + 20, y], [x - 20, y], [x, y + 20], [x, y - 20]]) {
+        const key = a + "," + b;
+        if (visited.has(key) || !arena.clear(a, b, 32)) continue;
+        visited.add(key);
+        queue.push([a, b]);
+      }
+    }
+    function reachable(x, y, radius = 32) {
+      assert(arena.clear(x, y, radius), name + " blocked at " + [x, y]);
+      assert(queue.some(([a, b]) => Math.hypot(x - a, y - b) < 25), name + " unreachable at " + [x, y]);
+    }
+    for (const size of [1, 2])
+      for (const side of [0, 1])
+        for (let lane = 0; lane < size; lane++) {
+          const { x, y } = arena.spawnPoint(name, side, size, lane);
+          reachable(x, y, 60);
+        }
+    for (const [x, y, w, h] of arena.grass) reachable(x + w / 2, y + h / 2);
+    assert.equal(arena.pads.length, 4);
+    for (const { x, y } of arena.pads) {
+      reachable(x, y, portal.radius);
+      const angle = Math.atan2(2500 - y, 2500 - x);
+      reachable(x + portal.exit * Math.cos(angle), y + portal.exit * Math.sin(angle));
+    }
+    assert.deepEqual(arena.wallsFrom(name, "").standing, arena.walls);
+  }
+  arena.use("yard");
+});
+
+test("shuffle holds each arena for the match and cycles all four without adjacent repeats", () => {
+  const { r, a } = duel();
+  r.rotation = [];
+  r.map = arena.nextArena(r);
+  const first = r.map, names = [];
+  for (let match = 0; match < 12; match++) {
+    resetRound(r, true);
+    assert.notEqual(r.map, names.at(-1));
+    names.push(r.map);
+    assert.equal(a.x, 2500 - arena.arenas[r.map].spawn);
+    resetRound(r);
+    assert.equal(r.map, names.at(-1));
+    assert.equal(r.walls, null);
+  }
+  assert.equal(first, names[0]);
+  for (let i = 0; i < names.length; i += 4)
+    assert.equal(new Set(names.slice(i, i + 4)).size, 4);
+});
+
+test("the host chooses the arena for both sides and other modes retain their maps", { timeout: 15000 }, async (t) => {
+  const { open, join } = await liveHost(t);
+  for (const [mode, map, expected] of [
+    ["duel", "foundry", "foundry"], ["2v2", "badlands", "badlands"],
+    ["duel", "crossroads", "crossroads"], ["duel", "field", "yard"],
+    ["duel", "constructor", "yard"], ["3v3", "crossroads", "yard"],
+    ["relay", "foundry", "yard"], ["ffa", "badlands", "field"],
+  ]) {
+    const host = await open();
+    host.send({ type: "create", mode, map, classId: "soldier" });
+    await host.until((c) => c.state);
+    assert.equal(host.state.map, expected);
+    const clients = [host];
+    if (mode === "duel" || mode === "2v2") {
+      const count = mode === "duel" ? 2 : 4;
+      while (clients.length < count) clients.push(await join(host.joined.code));
+      for (const client of clients) {
+        await client.until((c) => c.state?.started);
+        assert.equal(client.state.map, expected);
+        const p = client.state.players.find((p) => p.id === client.joined.id);
+        assert.equal(Math.abs(p.x - 2500), arena.arenas[expected].spawn);
+      }
+    }
+    for (const c of clients) c.send({ type: "leave" });
+  }
+});
+
 // Runs a host on a free port and opens players on it.
 async function liveHost(t) {
   const proc = spawn(process.execPath, [require.resolve("./host.cjs")], {
