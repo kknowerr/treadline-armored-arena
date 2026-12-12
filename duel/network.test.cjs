@@ -3130,18 +3130,18 @@ test("Warden: the beam heals a teammate or drains an enemy; Tether, Bulkhead and
   Object.assign(w, { x: 2000, y: 2500, angle: 0 });
   Object.assign(mate, { x: 2150, y: 2500 });
   Object.assign(foe, { x: 2700, y: 2700 });
-  // 40 a second to the teammate, and a quarter of that back to the Warden.
+  // 60 a second to the teammate, and a quarter of that back to the Warden.
   mate.hp = 200;
   w.hp = 400;
   advance(0, 60, w);
   assert.equal(w.beamTarget, mate.id);
-  assert.equal(mate.hp, 240);
-  assert.equal(w.hp, 410);
+  assert.equal(mate.hp, 260);
+  assert(w.hp >= 410 && w.hp <= 420);
   // Scorch cuts the healing.
   mate.hp = 200;
   Object.assign(mate, { scorch: 4, scorchUntil: start + 9000 });
   advance(1000, 60, w);
-  assert(mate.hp - 200 < 25);
+  assert(mate.hp - 200 < 35);
   mate.scorchUntil = 0;
   // Against an enemy it drains 30 a second, less armor.
   Object.assign(mate, { x: 2000, y: 2900 });

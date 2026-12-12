@@ -319,7 +319,7 @@ const DuelKit = (() => {
     // Warden. The beam reaches "range" and locks on to the tank nearest the aim
     // within "cone" radians. It heals a teammate "heal" a second. Field Medic
     // heals the Warden "medic" of the healing it gives.
-    beam: { range: 180, cone: 0.5, heal: 40, medic: 0.25, hold: 300 },
+    beam: { range: 180, cone: 0.5, heal: 60, medic: 0.25, hold: 300 },
     // Tether: a teammate within "range" for "time". The Warden takes "share" of
     // their damage. It snaps beyond "snap".
     tether: { range: 450, time: 5000, share: 0.3, snap: 700 },
