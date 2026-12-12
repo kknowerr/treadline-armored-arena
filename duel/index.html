@@ -66,7 +66,8 @@
                 maxlength="4"
                 autocomplete="off"
                 required
-              /><button id="join" disabled>Join room</button>
+              /><button id="join" disabled>Join room</button
+              ><button id="watch" type="button" disabled title="Watch without taking a seat">Watch</button>
             </div>
           </form>
         </div>
@@ -133,6 +134,27 @@
       <button id="trainingToggle" hidden></button>
       <button id="autofire"></button>
       <button id="leaveGame">Leave duel</button>
+      <div id="chat">
+        <div id="chatLog" role="log" aria-live="polite"></div>
+        <div id="chatBox" hidden>
+          <button id="chatScope" type="button" title="Tab switches between team and all">All</button
+          ><input id="chatInput" maxlength="140" autocomplete="off" aria-label="Chat message" placeholder="Enter to send · Tab for team or all · Esc to close" />
+        </div>
+      </div>
+      <button id="chatOpen" type="button" hidden>Chat · Enter</button>
+      <div id="matchMenu">
+        <button id="pauseVote" type="button" hidden>Vote to pause</button>
+        <button id="resumeVote" type="button" hidden>Vote to resume</button>
+        <button id="resignVote" type="button" hidden>Resign</button>
+      </div>
+      <div id="voteBar" role="status" hidden>
+        <span id="voteText"></span><button id="voteYes" type="button">Yes</button><button id="voteNo" type="button">No</button>
+      </div>
+      <div id="paused" role="status" hidden><b id="pausedText"></b></div>
+      <div id="watchBar" hidden>
+        <button id="watchPrev" type="button" aria-label="Previous tank">‹</button><span id="watchText"></span
+        ><button id="watchNext" type="button" aria-label="Next tank">›</button>
+      </div>
       <div id="respawn" hidden></div>
     </div>
     <div id="turn">

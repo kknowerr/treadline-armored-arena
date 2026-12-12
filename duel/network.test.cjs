@@ -1304,8 +1304,9 @@ test("a duel keeps its own walls while a training room is running", () => {
   r.map = "yard";
   const other = duel("soldier", "scout").r;
   other.map = "range";
+  // Clear of the teleporter pads near the corners.
   a.x = 1600;
-  a.y = 2700;
+  a.y = 2500;
   for (let i = 0; i < 60; i++) {
     tick(other, start + i * 17);
     a.queue.push({ seq: i + 1, x: -1, y: 0, angle: 0, fire: false });
@@ -2571,4 +2572,164 @@ test("teleporter pads pair up, change pairs every 15s and move tanks between the
   arena.use("range");
   assert.equal(arena.portals(0).length, 0);
   arena.use("yard");
+});
+
+test("spectators follow one tank's view, read all-chat and can't act", { timeout: 10000 }, async (t) => {
+  const proc = spawn(process.execPath, [require.resolve("./host.cjs")], {
+    env: { ...process.env, PORT: "0", HOST: "127.0.0.1" },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  const clients = [];
+  t.after(() => {
+    for (const ws of clients) ws.terminate();
+    proc.kill();
+  });
+  const [log] = await once(proc.stdout, "data"),
+    port = String(log).match(/localhost:(\d+)/)[1];
+  const connect = async () => {
+    const ws = new WebSocket("ws://127.0.0.1:" + port + "/play");
+    clients.push(ws);
+    await once(ws, "open");
+    return ws;
+  };
+  const next = (ws, test) =>
+    new Promise((resolve) => {
+      const handle = (raw) => {
+        const m = JSON.parse(raw);
+        if (!test(m)) return;
+        ws.off("message", handle);
+        resolve(m);
+      };
+      ws.on("message", handle);
+    });
+  const a = await connect(),
+    b = await connect(),
+    c = await connect();
+  let joined = next(a, (m) => m.type === "joined");
+  a.send(JSON.stringify({ type: "create", name: "Ann", classId: "tesla" }));
+  const { code, id: ann } = await joined;
+  joined = next(b, (m) => m.type === "joined");
+  b.send(JSON.stringify({ type: "join", code, name: "Bo", classId: "scout" }));
+  const { id: bo } = await joined;
+  joined = next(c, (m) => m.type === "joined");
+  c.send(JSON.stringify({ type: "watch", code, name: "Cy" }));
+  const watching = await joined;
+  assert.equal(watching.spectator, true);
+  assert.equal(watching.token, undefined);
+  const view = await next(c, (m) => m.type === "state" && m.spectating);
+  assert([ann, bo].includes(view.spectating.follow));
+  assert.equal(view.spectators, 1);
+  // The players' own snapshots still have no spectating view.
+  const own = await next(a, (m) => m.type === "state");
+  assert.equal(own.spectating, undefined);
+  // Switching follows the other tank.
+  const before = view.spectating.follow;
+  c.send(JSON.stringify({ type: "follow", step: 1 }));
+  const switched = await next(c, (m) => m.type === "state" && m.spectating.follow !== before);
+  assert.notEqual(switched.spectating.follow, before);
+  // Chat reaches players and spectators, with markup left as text.
+  const heard = [next(b, (m) => m.type === "chat"), next(c, (m) => m.type === "chat")];
+  a.send(JSON.stringify({ type: "chat", text: "  gg <b>wp</b>\u0007 " }));
+  for (const m of await Promise.all(heard)) {
+    assert.equal(m.text, "gg <b>wp</b>");
+    assert.equal(m.name, "Ann");
+  }
+  const fromWatcher = next(a, (m) => m.type === "chat" && m.name === "Cy");
+  c.send(JSON.stringify({ type: "chat", text: "nice", team: true }));
+  const said = await fromWatcher;
+  assert.equal(said.spectator, true);
+  assert.equal(said.team, false);
+  // A spectator's game messages do nothing.
+  c.send(JSON.stringify({ type: "vote", kind: "resign" }));
+  c.send(JSON.stringify({ type: "buy", item: "sleeve", round: 1 }));
+  const later = await next(a, (m) => m.type === "state");
+  assert.equal(later.vote, null);
+  assert.equal(later.players.length, 2);
+});
+
+test("pause votes need both sides, resignations end the match, chat has limits", () => {
+  const Tools = require("./match-tools.cjs"),
+    { resign } = require("./combat.cjs");
+  const socket = () => ({ readyState: 1, bufferedAmount: 0, sent: [], send(m) { this.sent.push(JSON.parse(m)); } });
+  const room = (size) => {
+    const r = { live: true, phase: "fight", startsAt: 0, mode: size > 1 ? "duel" : "duel", teamSize: size, players: new Map() };
+    for (let team = 0; team < 2; team++)
+      for (let lane = 0; lane < size; lane++) {
+        const p = makePlayer(socket(), "soldier", team, lane, size);
+        r.players.set(p.id, p);
+      }
+    return r;
+  };
+  const log = [];
+  const effects = {
+    paused: () => log.push("paused"),
+    resumed: () => log.push("resumed"),
+    resigned: (r, team) => (log.push("resigned " + team), resign(r, team)),
+    notice: (r, m) => log.push(m.kind + (m.passed ? " passed" : " failed")),
+  };
+  // 1v1: one player asks to pause, and only the other's yes pauses.
+  let r = room(1);
+  const [a, b] = r.players.values();
+  Tools.vote(r, a, { type: "vote", kind: "pause" }, 1000, effects);
+  assert(r.vote && !r.held);
+  Tools.vote(r, b, { type: "vote", yes: true }, 2000, effects);
+  assert(r.held && log.includes("paused"));
+  assert.equal(r.heldView.until, 2000 + Tools.VOTE.pause);
+  Tools.vote(r, b, { type: "vote", kind: "resume" }, 3000, effects);
+  Tools.vote(r, a, { type: "vote", yes: true }, 3500, effects);
+  assert(!r.held && log.includes("resumed"));
+  // A vote nobody answers runs out, and the caller has to wait to ask again.
+  Tools.vote(r, a, { type: "vote", kind: "pause" }, 30000, effects);
+  Tools.settle(r, 30000 + Tools.VOTE.time, effects);
+  assert(!r.vote && log.includes("pause failed"));
+  Tools.vote(r, a, { type: "vote", kind: "pause" }, 30000 + Tools.VOTE.time + 1, effects);
+  assert(!r.vote);
+  // A pause ends by itself.
+  Tools.vote(r, a, { type: "vote", kind: "pause" }, 100000, effects);
+  Tools.vote(r, b, { type: "vote", yes: true }, 100000, effects);
+  assert(r.held);
+  Tools.settle(r, 100000 + Tools.VOTE.pause, effects);
+  assert(!r.held);
+  // Each team gets two pauses a match.
+  Tools.vote(r, a, { type: "vote", kind: "pause" }, 200000, effects);
+  assert(!r.vote);
+  // Alone on a team, resigning needs nobody else.
+  Tools.vote(r, a, { type: "vote", kind: "resign" }, 300000, effects);
+  assert.equal(r.phase, "finished");
+  assert.equal(r.winner, 1);
+  assert.equal(b.wins, 5);
+
+  // 3v3: a resignation needs most of the team that resigns.
+  r = room(3);
+  const team0 = [...r.players.values()].filter((p) => p.team === 0),
+    team1 = [...r.players.values()].filter((p) => p.team === 1);
+  Tools.vote(r, team0[0], { type: "vote", kind: "resign" }, 1000, effects);
+  assert.deepEqual(r.voteView.voters.sort(), team0.map((p) => p.id).sort());
+  Tools.vote(r, team1[0], { type: "vote", yes: true }, 1100, effects);
+  assert.equal(r.phase, "fight");
+  Tools.vote(r, team0[1], { type: "vote", yes: true }, 1200, effects);
+  assert.equal(r.phase, "finished");
+  assert.equal(r.winner, 1);
+  // Bots don't vote.
+  r = room(3);
+  for (const p of r.players.values()) if (p.team === 1 && p.lane) p.bot = true;
+  const [first, , , other] = r.players.values();
+  Tools.vote(r, first, { type: "vote", kind: "pause" }, 1000, effects);
+  Tools.vote(r, [...r.players.values()][1], { type: "vote", yes: true }, 1100, effects);
+  assert(!r.held);
+  Tools.vote(r, other, { type: "vote", yes: true }, 1200, effects);
+  assert(r.held);
+
+  // Team chat stays on the team. Floods are cut off.
+  r = room(3);
+  const [x, y, , z] = r.players.values();
+  Tools.chat(r, x, { text: "push left", team: true }, 0);
+  assert.equal(y.ws.sent.at(-1).text, "push left");
+  assert.equal(z.ws.sent.length, 0);
+  for (let i = 0; i < 6; i++) Tools.chat(r, x, { text: "spam " + i }, 10 + i);
+  // Five messages in 10s, counting the team message.
+  assert.equal(z.ws.sent.filter((m) => !m.system).length, 4);
+  assert.equal(x.ws.sent.at(-1).system, true);
+  Tools.chat(r, x, { text: "x".repeat(500) }, 20000);
+  assert.equal(z.ws.sent.at(-1).text.length, Tools.CHAT.length);
 });

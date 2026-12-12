@@ -7,6 +7,7 @@ import {
   drawStrikeMarks,
 } from "./renderers/arena.js";
 import { friends } from "./social.js";
+import { setupMatchTools } from "./match-tools.js";
 import { setupSettings, keyName } from "./settings.js";
 import { showArmory } from "./armory.js";
 import { setupTankSelect } from "./tank-select.js";
@@ -108,6 +109,12 @@ let preview = null,
   aimRange = 360,
   aimTrace = null;
 const settings = setupSettings(stopInput);
+const tools = setupMatchTools({
+  send: (m) => send(m),
+  seat: () => seat,
+  latest: () => latest,
+  playing: () => started,
+});
 const demo = DuelKit.demo;
 const touch = setupTouch({
   press: (slot, token) => pressSlot(slot, token),
@@ -458,10 +465,12 @@ function showGame(active) {
 }
 function buttons() {
   const disabled = ws?.readyState !== WebSocket.OPEN || lifecycleBusy;
-  $("create").disabled = $("join").disabled = disabled;
+  $("create").disabled = $("join").disabled = $("watch").disabled = disabled;
 }
 function forget() {
   seat = null;
+  tools.reset();
+  document.body.classList.remove("watching");
   sessionStorage.removeItem("treadline-seat");
   predicted = latest = null;
   frames = [];
@@ -481,7 +490,8 @@ function connect() {
     $("net").textContent = "Connected";
     lifecycleBusy = !!seat;
     buttons();
-    if (seat) send({ type: "resume", code: seat.code, token: seat.token });
+    if (seat?.spectator) send({ type: "watch", code: seat.code, name: $("playerName").value });
+    else if (seat) send({ type: "resume", code: seat.code, token: seat.token });
     else $("status").textContent = "";
   };
   ws.onclose = () => {
@@ -500,6 +510,7 @@ function connect() {
     const m = JSON.parse(e.data),
       now = performance.now();
     if (social.receive(m, seat)) return;
+    if (tools.receive(m)) return;
     if (m.type === "pong") {
       ping = Math.round(now - m.sent);
       $("stats").textContent =
@@ -514,7 +525,9 @@ function connect() {
       return;
     }
     if (m.type === "joined") {
-      seat = { id: m.id, code: m.code, token: m.token };
+      seat = m.spectator
+        ? { id: m.id, code: m.code, spectator: true }
+        : { id: m.id, code: m.code, token: m.token };
       sessionStorage.setItem("treadline-seat", JSON.stringify(seat));
       lifecycleBusy = false;
       buttons();
@@ -644,6 +657,12 @@ function updateCover(m, now) {
   }
 }
 function updateState(m, now) {
+  // A spectator sees through whichever tank it follows.
+  if (seat.spectator && m.spectating && m.spectating.follow !== seat.id) {
+    seat.id = m.spectating.follow;
+    predicted = null;
+  }
+  document.body.classList.toggle("watching", !!seat.spectator);
   const self = m.players.find((p) => p.id === seat.id);
   if (!self) return;
   const reset =
@@ -651,8 +670,8 @@ function updateState(m, now) {
     !predicted ||
     self.life !== predicted.life ||
     self.alive !== predicted.alive;
-  showGame(m.started);
-  if (!m.started) showWaiting(m, self);
+  showGame(m.started || !!m.held);
+  if (!m.started && !m.held) showWaiting(m, self);
   updateCover(m, now);
   DuelMap.use(m.map, cover.walls);
   if (reset) {
@@ -687,13 +706,18 @@ function updateState(m, now) {
   watchBots(m, now);
   latest = { ...m, arrival: now };
   if (m.phase === "fight" || now >= roundEndUntil) hideRoundEnd();
-  if ($("roundEnd").hidden) showArmory(m, self, send, destroyedBy);
+  if ($("roundEnd").hidden && !seat.spectator) showArmory(m, self, send, destroyedBy);
   updateTraining(
     m,
     self,
     m.players.find((p) => p.team !== self.team),
   );
-  $("leaveGame").textContent = m.training ? "Leave training" : "Leave duel";
+  $("leaveGame").textContent = seat.spectator
+    ? "Stop watching"
+    : m.training
+      ? "Leave training"
+      : "Leave duel";
+  tools.update(m, m.serverTime);
   $("trainingToggle").textContent =
     "Training panel" +
     (touch.on ? "" : " · " + keyName(settings.prefs.binds.training));
@@ -766,7 +790,7 @@ function showWaiting(m, self) {
   const size = m.mode === "ffa" ? demo.ffa.seats : 2 * m.teamSize,
     open = size - m.players.length,
     mine = m.players.filter((p) => p.team === self.team).length,
-    isHost = m.host === seat.id && !m.live,
+    isHost = m.host === seat.id && !m.live && !seat.spectator,
     seats = isHost && m.mode !== "relay" ? hostSeats : null;
   $("botLevelRow").hidden = !seats;
   $("fillBots").hidden = !seats || open < 1;
@@ -787,7 +811,8 @@ function showWaiting(m, self) {
   }
   showMatchup($("lineup"), m.players, seat.id, m.teamSize, seats, m.botLevel);
   $("switchTeam").hidden =
-    m.live || m.teamSize === 1 || m.players.length - mine >= m.teamSize;
+    m.live ||
+    seat.spectator || m.teamSize === 1 || m.players.length - mine >= m.teamSize;
   $("inviteHelp").textContent =
     (m.teamSize === 1
       ? "Send this link to your opponent. The duel starts when both seats are filled."
@@ -842,7 +867,7 @@ $("roundSkip").onclick = () => (roundEndUntil = 0);
 function enter(type) {
   if (touch.on) goFullscreen();
   const code = $("code").value.trim().toUpperCase();
-  if (type === "join" && !/^[A-Z0-9]{4}$/.test(code)) {
+  if (type !== "create" && !/^[A-Z0-9]{4}$/.test(code)) {
     $("status").textContent = "Enter a four-character room code.";
     return;
   }
@@ -868,6 +893,7 @@ $("rules").onchange = () => {
 };
 setupTraining(send);
 $("create").onclick = () => enter("create");
+$("watch").onclick = () => enter("watch");
 $("joinForm").onsubmit = (e) => {
   e.preventDefault();
   enter("join");
@@ -907,6 +933,7 @@ function act(type, extra = {}) {
 field.oncontextmenu = (e) => e.preventDefault();
 const press = (code) => pressSlot(settings.action(code), code);
 function pressSlot(slot, code) {
+  if (seat?.spectator || latest?.held || tools.typing()) return;
   if (
     !started ||
     latest?.phase !== "fight" ||
@@ -1292,6 +1319,9 @@ addEventListener("keydown", (e) => {
 addEventListener("keyup", (e) => release(e.code));
 function inputStep(now) {
   if (
+    seat?.spectator ||
+    latest?.held ||
+    tools.typing() ||
     !predicted.alive ||
     latest.phase !== "fight" ||
     settings.dialog.open ||

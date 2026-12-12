@@ -159,6 +159,16 @@ Press **Esc** or click **Settings** to remap keyboard and mouse buttons, switch 
 
 **Phones and tablets** get on-screen controls instead, and matches are played sideways. The left stick appears wherever your thumb lands and moves the tank. The right stick aims, and fires for as long as you hold it. Each ability has a button that shows its cooldown: tap to cast where you are aiming, or drag to aim and let go to cast. Drag back to the middle to cancel. Tesla's grenade button is different: tap it to switch between magnetic and electric, and drag to throw. The game goes full screen when you create or join a room, and the page does not zoom. Safari on iPhone cannot show web pages full screen, so tap **Share → Add to Home Screen** and open Treadline from the new icon. The view zooms out on small screens. Computers, including laptops with touchscreens, keep the keyboard and mouse controls.
 
+### Chat, votes and spectating
+
+Press **Enter** in a match, or tap **Chat** on a phone, to type a message of up to 140 characters. **Tab** switches between team chat and all-chat in team matches, Enter sends and Esc closes. Messages fade after 10 seconds. Anyone who sends more than five messages in 10 seconds has to wait.
+
+**Vote to pause** stops the match for up to 60 seconds. The pause starts only when most of the human players on every team vote yes, so one side can't freeze the other. In a 1v1 the other player has to agree. **Vote to resume** ends a pause early by the same rule. Each team can call two pauses a match. Bots don't vote. A vote stays open for 15 seconds, and whoever called a vote that failed waits 20 seconds before calling another.
+
+**Resign** ends the match as a loss for your team, during a round or between rounds. Alone on your team, you only confirm it. In a team match most of your human teammates have to agree. Free-for-all and Training have no resign vote.
+
+To watch a match, enter its room code and choose **Watch**. Up to eight spectators can watch a room. A spectator sees the match through one tank's eyes, the same as that player sees it, so spectators can't tell either side about anything hidden from it. Switch tanks with the arrow keys or the arrows on the bar at the bottom. Spectators can read and write all-chat but not team chat, and they can't vote or act in the match. Training rooms can't be watched.
+
 ### Friends and reconnects
 
 Open **Friends** in the lobby and share your friend code. Once the other player accepts, you can see their online status and invite them to a waiting room. A direct room link also works. Your identity is stored in your browser for that host address. The desktop toggle saves contacts to `.treadline-host/friends.json` in the host’s home folder. Manual hosting defaults to `.treadline-friends.json` in the project. Set `TREADLINE_FRIENDS_FILE` to a persistent file location when hosting on an ephemeral service.

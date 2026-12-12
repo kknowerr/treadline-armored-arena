@@ -13,6 +13,7 @@ const {
   killOwned,
   shopAction,
   resetRound,
+  resign,
   pause,
   unpause,
   respawn,
@@ -26,6 +27,7 @@ const Kit = require("./loadouts.js");
 const Training = require("./training.cjs");
 const Bots = require("./bots.cjs");
 const contacts = require("./contacts.cjs");
+const Tools = require("./match-tools.cjs");
 const rooms = new Map(),
   grace = 30000;
 const assets = new Set([
@@ -46,6 +48,7 @@ const assets = new Set([
   "sound.js",
   "manifest.webmanifest",
   "social.js",
+  "match-tools.js",
   "style.css",
   "fonts/BlackOpsOne-Regular.ttf",
   "fonts/OFL.txt",
@@ -206,6 +209,23 @@ const sockets = new WebSocketServer({
 const send = (ws, m) => {
   if (ws?.readyState === 1) ws.send(JSON.stringify(m));
 };
+// What a passed vote does to the room.
+const effects = {
+  paused(room) {
+    refresh(room);
+  },
+  resumed(room) {
+    refresh(room);
+  },
+  resigned(room, team) {
+    resign(room, team);
+  },
+  notice(room, result) {
+    const m = { type: "voted", ...result };
+    for (const p of room.players.values()) send(p.ws, m);
+    for (const s of room.spectators || []) send(s.ws, m);
+  },
+};
 // Names are shown to the opponent, so keep them short and on one line.
 function playerName(raw) {
   const name = String(typeof raw === "string" ? raw : "")
@@ -228,7 +248,7 @@ function refresh(room) {
     if (seated(room).length < 2) room.live = false;
     const here = seated(room).filter(connected);
     room.started =
-      room.live && here.length >= 2 && here.some((p) => !p.bot);
+      room.live && here.length >= 2 && here.some((p) => !p.bot) && !room.held;
     if (room.started) unpause(room, Date.now());
     else pause(room, Date.now());
     return;
@@ -239,7 +259,7 @@ function refresh(room) {
     room.live = true;
     if (room.mode !== "training") resetRound(room, true);
   }
-  room.started = room.live && seated(room).every(connected);
+  room.started = room.live && seated(room).every(connected) && !room.held;
   if (room.started) unpause(room, Date.now());
   else pause(room, Date.now());
 }
@@ -337,7 +357,12 @@ function tellWaiting(room, detail) {
 function detach(room, player) {
   room.players.delete(player.id);
   killOwned(room, player.id);
-  if (!seated(room).some((p) => !p.bot)) rooms.delete(room.code);
+  if (!seated(room).some((p) => !p.bot)) {
+    rooms.delete(room.code);
+    for (const s of room.spectators || [])
+      send(s.ws, { type: "error", detail: "Everyone left, so the room closed." });
+    room.spectators = [];
+  }
   refresh(room);
   if (room.live) {
     if (room.mode !== "ffa") checkRound(room);
@@ -352,7 +377,7 @@ function detach(room, player) {
     );
 }
 sockets.on("connection", (ws) => {
-  let room, player;
+  let room, player, watcher;
   ws.alive = true;
   ws.on("error", () => {});
   ws.on("pong", () => {
@@ -369,6 +394,29 @@ sockets.on("connection", (ws) => {
     if (contacts.handle(ws, m, player ? room : null)) return;
     const error = (detail) => send(ws, { type: "error", detail });
     if (m.type === "ping") return send(ws, { type: "pong", sent: m.sent });
+    if (watcher) {
+      if (m.type === "leave") {
+        Tools.unwatch(room, ws);
+        watcher = room = null;
+      } else if (m.type === "follow" && [-1, 1].includes(m.step)) {
+        Tools.follow(room, watcher, m.step);
+        snapshot(room);
+      } else if (m.type === "chat") Tools.chat(room, watcher, m);
+      return;
+    }
+    if (!player && m.type === "watch") {
+      room = rooms.get(String(m.code).toUpperCase());
+      if (!room) return error("Room not found. Check the code.");
+      const result = Tools.watch(room, ws, m);
+      if (typeof result === "string") {
+        room = null;
+        return error(result);
+      }
+      watcher = result;
+      send(ws, { type: "joined", spectator: true, id: watcher.follow, code: room.code });
+      snapshot(room);
+      return;
+    }
     if (!player) {
       if (!["create", "join", "resume"].includes(m.type)) return;
       if (m.type === "create") {
@@ -473,6 +521,15 @@ sockets.on("connection", (ws) => {
       Training.command(room, player, m);
       return;
     }
+    if (m.type === "chat") {
+      Tools.chat(room, player, m);
+      return;
+    }
+    if (m.type === "vote") {
+      Tools.vote(room, player, m, Date.now(), effects);
+      snapshot(room);
+      return;
+    }
     if (room.phase !== "fight" || Date.now() < room.startsAt) return;
     if (!room.started || m.life !== player.life || !player.alive) return;
     if (m.type === "inputs") {
@@ -501,6 +558,7 @@ sockets.on("connection", (ws) => {
   });
   ws.on("close", () => {
     contacts.disconnect(ws);
+    if (watcher) Tools.unwatch(room, ws);
     if (!player || player.ws !== ws) return;
     player.ws = null;
     player.expires = Date.now() + grace;
@@ -531,12 +589,13 @@ setInterval(() => {
     for (const room of rooms.values()) {
       for (const p of room.players.values())
         if (!p.ws && p.expires <= wall) detach(room, p);
+      if (room.vote || room.held) Tools.settle(room, wall, effects);
       if (room.started) {
         Training.step(room, wall);
         Bots.step(room, wall);
         tick(room, wall);
       }
-      if (frame % (room.started ? 3 : 60) === 0) snapshot(room);
+      if (frame % (room.started || room.held ? 3 : 60) === 0) snapshot(room);
     }
   }
 }, 8);

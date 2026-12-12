@@ -183,6 +183,7 @@ function snapshot(r, now = Date.now()) {
     phase: r.phase || "fight",
     round: r.round || 1,
     winner: r.winner,
+    resigned: r.resigned ?? null,
     startsAt: r.startsAt || 0,
     bullets: r.bullets,
     missiles: r.missiles,
@@ -199,9 +200,17 @@ function snapshot(r, now = Date.now()) {
     // Which pieces of cover are gone, or empty while all of it stands.
     walls: r.walls?.code || "",
     training: r.training?.view,
+    vote: r.voteView || null,
+    held: r.heldView || null,
+    spectators: (r.spectators || []).length,
   };
-  for (const p of r.players.values()) {
-    if (p.ws?.readyState !== 1 || p.ws.bufferedAmount >= 65536) continue;
+  // Spectators see through the tank they follow, as its own player would.
+  const views = [
+    ...[...r.players.values()].map((p) => [p, p.ws, null]),
+    ...(r.spectators || []).map((s) => [r.players.get(s.follow), s.ws, { follow: s.follow }]),
+  ];
+  for (const [p, ws, spectating] of views) {
+    if (!p || ws?.readyState !== 1 || ws.bufferedAmount >= 65536) continue;
     const viewer = eyes(r, p),
       players = tanks(r).map((q) => seenBy(r, viewer, q, now)),
       ours = (id) => r.players.get(id)?.team === p.team;
@@ -217,9 +226,10 @@ function snapshot(r, now = Date.now()) {
             ? !f.stuck && now - f.born < shown + fade
             : f.born <= now)),
     );
-    p.ws.send(
+    ws.send(
       JSON.stringify({
         ...state,
+        ...(spectating && { spectating }),
         ...(r.mode === "ffa" && {
           bullets: r.bullets.filter((b) => near(r, viewer, b)),
           missiles: r.missiles.filter((m) => near(r, viewer, m)),
@@ -227,7 +237,7 @@ function snapshot(r, now = Date.now()) {
         }),
         players,
         fields,
-        ping: p.ping?.until > now ? p.ping : null,
+        ping: !spectating && p.ping?.until > now ? p.ping : null,
       }),
     );
   }
@@ -505,6 +515,18 @@ function checkRound(r) {
     p.queue.length = 0;
   }
 }
+// A team that resigns loses the match on the spot.
+function resign(r, team) {
+  if (!r.live || r.mode === "ffa" || r.phase === "finished") return;
+  r.winner = 1 - team;
+  r.phase = "finished";
+  r.resigned = team;
+  for (const p of tanks(r)) {
+    if (p.team === r.winner) p.wins = WINS;
+    p.ready = false;
+    p.queue.length = 0;
+  }
+}
 function resetRound(r, fresh = false) {
   r.drones =
     r.mode === "relay"
@@ -522,6 +544,7 @@ function resetRound(r, fresh = false) {
   r.startsAt =
     Date.now() + COUNTDOWN + (fresh && r.mode !== "ffa" ? INTRO : 0);
   r.pausedAt = r.stormTick = 0;
+  r.resigned = null;
   r.round = fresh ? 1 : (r.round || 1) + 1;
   r.winner = null;
   for (const key of ["fields", "grenades", "missiles", "bullets"]) r[key] = [];
@@ -1133,6 +1156,7 @@ module.exports = {
   applyDamage,
   checkRound,
   checkReady,
+  resign,
   leaveField,
   connected,
   hostOf,

@@ -1507,3 +1507,143 @@ body:not(.touch) #controls {
     bottom: 60px;
   }
 }
+
+/* Chat, votes and spectating */
+#chat {
+  position: absolute;
+  left: 14px;
+  top: 42%;
+  width: min(360px, 60vw);
+  font-size: 13px;
+}
+#chatLog div {
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 3px;
+  padding: 3px 8px;
+  background: #ffffffd9;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+#chatLog .team b {
+  color: #1d7a4d;
+}
+#chatLog .you b {
+  color: #14597a;
+}
+#chatLog .system {
+  color: #5b5546;
+  font-style: italic;
+}
+#chatBox {
+  display: flex;
+  pointer-events: auto;
+}
+#chatBox input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 2px solid #2a7fb0;
+  border-radius: 0 7px 7px 0;
+  font: inherit;
+}
+#chatScope {
+  padding: 7px 10px;
+  border-radius: 7px 0 0 7px;
+  background: #e9eef0;
+  font-weight: 700;
+}
+#chatScope.team {
+  background: #1d7a4d;
+  color: #fff;
+}
+#chatOpen,
+#matchMenu button,
+#voteBar button,
+#watchBar button {
+  pointer-events: auto;
+  padding: 7px 10px;
+  background: #fffffff0;
+  border: 1px solid #adbbc2;
+  border-radius: 7px;
+  font-size: 12px;
+}
+#chatOpen {
+  position: absolute;
+  left: 14px;
+  top: calc(42% - 38px);
+}
+#matchMenu {
+  position: absolute;
+  right: 14px;
+  bottom: 155px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+#voteBar {
+  position: absolute;
+  top: 110px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  background: #22302bf0;
+  color: #fff;
+  border-radius: 9px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+#voteYes {
+  background: #2f8f5b !important;
+  color: #fff;
+}
+#paused {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 14px 22px;
+  background: #22302bf0;
+  color: #fff;
+  border-radius: 10px;
+  font-size: 20px;
+}
+#watchBar {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 10px;
+  background: #22302bf0;
+  color: #fff;
+  border-radius: 9px;
+  font-size: 14px;
+}
+body.watching #skills,
+body.watching #controls,
+body.watching #autofire,
+body.watching #touch {
+  display: none !important;
+}
+.touch #chat {
+  top: 46%;
+  width: 40vw;
+  font-size: 11px;
+}
+.touch #chatOpen {
+  top: calc(46% - 34px);
+}
+.touch #watchBar {
+  bottom: 54px;
+}
+.touch #matchMenu {
+  bottom: auto;
+  top: calc(var(--bars, 36px) + 70px);
+}
