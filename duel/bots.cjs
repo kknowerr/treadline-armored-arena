@@ -471,7 +471,8 @@ function drive(r, p, now) {
     // Drones first: the Hive's own, or any that come close.
     pest = !mate && t ? drone(r, p, t, now) : null,
     artillery = p.classId === "artillery",
-    speed = p.firepowerUntil > now ? 1000 : Kit.classes[p.classId].bulletSpeed,
+    // Beams and flames land at once, so there is nothing to lead.
+    speed = p.firepowerUntil > now ? 1000 : Kit.classes[p.classId].bulletSpeed || Infinity,
     spot = mate || pest || (t && lead(mind, t, leads * Math.min(1.1, d / speed))),
     steady = Math.max(0, 1 - (now - mind.noticed) / 2500),
     // The aim sways across the target and settles the longer it tracks it.
