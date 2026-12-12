@@ -26,7 +26,7 @@ const DuelKit = (() => {
       second: ["Frenzy", "frenzy", 8000],
       mode: ["Blitzkrieg", "blitz", 22000],
     }),
-    flanker: chassis(400, 285, 100, 11, 1200, ["SLICK", "AIRBORNE", "FLASHOVER"], {
+    flanker: chassis(440, 285, 100, 11, 1200, ["SLICK", "AIRBORNE", "FLASHOVER"], {
       first: ["Oil rush", "oil", 9500],
       second: ["Impact hop", "hop", 7000],
     }),
@@ -39,11 +39,11 @@ const DuelKit = (() => {
       first: ["Remote charge", "charge", 8500],
       second: ["Blink", "blink", 7500],
     }),
-    gunner: chassis(550, 200, 133, 14, 1500, ["SELF-SUSTAINING", "FIREPOWER", "UNSTOPPABLE FORCE"], {
+    gunner: chassis(510, 200, 133, 14, 1500, ["SELF-SUSTAINING", "FIREPOWER", "UNSTOPPABLE FORCE"], {
       first: ["Incendiary Rounds", "incendiary", 9000],
       second: ["Field station", "station", 15000],
     }),
-    tracker: chassis(440, 255, 800, 68, 2100, ["HIGH CALIBER", "TRAPPING", "WELL-PREPARED"], {
+    tracker: chassis(440, 255, 800, 62, 2100, ["HIGH CALIBER", "TRAPPING", "WELL-PREPARED"], {
       first: ["Bouncing Round", "ricochet", 8000],
       second: ["Mark", "mark", 9000],
     }),
@@ -93,9 +93,9 @@ const DuelKit = (() => {
       mode: ["Prism Spread", "prism", 24000],
     }),
     // A scattergun: each shot is several pellets, "damage" apiece.
-    mirage: chassis(400, 275, 420, 9, 1500, ["ELUSIVE", "AMBUSHING", "DECEPTIVE"], {
+    mirage: chassis(450, 275, 420, 9, 1500, ["ELUSIVE", "AMBUSHING", "DECEPTIVE"], {
       first: ["Decoy", "decoy", 9000],
-      second: ["Fade", "fade", 11000],
+      second: ["Fade", "fade", 9000],
       mode: ["Ambush", "ambush", 22000],
     }),
     // A twin shotgun. "speed" is where Momentum starts.
@@ -150,7 +150,7 @@ const DuelKit = (() => {
     lodestone: [330, "Grounded · nothing can push or pull you"],
     lancer: [330, "Overheat · the beam shuts off for 1s after 6s of holding fire"],
     mirage: [330, "Opener · your first shot from stealth deals 25% more"],
-    juggernaut: [330, "Momentum · driving straight builds speed from 200 to 300 over 2s. Rams deal 0.4 × your speed. You can't fire above 240"],
+    juggernaut: [330, "Momentum · driving straight builds speed from 200 to 300 over 1.5s. Rams deal 0.4 × your speed. You can't fire above 270"],
   };
   for (const [id, c] of Object.entries(classes)) {
     const demoChassis = ["soldier", "tesla", "artillery", "enforcer", "tracker", "mountaineer", "hive", "flamer", "warden", "sapper", "lodestone", "lancer", "mirage", "juggernaut"].includes(id);
@@ -292,6 +292,7 @@ const DuelKit = (() => {
     // A charge attaches to a tank that is inside its blast circle when placed.
     // It destroys anyone below the "execute" share of health outright.
     charge: { range: 200, radius: 150, fuse: 700, damage: 115, execute: 0.2 },
+    volley: { windup: 500, interval: 75, recovery: 300 },
     rocket: { range: 760, muzzle: 52, radius: 92 },
     mine: { trigger: 76, radius: 118 },
     // The loaded round bounces off cover for "time", with "bonus" more damage.
@@ -361,7 +362,7 @@ const DuelKit = (() => {
     // Warden. The beam reaches "range" and locks on to the tank nearest the aim
     // within "cone" radians. It heals a teammate "heal" a second. Field Medic
     // heals the Warden "medic" of the healing it gives.
-    beam: { range: 180, cone: 0.5, heal: 60, medic: 0.25, hold: 300 },
+    beam: { range: 180, cone: 0.5, heal: 72, medic: 0.25, hold: 300 },
     // Tether: a teammate within "range" for "time". The Warden takes "share" of
     // their damage. It snaps beyond "snap".
     tether: { range: 450, time: 5000, share: 0.3, snap: 700 },
@@ -369,10 +370,10 @@ const DuelKit = (() => {
     bulkhead: { range: 120, count: 3, size: 44, spacing: 44, hp: 250, time: 8000 },
     // Overhaul heals every teammate within "radius" for "heal" and clears burn,
     // slows, stuns, Cold and Scorch.
-    overhaul: { radius: 400, heal: 150 },
+    overhaul: { radius: 400, heal: 180 },
     // Sapper. Rivets fly "range" and do "deployables" times damage to drones and
     // mines. Rocks, plates and Ramparts take the gun's wall share.
-    rivet: { range: 300, deployables: 2 },
+    rivet: { range: 360, deployables: 2 },
     // Rampart: one block "size" across, "range" ahead, up to "max" at a time.
     rampart: { range: 90, size: 50, hp: 300, time: 20000, max: 3 },
     // Tripwire: two posts "length" apart across the aim, up to "range" ahead.
@@ -412,7 +413,7 @@ const DuelKit = (() => {
     // driving straight; a turn of "turn" radians or more loses all of it. A ram
     // deals "ram" × speed and knocks the tank "knock" away, once per tank every
     // "rest" ms, and halves momentum. No firing above "fire" of top speed.
-    momentum: { min: 200, max: 300, build: 2000, turn: Math.PI / 2, ram: 0.4, knock: 110, rest: 600, fire: 0.8, reach: 72 },
+    momentum: { min: 200, max: 300, build: 1500, turn: Math.PI / 2, ram: 0.4, knock: 110, rest: 600, fire: 0.9, reach: 72 },
     // Plow: a ram within "ready" pins the tank and carries it for up to
     // "carry". Driven into cover it's stunned for "stun" and the cover is
     // smashed "crater" wide. Turning more than "steer" radians at once lets go.
@@ -501,7 +502,7 @@ const DuelKit = (() => {
     flashover: "Sets all your oil on fire for 4s. 2s speed boost that lays more",
     rocket: "Slow rocket for 74 damage with splash",
     mine: "Hidden mine for 82 damage. Up to 3 at once",
-    volley: "Four homing missiles, 27 damage each",
+    volley: "After 0.5s, fire four homing missiles 75ms apart for 27 damage each",
     siege: "Zooms out over the arena. Place 4 shots for 100 damage each",
     charge: "Sticks to a tank inside its circle, but not through walls. Press again: 115 damage, or destroys a tank below 20% health",
     blink: "Teleport up to 240 units, even through walls",
@@ -525,7 +526,7 @@ const DuelKit = (() => {
     meltdown: "6s aura that burns 30 damage a second and melts cover. The stream never overheats. Ends in a 100-damage blast",
     tether: "Link to the teammate nearest your aim for 5s. You take 30% of the damage they take",
     bulkhead: "Drop a wall of 3 plates ahead of you, 250 health each, for 8s",
-    overhaul: "Heal every teammate within 400 for 150 and clear burn, slows, stuns, Cold and Scorch",
+    overhaul: "Heal every teammate within 400 for 180 and clear burn, slows, stuns, Cold and Scorch",
     rampart: "Place a 300-health wall block ahead of you for 20s. Up to 3 at once",
     tripwire: "Two posts with a laser between them for 15s. An enemy crossing it is slowed 30% and seen for 2s",
     attract: "Pull every enemy you've marked red within 600 up to 200 toward you",
@@ -613,21 +614,21 @@ const DuelKit = (() => {
     era: [
       "Explosive Reactive Armor",
       3,
-      8,
+      6,
       "Halve one incoming blast every 7s",
       "Sustain",
     ],
     aps: [
       "Active Protection System",
       3,
-      8,
-      "Intercept one incoming rocket or missile within 115 units every 12s",
+      6,
+      "Intercept one incoming rocket or missile within 115 units every 12s, and one gun round every 12s",
       "Sustain",
     ],
     fortress: [
       "Fortress Hull",
       3,
-      9,
+      10,
       "+22% health. Increase armor class by 5%",
       "Sustain",
     ],
@@ -713,7 +714,7 @@ const DuelKit = (() => {
       "A 50-health shield for 5s when you activate your ultimate",
       "Ability",
     ],
-    vent: ["Cycle Vent", 3, 8, "Ultimate cooldown is 24% shorter", "Ability"],
+    vent: ["Cycle Vent", 3, 6, "Ultimate cooldown is 24% shorter", "Ability"],
     emp: [
       "EMP",
       2,

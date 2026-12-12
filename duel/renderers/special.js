@@ -311,17 +311,18 @@ function drawArtillery(ctx, p, s, { body, dark, light }, rect) {
     rect(-10, -11, 46 * deploy + 4, 22, 5, "#89969a");
     rect(16 * deploy, -6, 15 * deploy + 3, 12, 3, "#c96b43");
   } else if (p.volleyEnd > now) {
-    const age = now - (p.volleyEnd - 1480);
-    const slide = ease(clamp(age / 300, 0, 1));
+    const { windup, interval, recovery } = DuelKit.demo.volley;
+    const age = now - p.volleyEnd + windup + 4 * interval + recovery;
+    const slide = ease(clamp(age / (windup * 0.4), 0, 1));
     const raise =
-      ease(clamp((age - 420) / 340, 0, 1)) *
-      ease(clamp((p.volleyEnd - now) / 300, 0, 1));
+      ease(clamp((age / windup - 0.55) / 0.45, 0, 1)) *
+      ease(clamp((p.volleyEnd - now) / recovery, 0, 1));
     if (slide < 1) rect(4 - 18 * slide, -7, 34, 14, 4, "#59656a");
     if (raise > 0.01) {
       ctx.scale(1, raise);
       rect(9, -15, 32, 30, 5, "#59656a");
       // Each tube empties as its missile leaves.
-      const launched = Math.floor((age - 760) / 105) + 1;
+      const launched = Math.floor((age - windup) / interval) + 1;
       [[15, -11], [15, 3], [29, -11], [29, 3]].forEach(([x, y], i) => {
         rect(x, y, 8, 8, 4, "#30383c");
         if (i < launched) return;

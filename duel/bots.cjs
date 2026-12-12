@@ -22,9 +22,11 @@ const LEVELS = {
   // sway: aim error while tracking, and the extra when it has just seen you
   // lead: how much of your movement it allows for when it shoots
   // dodge, kit: chance to dash a missile, and to use an ability each decision
+  // misjudge: how far off its guess of your movement can be, as a share of it
+  // jink: chance to change direction when it sees a round coming at it
   easy: { reaction: 800, think: 240, turn: 0.06, sway: [0.2, 0.16], lead: 0.4, dodge: 0.1, kit: 0.3 },
   normal: { reaction: 380, think: 120, turn: 0.14, sway: [0.11, 0.08], lead: 1, dodge: 0.5, kit: 0.6 },
-  hard: { reaction: 200, think: 70, turn: 0.22, sway: [0.045, 0.05], lead: 1, dodge: 0.9, kit: 0.95 },
+  hard: { reaction: 200, think: 70, turn: 0.22, sway: [0.045, 0.05], lead: 1, dodge: 0.9, kit: 0.95, misjudge: 0.3, jink: 0.35 },
 };
 const skill = (p) => LEVELS[p.botLevel] || LEVELS.normal;
 const NAMES = ["Rusty", "Bolt", "Diesel", "Sprocket", "Gasket", "Turret", "Rivet", "Clutch"];
@@ -42,7 +44,7 @@ const RANGE = {
   hive: 480,
   flamer: 110,
   warden: 150,
-  sapper: 240,
+  sapper: 290,
   lodestone: 300,
   lancer: 430,
   mirage: 170,
@@ -185,6 +187,9 @@ function newMind(p, now) {
     hurtAt: 0,
     tracks: new Map(),
     dodged: new Set(),
+    jinked: new Set(),
+    misjudge: 1,
+    misjudgeUntil: 0,
     dash: undefined,
     x: p.x,
     y: p.y,
@@ -294,6 +299,24 @@ function dodge(r, p, mind, now) {
     if (d > m.speed * 0.3 || Math.cos(toward(m, p) - m.angle) < 0.8) continue;
     mind.dodged.add(m.id);
     if (Math.random() < skill(p).dodge) mind.dash = m.angle + (Math.PI / 2) * mind.strafe;
+    return;
+  }
+}
+// A player who sees a round coming often swerves the other way.
+function jink(r, p, mind, now) {
+  const chance = skill(p).jink || 0;
+  if (!chance) return;
+  for (const b of r.bullets) {
+    if (mind.jinked.has(b.id) || r.players.get(b.owner)?.team === p.team) continue;
+    const speed = Math.hypot(b.vx, b.vy),
+      d = gap(b, p);
+    if (!speed || d > speed * 0.45 || d < 60 || Math.cos(toward(b, p) - b.angle) < 0.97) continue;
+    mind.jinked.add(b.id);
+    if (mind.jinked.size > 200) mind.jinked.clear();
+    if (Math.random() < chance) {
+      mind.strafe *= -1;
+      mind.strafeUntil = now + 400 + Math.random() * 600;
+    }
     return;
   }
 }
@@ -491,7 +514,7 @@ function drive(r, p, now) {
     artillery = p.classId === "artillery",
     // Beams and flames land at once, so there is nothing to lead.
     speed = p.firepowerUntil > now ? 1000 : Kit.classes[p.classId].bulletSpeed || Infinity,
-    spot = mate || pest || (t && lead(mind, t, leads * Math.min(1.1, d / speed))),
+    spot = mate || pest || (t && lead(mind, t, leads * mind.misjudge * Math.min(1.1, d / speed))),
     steady = Math.max(0, 1 - (now - mind.noticed) / 2500),
     // The aim sways across the target and settles the longer it tracks it.
     sway = Math.sin(now / 310 + mind.wobble) + 0.6 * Math.sin(now / 127 + 2 * mind.wobble),
@@ -521,9 +544,23 @@ function drive(r, p, now) {
     chooseTarget(p, mind, visible, now);
     mind.heading = steer(r, p, mind, now);
     if (mate && gap(p, mate) > 120) mind.heading = toward(p, waypoint(p, mate));
+    // With nobody to heal, a Warden keeps close to the nearest teammate.
+    else if (p.classId === "warden" && !mate) {
+      const buddy = [...r.players.values()]
+        .filter((o) => o !== p && o.alive && o.team === p.team)
+        .sort((a, b) => gap(p, a) - gap(p, b))[0];
+      if (buddy && gap(p, buddy) > 220) mind.heading = toward(p, waypoint(p, buddy));
+    }
     // A Plow carry drives straight on, into whatever cover is ahead.
     if (p.plowTarget) mind.heading = p.bodyAngle;
     dodge(r, p, mind, now);
+    jink(r, p, mind, now);
+    // Like a player, its read of your movement is never quite right.
+    if (now > mind.misjudgeUntil) {
+      const m = skill(p).misjudge || 0;
+      mind.misjudge = 1 + (Math.random() * 2 - 1) * m;
+      mind.misjudgeUntil = now + 600 + Math.random() * 900;
+    }
     if (p.siegeReadyAt) shell(r, p, mind, now);
     else if (Math.random() < kit) useKit(r, p, mind, now, aim);
   }

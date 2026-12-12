@@ -38,6 +38,7 @@ export function showArmory(state, self, send, destroyedBy) {
     state.phase,
     self.wins,
     self.credits,
+    state.purchases,
     self.lossStreak,
     self.items,
     self.classId,
@@ -60,6 +61,13 @@ export function showArmory(state, self, send, destroyedBy) {
   if (!panel.hidden && panel.dataset.stamp === stamp) {
     if (ffa) countdown();
     return;
+  }
+  const $ = (id) => document.getElementById(id);
+  if (panel.hidden || finished) {
+    panel.dataset.page = finished ? "tank" : "shop";
+    panel.dataset.selection = "";
+    $("receipt").hidden = true;
+    panel.querySelector(".card").scrollTop = 0;
   }
   panel.hidden = false;
   panel.dataset.stamp = stamp;
@@ -105,49 +113,24 @@ export function showArmory(state, self, send, destroyedBy) {
       return b;
     }),
   );
-  const shelf = document.getElementById("shelf");
-  shelf.replaceChildren();
-  const filter = document.getElementById("category");
-  filter.hidden = document.getElementById("categoryLabel").hidden = finished;
-  function fillShelf() {
-    shelf.replaceChildren();
-    for (const category of ["Utility", "Sustain", "Munitions", "Ability"]) {
-      if (filter.selectedIndex && category !== filter.value) continue;
-      const heading = document.createElement("h3");
-      heading.textContent = category;
-      shelf.append(heading);
-      const items = Object.entries(DuelKit.store)
-        .filter(([, it]) => it[4] === category)
-        .sort((a, b) => a[1][1] - b[1][1] || a[1][2] - b[1][2]);
-      for (const [id, [name, tier, listed, desc]] of items) {
-        const price = DuelKit.price(self, id);
-        const b = document.createElement("button");
-        b.dataset.tier = tier;
-        b.dataset.item = id;
-        const reason = DuelKit.restriction(self, id);
-        b.disabled = self.ready || self.credits < price || !!reason;
-        for (const [tag, text] of [
-          ["small", "Tier " + tier + (price < listed ? " · upgrade" : "")],
-          ["b", name],
-          ["span", desc],
-          [
-            "strong",
-            reason && reason !== "Equipped" && reason !== "Upgraded"
-              ? price + " credits · " + reason
-              : reason || price + " credits",
-          ],
-        ]) {
-          const el = document.createElement(tag);
-          el.textContent = text;
-          b.append(el);
-        }
-        b.onclick = () => send({ type: "buy", item: id, round: state.round });
-        shelf.append(b);
-      }
-    }
+  function page(name) {
+    panel.dataset.page = name;
+    const shop = name === "shop";
+    $("tankPage").hidden = shop;
+    $("shopPage").hidden = !shop;
+    $("showTanks").setAttribute("aria-pressed", !shop);
+    $("showShop").setAttribute("aria-pressed", shop);
+    if (!shop) $("receipt").hidden = true;
   }
-  filter.onchange = fillShelf;
-  if (!finished) fillShelf();
+  $("loadoutPages").hidden = finished;
+  $("showTanks").textContent = "Tank · " + self.classId[0].toUpperCase() + self.classId.slice(1);
+  $("showShop").textContent = "Shop · " + self.credits + " cr";
+  $("showTanks").onclick = () => page("tank");
+  $("showShop").onclick = () => page("shop");
+  page(panel.dataset.page);
+  $("editLoadout").hidden = finished || !self.ready;
+  $("editLoadout").onclick = () => send({ type: "edit", round: state.round });
+  if (!finished) showShop(panel, state, self, send);
   const ready = document.getElementById("ready");
   ready.disabled = self.ready;
   ready.textContent = self.ready
@@ -158,4 +141,71 @@ export function showArmory(state, self, send, destroyedBy) {
   if (out) ready.disabled = self.ready;
   if (ffa) countdown();
   ready.onclick = () => send({ type: "ready", round: state.round });
+}
+
+function showShop(panel, state, self, send) {
+  const $ = (id) => document.getElementById(id);
+  const shelf = $("shelf"), buy = $("purchase"), refunds = $("refunds");
+  const purchases = state.purchases || {};
+  const store = DuelKit.store;
+  function select(id) {
+    panel.dataset.selection = id;
+    for (const card of shelf.children)
+      card.setAttribute("aria-pressed", card.dataset.item === id);
+    const [name, tier, , effect, , parent] = store[id];
+    const cost = DuelKit.price(self, id);
+    const reason = DuelKit.restriction(self, id);
+    $("itemName").textContent = name + " · Tier " + tier;
+    $("itemEffect").textContent = effect;
+    buy.disabled = self.ready || !!reason || cost > self.credits;
+    buy.textContent = reason || (cost > self.credits
+      ? "Need " + (cost - self.credits) + " more cr"
+      : (parent ? "Upgrade" : "Buy") + " · " + cost + " cr");
+    buy.onclick = () => {
+      buy.disabled = true;
+      send({ type: "buy", item: id, round: state.round });
+    };
+  }
+  function browse(category) {
+    panel.dataset.category = category;
+    for (const button of $("categories").children) {
+      button.setAttribute("aria-pressed", button.textContent === category);
+      button.onclick = () => browse(button.textContent);
+    }
+    const items = Object.entries(store)
+      .filter(([, item]) => item[4] === category)
+      .sort((a, b) => a[1][1] - b[1][1] || a[1][2] - b[1][2]);
+    shelf.replaceChildren();
+    for (const [id, [name, tier]] of items) {
+      const card = document.createElement("button");
+      const cost = DuelKit.price(self, id);
+      const reason = DuelKit.restriction(self, id);
+      card.dataset.item = id;
+      card.dataset.tier = tier;
+      card.dataset.locked = !!reason || self.credits < cost;
+      const label = document.createElement("b"), price = document.createElement("strong");
+      label.textContent = name;
+      price.textContent = reason === "Equipped" || reason === "Upgraded"
+        ? reason : cost + " cr";
+      card.append(label, price);
+      card.onclick = () => select(id);
+      shelf.append(card);
+    }
+    const current = items.find(([id]) => id === panel.dataset.selection);
+    select((current || items.find(([id]) => !DuelKit.restriction(self, id)) || items[0])[0]);
+  }
+  browse(panel.dataset.category || "Utility");
+  refunds.replaceChildren();
+  for (const id of self.items) {
+    if (!Object.hasOwn(purchases, id)) continue;
+    const undo = document.createElement("button");
+    undo.textContent = "Refund " + store[id][0] + " · +" + purchases[id] + " cr";
+    undo.disabled = self.ready;
+    undo.onclick = () => {
+      undo.disabled = true;
+      $("receipt").hidden = true;
+      send({ type: "refund", item: id, round: state.round });
+    };
+    refunds.append(undo);
+  }
 }

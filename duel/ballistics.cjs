@@ -224,6 +224,12 @@ function step(r, now, hit, emit) {
     b.travel += distance * t;
     if (rocket && foes.some((foe) => intercept(r, foe, b.x, b.y, now, emit)))
       continue;
+    // Active Protection also stops one gun round every 12s.
+    if (target && ["shell", "hesh"].includes(b.kind) && foes.includes(target) && Kit.has(target, "aps") && (target.cooldowns.apsRound || 0) <= now) {
+      target.cooldowns.apsRound = now + 12000;
+      emit(r, { type: "explosion", x: b.x, y: b.y, radius: 18 });
+      continue;
+    }
     const surface = Number.isFinite(first);
     if (!surface && !(rocket && b.travel >= Kit.demo.rocket.range - 0.01)) {
       r.bullets.push(b);

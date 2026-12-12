@@ -305,6 +305,7 @@ function snapshot(r, now = Date.now()) {
     ws.send(
       JSON.stringify({
         ...state,
+        ...(shopping(r, p) && { purchases: p.purchases }),
         ...(spectating && { spectating }),
         ...(r.mode === "ffa" && {
           bullets: r.bullets.filter((b) => near(r, viewer, b)),
@@ -343,6 +344,7 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1) {
     lossStreak: 0,
     ready: false,
     items: [],
+    purchases: {},
     cooldowns: {},
     airUntil: 0,
     hopTicks: 0,
@@ -762,15 +764,27 @@ function shopAction(r, p, m) {
   if (
     !r.started ||
     m.round !== r.round ||
-    !(r.phase === "finished" || shopping(r, p)) ||
-    p.ready
+    !(r.phase === "finished" || shopping(r, p))
   )
     return;
+  if (m.type === "edit" && shopping(r, p)) p.ready = false;
+  if (p.ready) return;
+  // Receipts live for one shop visit. Respawning clears them, even in FFA.
+  if (m.type === "refund" && shopping(r, p)) {
+    const id = m.item;
+    if (!p.items.includes(id) || !Object.hasOwn(p.purchases, id)) return;
+    const parent = Kit.store[id][5];
+    p.items = p.items.filter((item) => item !== id);
+    if (parent) p.items.push(parent);
+    p.credits += p.purchases[id];
+    delete p.purchases[id];
+  }
   if (m.type === "buy" && shopping(r, p)) {
-    if (!Object.hasOwn(Kit.store, m.item) || Kit.restriction(p, m.item)) return;
+    if (typeof m.item !== "string" || !Object.hasOwn(Kit.store, m.item) || Kit.restriction(p, m.item)) return;
     const paid = Kit.price(p, m.item);
     if (p.credits < paid) return;
     p.credits -= paid;
+    p.purchases[m.item] = paid;
     const parent = Kit.store[m.item][5];
     if (parent) p.items = p.items.filter((id) => id !== parent);
     p.items.push(m.item);
@@ -782,6 +796,9 @@ function shopAction(r, p, m) {
     for (const id of p.items.filter((id) => !Kit.fits(p.classId, id))) {
       p.items = p.items.filter((item) => item !== id);
       p.credits += Kit.store[id][2];
+      delete p.purchases[id];
+      const parent = Kit.store[id][5];
+      if (parent) delete p.purchases[parent];
     }
   }
   if (m.type === "ready") {

@@ -214,7 +214,7 @@ test("Relay drones pay once for rocket splash; a rematch resets both builds", ()
   tick(r, Date.now());
   assert.equal(a.credits, 2);
   r.phase = "buy";
-  a.credits = 9;
+  a.credits = 10;
   shopAction(r, a, { type: "buy", item: "fortress", round: r.round });
   for (const p of [a, b]) shopAction(r, p, { type: "ready", round: r.round });
   assert.equal(a.hp, Math.round(450 * 1.22));
@@ -273,7 +273,7 @@ test("Enforcer stages the demo hammer and Artillery deploys the four-shot mortar
   assert.equal(r.fields[0].mode, "mine");
   assert.equal(r.fields[0].x, b.x);
   use(b, "volley", 1800);
-  for (let i = 0; i < 4; i++) tick(r, now + 2560 + i * 105);
+  for (let i = 0; i < 4; i++) tick(r, now + 2300 + i * 75);
   assert.equal(r.missiles.filter((m) => m.mini).length, 4);
 
   use(b, "siege", 3500);
@@ -598,9 +598,9 @@ test("Aegis Shield stops missiles from the front but not from behind", () => {
     const { a, b, r, use, advance } = duel("artillery", "soldier");
     b.x = a.x + 300;
     use(a, "volley");
-    advance(0, 64);
-    use(b, "shield", 1070, facing);
-    advance(1070, 100);
+    advance(0, 36);
+    use(b, "shield", 600, facing);
+    advance(600, 100);
     assert.equal(r.missiles.length, 0);
     assert.equal(b.maxHp - b.hp, blocked ? 0 : 4 * 25);
   }
@@ -1829,6 +1829,15 @@ test("a 2v2 room fills both teams, survives a leaver and seats a late joiner", {
   c.send({ type: "leave" });
   await a.until((c) => c.state.phase === "buy");
   assert.equal(a.state.winner, 0);
+  // Only the buyer receives a receipt. The host accepts a refund before ready.
+  const round = a.state.round;
+  a.send({ type: "buy", item: "sleeve", round });
+  await a.until((client) => client.state.purchases?.sleeve === 2);
+  await b.until((client) => client.state.players.some((p) => p.items.includes("sleeve")));
+  assert.deepEqual(b.state.purchases, {});
+  a.send({ type: "refund", item: "sleeve", round });
+  await a.until((client) => !client.state.purchases.sleeve);
+  assert.equal(a.state.players.find((p) => p.id === a.joined.id).credits, 2);
   // With a whole team gone, the match stops.
   e.send({ type: "leave" });
   await a.until((c) => !c.state.started && !c.state.live);
@@ -1886,6 +1895,7 @@ test("free-for-all pays and scores kills, and tanks come back with their gear", 
   tick(r, b.respawnAt + 1);
   assert.equal(b.alive, true);
   assert.deepEqual([b.items, b.deaths, b.hp], [["treads"], 1, b.maxHp]);
+  assert.deepEqual(b.purchases, {});
   assert(b.cooldowns.railgun > now);
   assert(Math.hypot(b.x - a.x, b.y - a.y) > 600);
   // Nobody scores for a tank that destroys itself.
@@ -2329,12 +2339,12 @@ test("a remote charge does not stick to a tank through cover", () => {
 test("Tracker hits harder with distance, and the bouncing round turns corners", () => {
   const Kit = require("./loadouts.js"),
     { primaryDamage } = require("./ballistics.cjs");
-  assert.equal(primaryDamage(68, 0, "tracker"), 68);
-  assert.equal(primaryDamage(68, 900, "tracker"), 82);
-  assert.equal(primaryDamage(68, 1040, "tracker"), 85);
-  assert.equal(primaryDamage(68, 3000, "tracker"), 85);
-  assert.equal(primaryDamage(68, 1040, "tracker", "hesh"), 85);
-  assert.equal(Math.round((1000 * Kit.classes.tracker.damage) / Kit.classes.tracker.fireRate), 85);
+  assert.equal(primaryDamage(62, 0, "tracker"), 62);
+  assert.equal(primaryDamage(62, 900, "tracker"), 75);
+  assert.equal(primaryDamage(62, 1040, "tracker"), 78);
+  assert.equal(primaryDamage(62, 3000, "tracker"), 78);
+  assert.equal(primaryDamage(62, 1040, "tracker", "hesh"), 78);
+  assert.equal(Math.round((1000 * Kit.classes.tracker.damage) / Kit.classes.tracker.fireRate), 78);
 
   const { a, b, r, use, advance } = duel("tracker", "soldier");
   arena.use(r.map, r.walls);
@@ -2351,8 +2361,8 @@ test("Tracker hits harder with distance, and the bouncing round turns corners", 
   use(a, "shoot", 1000, up);
   assert.equal(a.bounceReady, false);
   advance(1000, 60);
-  // 68 x 1.25 x the full 25% range bonus, less Soldier's 8% armor class.
-  assert.equal(b.maxHp - b.hp, Math.round(Math.round(68 * 1.25 * 1.25) * 0.92));
+  // 62 x 1.25 x the full 25% range bonus, less Soldier's 8% armor class.
+  assert.equal(b.maxHp - b.hp, Math.round(Math.round(62 * 1.25 * 1.25) * 0.92));
   // It stops bouncing after four seconds.
   Object.assign(b, { x: 3300, y: 1950 });
   use(a, "ricochet", 12000);
@@ -2382,7 +2392,7 @@ test("Mark snares on the second hit, and only for the tank that placed it", () =
   assert.equal(shot(900), plain);
   assert.equal(b.markBy, a.id);
   assert(!(b.snaredUntil > start + 900));
-  assert.equal(shot(1800), Math.round((68 + 40) * 0.92));
+  assert.equal(shot(1800), Math.round((62 + 40) * 0.92));
   const now = start + 1900;
   assert(b.snaredUntil > now);
   assert.equal(Kit.speed(b, now), 0);
@@ -3147,18 +3157,18 @@ test("Warden: the beam heals a teammate or drains an enemy; Tether, Bulkhead and
   Object.assign(w, { x: 2000, y: 2500, angle: 0 });
   Object.assign(mate, { x: 2150, y: 2500 });
   Object.assign(foe, { x: 2700, y: 2700 });
-  // 60 a second to the teammate, and a quarter of that back to the Warden.
+  // 72 a second to the teammate, and a quarter of that back to the Warden.
   mate.hp = 200;
   w.hp = 400;
   advance(0, 60, w);
   assert.equal(w.beamTarget, mate.id);
-  assert.equal(mate.hp, 260);
+  assert(Math.abs(mate.hp - 272) < 1e-6);
   assert(w.hp >= 410 && w.hp <= 420);
   // Scorch cuts the healing.
   mate.hp = 200;
   Object.assign(mate, { scorch: 4, scorchUntil: start + 9000 });
   advance(1000, 60, w);
-  assert(mate.hp - 200 < 35);
+  assert(Math.abs(mate.hp - 200 - 72 * 0.52) < 1e-6);
   mate.scorchUntil = 0;
   // Against an enemy it drains 30 a second, less armor.
   Object.assign(mate, { x: 2000, y: 2900 });
@@ -3188,10 +3198,10 @@ test("Warden: the beam heals a teammate or drains an enemy; Tether, Bulkhead and
   const plates = r.rocks.filter((k) => k.kind === "bulkhead");
   assert.equal(plates.length, 3);
   assert(plates.every((k) => k.hp === 250 && k.end === start + 5000 + 8000));
-  // Overhaul heals 150 and clears what hurts and holds.
+  // Overhaul heals 180 and clears what hurts and holds.
   Object.assign(mate, { hp: 100, burnUntil: start + 9000, stunnedUntil: start + 9000, cold: 3, coldUntil: start + 9000, slowUntil: start + 9000 });
   use(w, "overhaul", 5100);
-  assert.equal(mate.hp, 250);
+  assert.equal(mate.hp, 280);
   assert(!mate.burnUntil && !mate.stunnedUntil && !mate.cold && !mate.slowUntil);
   assert(w.cooldowns.overhaul > start + 5100);
 });
@@ -3203,9 +3213,9 @@ test("Sapper: short rivets, Bunker, Rampart, Tripwire and Salvage", () => {
   Object.assign(foe, { x: 2250, y: 2500, angle: Math.PI });
   advance(0, 60, s);
   assert(foe.maxHp - foe.hp > 80);
-  // Rivets drop before 400.
+  // Rivets drop before 500.
   foe.hp = foe.maxHp;
-  foe.x = 2400;
+  foe.x = 2500;
   advance(1000, 60, s);
   assert.equal(foe.hp, foe.maxHp);
   // Bunker: rooted, 40% more armor class, and rivets reach twice as far.
@@ -3432,8 +3442,8 @@ test("Juggernaut: Momentum, rams by speed, no fire at speed, Plow into cover, Br
   Object.assign(a, { x: 1900, y: 2500, angle: 0, bodyAngle: 0 });
   Object.assign(b, { x: 3400, y: 3000 });
   drive(0, 60);
-  assert.equal(Math.round(Kit.speed(a, start + 1000)), 250);
-  drive(1000, 70);
+  assert.equal(Math.round(Kit.speed(a, start + 1000)), 267);
+  drive(1000, 31);
   assert.equal(a.momentum, 1);
   assert.equal(Kit.speed(a, start + 2200), 300);
   // Too fast to fire.
@@ -3541,4 +3551,83 @@ test("free-for-all hosts wait for tank picks, then explicitly start", { timeout:
   host.send({ type: "start" });
   await guest.until((c) => c.state?.started);
   assert.equal(guest.state.players.find((p) => p.id === guest.joined.id).classId, "sapper");
+});
+
+test("refunds reverse current purchases and upgrades only until the next round", () => {
+  const { a, b, r } = duel();
+  const send = (type, item) => shopAction(r, a, { type, item, round: r.round });
+  r.phase = "buy";
+  a.credits = 10;
+  send("buy", "caliber");
+  send("buy", "apt");
+  assert.equal(a.credits, 3);
+  send("refund", "caliber");
+  assert.equal(a.credits, 3);
+  send("ready");
+  send("refund", "apt");
+  assert.equal(a.credits, 3);
+  send("edit");
+  send("refund", "apt");
+  send("refund", "apt");
+  assert.deepEqual(a.items, ["caliber"]);
+  assert.equal(a.credits, 8);
+  send("refund", "caliber");
+  assert.equal(a.credits, 10);
+  send("buy", "caliber");
+  send("ready");
+  shopAction(r, b, { type: "ready", round: r.round });
+  assert.equal(r.phase, "fight");
+  assert.deepEqual(a.purchases, {});
+  r.phase = "buy";
+  send("buy", "apt");
+  shopAction(r, a, { type: "refund", item: "apt", round: r.round - 1 });
+  assert.equal(a.credits, 3);
+  send("refund", "apt");
+  send("refund", "caliber");
+  assert.equal(a.credits, 8);
+  assert.deepEqual(a.items, ["caliber"]);
+});
+
+test("switching tanks automatically refunds incompatible gear only once", () => {
+  const { a, r } = duel();
+  r.phase = "buy";
+  a.credits = 8;
+  shopAction(r, a, { type: "buy", item: "hesh", round: r.round });
+  assert.equal(a.credits, 0);
+  shopAction(r, a, { type: "tank", classId: "artillery", round: r.round });
+  shopAction(r, a, { type: "refund", item: "hesh", round: r.round });
+  assert.equal(a.credits, 8);
+  assert.deepEqual(a.items, []);
+  assert.deepEqual(a.purchases, {});
+});
+
+test("APS blocks a gun round every 12 seconds independently of missile protection", () => {
+  const { a, b, use, advance, start } = duel("soldier", "soldier");
+  b.x = a.x + 160;
+  b.items = ["aps"];
+  b.cooldowns.aps = start + 5000;
+  use(a, "shoot");
+  advance(0, 15);
+  assert.equal(b.hp, b.maxHp);
+  assert.equal(b.cooldowns.aps, start + 5000);
+  assert(b.cooldowns.apsRound >= start + 12000 && b.cooldowns.apsRound < start + 12250);
+  use(a, "shoot", 500);
+  advance(500, 15);
+  assert(b.hp < b.maxHp);
+  const hp = b.hp;
+  use(a, "shoot", 12500);
+  advance(12500, 15);
+  assert.equal(b.hp, hp);
+});
+
+test("Artillery launches four missiles after half a second and recovers at 1.1s", () => {
+  const { a, r, use, start } = duel("artillery", "soldier");
+  use(a, "volley");
+  assert.equal(a.volleyEnd, start + 1100);
+  tick(r, start + 499);
+  assert.equal(r.missiles.length, 0);
+  for (let i = 0; i < 4; i++) {
+    tick(r, start + 500 + 75 * i);
+    assert.equal(r.missiles.length, i + 1);
+  }
 });
