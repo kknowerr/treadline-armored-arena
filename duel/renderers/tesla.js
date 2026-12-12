@@ -1,3 +1,4 @@
+import { glow, discharge } from "./common.js";
 import {
   BORE,
   clamp,
@@ -48,6 +49,19 @@ export function drawTesla(ctx, p, s) {
   hatch(ctx, 8, dark, light);
   ctx.restore();
   drawLauncher(ctx, p, s, x, y);
+  const launch = eventFor(s.events, "grenade_launch", p.id, s.time, 220);
+  if (launch) {
+    const q = (s.time - launch.start) / 220;
+    const tint = launch.mode === "magnetic" ? "#bb54ef" : "#00b9ef";
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(p.angle);
+    ctx.translate(-9, 0);
+    ctx.globalAlpha *= 1 - q;
+    glow(ctx, 0, 0, 26, tint, 0.85);
+    discharge(ctx, 10 + 36 * q, launch.start, tint, 11);
+    ctx.restore();
+  }
   if (s.serverTime < p.capacitorUntil) drawCap(ctx, p, s, x, y);
   if (s.serverTime < p.breakdownUntil) drawGround(ctx, p, s, x, y);
 }
@@ -337,6 +351,13 @@ function drawCap(ctx, p, s, x, y) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(p.bodyAngle || 0);
+  for (const side of [-1, 1]) {
+    glow(ctx, 0, side * 41, 29, "#00baff", 0.8);
+    ctx.save();
+    ctx.translate(0, side * 41);
+    discharge(ctx, 23, Math.floor(t / 55), "#00baff", 3, true);
+    ctx.restore();
+  }
   const off = 41,
     len = 34,
     th = 7,
