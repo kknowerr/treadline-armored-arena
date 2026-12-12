@@ -15,64 +15,151 @@
   </head>
   <body>
     <canvas id="field" hidden aria-label="Duel arena"></canvas>
-    <main id="lobby">
-      <section class="card">
-        <div class="top">
-          <strong class="brand">TREADLINE</strong
-          ><span id="net">Connecting…</span>
-        </div>
-        <div id="setup">
-          <h1>Tank hangar</h1>
-          <p>Choose a tank and invite the other players.</p>
-          <p id="homeScreenTip" hidden>
-            To play full screen on iPhone, tap Share, then Add to Home Screen,
-            and open Treadline from there.
-          </p>
-          <div id="tankSelect">
-            <div id="classes" role="radiogroup" aria-label="Tank"></div>
-            <button id="tankPrev" type="button" aria-label="Previous tank">
-              ‹
-            </button>
-            <button id="tankNext" type="button" aria-label="Next tank">›</button>
-            <h2 id="tankName"></h2>
-            <ul id="tankTraits"></ul>
-            <dl id="tankStats"></dl>
-            <p id="classInfo"></p>
-          </div>
-          <label for="playerName">Your name</label>
-          <input
-            id="playerName"
-            maxlength="16"
-            placeholder="Player"
-            autocomplete="off"
-            spellcheck="false"
-          />
-          <label for="rules">Game mode</label
-          ><select id="rules">
-            <option value="duel">1v1 duel</option>
-            <option value="2v2">2v2 team duel</option>
-            <option value="3v3">3v3 team duel</option>
-            <option value="ffa">Free-for-all · up to 8 players</option>
-            <option value="relay">Relay hunt · neutral drones</option>
-            <option value="training">Training · test tanks and items alone</option>
-          </select>
-          <button id="create" class="primary" disabled>Create room</button>
-          <a class="tank-info" href="tanks.html" target="_blank" rel="noopener">Tank info and sim data ↗</a>
-          <form id="joinForm">
-            <label for="code">Room code</label>
-            <div>
-              <input
-                id="code"
-                placeholder="4 letters or digits"
-                maxlength="4"
-                autocomplete="off"
-                required
-              /><button id="join" disabled>Join room</button
-              ><button id="watch" type="button" disabled title="Watch without taking a seat">Watch</button>
+    <div id="nightOps">
+      <div id="menuScreens">
+        <header>
+          <div class="frame bar">
+            <div class="logo"><b>TREADLINE</b></div>
+            <nav>
+              <button class="active" id="home">Hangar</button><button id="intel">Tank Info</button
+              ><button id="friends">Friends</button>
+            </nav>
+            <div class="tools">
+              <button
+                class="icon"
+                id="menuSettings"
+                data-icon="settings"
+                aria-label="Menu settings"
+                title="Menu settings"
+              ></button>
             </div>
-          </form>
-        </div>
+          </div>
+        </header>
+        <main id="setup">
+          <div id="library" class="guide" hidden>
+            <div id="layout">
+              <section class="hero" aria-label="Tank preview">
+                <canvas id="map"></canvas>
+                <div class="frame stage">
+                  <div id="heroArt">
+                    <canvas id="dial"></canvas
+                    ><canvas id="model" aria-label="Selected tank animation"></canvas>
+                    <button
+                      class="icon"
+                      id="replay"
+                      title="Replay intro"
+                      aria-label="Replay intro"
+                      data-icon="replay"
+                    ></button>
+                  </div>
+                  <div class="identity">
+                    <div class="kicker"><span class="slashes"></span><span id="role"></span></div>
+                    <h1 id="title"></h1>
+                    <p id="line"></p>
+                    <div class="stats">
+                      <div><small data-icon="heart">Health</small><strong id="health"></strong></div>
+                      <div><small data-icon="shield">Armor</small><strong id="armor"></strong></div>
+                      <div><small data-icon="speed">Speed</small><strong id="speed"></strong></div>
+                    </div>
+                    <div class="infoLinks">
+                      <button id="details">View abilities <span data-icon="forward"></span></button
+                      ><a id="simLink" href="tanks.html" target="_blank" rel="noopener"
+                        >Stats and sim data ↗</a
+                      >
+                    </div>
+                  </div>
+                </div>
+              </section>
+              <section class="frame roster">
+                <div class="rosterHeading">
+                  <h2>Tank Info</h2>
+                  <div class="rule"></div>
+                  <div class="controls"><span id="index">15 TANKS</span></div>
+                </div>
+                <div id="track" role="group" aria-label="Tank roster"></div>
+              </section>
+            </div>
+          </div>
+          <div id="scenery">
+            <canvas id="vista" aria-hidden="true"></canvas>
+            <div class="dust" aria-hidden="true"></div>
+            <section class="launch" aria-label="Play">
+              <div class="masthead">
+                <h1>TREADLINE</h1>
+                <div class="arena">Armored Arena</div>
+              </div>
+              <div class="frame launchRow">
+                <label
+                  ><span>Callsign</span>
+                  <div class="entry">
+                    <i data-icon="pilot"></i
+                    ><input
+                      id="playerName"
+                      maxlength="16"
+                      spellcheck="false"
+                      autocomplete="off"
+                      placeholder="Your name"
+                    /></div
+                ></label>
+                <label
+                  ><span>Game mode</span
+                  ><button type="button" class="entry" id="mode" aria-haspopup="dialog"></button
+                ></label>
+                <button id="create" disabled class="major">
+                  <span id="action">Create room</span><i data-icon="double"></i>
+                </button>
+                <button id="openJoin" class="secondary" data-icon="join">Join room</button>
+              </div>
+              <p id="homeScreenTip" hidden>
+                To play full screen on iPhone, tap Share, then Add to Home Screen, and open Treadline from
+                there.
+              </p>
+            </section>
+            <aside id="patches">
+              <div class="noteHead">
+                <h2>Patch notes</h2>
+                <time datetime="2026-12-12">12 DEC 2026</time>
+              </div>
+              <div class="note">
+                <canvas id="patchArt" width="300" height="182" aria-hidden="true"></canvas>
+                <div>
+                  <h3>Tank animations</h3>
+                  <p>All 15 tanks have new effects and smoother dashes.</p>
+                </div>
+              </div>
+              <div class="note">
+                <svg viewBox="0 0 50 50" aria-hidden="true">
+                  <g stroke="currentColor" fill="none" stroke-width="2">
+                    <circle cx="25" cy="25" r="18" stroke-dasharray="20 8.27" transform="rotate(13 25 25)" />
+                    <circle cx="25" cy="25" r="14" opacity=".35" />
+                  </g>
+                  <path d="M28 6 13 28H23L20 44 37 21H26Z" fill="currentColor" />
+                </svg>
+                <div>
+                  <h3>Tesla grenades</h3>
+                  <p>Magnetic and electric fields now have distinct visuals.</p>
+                </div>
+              </div>
+              <div class="note">
+                <svg viewBox="0 0 50 50" aria-hidden="true">
+                  <path d="M7 4H19L28 19H17ZM43 4H31L22 19H33Z" fill="currentColor" opacity=".6" />
+                  <circle cx="25" cy="30" r="14" stroke="currentColor" stroke-width="2.5" fill="none" />
+                  <path
+                    d="M25 20l3 6.6 7 .8-5 5 1.3 7-6.3-3.5-6.3 3.5 1.3-7-5-5 7-.8Z"
+                    fill="currentColor"
+                  />
+                </svg>
+                <div>
+                  <h3>Match honors</h3>
+                  <p>The final scoreboard now highlights top performers.</p>
+                </div>
+              </div>
+              <button id="notes">Full patch notes <i data-icon="forward"></i></button>
+            </aside>
+          </div>
+        </main>
         <div id="waiting" hidden>
+          <div id="roomMode" class="eyebrow"></div>
           <h1>Room <span id="roomName"></span></h1>
           <div id="lineup" class="matchup"></div>
           <div class="seatButtons">
@@ -86,31 +173,126 @@
               </select></label
             >
             <button id="fillBots" hidden>Fill with bots</button>
-            <button id="startMatch" class="primary" hidden>Start match</button>
+            <button id="startMatch" class="major" hidden>Start match</button>
           </div>
           <p id="inviteHelp"></p>
-          <input id="invite" readonly aria-label="Invitation link" /><button
-            id="copy"
-            class="primary"
-          >
-            Copy invite link</button
-          ><button id="leaveWait">Leave room</button>
+          <div class="inviteRow">
+            <input id="invite" readonly aria-label="Invitation link" /><button id="copy" class="major">
+              Copy invite link
+            </button>
+          </div>
+          <button id="leaveWait">Leave room</button>
         </div>
-        <details id="social">
-          <summary>Friends</summary>
+
+        <footer class="frame">
+          <span><i class="signal"></i><span id="net">Connecting…</span></span>
+          <p id="status" role="status"></p>
+          <button id="keys" data-icon="keyboard">Controls</button>
+        </footer>
+      </div>
+      <div id="flow" hidden>
+        <div class="matchTop">
+          <button id="exitFlow" data-icon="left">Hangar</button>
+          <span id="matchMode"></span>
+          <button id="sound" aria-pressed="false">Sound off</button>
+        </div>
+        <div id="draft">
+          <div class="picker">
+            <div class="headdraft">
+              <h2>Tank select</h2>
+              <small><em></em>Your pick</small>
+            </div>
+            <div id="choicesGrid" role="group" aria-label="Choose your tank"></div>
+          </div>
+          <div id="profile">
+            <div id="stand">
+              <canvas id="topo"></canvas><canvas id="bay" width="900" height="540"></canvas>
+            </div>
+            <div class="dossier">
+              <div id="kind" class="eyebrow"></div>
+              <h2 id="unit"></h2>
+              <div id="attributes"></div>
+              <button id="pickSkills" title="View abilities"></button>
+            </div>
+          </div>
+        </div>
+        <div id="bench">
+          <div id="squads"></div>
+          <button class="major" id="lock">Lock in <i data-icon="double"></i></button>
+        </div>
+        <div id="reveal" hidden>
+          <div class="sceneTop">
+            <div class="eyebrow" id="round"></div>
+            <h2 id="objective"></h2>
+          </div>
+          <div id="battle">
+            <canvas id="land"></canvas>
+            <div id="blueTeam" class="squad"></div>
+            <div id="redTeam" class="squad rival"></div>
+            <canvas id="embers"></canvas>
+            <div id="split"><b>VS</b></div>
+          </div>
+          <div id="sequence">
+            <div id="call" aria-live="polite"></div>
+            <div id="timeBar"><i></i><i></i><i></i></div>
+          </div>
+        </div>
+        <div class="matchBottom">
+          <button id="copyDraft">Copy invite link</button><span id="pickStatus" role="status"></span
+          ><span id="tip">Arrow keys to browse · Enter to lock in</span
+          ><button id="skip">Skip intro <i data-icon="double"></i></button>
+        </div>
+      </div>
+      <dialog id="joinDialog">
+        <div class="eyebrow">Hangar</div>
+        <h3>Join room</h3>
+        <form id="joinForm">
+          <label for="joinName">Callsign</label>
+          <div class="entry">
+            <input
+              id="joinName"
+              maxlength="16"
+              placeholder="Your name"
+              spellcheck="false"
+              autocomplete="off"
+            />
+          </div>
+          <label for="code">Room code</label>
+          <div class="entry">
+            <input
+              id="code"
+              maxlength="4"
+              placeholder="4 letters or digits"
+              autocomplete="off"
+              required
+              pattern="[a-zA-Z0-9]{4}"
+            />
+          </div>
+          <button id="join" disabled class="major">Join room</button>
+          <button id="watch" class="secondary" disabled type="submit">Watch</button>
+        </form>
+        <button class="icon dismiss" data-icon="close" aria-label="Close"></button>
+      </dialog>
+      <dialog id="friendsDialog">
+        <div id="social">
+          <h3>Friends</h3>
           <p>Your friend code <b id="ownCode"></b></p>
-          <input
-            id="friendCode"
-            maxlength="12"
-            placeholder="Friend code"
-            aria-label="Friend code"
-          /><button id="requestFriend" disabled>Add friend</button>
+          <input id="friendCode" maxlength="12" placeholder="Friend code" aria-label="Friend code" /><button
+            id="requestFriend"
+            disabled
+          >
+            Add friend
+          </button>
           <div id="friendList"></div>
           <p id="friendStatus" role="status"></p>
-        </details>
-        <p id="status" role="status"></p>
-      </section>
-    </main>
+        </div>
+        <button class="icon dismiss" data-icon="close" aria-label="Close"></button>
+      </dialog>
+      <dialog id="panel">
+        <div id="sheet"></div>
+        <button class="icon dismiss" id="close" aria-label="Close" data-icon="close"></button>
+      </dialog>
+    </div>
     <div id="touch" hidden>
       <div id="touchMove">
         <div id="moveStick" class="stick"><i></i></div>
@@ -130,7 +312,6 @@
       <div id="stats"></div>
       <div id="clock" hidden><b></b><span></span></div>
       <div id="countdown" role="status" hidden></div>
-      <div id="versus" class="matchup" hidden></div>
       <div id="meter" hidden></div>
       <button id="trainingToggle" hidden></button>
       <button id="autofire"></button>
@@ -190,6 +371,8 @@
       >
       <label for="volume">Sound effects · <span id="volumeText"></span></label>
       <input type="range" id="volume" min="0" max="100" step="5" />
+      <label><input type="checkbox" id="motion"> Reduce menu motion</label>
+      <label><input type="checkbox" id="hover"> Preview tanks on hover</label>
       <h3>Key bindings</h3>
       <div id="bindings"></div>
       <button id="restore">Default bindings</button>
@@ -203,7 +386,7 @@
       <div class="top">
         <strong>Training</strong><button id="trainClose">Close</button>
       </div>
-      <p><a href="tanks.html" target="_blank" rel="noopener">Tank info and sim data ↗</a></p>
+      <p><a href="tanks.html" target="_blank" rel="noopener">Tank Info and sim data ↗</a></p>
       <h3>Your tank</h3>
       <div id="trainTank"></div>
       <h3>Target tank</h3>
