@@ -37,7 +37,7 @@ const RANGE = {
   tracker: 720,
   mountaineer: 420,
   hive: 480,
-  flamer: 200,
+  flamer: 110,
 };
 // Tanks that shoot cover out of the way when someone hides behind it.
 const BREAKERS = ["artillery", "enforcer", "soldier"];
@@ -251,7 +251,7 @@ function steer(r, p, mind, now) {
       ideal = RANGE[p.classId] + (weak ? 250 : 0),
       pull = Math.max(-1, Math.min(1, (d - ideal) / 120)),
       a = toward(p, target),
-      side = p.classId === "enforcer" && d > 200 ? 0.35 : 0.85;
+      side = ["enforcer", "flamer"].includes(p.classId) && d > 200 ? 0.35 : 0.85;
     const heading = Math.atan2(
       Math.sin(a) * pull + Math.cos(a) * mind.strafe * side,
       Math.cos(a) * pull - Math.sin(a) * mind.strafe * side,
@@ -305,7 +305,7 @@ function useKit(r, p, mind, now, aim) {
   if (clear && ready(p, "dash", now)) {
     if (low && hurt && d < 320 && p.classId !== "enforcer")
       mind.dash = toward(t, p) + 0.6 * mind.strafe;
-    else if (["enforcer", "flanker"].includes(p.classId) && d > 380 && d < 700)
+    else if (["enforcer", "flanker", "flamer"].includes(p.classId) && d > (p.classId === "flamer" ? 250 : 380) && d < 700)
       mind.dash = toward(p, t);
   }
   switch (p.classId) {
@@ -445,7 +445,7 @@ function drive(r, p, now) {
     now - mind.noticed > reaction &&
     t.spawnProtectedUntil <= now &&
     onTarget &&
-    d < (artillery ? Kit.demo.rocket.range : p.classId === "flamer" ? Kit.demo.flame.range + 30 : SIGHT) &&
+    d < (artillery ? Kit.demo.rocket.range : p.classId === "flamer" ? flameReach(p, now) : SIGHT) &&
     (open(p, t) || (BREAKERS.includes(p.classId) && breakable(p, t)));
 
   if (now >= mind.thinkAt) {
@@ -473,6 +473,10 @@ function drive(r, p, now) {
   if (fire && artillery && !p.siegeReadyAt)
     action(r, p, { type: "rocket", angle: aim, life: p.life }, now);
 }
+// A Flamer holds its fire until it is close, and near overheating only when it
+// is very close, unless Meltdown is on.
+const flameReach = (p, now) =>
+  p.meltdownUntil > now ? Kit.demo.flame.range + 30 : p.heat > 85 ? 140 : Kit.demo.flame.range - 40;
 // Runs before each combat tick.
 function step(r, now) {
   if (r.training) return;
