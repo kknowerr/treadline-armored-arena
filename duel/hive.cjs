@@ -55,12 +55,15 @@ function use(r, p, m, now, emit) {
     p.screenUntil = now + SCREEN.time;
     emit(r, { type: "ability", name: "recall", id: p.id, x: p.x, y: p.y });
   } else if (ult) {
-    p.matchStats.ultimates++;
+    // Three micro-drones for each drone still out, and none without one.
     const from = mine(r, p);
+    if (!from.length) return;
+    const count = from.length * SWARM.perDrone;
+    p.matchStats.ultimates++;
     r.hive = (r.hive || []).filter((d) => !from.includes(d));
-    for (let i = 0; i < SWARM.count; i++) {
-      const o = from[i % Math.max(1, from.length)] || p,
-        a = p.angle + ((i - (SWARM.count - 1) / 2) * 0.5);
+    for (let i = 0; i < count; i++) {
+      const o = from[i % from.length],
+        a = p.angle + ((i - (count - 1) / 2) * 0.5);
       r.hive.push({
         id: randomUUID().slice(0, 8),
         kind: "micro",
@@ -219,4 +222,4 @@ const line = (r, p, angle, range, width, amount, emit, now) =>
     now,
   );
 
-module.exports = { use, step, stepPlayer, hurt, targets, size, spotted, teamSees, zone, arc, line };
+module.exports = { mine, use, step, stepPlayer, hurt, targets, size, spotted, teamSees, zone, arc, line };

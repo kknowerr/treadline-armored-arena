@@ -1,4 +1,4 @@
-const { createHash, createHmac, timingSafeEqual } = require("node:crypto");
+const { createHash, scryptSync, timingSafeEqual } = require("node:crypto");
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -40,8 +40,9 @@ const assets = new Set([
   "settings.js",
   "armory.js",
   "training.js",
-  "ability-guide.html",
-  "ability-guide.js",
+  "tanks.html",
+  "tanks.js",
+  "sim-data.json",
   "tank-select.js",
   "touch.js",
   "skills.js",
@@ -73,14 +74,17 @@ function loadPassword() {
   }
 }
 const password = loadPassword();
-// The session cookie is derived from the password, so it survives restarts
-// and stops working as soon as the password changes.
-const session = password && createHmac("sha256", password).update("treadline session").digest("hex");
+// The session cookie is a slow key derived from the password, so it survives
+// restarts and stops working as soon as the password changes. A sign-in
+// derives the same key from what was typed and compares the two.
+const keyOf = (text) => scryptSync(text, "treadline session", 32).toString("hex");
+const session = password && keyOf(password);
 const COOKIE = "treadline_session";
+// Compares in constant time. Texts of different lengths never match.
 const sameText = (a, b) => {
-  const x = createHash("sha256").update(a).digest(),
-    y = createHash("sha256").update(b).digest();
-  return timingSafeEqual(x, y);
+  const x = Buffer.from(a),
+    y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
 };
 function signedIn(req) {
   if (!password) return true;
@@ -129,7 +133,7 @@ function login(req, res) {
   req.on("end", () => {
     const form = new URLSearchParams(body),
       next = returnPath(form.get("next"));
-    if (!sameText(form.get("password") || "", password)) {
+    if (!sameText(keyOf(form.get("password") || ""), session)) {
       // Each wrong guess waits a second, which keeps guessing slow.
       const wait = Math.max(0, lastWrong + 1000 - Date.now());
       lastWrong = Date.now() + wait;
@@ -182,6 +186,8 @@ const server = http.createServer((req, res) => {
         ? "text/css"
         : name.endsWith(".webmanifest")
           ? "application/manifest+json"
+          : name.endsWith(".json")
+            ? "application/json"
           : name.endsWith(".ttf")
             ? "font/ttf"
             : name.endsWith(".txt")

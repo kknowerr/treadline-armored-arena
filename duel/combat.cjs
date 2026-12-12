@@ -834,6 +834,8 @@ function action(r, p, m, now = Date.now()) {
   const ult = Kit.ultimates[p.classId];
   if (m.type === ult[1]) {
     if (p.cooldowns[m.type] > now || Kit.ultLocked(r.startsAt, now)) return;
+    // Swarm needs a drone out.
+    if (m.type === "swarm" && !Hive.mine(r, p).length) return;
     if (Kit.has(p, "reserve")) shieldUp(p, DEMO.reserve.shield, DEMO.reserve.time, now);
     if (["flashover", "railgun"].includes(m.type)) {
       p.matchStats.ultimates++;

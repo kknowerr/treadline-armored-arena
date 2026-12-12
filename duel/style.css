@@ -1647,3 +1647,10 @@ body.watching #touch {
   bottom: auto;
   top: calc(var(--bars, 36px) + 70px);
 }
+/* The lobby link to the tank info page. */
+#lobby .tank-info {
+  display: block;
+  margin: 0.6rem 0;
+  color: #b5f3d4;
+  font-size: 0.9rem;
+}
