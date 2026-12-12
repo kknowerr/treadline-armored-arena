@@ -543,7 +543,7 @@ sockets.on("connection", (ws) => {
       botCommand(room, player, m);
       return;
     }
-    if (["buy", "ready", "tank"].includes(m.type)) {
+    if (["buy", "refund", "edit", "ready", "tank"].includes(m.type)) {
       shopAction(room, player, m);
       return;
     }

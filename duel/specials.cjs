@@ -126,9 +126,9 @@ function use(r, p, m, now, hit, emit) {
       break;
     }
     case "volley":
-      p.volleyAt = now + 760;
+      p.volleyAt = now + Kit.demo.volley.windup;
       p.volleyRounds = 4;
-      p.volleyEnd = p.volleyAt + 4 * 105 + 300;
+      p.volleyEnd = p.volleyAt + p.volleyRounds * Kit.demo.volley.interval + Kit.demo.volley.recovery;
       break;
     case "siege":
       p.siegeReadyAt = now + Kit.demo.orbital.deploy;
@@ -348,7 +348,7 @@ function stepPlayer(r, p, now, hit, emit) {
       y: p.y + Math.sin(p.angle) * 45 + Math.cos(p.angle) * offset,
       born: now,
     });
-    p.volleyAt += 105;
+    p.volleyAt += Kit.demo.volley.interval;
     p.volleyRounds--;
   }
   if (p.siegeReadyAt && now >= p.siegeEnd) packUp(p, now);

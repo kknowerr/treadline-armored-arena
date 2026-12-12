@@ -123,8 +123,8 @@
               <div class="note">
                 <canvas id="patchArt" width="300" height="182" aria-hidden="true"></canvas>
                 <div>
-                  <h3>Tank animations</h3>
-                  <p>All 15 tanks have new effects and smoother dashes.</p>
+                  <h3>Shop refunds</h3>
+                  <p>Refund new purchases before the next round starts.</p>
                 </div>
               </div>
               <div class="note">
@@ -413,18 +413,28 @@
         <div id="receipt" role="status" hidden></div>
         <p id="botNews" hidden></p>
         <table id="standings" class="board" hidden></table>
-        <h3 id="tankLabel"></h3>
-        <div id="tanks"></div>
-        <label id="categoryLabel" for="category">Browse equipment</label>
-        <select id="category">
-          <option>All categories</option>
-          <option>Utility</option>
-          <option>Sustain</option>
-          <option>Munitions</option>
-          <option>Ability</option>
-        </select>
-        <div id="shelf"></div>
+        <nav id="loadoutPages" aria-label="Between rounds">
+          <button id="showTanks" aria-controls="tankPage">Tank select</button>
+          <button id="showShop" aria-controls="shopPage">Item shop</button>
+        </nav>
+        <section id="tankPage">
+          <h3 id="tankLabel"></h3>
+          <div id="tanks"></div>
+        </section>
+        <section id="shopPage" hidden>
+          <div id="categories" role="group" aria-label="Shop categories">
+            <button>Utility</button><button>Sustain</button>
+            <button>Munitions</button><button>Ability</button>
+          </div>
+          <div id="shelf"></div>
+          <div id="itemDetail">
+            <div aria-live="polite"><b id="itemName"></b><p id="itemEffect"></p></div>
+            <button class="primary" id="purchase"></button>
+          </div>
+          <div id="refunds" aria-label="Refund purchases"></div>
+        </section>
         <div class="shopActions">
+          <button id="editLoadout" hidden>Edit loadout</button>
           <button class="primary" id="ready"></button
           ><button id="leaveMatch">Leave room</button>
         </div>
