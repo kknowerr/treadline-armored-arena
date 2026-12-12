@@ -303,8 +303,8 @@ function drawLauncher(ctx, p, s, x, y) {
   ctx.strokeStyle = OUTLINE;
   ctx.lineWidth = 1.5;
   ctx.stroke();
-  const cap = s.serverTime < p.breakdownUntil ? 3 : 2,
-    spacing = cap === 3 ? 5.5 : 7;
+  const cap = 2,
+    spacing = 7;
   for (let i = 0; i < cap; i++) {
     const dx = lx - 3 + i * spacing;
     ctx.beginPath();

@@ -1319,9 +1319,7 @@ function inputStep(now) {
     outbox = [];
   const time = serverNow(now);
   // Rockets are sent one by one. The margin keeps jitter from wasting a shot.
-  const busy = artillery
-    ? predicted.siegeReadyAt || predicted.volleyEnd > time
-    : predicted.shieldUntil > time;
+  const busy = artillery && (predicted.siegeReadyAt || predicted.volleyEnd > time);
   if (
     firing &&
     !busy &&

@@ -665,7 +665,6 @@ function action(r, p, m, now = Date.now()) {
     m.type === "shoot" &&
     now >= p.hammerSwingUntil &&
     !p.cutAt &&
-    (now >= p.shieldUntil || p.classId === "gunner") &&
     late >= 0
   ) {
     // Shots wait for the next simulation step. Carrying that wait over keeps
@@ -749,8 +748,6 @@ function action(r, p, m, now = Date.now()) {
       p.breakdownUntil = now + DEMO.capacitor.breakdown;
       chargeCapacitor(p, DEMO.capacitor.breakdown, now);
       p.cooldowns.capacitor = p.capacitorUntil;
-      p.grenadeCharges = 3;
-      p.grenadeRechargeAt = 0;
       broadcast(r, { type: "breakdown", id: p.id, until: p.breakdownUntil });
       return;
     }
@@ -902,16 +899,10 @@ function tick(r, now) {
         action(r, p, { type: "shoot", life: p.life, angle: input.angle }, now);
     }
     if (p.classId === "tesla") {
-      const cap = now < p.breakdownUntil ? 3 : 2;
-      if (
-        p.grenadeCharges < cap &&
-        p.grenadeRechargeAt &&
-        now >= p.grenadeRechargeAt
-      ) {
+      if (p.grenadeCharges < 2 && p.grenadeRechargeAt && now >= p.grenadeRechargeAt) {
         p.grenadeCharges++;
-        p.grenadeRechargeAt = p.grenadeCharges < cap ? now + 4200 : 0;
+        p.grenadeRechargeAt = p.grenadeCharges < 2 ? now + 4200 : 0;
       }
-      if (now >= p.breakdownUntil && p.grenadeCharges > 2) p.grenadeCharges = 2;
     }
   }
   stepStorm(r, now);

@@ -13,7 +13,7 @@ const curves = {
   scout: [300, 500, 0.4],
   gunner: [220, 520, 0.6],
   // Tracker gains damage with distance instead of losing it.
-  tracker: [200, 700, -0.3],
+  tracker: [200, 840, -0.25],
 };
 function primaryDamage(base, travel, cls = "soldier", kind = "shell") {
   const [start, span, loss] = curves[cls] || curves.soldier;

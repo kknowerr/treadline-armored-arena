@@ -1,4 +1,4 @@
-const { createHash } = require("node:crypto");
+const { createHash, createHmac, timingSafeEqual } = require("node:crypto");
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -53,6 +53,95 @@ const assets = new Set([
     (n) => "renderers/" + n + ".js",
   ),
 ]);
+// An optional password for the whole game. It comes from TREADLINE_PASSWORD
+// or the file named by TREADLINE_PASSWORD_FILE, never from the checkout, and
+// only the host ever sees it. With neither set, the game is open.
+function loadPassword() {
+  if (process.env.TREADLINE_PASSWORD) return process.env.TREADLINE_PASSWORD;
+  const file = process.env.TREADLINE_PASSWORD_FILE;
+  if (!file) return "";
+  try {
+    return fs.readFileSync(file, "utf8").trim();
+  } catch (error) {
+    if (error.code === "ENOENT") return "";
+    throw error;
+  }
+}
+const password = loadPassword();
+// The session cookie is derived from the password, so it survives restarts
+// and stops working as soon as the password changes.
+const session = password && createHmac("sha256", password).update("treadline session").digest("hex");
+const COOKIE = "treadline_session";
+const sameText = (a, b) => {
+  const x = createHash("sha256").update(a).digest(),
+    y = createHash("sha256").update(b).digest();
+  return timingSafeEqual(x, y);
+};
+function signedIn(req) {
+  if (!password) return true;
+  const cookies = (req.headers.cookie || "").split(";").map((c) => c.trim());
+  const mine = cookies.find((c) => c.startsWith(COOKIE + "="));
+  return !!mine && sameText(mine.slice(COOKIE.length + 1), session);
+}
+// Only paths on this site can follow a sign-in.
+const returnPath = (raw) =>
+  typeof raw === "string" && /^\/(?![/\\])/.test(raw) ? raw : "/";
+const escapeHtml = (text) =>
+  text.replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+function signInPage(res, next, wrong) {
+  res.writeHead(wrong ? 403 : 401, {
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "no-store",
+  });
+  res.end(`<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Treadline</title>
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#1f2b27;font:16px system-ui,sans-serif;color:#22302b}
+form{background:#f4ecd2;border:3px solid #c99a3c;border-radius:10px;padding:28px 30px;width:min(300px,80vw);display:grid;gap:12px}
+h1{margin:0;font-size:24px;letter-spacing:.04em}
+input,button{font:inherit;padding:10px;border-radius:6px;border:2px solid #6d6a58}
+button{background:#2f8f5b;color:#fff;border-color:#226a43;font-weight:700;cursor:pointer}
+p{margin:0;color:#a33b32;font-size:14px}
+</style></head><body>
+<form method="post" action="/login">
+<h1>TREADLINE</h1>
+<label for="password">Password</label>
+<input id="password" name="password" type="password" autocomplete="current-password" autofocus required />
+<input type="hidden" name="next" value="${escapeHtml(next)}" />
+${wrong ? "<p>That password is not right.</p>" : ""}
+<button type="submit">Enter</button>
+</form></body></html>`);
+}
+let lastWrong = 0;
+function login(req, res) {
+  let body = "";
+  req.setEncoding("utf8");
+  req.on("data", (chunk) => {
+    body += chunk;
+    if (body.length > 2048) req.destroy();
+  });
+  req.on("end", () => {
+    const form = new URLSearchParams(body),
+      next = returnPath(form.get("next"));
+    if (!sameText(form.get("password") || "", password)) {
+      // Each wrong guess waits a second, which keeps guessing slow.
+      const wait = Math.max(0, lastWrong + 1000 - Date.now());
+      lastWrong = Date.now() + wait;
+      return setTimeout(() => signInPage(res, next, true), 1000 + wait);
+    }
+    const secure =
+      req.headers["x-forwarded-proto"] === "https" || /"https"/.test(req.headers["cf-visitor"] || "");
+    res.writeHead(303, {
+      Location: next,
+      "Set-Cookie":
+        `${COOKIE}=${session}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000` +
+        (secure ? "; Secure" : ""),
+      "Cache-Control": "no-store",
+    });
+    res.end();
+  });
+}
 // Cloudflare lets browsers keep scripts for hours. The page therefore links to
 // a folder named after the current files, so a normal refresh gets every change.
 function buildId() {
@@ -70,6 +159,12 @@ const server = http.createServer((req, res) => {
   if (name === "healthz") {
     res.writeHead(200, { "Content-Type": "text/plain" });
     return res.end("ready");
+  }
+  if (password && name === "login" && req.method === "POST") return login(req, res);
+  if (!signedIn(req)) {
+    if (name === "index.html" || name === "login") return signInPage(res, returnPath(req.url), false);
+    res.writeHead(401);
+    return res.end();
   }
   if (!assets.has(name)) {
     res.writeHead(404);
@@ -103,6 +198,7 @@ const sockets = new WebSocketServer({
   server,
   path: "/play",
   maxPayload: 4096,
+  verifyClient: ({ req }) => signedIn(req),
   // Snapshots repeat most of the last one, so compression saves nearly all of
   // the upload that larger rooms need.
   perMessageDeflate: { threshold: 1024, zlibDeflateOptions: { level: 3 } },

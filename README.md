@@ -14,6 +14,12 @@ The first launch installs the Node dependencies if needed. The toggle starts the
 
 For a local network game, run `node hosting/toggle.cjs --lan` and share the printed LAN address. For manual hosting, run `npm ci` and `npm start`. Direct hosting uses port 3000 by default. The toggle uses 3307, or the port set by `TREADLINE_PORT`.
 
+### Password
+
+To make players enter a password before the game loads, put it alone in a file named `password` in the host data folder (`~/.treadline-host/password` on macOS/Linux), then restart hosting. Delete the file and restart to open the game again. For manual hosting, set `TREADLINE_PASSWORD` or point `TREADLINE_PASSWORD_FILE` at a file. Keep the password out of the project folder.
+
+Only the host checks the password. A correct password sets a cookie that keeps that browser signed in for 30 days, or until the password changes. Until then the page, game files and game connection are all refused. `/healthz` stays open for health checks.
+
 ### Keep a bookmarkable Cloudflare address
 
 Choose a subdomain on a zone you control in Cloudflare, such as `play.example.com`. The launcher uses a named tunnel when it finds both files in your host data folder (`~/.treadline-host` on macOS/Linux and `%USERPROFILE%\.treadline-host` on Windows).
@@ -82,14 +88,14 @@ The host picks the **bot difficulty** in the waiting room before the match start
 
 | Chassis | HP | What to play around |
 | --- | ---: | --- |
-| Soldier | 500 | A steady cannon, a 105° Devastating Cut that reaches 266 units and Aegis Shield, which blocks rounds and missiles from the front. |
-| Tesla | 500 | Switch grenade fields between magnetic and electric. The electric field deals 48 damage per second. Capacitor Mode adds 50% armor class for 3s. Each point of damage you would have taken adds 0.25% to your shots, up to 50%, until 2s after it ends. |
+| Soldier | 500 | A steady cannon, a 105° Devastating Cut that reaches 266 units and Aegis Shield, which blocks rounds and missiles from the front while you keep firing. |
+| Tesla | 500 | Switch grenade fields between magnetic and electric. The electric field deals 48 damage per second. Capacitor Mode adds 25% armor class for 3s. Each point of damage you would have taken adds 0.25% to your shots, up to 50%, until 2s after it ends. |
 | Enforcer | 590 | Release E once to ready Reckless Hammer, which takes 0.56s, and again to swing through a 75° arc that reaches 246 units and stuns. The area it hits appears once it is ready. Frenzy speeds up fire for 4s and heals you on hits for 15% of the damage dealt, rising evenly to 40% as your health drops to 1. Blitzkrieg channels, rushes and makes the next swing stun for 1.4s instead of 0.8s. It locks on to a tank it can see within 428 units. |
 | Flanker | 400 | Build speed with Oil Rush, drive straight through the other tank, leave slowing oil behind, then aim a hop up to 340 units away, over cover and hazards, and deal damage on landing. Primary shots lose damage quickly at range. |
 | Artillery | 450 | Fire accelerating splash rockets, place up to three mines, or launch a volley of four homing missiles that travel 660 units. Fast tanks can dodge them by driving steadily. Slower tanks need distance, cover or a dash. Dashing up to 0.35s before one hits cancels its damage, and up to 0.7s before halves it. Orbital Strike pulls the camera back over the whole arena, where you place up to four shots anywhere. |
 | Scout | 375 | Use high-velocity rounds at range, where they keep at least 60% of their damage. Place a charge, and press its ability again to light a 0.7s fuse. The blast destroys a tank that is below 20% health. If a tank is inside the blast circle when you place the charge, it sticks to that tank, unless cover is in the way. Blink up to 240 units, passing through cover when there is open ground behind it. |
 | Gunner | 550 | Fire alternating barrels. Damage drops quickly past short range, down to 40% at long range. Incendiary Rounds last 5.2s, and every tenth hit sets the target burning for 20 damage per second over 4s, before armor. Dots below the target show how many hits it has taken, and minigun rounds add none. Its ultimate, Unnecessary Firepower, mounts a minigun for 6.5s that spins up while you hold fire and slows the hull by 15%. Deploy a field station for healing and faster fire inside its radius. |
-| Tracker | 440 | A sniper with one 68-damage shot every 0.8s. Damage starts rising at 200 units and reaches 30% more at 900. Bouncing Round loads a shot that bounces off walls for 3s and deals 25% more damage, and a dotted line shows its path. Mark makes your next hit tag the target for 8s. The hit after that deals 40 more damage and stops the target from moving or dashing for 0.8s, though it can still shoot. |
+| Tracker | 440 | A sniper with one 68-damage shot every 0.8s. Damage starts rising at 200 units and reaches 25% more at 1040. Bouncing Round loads a shot that bounces off walls for 3s and deals 25% more damage, and a dotted line shows its path. Mark makes your next hit tag the target for 8s. The hit after that deals 40 more damage and stops the target from moving or dashing for 0.8s, though it can still shoot. |
 
 ### Training
 
@@ -118,7 +124,7 @@ Hold **F** to preview your ultimate and release to cast. Tesla, Enforcer and Art
 | Tank | Ultimate | Base cooldown |
 | --- | --- | --- |
 | Soldier | Breach Salvos gives primary fire explosive shells with 30% more damage for 4s. | 26s |
-| Tesla | Dielectric Breakdown runs Capacitor Mode for 5s, speeds up movement and grants three grenade charges. | 24s |
+| Tesla | Dielectric Breakdown runs Capacitor Mode for 4s and speeds up movement. Grenades keep recharging as usual. | 24s |
 | Enforcer | Blitzkrieg rushes 360 units, deals 125 impact damage and makes the next hammer swing stun for longer. If the other tank is visible within 428 units with no cover between you, brackets appear around it and the rush follows it. Steady driving won't shake the lock, but a well-timed dash sideways can. With no lock, it rushes straight along your aim. | 22s |
 | Flanker | Flashover sets every oil spot you have on the map on fire for 4s and starts a 2s oil rush that lays burning oil and lets you drive through the other tank. Driving through lasts 0.4s past the end of any rush. Burning oil deals 48 damage per second and slows. | 23s |
 | Artillery | Orbital Strike roots the tank and zooms out until the whole arena fits on screen, with both tanks still moving live. Click to place four shots, which land 0.65s after their warning appears. You gain 50% armor class while deployed. The camera returns after the fourth click, after 8s, or when you press the key again. The tank can then move at once, placed shots still land, and the cooldown starts. Tanks hidden by grass, smoke or Saboflage stay hidden. | 20s |

@@ -225,9 +225,9 @@ const DuelKit = (() => {
     // "perPoint" is the shot bonus for each point of damage Tesla would have
     // taken without the capacitor. It lasts "linger" ms past the armor.
     capacitor: {
-      armor: 0.5,
+      armor: 0.25,
       time: 3000,
-      breakdown: 5000,
+      breakdown: 4000,
       perPoint: 0.0025,
       max: 0.5,
       linger: 2000,
@@ -249,8 +249,8 @@ const DuelKit = (() => {
     shield: "Blocks rounds and missiles from the front for 1.9s",
     breach: "Explosive shells with 30% more damage for 4s",
     grenade: "Throws a grenade that leaves a field where it lands",
-    capacitor: "+50% armor class for 3s. Damage taken boosts your shots by up to 50%",
-    breakdown: "5s of Capacitor Mode, faster movement and 3 grenades",
+    capacitor: "+25% armor class for 3s. Damage taken boosts your shots by up to 50%",
+    breakdown: "4s of Capacitor Mode and faster movement",
     grenadeMode: "Switches fields between pulling and damaging",
     hammer: "Press to ready, press again to swing for 70 damage and a stun",
     frenzy: "Fire faster for 4s. Hits heal 15% of damage, up to 40% at low health",

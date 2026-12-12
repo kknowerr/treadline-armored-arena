@@ -716,7 +716,7 @@ test("armor class sources multiply together and never reach immunity", () => {
   b.items = ["bulwarkPlate", "weave", "fortress"];
   near(Kit.armor(b), 1 - left(0.05, 0.2, 0.14, 0.1));
   b.capacitorUntil = 10;
-  near(Kit.armor(b, 5), 1 - left(0.05, 0.2, 0.14, 0.1, 0.5));
+  near(Kit.armor(b, 5), 1 - left(0.05, 0.2, 0.14, 0.1, 0.25));
   near(Kit.armor(b, 11), 1 - left(0.05, 0.2, 0.14, 0.1));
 });
 
@@ -733,17 +733,22 @@ test("Capacitor Mode turns damage taken into stronger shots, then fades", () => 
   const base = shot(1);
   use(a, "cut", 2);
   advance(463, 1);
-  // Tesla's own 5% armor leaves 114 of 120. The capacitor halves that.
-  assert.equal(b.maxHp - b.hp, 57);
+  // Tesla's own 5% armor leaves 114 of 120. The capacitor takes a quarter off.
+  assert.equal(b.maxHp - b.hp, 85);
   assert.equal(b.capacitorAmp.toFixed(4), (114 * 0.0025).toFixed(4));
   assert.equal(shot(600).toFixed(4), (base * (1 + 114 * 0.0025)).toFixed(4));
   assert(shot(4900) > base);
   assert.equal(shot(5100), base);
   b.lastBreakdown = 0;
+  b.grenadeCharges = 0;
+  b.grenadeRechargeAt = start + 9000;
   use(b, "breakdown", 6000);
   assert.equal(b.capacitorAmp, 0);
-  assert.equal(b.breakdownUntil, start + 11000);
-  assert.equal(b.capacitorUntil, start + 11000);
+  assert.equal(b.breakdownUntil, start + 10000);
+  assert.equal(b.capacitorUntil, start + 10000);
+  // The ultimate leaves grenades to recharge as usual.
+  assert.equal(b.grenadeCharges, 0);
+  assert.equal(b.grenadeRechargeAt, start + 9000);
 });
 
 test("a well-timed dash cancels or halves mini missile damage", () => {
@@ -2290,9 +2295,10 @@ test("Tracker hits harder with distance, and the bouncing round turns corners", 
   const Kit = require("./loadouts.js"),
     { primaryDamage } = require("./ballistics.cjs");
   assert.equal(primaryDamage(68, 0, "tracker"), 68);
-  assert.equal(primaryDamage(68, 900, "tracker"), 88);
-  assert.equal(primaryDamage(68, 3000, "tracker"), 88);
-  assert.equal(primaryDamage(68, 900, "tracker", "hesh"), 88);
+  assert.equal(primaryDamage(68, 900, "tracker"), 82);
+  assert.equal(primaryDamage(68, 1040, "tracker"), 85);
+  assert.equal(primaryDamage(68, 3000, "tracker"), 85);
+  assert.equal(primaryDamage(68, 1040, "tracker", "hesh"), 85);
   assert.equal(Math.round((1000 * Kit.classes.tracker.damage) / Kit.classes.tracker.fireRate), 85);
 
   const { a, b, r, use, advance } = duel("tracker", "soldier");
@@ -2310,8 +2316,8 @@ test("Tracker hits harder with distance, and the bouncing round turns corners", 
   use(a, "shoot", 1000, up);
   assert.equal(a.bounceReady, false);
   advance(1000, 60);
-  // 68 x 1.25 x 1.3, less Soldier's 8% armor class.
-  assert.equal(b.maxHp - b.hp, Math.round(Math.round(68 * 1.25 * 1.3) * 0.92));
+  // 68 x 1.25 x the full 25% range bonus, less Soldier's 8% armor class.
+  assert.equal(b.maxHp - b.hp, Math.round(Math.round(68 * 1.25 * 1.25) * 0.92));
   // It stops bouncing after three seconds.
   Object.assign(b, { x: 3300, y: 1950 });
   use(a, "ricochet", 12000);
@@ -2395,4 +2401,63 @@ test("Supply Drop warns, crushes cover, hurts enemies and supplies a teammate", 
   run(1400, 1200 + supply.boost + 100);
   assert.equal(a.bonusHp, 0);
   assert.equal(Kit.speed(a, start + 1200 + supply.boost + 100), Kit.classes.tracker.speed);
+});
+
+test("Soldier keeps firing while Aegis Shield is up", () => {
+  const { a, r, use } = duel("soldier", "gunner");
+  use(a, "shield", 0, 0);
+  assert(a.shieldUntil > 0);
+  use(a, "shoot", 100, 0);
+  assert.equal(r.bullets.length, 1);
+});
+
+test("with a password set, only signed-in browsers get the game", async (t) => {
+  const secret = "test-" + Math.random().toString(36).slice(2);
+  const proc = spawn(process.execPath, [require.resolve("./host.cjs")], {
+    env: { ...process.env, PORT: "0", HOST: "127.0.0.1", TREADLINE_PASSWORD: secret },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  t.after(() => proc.kill());
+  const [log] = await once(proc.stdout, "data");
+  const base = "http://127.0.0.1:" + String(log).match(/localhost:(\d+)/)[1] + "/";
+  const socket = (headers) =>
+    new Promise((done) => {
+      const ws = new WebSocket(base.replace("http", "ws") + "play", { headers });
+      ws.on("open", () => (ws.close(), done(true)));
+      ws.on("error", () => done(false));
+    });
+  assert.equal(await (await fetch(base + "healthz")).text(), "ready");
+  const gate = await fetch(base + "?room=ABCD");
+  assert.equal(gate.status, 401);
+  const form = await gate.text();
+  assert.match(form, /name="password"/);
+  assert.match(form, /value="\/\?room=ABCD"/);
+  assert(!form.includes(secret));
+  assert.equal((await fetch(base + "client.js")).status, 401);
+  assert.equal((await fetch(base + "loadouts.js")).status, 401);
+  assert.equal(await socket({}), false);
+
+  const post = (password, next = "/?room=ABCD") =>
+    fetch(base + "login", {
+      method: "POST",
+      redirect: "manual",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ password, next }),
+    });
+  const wrong = await post("nope");
+  assert.equal(wrong.status, 403);
+  assert.equal(wrong.headers.get("set-cookie"), null);
+  const right = await post(secret);
+  assert.equal(right.status, 303);
+  assert.equal(right.headers.get("location"), "/?room=ABCD");
+  const cookie = right.headers.get("set-cookie");
+  assert.match(cookie, /HttpOnly/);
+  assert(!cookie.includes(secret));
+  const pass = { cookie: cookie.split(";")[0] };
+  assert.equal((await fetch(base, { headers: pass })).status, 200);
+  assert.equal((await fetch(base + "client.js", { headers: pass })).status, 200);
+  assert.equal(await socket(pass), true);
+  assert.equal(await socket({ cookie: "treadline_session=forged" }), false);
+  // A sign-in never sends anyone to another site.
+  assert.equal((await post(secret, "//example.com")).headers.get("location"), "/");
 });
