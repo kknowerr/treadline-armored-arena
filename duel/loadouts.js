@@ -218,6 +218,10 @@ const DuelKit = (() => {
     smash: { damage: 40 },
     seeking: { range: 900, cone: Math.PI / 4, turn: 0.075 },
     // The beam charges for "windup" ms, where everyone can see it, then fires.
+    // Teleporter pads near the corners. The pairs change every "cycle" ms.
+    // A tank within "reach" of a pad comes out "exit" units from its partner,
+    // toward the middle, and can't use a pad again for "rest" ms.
+    portal: { radius: 42, reach: 36, exit: 80, cycle: 15000, rest: 1200, colors: ["#9b5fd6", "#e3a21f"] },
     rail: { range: 1800, width: 16, damage: 125, windup: 300 },
     // A dash started within "dodge" ms of the hit cancels it, and one started
     // within "graze" ms halves it.

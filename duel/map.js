@@ -80,7 +80,39 @@ const DuelMap = (() => {
     [1040, 2060, 0, 0],
     [1860, 2060, 0, 0],
   ]).map(([x, y]) => ({ x, y }));
+  // Teleporters, in the order top left, top right, bottom left, bottom right.
+  yard.pads = [
+    { x: 1610, y: 2280 },
+    { x: 3390, y: 2280 },
+    { x: 1610, y: 2720 },
+    { x: 3390, y: 2720 },
+  ];
+  field.pads = [
+    { x: 1130, y: 1780 },
+    { x: 3870, y: 1780 },
+    { x: 1130, y: 3220 },
+    { x: 3870, y: 3220 },
+  ];
   const maps = { yard, range, field };
+  // Side to side, then up and down, then corner to corner.
+  const PAIRINGS = [
+    [[0, 1], [2, 3]],
+    [[0, 2], [1, 3]],
+    [[0, 3], [1, 2]],
+  ];
+  // The pads in use "elapsed" ms into a round, each with its partner and colour.
+  function portals(elapsed) {
+    const pads = map.pads;
+    if (!pads.length) return [];
+    const { cycle, colors } = kit.demo.portal,
+      round = Math.floor((Number.isFinite(elapsed) ? Math.max(0, elapsed) : 0) / cycle),
+      pairs = PAIRINGS[round % PAIRINGS.length];
+    return pads.map((pad, i) => {
+      const k = pairs.findIndex((pair) => pair.includes(i)),
+        partner = pads[pairs[k].find((j) => j !== i)];
+      return { ...pad, partner, color: colors[k], changesIn: (round + 1) * cycle - Math.max(0, elapsed || 0) };
+    });
+  }
   // Cover is a grid of small pieces that can be carved away. "covers" holds each
   // wall's grid. The border has none and can't be damaged.
   const { cell: CELL } = kit.demo.wall;
@@ -201,6 +233,7 @@ const DuelMap = (() => {
     map.grass = maps[map.name].grass;
     map.target = maps[map.name].target;
     map.spawns = maps[map.name].spawns;
+    map.pads = maps[map.name].pads || [];
   }
   function inside(x, y, r = 30) {
     const { bounds } = map;
@@ -291,6 +324,7 @@ const DuelMap = (() => {
     carve,
     broken,
     middle,
+    portals,
   };
   use("yard");
   return map;

@@ -2538,3 +2538,37 @@ test("Crushing Slam lands over cover, builds an arena and pulls an enemy back on
   assert.equal(r.fields.length, 0);
   assert.equal(Kit.speed(a, start + over), Kit.classes.soldier.speed);
 });
+
+test("teleporter pads pair up, change pairs every 15s and move tanks between them", () => {
+  const { portal } = require("./loadouts.js").demo;
+  const { a, r, start } = duel("soldier", "scout");
+  r.startsAt = start;
+  arena.use("yard");
+  for (const pad of arena.pads) assert(arena.clear(pad.x, pad.y, portal.radius));
+  const pairs = (elapsed) =>
+    arena.portals(elapsed).map((pad) => arena.pads.findIndex((p) => p.x === pad.partner.x && p.y === pad.partner.y));
+  assert.deepEqual(pairs(0), [1, 0, 3, 2]);
+  assert.deepEqual(pairs(portal.cycle), [2, 3, 0, 1]);
+  assert.deepEqual(pairs(2 * portal.cycle), [3, 2, 1, 0]);
+  assert.deepEqual(pairs(3 * portal.cycle), [1, 0, 3, 2]);
+  // Partners always share a colour, and the two pairs differ.
+  const now = arena.portals(0);
+  assert.equal(now[0].color, now[1].color);
+  assert.notEqual(now[0].color, now[2].color);
+
+  const [from, to] = arena.pads;
+  Object.assign(a, { x: from.x, y: from.y });
+  tick(r, start + 100);
+  assert(Math.hypot(a.x - to.x, a.y - to.y) <= portal.exit + 1);
+  assert(Math.hypot(a.x - to.x, a.y - to.y) > portal.reach);
+  // Back on a pad straight away, nothing happens until the rest ends.
+  Object.assign(a, { x: to.x, y: to.y });
+  tick(r, start + 200);
+  assert.equal(a.x, to.x);
+  tick(r, start + 100 + portal.rest);
+  assert(Math.hypot(a.x - from.x, a.y - from.y) <= portal.exit + 1);
+  // The training ground has none.
+  arena.use("range");
+  assert.equal(arena.portals(0).length, 0);
+  arena.use("yard");
+});

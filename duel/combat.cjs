@@ -768,6 +768,23 @@ function action(r, p, m, now = Date.now()) {
     }
   } else Special.use(r, p, m, now, hitBy(p), broadcast);
 }
+// A tank on a pad comes out beside its partner pad, facing the same way.
+function teleport(r, p, now) {
+  const { reach, exit, rest } = DEMO.portal;
+  if (now < r.startsAt || now < (p.portReadyAt || 0) || p.airUntil > now || p.hopTicks > 0) return;
+  const pad = arena.portals(now - r.startsAt).find((pad) => Math.hypot(p.x - pad.x, p.y - pad.y) < reach);
+  if (!pad) return;
+  const to = pad.partner,
+    { x, y, w, h } = arena.bounds,
+    angle = Math.atan2(y + h / 2 - to.y, x + w / 2 - to.x),
+    out = { x: to.x + exit * Math.cos(angle), y: to.y + exit * Math.sin(angle) },
+    spot = arena.clear(out.x, out.y) ? out : to;
+  broadcast(r, { type: "teleport", id: p.id, x: p.x, y: p.y, toX: spot.x, toY: spot.y, color: pad.color });
+  p.x = spot.x;
+  p.y = spot.y;
+  p.dashTicks = 0;
+  p.portReadyAt = now + rest;
+}
 // Aegis Shield stops missiles that arrive from the front.
 const shielded = (p, m, now) =>
   p.shieldUntil > now &&
@@ -913,6 +930,7 @@ function tick(r, now) {
       if (input.fire && p.classId !== "artillery")
         action(r, p, { type: "shoot", life: p.life, angle: input.angle }, now);
     }
+    if (p.alive) teleport(r, p, now);
     if (p.classId === "tesla") {
       if (p.grenadeCharges < 2 && p.grenadeRechargeAt && now >= p.grenadeRechargeAt) {
         p.grenadeCharges++;

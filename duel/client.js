@@ -1,5 +1,6 @@
 import {
   drawYard,
+  drawPortals,
   drawGrass,
   drawRadar,
   drawStorm,
@@ -1403,6 +1404,7 @@ function render(now, elapsed) {
   }
   ctx.stroke();
   drawYard(ctx, camera);
+  drawPortals(ctx, camera, serverNow(now) - latest.startsAt, now);
   drawTrail(players, now);
   const scene = {
     camera,

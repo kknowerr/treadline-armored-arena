@@ -111,6 +111,8 @@ The readout at the top shows damage dealt and taken, damage per second and how l
 
 ### Arena and ultimates
 
+**Teleporters** sit near the four corners of the duel yard and the free-for-all arena. Drive onto one to come out beside its partner, facing the same way. Partner pads share a colour, and the minimap joins them with a dotted line. Every 15s the pairs change, from side to side to up and down to corner to corner. Pad rims flash for 2s before each change. A tank can't use a pad again for 1.2s, and tanks in the air pass over them. Training has no teleporters.
+
 **Cover can be destroyed.** Walls wear away bit by bit where they are hit, and you can shoot or drive through any hole that is big enough. The outer wall never breaks. Most guns only chip at cover. Rockets, missiles, mines, charges, hammers, hops and Orbital Strike carve round holes, the sword peels off a strip, and the Railgun bores a straight tunnel. Every round starts with whole walls. In free-for-all broken pieces return after 45 seconds, once no tank is near that wall. The numbers are under `wall` in `duel/loadouts.js`.
 
 The duel yard has a clear center lane and mirrored cover on both flanks. Gun rounds stop at the first wall or tank they touch. Explosive rounds detonate on contact, and shrapnel splits into three short-lived fragments. The minimap shows cover, neutral drones, your tank and opponents in direct line of sight. Tracer hits mark the last impact location in cyan for 2.5 seconds.

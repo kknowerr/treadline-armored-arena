@@ -116,6 +116,9 @@ function react(e, s) {
   const p = s.players.find((p) => p.id === e.id && p.alive);
   if (e.type === "explosion") burst(e);
   else if (e.type === "wall") crumble(e);
+  else if (e.type === "teleport")
+    for (const [x, y] of [[e.x, e.y], [e.toX, e.toY]])
+      for (let i = 0; i < 14; i++) spark(x, y, (i * Math.PI) / 7, 160 + spread(50), e.color);
   else if (!p) return;
   else if (e.type === "shot") fired(p, e, s);
   else if (e.type === "minigun_shot") casing(p, 4, Math.random() < 0.5 ? 1 : -1, 4);

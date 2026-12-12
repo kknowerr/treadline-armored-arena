@@ -180,6 +180,52 @@ export function drawYard(ctx, camera) {
   drawWalls(ctx);
   ctx.restore();
 }
+// Teleporter pads. Each pair shares a colour, a dotted line joins them on the
+// minimap, and the rims flash in the last two seconds before the pairs change.
+let portalTime = 0;
+export function drawPortals(ctx, camera, elapsed, time) {
+  portalTime = elapsed;
+  const { radius } = DuelKit.demo.portal;
+  ctx.save();
+  ctx.translate(-camera.x, -camera.y);
+  for (const pad of DuelMap.portals(elapsed)) {
+    const soon = pad.changesIn < 2000 && Math.floor(time / 150) % 2;
+    ctx.save();
+    ctx.translate(pad.x, pad.y);
+    ctx.fillStyle = "#59646a";
+    ctx.beginPath();
+    ctx.arc(0, 0, radius + 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = pad.color;
+    ctx.globalAlpha = 0.35;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = soon ? "#fff" : pad.color;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    // A swirl that turns toward the partner pad.
+    ctx.rotate(Math.atan2(pad.partner.y - pad.y, pad.partner.x - pad.x));
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = pad.color;
+    for (let k = 0; k < 3; k++) {
+      const turn = time / 400 + (k * Math.PI * 2) / 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 0.6, turn, turn + 1.3);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#ecf7fb";
+    ctx.beginPath();
+    ctx.moveTo(14, 0);
+    ctx.lineTo(2, -8);
+    ctx.lineTo(2, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
 // Blades go over the tanks, so you can see yourself standing in the grass.
 export function drawGrass(ctx, camera) {
   ctx.save();
@@ -241,6 +287,17 @@ function drawMap(ctx, w, local, players, drones) {
     );
     ctx.fill();
   }
+  ctx.lineWidth = Math.max(1, size);
+  ctx.setLineDash([3 * size, 3 * size]);
+  for (const pad of DuelMap.portals(portalTime)) {
+    marker(pad, pad.color, 3 * size);
+    ctx.strokeStyle = pad.color;
+    ctx.beginPath();
+    ctx.moveTo((pad.x - bounds.x) * scale, (pad.y - bounds.y) * scale);
+    ctx.lineTo((pad.partner.x - bounds.x) * scale, (pad.partner.y - bounds.y) * scale);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
   for (const d of drones) marker(d, "#f1bd60", 2 * size);
   for (const p of players)
     if (
