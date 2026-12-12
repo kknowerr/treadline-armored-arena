@@ -40,6 +40,8 @@ const assets = new Set([
   "settings.js",
   "armory.js",
   "training.js",
+  "ability-guide.html",
+  "ability-guide.js",
   "tank-select.js",
   "touch.js",
   "skills.js",
@@ -192,7 +194,7 @@ const server = http.createServer((req, res) => {
     const page = fs.readFileSync(path.join(__dirname, name), "utf8");
     const prefix = "v/" + buildId() + "/";
     return res.end(
-      page.replace(/(src|href)="(?=[\w/-]+\.(?:js|css|ttf)")/g, `$1="${prefix}`),
+      page.replace(/(src|href)="(?=[\w/-]+\.(?:js|css|ttf|html)")/g, `$1="${prefix}`),
     );
   }
   fs.createReadStream(path.join(__dirname, name)).pipe(res);
