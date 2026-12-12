@@ -1,3 +1,4 @@
+import { glow, eventFor } from "./common.js";
 import { drawSpecial } from "./special.js";
 import { drawSoldier } from "./soldier.js";
 import { drawTesla } from "./tesla.js";
@@ -27,6 +28,7 @@ export function drawPlayerTank(ctx, p, s) {
   ctx.save();
   // Your own tank stays faintly visible to you while Saboflage runs.
   if (s.isLocal && p.cloakUntil > s.serverTime) ctx.globalAlpha = 0.4;
+  if (!s.portrait) drawWake(ctx, p, s);
   (p.classId === "tesla"
     ? drawTesla
     : p.classId === "soldier"
@@ -381,4 +383,65 @@ export function drawCombatEvents(ctx, events, s) {
       ctx.restore();
     }
   }
+}
+
+const accents = {
+  tracker: "#65cd95", mountaineer: "#4fcaff", hive: "#ecac28", flamer: "#ff5822",
+  warden: "#26cc96", sapper: "#d58e48", lodestone: "#cf66de", lancer: "#65abff",
+  soldier: "#ff9c32", tesla: "#00bdf5", enforcer: "#f05535",
+  flanker: "#ff721d", artillery: "#ffbf32", scout: "#956aff", gunner: "#ed6944",
+};
+
+const travel = new Map();
+function drawWake(ctx, p, s) {
+  const now = s.serverTime, color = accents[p.classId];
+  if (!color || p.cloakUntil > now) return;
+  const active = p.vaultBoostUntil > now || p.screenUntil > now ||
+    p.meltdownUntil > now || p.tetherUntil > now || p.bunkerUntil > now ||
+    p.lensUntil > now || p.prismUntil > now || p.hermesUntil > now ||
+    p.breachUntil > now || p.capacitorUntil > now ||
+    p.frenzyUntil > now || p.blitzEnd > now || p.rushUntil > now ||
+    p.siegeEnd > now || p.firepowerUntil > now || p.dashTicks > 0;
+  const shot = eventFor(s.events, "shot", p.id, s.time, 180);
+  const blink = p.classId === "scout" && s.events.find(e =>
+    e.type === "ability" && e.name === "blink" && e.id === p.id && s.time - e.start < 350);
+  const power = active ? 1 : blink ? 1 - (s.time - blink.start) / 350 :
+    shot ? 0.55 * (1 - (s.time - shot.start) / 180) : 0;
+  ctx.save();
+  ctx.translate(p.x - s.camera.x, p.y - s.camera.y);
+  ctx.rotate(p.bodyAngle || 0);
+  if (power > 0) {
+    glow(ctx, 0, 0, 68, color, power);
+    ctx.save();
+    ctx.globalAlpha *= power;
+    ctx.rotate(s.time * 0.002);
+    const segments = p.classId === "artillery" ? 4 : 8;
+    for (let i = 0; i < segments; i++) {
+      ctx.rotate(2 * Math.PI / segments);
+      ctx.beginPath();
+      ctx.arc(0, 0, 46 + 3 * Math.sin(s.time / 100), 0, 2.8 / segments);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  const prev = travel.get(p.id);
+  const moved = prev && p.trackTravel > prev.distance ? s.time : prev?.moved ?? -Infinity;
+  travel.set(p.id, { distance: p.trackTravel, moved });
+  const fade = Math.max(0, 1 - (s.time - moved) / 240);
+  if (fade > 0 && !(p.airUntil > now)) {
+    for (const side of [-1, 1]) {
+      const y = side * 22;
+      for (let i = 0; i < 7; i++) {
+        const q = ((p.trackTravel || 0) / 84 + i / 7) % 1;
+        if (q * 84 > (p.trackTravel || 0)) continue;
+        ctx.globalAlpha = fade * (1 - q) * (0.16 + power * 0.52);
+        ctx.fillStyle = power ? color : "#53626b";
+        ctx.fillRect(-30 - q * 84, y - 5, 4, 10);
+        if (power) ctx.fillRect(-32 - q * 90, y + side * (10 + i), 15 * power, 2);
+      }
+    }
+  }
+  ctx.restore();
 }

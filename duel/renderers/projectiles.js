@@ -1,4 +1,5 @@
 import { drawPulse } from "./mountaineer.js";
+import { glow, discharge } from "./common.js";
 import { clamp, ease, OUTLINE, plate, shape, STEEL, STEEL_DARK } from "./common.js";
 export function drawProjectileSet(ctx, s) {
   const { bullets, missiles, grenades, fields, camera, time } = s;
@@ -210,6 +211,20 @@ function grenade(ctx, g, c) {
       (0.48 + 0.52 * Math.min(1, g.progress / 0.16)) * (1 + (arc / 112) * 0.28);
   ctx.save();
   ctx.translate(g.x - c.x, g.y - c.y);
+  const tint = g.mode === "magnetic" ? "#a840e6" : "#00aada";
+  const dx = g.startX - g.x, dy = g.startY - g.y;
+  const tail = Math.min(1, 74 / Math.max(1, Math.hypot(dx, dy)));
+  ctx.save();
+  ctx.fillStyle = tint;
+  for (let i = 10; i > 0; i--) {
+    const q = i / 11;
+    ctx.globalAlpha = 0.8 * (1 - q);
+    ctx.beginPath();
+    ctx.arc(dx * tail * q, dy * tail * q, 7 * (1 - q), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  glow(ctx, 0, 0, 19 * sc, tint, 0.9);
   ctx.scale(sc, sc);
   ctx.rotate(g.progress * 7.5);
   ctx.fillStyle = "#3b4449";
@@ -548,6 +563,30 @@ function field(ctx, f, s, visible) {
     return;
   }
 
+  const magnetic = f.mode === "magnetic";
+  const tint = magnetic ? "#ac44ea" : "#00a6dd";
+  const age = Math.max(0, s.serverTime - f.born);
+  ctx.save();
+  if (age < 400) {
+    const q = age / 400;
+    ctx.save();
+    ctx.globalAlpha *= 1 - q;
+    glow(ctx, 0, 0, f.radius, tint, 0.95);
+    ctx.strokeStyle = tint;
+    ctx.lineWidth = 6 - 4 * q;
+    ring(ctx, f.radius * (1 - (1 - q) ** 3));
+    ctx.stroke();
+    discharge(ctx, f.radius * Math.sqrt(q), f.born, tint, 16);
+    ctx.restore();
+  }
+  ctx.globalAlpha *= 0.7;
+  ctx.rotate(age * 0.003);
+  if (magnetic) {
+    discharge(ctx, f.radius * (1 - age % 500 / 500), 0, tint, 12);
+  } else {
+    discharge(ctx, f.radius * 0.85, Math.floor(age / 85), tint, 5, true);
+  }
+  ctx.restore();
   if (f.mode === "magnetic") {
     ctx.globalAlpha = 0.12;
     ctx.fillStyle = "#c97be8";

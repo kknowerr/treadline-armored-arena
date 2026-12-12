@@ -81,6 +81,12 @@ export function muzzleFlash(ctx, shot, time, x, y, size, color = "#ffb443") {
   const left = 1 - age / 75;
   ctx.save();
   ctx.translate(x, y);
+  ctx.globalAlpha *= left;
+  glow(ctx, 0, 0, size * 2, color, 0.8);
+  discharge(ctx, size * (2 - left), shot.start, color, 9);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(x, y);
   for (const [scale, fill, alpha] of [
     [1, color, 0.75],
     [0.55, "#fff6d8", 1],
@@ -214,5 +220,40 @@ export function drawTreads(
   ctx.strokeStyle = dark;
   ctx.lineWidth = 4;
   ctx.stroke();
+  ctx.restore();
+}
+
+// Local canvas coordinates. Keep the soft edge visible on the pale yard.
+export function glow(ctx, x, y, radius, color, strength) {
+  const light = ctx.createRadialGradient(x, y, 0, x, y, radius);
+  light.addColorStop(0, color);
+  light.addColorStop(1, color + "00");
+  ctx.save();
+  ctx.globalAlpha *= strength;
+  ctx.fillStyle = light;
+  ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  ctx.restore();
+}
+
+export function discharge(ctx, radius, phase, color, count, electric = false) {
+  ctx.save();
+  ctx.lineCap = "round";
+  for (let i = 0; i < count; i++) {
+    ctx.rotate(2 * Math.PI / count);
+    const r = radius * (0.82 + 0.17 * Math.sin(i * 17 + phase));
+    ctx.beginPath();
+    ctx.moveTo(electric ? 0 : r * 0.7, 0);
+    if (electric) {
+      for (let j = 1; j < 6; j++)
+        ctx.lineTo(r * j / 6, r * 0.13 * Math.sin(j * 21 + i + phase));
+    }
+    ctx.lineTo(r, 0);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = electric ? 4 : 3;
+    ctx.stroke();
+    ctx.strokeStyle = "#fffbea";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
   ctx.restore();
 }
