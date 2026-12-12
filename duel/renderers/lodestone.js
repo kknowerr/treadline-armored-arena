@@ -33,7 +33,7 @@ export function drawLodestone(ctx, p, s, { body, dark, light }, rect) {
 }
 
 // A ring of the mark's colour round a tank a Lodestone has marked.
-export function drawMark(ctx, p, s) {
+export function drawPolarityMark(ctx, p, s) {
   if (!p.pol || !(p.polUntil > s.serverTime)) return;
   const x = p.x - s.camera.x,
     y = p.y - s.camera.y,

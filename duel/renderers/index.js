@@ -7,7 +7,7 @@ import { drawDrones, drawScreen } from "./hive.js";
 import { drawStream, drawHeatState, drawSlug } from "./flamer.js";
 import { drawBeam, drawTether, drawOverhaul } from "./warden.js";
 import { drawBunker, drawTrips } from "./sapper.js";
-import { drawMark, drawPolarity } from "./lodestone.js";
+import { drawPolarityMark, drawPolarity } from "./lodestone.js";
 import { drawLance, drawLens, drawTrails } from "./lancer.js";
 export { drawRocks } from "./mountaineer.js";
 export { drawStuckCharges, drawSmoke } from "./projectiles.js";
@@ -39,7 +39,7 @@ export function drawPlayerTank(ctx, p, s) {
   drawScreen(ctx, p, s);
   drawHeatState(ctx, p, s);
   drawBeam(ctx, p, s);
-  drawMark(ctx, p, s);
+  drawPolarityMark(ctx, p, s);
   drawLens(ctx, p, s);
   const x = p.x - s.camera.x,
     y = p.y - s.camera.y,

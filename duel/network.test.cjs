@@ -3233,3 +3233,90 @@ test("Sapper: short rivets, Bunker, Rampart, Tripwire and Salvage", () => {
   assert.equal(foe.revealTeam, s.team);
   assert(Math.abs(Kit.speed(foe, start + 42000) - Kit.classes.soldier.speed * 0.7) < 1);
 });
+
+// Holds fire for "steps" ticks from "from" ms.
+function holdFire(r, p, start, from, steps) {
+  for (let i = 0; i < steps; i++) {
+    p.queue.push({ seq: p.lastProcessedInput + 1, x: 0, y: 0, angle: p.angle, fire: true });
+    tick(r, start + from + (i * 1000) / 60);
+  }
+}
+
+test("Lodestone: rounds mark red and blue, Attract pulls, Repel pushes, Polar Flip swaps, Grounded holds", () => {
+  const { a, b, r, use, start } = duel("lodestone", "soldier");
+  Object.assign(a, { x: 2000, y: 2500, angle: 0 });
+  Object.assign(b, { x: 2400, y: 2500 });
+  holdFire(r, a, start, 0, 60);
+  assert(b.hp < b.maxHp);
+  assert(["red", "blue"].includes(b.pol));
+  assert.equal(b.polBy, a.id);
+  Object.assign(b, { pol: "red", polUntil: start + 5000 });
+  use(a, "attract", 1000);
+  assert.equal(Math.round(b.x), 2200);
+  Object.assign(b, { pol: "blue", polUntil: start + 5000 });
+  use(a, "repel", 1100);
+  assert.equal(Math.round(b.x), 2450);
+  // Unmarked, Attract does nothing and keeps its cooldown.
+  a.cooldowns = {};
+  b.polUntil = 0;
+  use(a, "attract", 1200);
+  assert(!(a.cooldowns.attract > start));
+  Object.assign(b, { x: 2500, pol: "red", polUntil: start + 9000 });
+  use(a, "flip", 1300);
+  assert.equal(Math.round(a.x), 2500);
+  assert.equal(Math.round(b.x), 2200);
+  // Grounded: Heat Vent can't push a Lodestone.
+  const Flamer = require("./flamer.cjs");
+  const x = a.x;
+  assert.equal(Flamer.push(a, 0, 200), false);
+  assert.equal(a.x, x);
+});
+
+test("Lancer: the beam ramps up, overheats, Focus Lens reaches farther, Vent Dash leaves a burning trail", () => {
+  const { a, b, r, use, start } = duel("lancer", "soldier");
+  Object.assign(a, { x: 2000, y: 2500, angle: 0 });
+  Object.assign(b, { x: 2400, y: 2500 });
+  holdFire(r, a, start, 0, 60);
+  const first = b.maxHp - b.hp;
+  b.hp = b.maxHp;
+  holdFire(r, a, start, 1000, 60);
+  b.hp = b.maxHp;
+  holdFire(r, a, start, 2000, 60);
+  const ramped = b.maxHp - b.hp;
+  assert(first < 60 && ramped > 90, `${first} then ${ramped}`);
+  b.hp = b.maxHp;
+  holdFire(r, a, start, 3000, 200);
+  assert(a.lanceOffUntil > start);
+  b.hp = b.maxHp;
+  b.x = 2650;
+  holdFire(r, a, start, 8000, 30);
+  assert.equal(b.hp, b.maxHp);
+  use(a, "lens", 9000);
+  holdFire(r, a, start, 9000, 30);
+  assert(b.hp < b.maxHp);
+  a.cooldowns = {};
+  use(a, "ventdash", 15000, Math.PI / 2);
+  const y = a.y;
+  holdFire(r, a, start, 15000, 0);
+  for (let i = 0; i < 40; i++) tick(r, start + 15000 + (i * 1000) / 60);
+  assert(a.y - y > 100);
+  assert(r.trails.length > 0);
+});
+
+test("Hive drones orbit wide and anything hurts them, Recall Screen included", () => {
+  const Hive = require("./hive.cjs");
+  const { a, b, r, use, start, advance } = duel("hive", "soldier");
+  Object.assign(a, { x: 2000, y: 2500 });
+  Object.assign(b, { x: 2300, y: 2500 });
+  use(a, "launch", 0);
+  advance(0, 120);
+  const d = r.hive.find((x) => x.kind === "drone");
+  assert(Math.abs(Math.hypot(d.x - a.x, d.y - a.y) - 160) < 2);
+  a.screenUntil = start + 99999;
+  Hive.hurt(r, d, 10, null, start + 2000);
+  assert.equal(d.hp, d.maxHp - 10);
+  // A Soldier's cut reaches it.
+  Object.assign(b, { x: d.x + 60, y: d.y });
+  assert.equal(Hive.arc(r, b, Math.PI, 120, 0.8, 120, null, start + 2000), 1);
+  assert(!r.hive.includes(d));
+});
