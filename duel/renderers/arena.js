@@ -59,6 +59,45 @@ function paintDistrict(ctx, x, y, w, h) {
   }
   ctx.restore();
 }
+// A small, repeating slab texture keeps the floor fixed in world space. Only
+// build the grain and worn edges when the arena changes.
+let deck;
+function deckTile() {
+  if (deck?.name === DuelMap.name) return deck.tile;
+  const tile = document.createElement("canvas");
+  tile.width = tile.height = 400;
+  const c = tile.getContext("2d", { alpha: false });
+  c.fillStyle = { foundry: "#a3acb2", badlands: "#dcc7aa", crossroads: "#adbfbb" }[DuelMap.name] || "#b5bfc4";
+  c.fillRect(0, 0, 400, 400);
+  for (let i = 0; i < 4; i++) {
+    const x = (i % 2) * 200, y = (i >> 1) * 200;
+    c.fillStyle = i % 3 ? "#16314907" : "#fff8ec09";
+    c.fillRect(x, y, 200, 200);
+    c.strokeStyle = "#203c501f";
+    c.strokeRect(x + 0.5, y + 0.5, 199, 199);
+    c.strokeStyle = "#f6faff36";
+    c.strokeRect(x + 1.5, y + 1.5, 197, 197);
+    for (let j = 1; j < 4; j++) {
+      c.fillStyle = "#1430420b";
+      c.fillRect(x + j * 50, y, 1, 200);
+      c.fillRect(x, y + j * 50, 200, 1);
+    }
+    for (const a of [7, 190])
+      for (const b of [7, 190]) {
+        c.fillStyle = "#ffffff55";
+        c.fillRect(x + a, y + b + 1, 3, 3);
+        c.fillStyle = "#20364a55";
+        c.fillRect(x + a, y + b, 3, 3);
+      }
+  }
+  for (let i = 0; i < 4200; i++) {
+    c.fillStyle = i % 2 ? "#fff9e521" : "#1c384914";
+    c.fillRect(noise(i) * 400, noise(i + 4210) * 400, i % 17 ? 1.5 : 5, 1);
+  }
+  deck = { name: DuelMap.name, tile };
+  return tile;
+}
+
 function drawLanes(ctx, x, w) {
   for (const cy of [2350, 2650]) {
     ctx.setLineDash([18, 22]);
@@ -71,11 +110,40 @@ function drawLanes(ctx, x, w) {
   ctx.beginPath();
   ctx.arc(2500, 2500, 95, 0, Math.PI * 2);
   ctx.stroke();
+  ctx.save();
+  ctx.translate(2500, 2500);
+  ctx.fillStyle = "#f5faf566";
+  for (let i = 0; i < 32; i++) {
+    ctx.fillRect(99, -2, i % 8 ? 5 : 15, 4);
+    ctx.rotate(Math.PI / 16);
+  }
+  const index = Object.keys(DuelMap.arenas).indexOf(DuelMap.name);
+  if (index >= 0) {
+    ctx.font = "56px 'Black Ops One', system-ui";
+    ctx.textAlign = "center";
+    ctx.fillText("0" + (index + 1), 0, 17);
+  }
+  ctx.restore();
   if (DuelMap.spawns) return;
   for (const side of [0, 1]) {
     const sx = DuelMap.spawnPoint(DuelMap.name, side, 1, 0).x;
-    ctx.strokeStyle = "#a5b3b5";
-    ctx.strokeRect(sx - 62, 2438, 124, 124);
+    ctx.save();
+    ctx.translate(sx, 2500);
+    if (side) ctx.rotate(Math.PI);
+    ctx.strokeStyle = "#f6f8ed8c";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    for (const sign of [-1, 1]) {
+      ctx.moveTo(-38, sign * 62);
+      ctx.lineTo(-62, sign * 62);
+      ctx.lineTo(-62, sign * 38);
+      for (const notch of [72, 92]) {
+        ctx.moveTo(notch, 19 * sign);
+        ctx.lineTo(notch + 15, 0);
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
   }
 }
 // Repeatable scatter, so cracks and rubble stay put between frames.
@@ -147,11 +215,21 @@ function lookOf(shape) {
     { id, x, y, w, h, cols, rows, cw, ch } = cover,
     look = {
       body: outline(shape),
+      seams: new Path2D(),
       top: new Path2D(),
       foot: new Path2D(),
       bolts: new Path2D(),
       rubble: new Path2D(),
     };
+  // Skip decoration on breached panels so a seam never bridges a hole.
+  if (!gone) {
+    const count = Math.ceil(Math.max(w, h) / 88);
+    for (let i = 1; i < count; i++) {
+      if (w > h) look.seams.rect(x + w * i / count, y + 6, 2, h - 12);
+      else look.seams.rect(x + 3, y + h * i / count, w - 6, 2);
+    }
+    for (let i = 0; i < 3; i++) look.seams.rect(x + 10, y + 13 + i * 5, 18, 2.5);
+  }
   for (let c = 0; c < cols; c++) {
     if (!gone?.[c]) look.top.rect(x + c * cw, y + 3, cw + 0.5, 3);
     if (!gone?.[(rows - 1) * cols + c])
@@ -178,28 +256,32 @@ function drawWalls(ctx) {
     border = DuelMap.walls.slice(0, 4);
   ctx.fillStyle = "#929fa1";
   for (const { rubble } of all) ctx.fill(rubble);
-  ctx.fillStyle = "#899697";
+  ctx.fillStyle = "#10253955";
   for (const [a, b, w, h] of border) ctx.fillRect(a + 3, b + 5, w, h);
-  ctx.translate(3, 5);
+  ctx.translate(6, 10);
   for (const { body } of all) ctx.fill(body);
-  ctx.translate(-3, -5);
+  ctx.translate(-6, -10);
   for (const [a, b, w, h] of border) {
-    ctx.fillStyle = "#48585c";
+    ctx.fillStyle = "#293c4b";
     ctx.fillRect(a, b, w, h);
-    ctx.fillStyle = "#839298";
+    ctx.fillStyle = "#627886";
     ctx.fillRect(a + 3, b + 3, w - 6, h - 10);
-    ctx.fillStyle = "#bdc9ca";
+    ctx.fillStyle = "#cbdae1";
     ctx.fillRect(a + 4, b + 3, w - 8, 3);
   }
   ctx.lineWidth = 4;
   ctx.lineJoin = "round";
-  ctx.strokeStyle = "#48585c";
-  for (const { body, top, foot, bolts } of all) {
+  ctx.strokeStyle = "#293c4b";
+  const steel = ctx.createLinearGradient(0, 1850, 0, 3150);
+  steel.addColorStop(0, "#718692");
+  steel.addColorStop(1, "#485d6b");
+  for (const { body, top, foot, bolts, seams } of all) {
     for (const [color, part] of [
-      ["#839298", body],
-      ["#bdc9ca", top],
-      ["#48585c", foot],
-      ["#d5b574", bolts],
+      [steel, body],
+      ["#30445188", seams],
+      ["#cbdae1", top],
+      ["#293c4b", foot],
+      ["#ffad59", bolts],
     ]) {
       ctx.fillStyle = color;
       ctx.fill(part);
@@ -208,23 +290,31 @@ function drawWalls(ctx) {
   }
 }
 // Use the simulation rectangles for both views so the drawn cover matches collisions.
-export function drawYard(ctx, camera) {
+export function drawYard(ctx, camera, width = ctx.canvas.width, height = ctx.canvas.height) {
   const { x, y, w, h } = DuelMap.bounds;
   ctx.save();
   ctx.translate(-camera.x, -camera.y);
-  ctx.fillStyle = "#9aa5a7";
-  ctx.fillRect(x - 1800, y - 1500, w + 3600, 1500);
-  ctx.fillRect(x - 1800, y + h, w + 3600, 1500);
-  ctx.fillRect(x - 1800, y, 1800, h);
-  ctx.fillRect(x + w, y, 1800, h);
-  ctx.strokeStyle = "#b3bdbe";
+  const right = camera.x + width, bottom = camera.y + height;
+  if (camera.x < x || camera.y < y || right > x + w || bottom > y + h) {
+    ctx.fillStyle = "#394855";
+    ctx.fillRect(camera.x, camera.y, width, height);
+  }
+  const tile = deckTile();
+  // Overlap the last pixel to avoid hairlines when the camera pans at fractional zoom.
+  for (let a = x; a < Math.min(right, x + w); a += tile.width)
+    for (let b = y; b < Math.min(bottom, y + h); b += tile.height) {
+      if (a + tile.width < camera.x || b + tile.height < camera.y) continue;
+      const tw = Math.min(tile.width, x + w - a), th = Math.min(tile.height, y + h - b);
+      ctx.drawImage(tile, 0, 0, tw, th, a, b, tw + 1, th + 1);
+    }
+  ctx.strokeStyle = "#f5faf566";
   ctx.lineWidth = 3;
   if (DuelMap.target) drawRange(ctx, DuelMap.target);
   else {
     paintDistrict(ctx, x, y, w, h);
     drawLanes(ctx, x, w);
   }
-  ctx.fillStyle = "#b9c9a4";
+  ctx.fillStyle = "#829979";
   for (const [a, b, width, height] of DuelMap.grass) {
     ctx.beginPath();
     ctx.roundRect(a, b, width, height, 18);
@@ -280,28 +370,41 @@ export function drawPortals(ctx, camera, elapsed, time) {
   ctx.restore();
 }
 // Blades go over the tanks, so you can see yourself standing in the grass.
-export function drawGrass(ctx, camera) {
-  ctx.save();
-  ctx.translate(-camera.x, -camera.y);
-  ctx.lineCap = "round";
-  ctx.lineWidth = 4;
-  ctx.globalAlpha = 0.75;
-  for (const [shade, color] of ["#6f8f57", "#88a76b"].entries()) {
-    ctx.strokeStyle = color;
-    ctx.beginPath();
-    for (const [a, b, width, height] of DuelMap.grass)
-      for (let row = 0; row * 20 + 24 <= height; row++)
-        for (let col = 0; col * 18 + 16 <= width; col++) {
-          if ((row + col) % 2 !== shade) continue;
-          const jitter = ((row * 7 + col * 13) % 9) - 4,
-            x = a + 10 + col * 18 + jitter,
-            y = b + 22 + row * 20;
+const foliage = new WeakMap();
+export function drawGrass(ctx, camera, time, width, height) {
+  let patches = foliage.get(DuelMap.grass);
+  if (!patches) {
+    patches = DuelMap.grass.map(([x, y, w, h], index) => {
+      const paths = [new Path2D(), new Path2D()];
+      for (let row = 0; row * 19 + 24 <= h; row++)
+        for (let col = 0; col * 17 + 16 <= w; col++) {
+          const seed = row * 79 + col + index * 133;
+          const a = 9 + col * 17 + noise(seed) * 9 - 4, b = 21 + row * 19;
+          const path = paths[(row + col) % 2];
           for (const lean of [-6, 1, 7]) {
-            ctx.moveTo(x, y);
-            ctx.quadraticCurveTo(x, y - 10, x + lean, y - 17 + Math.abs(lean));
+            path.moveTo(a, b);
+            path.quadraticCurveTo(a, b - 10, a + lean, b - 14 - noise(seed + lean) * 6);
           }
         }
-    ctx.stroke();
+      return { x, y, w, h, paths };
+    });
+    foliage.set(DuelMap.grass, patches);
+  }
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineWidth = 3.5;
+  ctx.globalAlpha = 0.68;
+  for (const { x, y, w, h, paths } of patches) {
+    if (x + w < camera.x || y + h < camera.y || x > camera.x + width || y > camera.y + height) continue;
+    ctx.save();
+    ctx.translate(x - camera.x, y - camera.y);
+    const lean = time ? Math.sin(time / 650 + x / 190 + y / 260) * 0.03 : 0;
+    ctx.transform(1, 0, lean, 1, -lean * h / 2, 0);
+    ctx.strokeStyle = "#416649";
+    ctx.stroke(paths[0]);
+    ctx.strokeStyle = "#b8ce86";
+    ctx.stroke(paths[1]);
+    ctx.restore();
   }
   ctx.restore();
 }

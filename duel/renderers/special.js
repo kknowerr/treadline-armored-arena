@@ -42,7 +42,7 @@ const hulls = new Map([
   ["tracker", drawTracker],
 ]);
 export function drawSpecial(ctx, p, s) {
-  const paint = teamPaint(s.isLocal),
+  const paint = teamPaint(ctx, p, s),
     x = p.x - s.camera.x,
     y = p.y - s.camera.y;
   ctx.save();

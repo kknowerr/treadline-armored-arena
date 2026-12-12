@@ -22,16 +22,37 @@ export function eventFor(events, type, id, time, maxAge = 1000) {
   }
   return null;
 }
-// Every tank shares these colours, so the seven classes read as one set.
+// Shared metal and armor palette.
 export const OUTLINE = "#344652",
   STEEL = "#637681",
   STEEL_LIGHT = "#8fa1aa",
   STEEL_DARK = "#4c575c",
   BORE = "#20272b";
-export const teamPaint = (isLocal) =>
-  isLocal
+// The hangar lights its enlarged sprite after compositing. In combat light
+// the armor directly so weapon effects can extend beyond the hull.
+export function teamPaint(ctx, p, s) {
+  const paint = s.isLocal
     ? { body: "#2aa7df", dark: "#146386", light: "#7fd0ef" }
     : { body: "#da625d", dark: "#983c38", light: "#f0a5a0" };
+  if (s.portrait) return paint;
+  const a = 1.13 - p.angle;
+  const dx = 32 * Math.cos(a), dy = 32 * Math.sin(a);
+  const enamel = ctx.createLinearGradient(-dx, -dy, dx, dy);
+  enamel.addColorStop(0, s.isLocal ? "#bef5ff" : "#ffd6b5");
+  enamel.addColorStop(0.26, s.isLocal ? "#52c9ff" : "#ff8d72");
+  // A narrow highlight sweeps back over the plating during recoil.
+  const shot = !s.reducedMotion && eventFor(s.events, "shot", p.id, s.time, 170);
+  if (shot) {
+    const t = clamp((s.time - shot.start) / 170, 0, 1);
+    const at = 0.35 + 0.49 * t;
+    enamel.addColorStop(at - 0.08, paint.body);
+    enamel.addColorStop(at, t < 0.7 ? paint.light : paint.body);
+    enamel.addColorStop(at + 0.08, paint.body);
+  } else enamel.addColorStop(0.55, paint.body);
+  enamel.addColorStop(1, paint.dark);
+  paint.body = enamel;
+  return paint;
+}
 function finish(ctx, color) {
   ctx.fillStyle = color;
   ctx.fill();
