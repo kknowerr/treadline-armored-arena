@@ -2903,9 +2903,25 @@ test("Mountaineer: bursts, the Ice-a-Rang both ways, Rock Wall and Ice³ Cold", 
   assert.equal(Kit.speed(b, start + 9000), Kit.classes.soldier.speed);
 });
 
-test("Hive: drones launch on charges, fire at the target, screen rounds and split into a Swarm", () => {
+test("Hive: drones launch on charges, fire at the target, screen rounds and split into a Swarm", (t) => {
   const Kit = require("./loadouts.js");
-  const { a, b, r, use, advance, start } = duel("hive", "soldier");
+  // The host's clock follows the simulated time, so a slow run gives the same result.
+  const real = Date.now;
+  let clock = 1e12;
+  Date.now = () => clock;
+  t.after(() => (Date.now = real));
+  const game = duel("hive", "soldier"),
+    { a, b, r, start } = game,
+    use = (p, type, age = 0, angle = 0) => {
+      clock = start + age;
+      return game.use(p, type, age, angle);
+    },
+    advance = (from, steps) => {
+      for (let i = 0; i < steps; i++) {
+        clock = start + from + (i * 1000) / 60;
+        tick(r, clock);
+      }
+    };
   r.startsAt = start - 60000;
   Object.assign(a, { x: 2150, y: 2500 });
   Object.assign(b, { x: 2450, y: 2500 });
@@ -2919,13 +2935,15 @@ test("Hive: drones launch on charges, fire at the target, screen rounds and spli
   const dealt = b.maxHp - b.hp;
   assert(dealt >= 7 * 3 && dealt <= 15 * 3, "drone damage " + dealt);
   // Rounds can destroy a drone.
-  const d = r.hive[0];
-  d.hp = 10;
-  Object.assign(b, { x: a.x, y: a.y - 300 });
-  for (let i = 0; i < 6 && r.hive.includes(d); i++) {
-    use(b, "shoot", 2600 + i * 400, Math.atan2(d.y - b.y, d.x - b.x));
-    advance(2600 + i * 400, 20);
+  // The soldier fires straight down at the drone on top, which is between it and the Hive.
+  for (const x of r.hive) x.hp = 10;
+  for (let i = 0; i < 6 && r.hive.length === 3; i++) {
+    const top = r.hive.reduce((m, x) => (x.y < m.y ? x : m));
+    Object.assign(b, { x: top.x, y: top.y - 100 });
+    use(b, "shoot", 2600 + i * 400, Math.PI / 2);
+    advance(2600 + i * 400, 12);
   }
+  for (const x of r.hive) x.hp = x.maxHp;
   assert.equal(r.hive.length, 2);
   // Recall Screen: drones hug the hull and block rounds without taking damage.
   Object.assign(b, { x: 2450, y: 2500 });
