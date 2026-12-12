@@ -2,6 +2,10 @@
 
 Two players share one room. Pick one of eight tanks from the carousel with the arrows, a swipe or the arrow keys. Each tank shows three descriptors of how it plays. Then create a room and send the invite link. Your opponent opens it, chooses a tank and clicks **Join room**. A four-character code also works when both players open the same host.
 
+## Contributing
+
+`master` is the stable build that the live site runs. Work on your own branch and merge through a pull request. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Host on a desktop
 
 Use a computer that can stay awake while you play. Install Node.js 20 or later and put `cloudflared` on the system PATH.
