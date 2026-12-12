@@ -54,7 +54,7 @@ function use(r, p, m, now, hit, emit) {
   if ((p.siegeReadyAt || p.volleyEnd > now) && p.classId === "artillery")
     return;
   if ((p.cooldowns[m.type] || 0) > now) return;
-  if (p.snaredUntil > now && ["hop", "blink", "blitz", "slam"].includes(m.type)) return;
+  if (p.snaredUntil > now && ["relay", "blink", "blitz", "slam"].includes(m.type)) return;
   if (m.type === Kit.ultimates[p.classId][1]) p.matchStats.ultimates++;
   p.cooldowns[m.type] =
     now +
@@ -89,19 +89,12 @@ function use(r, p, m, now, hit, emit) {
       p.blitzHit = false;
       p.dashTicks = 0;
       break;
-    case "oil":
-      p.rushUntil = now + 2200;
-      p.oilStamp = 0;
-      break;
-    case "hop":
-      startHop(
-        p,
-        Number.isFinite(m.x) ? m.x : p.x + Kit.demo.hop.range * Math.cos(p.angle),
-        Number.isFinite(m.y) ? m.y : p.y + Kit.demo.hop.range * Math.sin(p.angle),
-        others(r, p),
-      );
-      p.airUntil = now + (p.hopTicks * 1000) / 60;
-      p.landing = true;
+    case "relay":
+    case "pincer":
+      if (!require("./flanker.cjs").order(r, p, m, now)) {
+        delete p.cooldowns[m.type];
+        return;
+      }
       break;
     case "slam": {
       const { range, ticks } = Kit.demo.slam;
@@ -244,8 +237,7 @@ function packUp(p, now) {
   p.siegeEnd = p.siegeReadyAt = p.siegeRounds = 0;
   p.cooldowns.siege = now + Kit.ultCooldown(p, Kit.ultimates.artillery[2]);
 }
-// The beam ignores cover, armor and falloff. It fires along the turret as it
-// points when the charge ends.
+// Resolve the release angle immediately, ignoring cover, armor and falloff.
 function fireRail(r, p, hit, emit) {
   const spec = Kit.demo.rail,
     cos = Math.cos(p.angle),
@@ -281,10 +273,6 @@ function igniteOil(r, p, now) {
 
 function stepPlayer(r, p, now, hit, emit) {
   if (p.markReady && now >= p.markReadyUntil) p.markReady = false;
-  if (p.railAt && now >= p.railAt) {
-    p.railAt = 0;
-    fireRail(r, p, hit, emit);
-  }
   if (p.hammerHitAt && now >= p.hammerHitAt) {
     p.hammerHitAt = 0;
     const empowered = p.hammerSwingEmpowered;

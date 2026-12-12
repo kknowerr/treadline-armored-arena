@@ -130,13 +130,14 @@ function react(e, s) {
       for (let i = 0; i < 14; i++) spark(x, y, (i * Math.PI) / 7, 160 + spread(50), e.color);
   else if (e.type === "decoyPop")
     for (let i = 0; i < 12; i++) spark(e.x, e.y, (i * Math.PI) / 6, 130 + spread(40), "#b28cff");
+  // Drone IDs never match player IDs.
+  else if (e.type === "droneShot") add("beam", e.x, e.y, 0, 0, { tx: e.tx, ty: e.ty, life: 175, still: s.reducedMotion });
+  else if (e.type === "droneDown" || e.type === "fizzle")
+    for (let i = 0; i < 10; i++) spark(e.x, e.y, (i * Math.PI) / 5, 140 + spread(50), "#f3b33d");
   else if (!p) return;
   else if (e.type === "shot") fired(p, e, s);
   else if (e.type === "minigun_shot") casing(p, 4, Math.random() < 0.5 ? 1 : -1, 4);
   else if (e.type === "ignite") ignite(p, "#ff8a3c");
-  else if (e.type === "droneShot") add("beam", e.x, e.y, 0, 0, { tx: e.tx, ty: e.ty, life: 110 });
-  else if (e.type === "droneDown" || e.type === "fizzle")
-    for (let i = 0; i < 10; i++) spark(e.x, e.y, (i * Math.PI) / 5, 140 + spread(50), "#f3b33d");
   else if (e.type === "vent")
     for (let i = 0; i < 28; i++) spark(e.x + Math.cos(i * 0.224) * 40, e.y + Math.sin(i * 0.224) * 40, i * 0.224, 380 + spread(60), i % 2 ? "#ff8a3c" : "#ffd36b");
   else if (e.type === "overheat" || e.type === "thermalShock" || e.type === "stuck" || e.type === "slammed")
@@ -287,13 +288,25 @@ const draw = {
   },
   // A drone's quick tracer to its target.
   beam(ctx, q, t) {
-    ctx.globalAlpha = 0.9 * (1 - t);
-    ctx.strokeStyle = "#f3b33d";
-    ctx.lineWidth = 2;
+    const dx = q.tx - q.x, dy = q.ty - q.y;
+    const head = q.still ? 1 : Math.min(1, t / 0.72);
+    const tail = q.still ? 0 : Math.max(0, (t - 0.28) / 0.72);
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (1 - t) * 3);
+    ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.moveTo(q.x, q.y);
-    ctx.lineTo(q.tx, q.ty);
-    ctx.stroke();
+    ctx.moveTo(q.x + dx * tail, q.y + dy * tail);
+    ctx.lineTo(q.x + dx * head, q.y + dy * head);
+    for (const [width, color] of [[7, "#8f491a99"], [4, "#ffb323"], [1.5, "#fffcd4"]]) {
+      ctx.lineWidth = width;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#ffffdb";
+    ctx.beginPath();
+    ctx.arc(q.x + dx * head, q.y + dy * head, head === 1 ? 5 : 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   },
   spark(ctx, q, t) {
     ctx.globalAlpha = 1 - t;

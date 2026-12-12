@@ -115,7 +115,6 @@ export function drawPlayerTank(ctx, p, s) {
     ctx.stroke();
     ctx.restore();
   }
-  if (p.railAt > s.serverTime) drawRailCharge(ctx, p, s, x, y);
   const aura = p.breachUntil > s.serverTime ? "#d67039" : null;
   if (aura) {
     ctx.save();
@@ -129,7 +128,9 @@ export function drawPlayerTank(ctx, p, s) {
   }
   ctx.fillStyle = "#0e1c2bed";
   ctx.beginPath();
-  ctx.roundRect(x - 42, y - 84, 84, 42, 5);
+  const burning = Math.max(0, (p.burnUntil || 0) - s.serverTime);
+  const lift = p.burnStacks || burning ? 10 : 0;
+  ctx.roundRect(x - 42, y - 84 - lift, 84, 42 + lift, 5);
   ctx.fill();
   ctx.fillStyle = "#41515c";
   ctx.fillRect(x - 35, y - 51, 70, 6);
@@ -155,35 +156,11 @@ export function drawPlayerTank(ctx, p, s) {
   ctx.textAlign = "center";
   ctx.font = "700 15px 'Barlow Condensed', system-ui";
   ctx.fillStyle = "#ffffff";
-  ctx.fillText(p.name, x, y - 70, 76);
+  ctx.fillText(p.name, x, y - 70 - lift, 76);
   ctx.font = "700 11px Barlow, system-ui";
   ctx.fillStyle = s.isLocal ? "#84deff" : "#ffa18d";
-  ctx.fillText(p.classId.toUpperCase(), x, y - 55, 78);
-  if (p.burnStacks) drawHeat(ctx, x, y + 54, p.burnStacks);
-  ctx.restore();
-}
-// A thin line that thickens and brightens while the Railgun charges.
-function drawRailCharge(ctx, p, s, x, y) {
-  const spec = DuelKit.demo.rail,
-    t = 1 - (p.railAt - s.serverTime) / spec.windup;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(p.angle);
-  ctx.strokeStyle = teamColor(s, p.id);
-  ctx.globalAlpha = 0.25 + 0.55 * t;
-  ctx.lineWidth = 2 + 6 * t;
-  ctx.setLineDash([18, 10]);
-  ctx.lineDashOffset = -s.time / 6;
-  ctx.beginPath();
-  ctx.moveTo(40, 0);
-  ctx.lineTo(spec.range, 0);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.fillStyle = "#fff";
-  ctx.globalAlpha = 0.6 + 0.4 * t;
-  ctx.beginPath();
-  ctx.arc(70, 0, 4 + 8 * t, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.fillText(p.classId.toUpperCase(), x, y - 55 - lift, 78);
+  if (lift) drawHeat(ctx, x - 35, y - 61, p.burnStacks, burning);
   ctx.restore();
 }
 // Turning brackets around a marked tank. They lock shut while it is snared.
@@ -203,18 +180,21 @@ function drawMark(ctx, x, y, time, snared) {
   }
   ctx.restore();
 }
-// One dot per Incendiary hit, below the tank so damage numbers don't cover
-// them. The tank catches fire when they are all lit.
-function drawHeat(ctx, x, y, stacks) {
-  const { hits } = DuelKit.demo.burn;
-  ctx.lineWidth = 1.5;
+// Separate the next ignition's buildup from the active burn countdown.
+function drawHeat(ctx, x, y, stacks, burning) {
+  const { hits, time } = DuelKit.demo.burn;
+  const step = 70 / hits;
   for (let i = 0; i < hits; i++) {
-    ctx.beginPath();
-    ctx.arc(x + (i - (hits - 1) / 2) * 11, y, 4.5, 0, Math.PI * 2);
-    ctx.fillStyle = i < stacks ? (stacks > hits - 3 ? "#e0321c" : "#ff8a1f") : "#ffffffb0";
-    ctx.strokeStyle = "#4a2410";
-    ctx.fill();
-    ctx.stroke();
+    ctx.fillStyle = i >= stacks ? "#693629" : stacks >= hits - 2 ? "#ff492c" : "#ff962d";
+    ctx.fillRect(x + i * step, y, step - 1, 6);
+    if (i < stacks) {
+      ctx.fillStyle = "#ffe799";
+      ctx.fillRect(x + i * step, y, step - 1, 2);
+    }
+  }
+  if (burning) {
+    ctx.fillStyle = "#ffb72e";
+    ctx.fillRect(x, y + 7, 70 * Math.min(1, burning / time), 2);
   }
 }
 const teamColor = (s, id) => (s.ally(id) ? "#2aa7df" : "#d95f59");

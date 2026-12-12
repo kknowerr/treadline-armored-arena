@@ -26,9 +26,9 @@ const DuelKit = (() => {
       second: ["Frenzy", "frenzy", 8000],
       mode: ["Blitzkrieg", "blitz", 22000],
     }),
-    flanker: chassis(440, 285, 100, 11, 1200, ["SLICK", "AIRBORNE", "FLASHOVER"], {
-      first: ["Oil rush", "oil", 9500],
-      second: ["Impact hop", "hop", 7000],
+    flanker: chassis(440, 285, 100, 11, 1200, ["CROSSFIRE", "DUAL CONTROL", "FLASHOVER"], {
+      first: ["Switch", "relay", 3000],
+      second: ["Pincer", "pincer", 6000],
     }),
     artillery: chassis(450, 215, 760, 74, 408, ["EXPLOSIVE", "BOMBASTIC", "ATMOSPHERIC"], {
       first: ["Proximity Mine", "mine", 4200],
@@ -43,7 +43,7 @@ const DuelKit = (() => {
       first: ["Incendiary Rounds", "incendiary", 9000],
       second: ["Field station", "station", 15000],
     }),
-    tracker: chassis(440, 255, 800, 62, 2100, ["HIGH CALIBER", "TRAPPING", "WELL-PREPARED"], {
+    tracker: chassis(440, 255, 800, 62, 2300, ["HIGH CALIBER", "TRAPPING", "WELL-PREPARED"], {
       first: ["Bouncing Round", "ricochet", 8000],
       second: ["Mark", "mark", 9000],
     }),
@@ -134,7 +134,7 @@ const DuelKit = (() => {
       330,
       "Last stand · 15% more armor class below one-third health",
     ],
-    flanker: [340, "Extended dash"],
+    flanker: [340, "Crossfire · both hulls deal 25% more gun damage from behind the enemy turret"],
     artillery: [330, "Splash payload · rockets damage everything near the blast"],
     scout: [
       280,
@@ -281,6 +281,7 @@ const DuelKit = (() => {
     // Share of gun damage healed during Frenzy, at full health and at 1 HP.
     lifesteal: { full: 0.15, low: 0.4 },
     // "steer" is how fast movement keys shift the landing point in the air.
+    wing: { range: 430, hold: 4000, damage: 0.55, cadence: 280, rear: 0.25 },
     hop: { range: 340, radius: 140, ticks: 48, steer: 150, damage: 85 },
     // Soldier leaps up to "range" and lands for "damage" within "radius". The
     // arena around the landing spot lasts "time". Inside it the Soldier gets
@@ -352,7 +353,7 @@ const DuelKit = (() => {
     flameTwists: { oil: 2000, shock: 0.25, shockTime: 1000, reveal: 200 },
     // Heat Vent: "base" plus "perHeat" for each point of Heat within "radius",
     // pushes "push" away, "slam" more if that drives a tank into cover.
-    vent: { radius: 160, base: 30, perHeat: 0.9, push: 120, slam: 20 },
+    vent: { radius: 190, base: 40, perHeat: 1.05, push: 120, slam: 20 },
     // Thermite Slug flies "speed" up to "range". On cover it melts a
     // "crater" after "fuse". On a tank it burns "damage" over "burn".
     thermite: { speed: 520, range: 380, radius: 12, fuse: 1200, crater: 90, damage: 90, burn: 1500, ticks: 6 },
@@ -451,7 +452,7 @@ const DuelKit = (() => {
     // A tank within "reach" of a pad comes out "exit" units from its partner,
     // toward the middle, and can't use a pad again for "rest" ms.
     portal: { radius: 42, reach: 36, exit: 80, cycle: 15000, rest: 1200, colors: ["#9b5fd6", "#e3a21f"] },
-    rail: { range: 1800, width: 16, damage: 125, windup: 300 },
+    rail: { range: 1800, width: 16, damage: 125 },
     // A dash started within "dodge" ms of the hit cancels it, and one started
     // within "graze" ms halves it.
     miniMissile: {
@@ -497,8 +498,8 @@ const DuelKit = (() => {
     hammer: "Press to ready, press again to swing for 70 damage and a 0.8s stun (1.4s when empowered)",
     frenzy: "Fire faster for 4s, cooldown starts after. Hits heal 15% of damage, up to 40% at low health",
     blitz: "Charge for 125 damage. Your next hammer stuns for longer. Locks on to a tank in range and chases it until it breaks line of sight",
-    oil: "Speed boost for 2.2s that leaves slowing oil behind",
-    hop: "Aim where to land, over cover too, for 85 damage. Steer in the air",
+    relay: "Take control of your indestructible AI partner. You keep your HP and cooldowns. Only the piloted hull takes hits",
+    pincer: "Send your partner to a point up to 430 units away for 4s. It aims and fires on its own",
     flashover: "Sets all your oil on fire for 4s. 2s speed boost that lays more",
     rocket: "Slow rocket for 74 damage with splash",
     mine: "Hidden mine for 82 damage. Up to 3 at once",
@@ -506,7 +507,7 @@ const DuelKit = (() => {
     siege: "Zooms out over the arena. Place 4 shots for 100 damage each",
     charge: "Sticks to a tank inside its circle, but not through walls. Press again: 115 damage, or destroys a tank below 20% health",
     blink: "Teleport up to 240 units, even through walls",
-    railgun: "Charges for 0.3s, then fires a beam through walls for 125 damage",
+    railgun: "Instantly fires a beam through walls for 125 damage",
     incendiary: "For 3.5s, every 10 hits set the target on fire. Minigun rounds don't count",
     station: "Area that heals you and speeds up your fire for 5s",
     firepower: "Minigun for 6.5s that tears through cover. Hold fire to spin it up",
@@ -521,7 +522,7 @@ const DuelKit = (() => {
     launch: "Launch a 40-health drone that circles 160 units out and fires for 3 damage every 0.5s within 460 units. Up to 3, 3 charges. Anything that hits tanks hurts drones",
     recall: "For 3s your drones circle 50 units out and block rounds, taking the damage",
     swarm: "Each drone you have out splits into 3 homing micro-drones, 22 damage each. Needs at least one drone",
-    heatvent: "Dump your Heat in a 160-unit ring: 30 damage plus 0.9 per Heat, and a push. More if it drives them into cover",
+    heatvent: "Dump your Heat in a 190-unit ring: 40 damage plus 1.05 per Heat, and a push. More if it drives them into cover",
     thermite: "A slow slug that sticks. On cover it melts a hole after 1.2s, on a tank it burns for 90 and adds 4 Scorch",
     meltdown: "6s aura that burns 30 damage a second and melts cover. The stream never overheats. Ends in a 100-damage blast",
     tether: "Link to the teammate nearest your aim for 5s. You take 30% of the damage they take",

@@ -472,7 +472,7 @@ function drawMap(ctx, w, local, players, drones) {
   return scale;
 }
 // "between" puts the map between the two health bars, clear of touch buttons.
-export function drawRadar(ctx, local, players, drones, ping, now, between, storm, top) {
+export function drawRadar(ctx, local, players, drones, ping, now, between, storm, top, wing) {
   const bounds = DuelMap.bounds,
     w = between ? 130 : Math.min(170, innerWidth * 0.29);
   ctx.save();
@@ -487,6 +487,17 @@ export function drawRadar(ctx, local, players, drones, ping, now, between, storm
     ctx.translate(-bounds.x * scale, -bounds.y * scale);
     ctx.scale(scale, scale);
     stormShape(ctx, storm, "#a45be080", 2 / scale);
+    ctx.restore();
+  }
+  if (wing) {
+    ctx.save();
+    ctx.translate((wing.x - bounds.x) * scale, (wing.y - bounds.y) * scale);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = "#ffe38d";
+    ctx.strokeStyle = "#12292e";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(-4, -4, 8, 8);
+    ctx.strokeRect(-4, -4, 8, 8);
     ctx.restore();
   }
   if (ping?.until > now) {

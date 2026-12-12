@@ -156,6 +156,8 @@ function drawFlanker(ctx, p, s, { body, dark, light }, rect) {
   ctx.lineTo(20, 5);
   ctx.stroke();
   hatch(ctx, -3, dark, light);
+  for (let i = 0; i <= (p.wingSide || 0); i++)
+    rect(-17 + i * 5, -8, 3, 16, 1, "#ffe38d");
 }
 function drawScout(ctx, p, s, { body, dark, light }, rect) {
   const shot = lastShot(p, s, 110),

@@ -26,7 +26,7 @@ const DuelMap = (() => {
     };
   }
   const arenas = {
-    yard: layout("The Yard", "Open middle · covered flanks", 2000, 1300, 350, [1610, 2280], [
+    yard: layout("Motor Pool", "Open middle · covered flanks", 2000, 1300, 350, [1610, 2280], [
       [1940, 2200, 200, 70],
       [2260, 2120, 75, 220],
       [1700, 2420, 90, 160],
@@ -36,7 +36,7 @@ const DuelMap = (() => {
       [1550, 1950, 230, 170],
       [1740, 2200, 140, 140],
     ]),
-    foundry: layout("Foundry", "Close quarters · winding lanes", 1800, 1200, 480, [1730, 2160], [
+    foundry: layout("Switchback", "Close quarters · winding lanes", 1800, 1200, 480, [1730, 2160], [
       [2210, 2350, 90, 300],
       [1840, 2230, 230, 80],
       [2190, 2020, 80, 200],
@@ -47,7 +47,7 @@ const DuelMap = (() => {
       [1840, 1980, 210, 160],
       [1660, 2260, 120, 120],
     ]),
-    badlands: layout("Badlands", "Long sightlines · scattered cover", 2100, 1400, 600, [1590, 2070], [
+    badlands: layout("Proving Ground", "Long sightlines · scattered cover", 2100, 1400, 600, [1590, 2070], [
       [1690, 2420, 95, 160],
       [2070, 2110, 135, 95],
       [2280, 2280, 100, 90],
@@ -57,7 +57,7 @@ const DuelMap = (() => {
       [2110, 2430, 160, 140],
       [1490, 2300, 130, 170],
     ]),
-    crossroads: layout("Crossroads", "Four gates · central courtyard", 2000, 1400, 540, [1640, 1950], [
+    crossroads: layout("Four Corners", "Four gates · central courtyard", 2000, 1400, 540, [1640, 1950], [
       [2190, 2230, 205, 100],
       [2190, 2330, 100, 80],
       [1800, 2050, 90, 240],

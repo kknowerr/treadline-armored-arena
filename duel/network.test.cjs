@@ -183,8 +183,8 @@ test("each new chassis has a working kit and server-owned ability cooldowns", ()
     }
     if (id === "flanker") {
       tick(r, Date.now() + 10);
-      assert(r.fields.some((f) => f.mode === "oil"));
-      assert(p.airUntil > Date.now());
+      assert(p.wing && p.wing.until > Date.now());
+      assert.equal(p.wingSide, 1);
     }
   }
 });
@@ -323,7 +323,7 @@ test("cover blocks movement and stops shells without a ricochet; hop clears a ba
   a.y = 2300;
   move(a, { x: 0, y: -1, angle: -Math.PI / 2 }, b, 285);
   assert.equal(a.y, 2300);
-  use(a, "hop", 0, -Math.PI / 2);
+  require("./motion.js").startHop(a, a.x, a.y - 340, [b]);
   advance(200, 50);
   assert(a.y < 2170);
   assert.equal(a.hopTicks, 0);
@@ -567,7 +567,7 @@ test("Scout blinks through cover but never lands inside it", () => {
   assert(b.a.x < 1915 && arena.clear(b.a.x, b.a.y));
 });
 
-test("railgun charges for 0.3s, then fires along the aim and pierces cover for 125", () => {
+test("railgun fires immediately along the aim and pierces cover for 125", () => {
   for (const [angle, damage] of [
     [0, 125],
     [0.5, 0],
@@ -578,12 +578,7 @@ test("railgun charges for 0.3s, then fires along the aim and pierces cover for 1
     b.x = 2400;
     a.y = b.y = 2200;
     use(a, "railgun", 0, angle);
-    assert.equal(a.railAt, start + 300);
-    advance(0, 17);
-    assert.equal(b.hp, b.maxHp);
-    advance(290, 2);
     assert.equal(b.maxHp - b.hp, damage);
-    assert.equal(a.railAt, 0);
     use(a, "railgun", 400, 0);
     advance(400, 30);
     assert.equal(b.maxHp - b.hp, damage);
@@ -845,6 +840,8 @@ test("main guns hit their DPS targets in the 60 Hz simulation", () => {
   for (const [id, target] of Object.entries(targets)) {
     const { r, a, b, start } = duel(id, "scout");
     b.maxHp = b.hp = 1e6;
+    // Isolate the main gun from autonomous partner fire.
+    if (id === "flanker") a.empUntil = start + 21000;
     const first = [];
     for (let i = 0; i < 1200; i++) {
       b.x = a.x + 110;
@@ -893,7 +890,7 @@ test("hop lands on the aimed point, steers in the air and never ends in cover", 
   a.y = 2500;
   const hop = (x, y) => {
     a.cooldowns = {};
-    action(r, a, { type: "hop", life: a.life, angle: 0, x, y }, start);
+    startHop(a, x, y, [b]);
     const path = [];
     while (a.hopTicks) {
       a.queue.push({ seq: ++a.lastProcessedInput, x: 0, y: 0, angle: 0 });
@@ -1498,7 +1495,7 @@ test("a rushing Flanker drives through tanks, and nobody gets stuck inside", () 
   a.seq = 0;
   drive(0, 30, 1);
   assert(a.x <= 2340);
-  use(a, "oil", 600);
+  use(a, "flashover", 600);
   drive(600, 30, 1);
   assert(a.x > 2460);
   // The rush ends while the tanks overlap: only driving apart works.
@@ -1699,7 +1696,7 @@ test("no weapon or ability hurts a teammate, and area attacks hit every enemy", 
     ["soldier", "shoot", 1], ["tesla", "shoot", 1], ["gunner", "shoot", 1],
     ["artillery", "rocket", 2], ["artillery", "volley", 1], ["artillery", orbital, 2],
     ["soldier", "cut", 2], ["scout", "railgun", 2], ["enforcer", "hammer", 2],
-    ["enforcer", "blitz", 1], ["flanker", "hop", 2], ["scout", "charge", 2],
+    ["enforcer", "blitz", 1], ["flanker", "shoot", 1], ["scout", "charge", 2],
     ["tesla", "grenade", 2],
   ];
   for (const [id, what, most] of cases) {
@@ -3146,7 +3143,7 @@ test("Flamer: the stream, Heat, Scorch, Heat Vent, Thermite Slug and Meltdown", 
   a.heat = 50;
   a.overheatUntil = 0;
   use(a, "heatvent", 5000);
-  assert.equal(b.maxHp - b.hp, Math.round((30 + 45) * 0.91));
+  assert.equal(b.maxHp - b.hp, Math.round((40 + 52.5) * 0.91));
   assert.equal(b.x, 2520);
   assert.equal(a.heat, 0);
   // Thermite Slug sticks to the tank: 90 over 1.5s and four Scorch stacks.
@@ -3732,4 +3729,83 @@ test("every tank and item has a distinct armory insignia", async () => {
       seen.add(paths.join(" "));
     }
   }
+});
+
+test("Flanker swaps hulls without healing or resetting cooldowns and can direct its wing", () => {
+  const { r, a, b, use, start, advance } = duel("flanker");
+  Object.assign(a, { x: 2440, y: 2500, hp: 111 });
+  Object.assign(b, { x: 3020, y: 2500 });
+  advance(0, 1);
+  const w = a.wing, life = a.life;
+  assert(w && !r.players.has(w.id));
+  const pos = p => [p.x, p.y];
+  const first = pos(a), second = pos(w);
+  use(a, "relay", 1);
+  assert.deepEqual(pos(a), second);
+  assert.deepEqual(pos(w), first);
+  assert.equal(a.life, life);
+  assert.equal(a.hp, 111);
+  use(a, "relay", 3000);
+  assert.deepEqual(pos(a), second);
+  use(a, "relay", 3001);
+  assert.deepEqual(pos(a), first);
+  action(r, a, { type: "pincer", life, angle: 0, x: 2680, y: 2500 }, start + 3010);
+  assert.deepEqual(w.goal, { x: 2680, y: 2500 });
+  assert.equal(w.until, start + 7010);
+  assert.equal(a.cooldowns.pincer, start + 9010);
+  advance(3020, 70);
+  assert(Math.hypot(w.x - 2680, w.y - 2500) < 10);
+  Object.assign(b, { x: w.x, y: w.y });
+  use(a, "relay", 6100);
+  assert.deepEqual(pos(a), first);
+  assert(!a.cooldowns.relay);
+  resetRound(r, true);
+  assert.equal(a.wing, null);
+});
+
+test("Flanker rear bonus uses the enemy turret, excluding exactly sideways hits", () => {
+  for (const [angle, damage] of [[0, 14], [Math.PI / 2, 11], [-Math.PI / 2, 11], [Math.PI, 11]]) {
+    const { a, b, use, advance } = duel("flanker", "scout");
+    Object.assign(a, { x: 2440, y: 2500 });
+    Object.assign(b, { x: 2550, y: 2500, angle });
+    use(a, "shoot");
+    advance(0, 5);
+    assert.equal(b.maxHp - b.hp, damage, String(angle));
+  }
+});
+
+test("Flanker wing respects cloaking and Easy reaction time, and credits the pilot", () => {
+  const { a, b, r, start, advance } = duel("flanker", "scout");
+  Object.assign(a, { x: 2420, y: 2500, angle: 0 });
+  Object.assign(b, { x: 2820, y: 2500, cloakUntil: start + 1200 });
+  advance(0, 110);
+  assert.equal(r.bullets.length, 0);
+  assert.equal(b.hp, b.maxHp);
+  for (let i = 110; i < 180 && !r.bullets.length; i++) advance(i * 1000 / 60, 1);
+  assert(a.wing.fireAt > start + 2000);
+  assert.equal(r.bullets[0]?.owner, a.id);
+});
+
+test("Hive shots animate even when the drone ID has no matching player", async () => {
+  const { stepEffects, drawHighEffects, resetEffects } = await import("./renderers/effects.js");
+  resetEffects();
+  const scene = {
+    camera: { x: 0, y: 0 }, time: 1000, players: [], missiles: [], bullets: [],
+    events: [{ type: "droneShot", id: "drone", x: 0, y: 0, tx: 200, ty: 0 }],
+  };
+  const heads = [];
+  const noop = () => {};
+  const ctx = { save: noop, restore: noop, translate: noop, beginPath: noop, moveTo: noop,
+    lineTo: noop, stroke: noop, fill: noop, arc: x => heads.push(x) };
+  stepEffects(scene);
+  drawHighEffects(ctx, scene);
+  scene.time += 30;
+  stepEffects(scene);
+  drawHighEffects(ctx, scene);
+  assert(heads[0] > 0 && heads[0] < heads[1] && heads[1] <= 200);
+  scene.time += 100;
+  stepEffects(scene);
+  drawHighEffects(ctx, scene);
+  assert.equal(heads.length, 2);
+  resetEffects();
 });

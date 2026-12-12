@@ -44,12 +44,12 @@ function shoot(r, p, now, from = p, turret = false, bonus = 1) {
     : c.bulletSpeed *
       (Kit.has(p, "velocity") ? 1.2 : 1) *
       (Kit.has(p, "draining") ? 1 + Kit.demo.draining.velocity : 1);
-  const tracer = !turret && Kit.has(p, "tracer") && !(p.tracerAt > now);
+  const tracer = from === p && !turret && Kit.has(p, "tracer") && !(p.tracerAt > now);
   if (tracer) p.tracerAt = now + 7000;
   const amp = !turret && p.ampUntil > now ? p.capacitorAmp : 0;
   // Lodestone's rounds are red and blue in turn.
   if (!turret && p.classId === "lodestone") p.polarity = p.polarity === "red" ? "blue" : "red";
-  const bounces = !turret && p.bounceReady,
+  const bounces = from === p && !turret && p.bounceReady,
     { ricochet } = Kit.demo;
   if (bounces) p.bounceReady = false;
   // A shotgun fires a fan of pellets that drop after a short flight.
@@ -258,6 +258,9 @@ function step(r, now, hit, emit) {
           { mark } = Kit.demo,
           gun = !["fragment", "turret", "minigun"].includes(b.kind),
           marked = gun && foe.markBy === owner.id && foe.markUntil > now;
+        // A rear hit travels in the direction the victim is looking.
+        if (gun && !blast && owner.classId === "flanker" && Math.cos(b.angle - foe.angle) > 1e-6)
+          amount *= 1 + Kit.demo.wing.rear;
         if (marked) amount += mark.damage;
         // A weak spot from Advanced Plate Targeting, on the side facing this round.
         const { apt } = Kit.demo;

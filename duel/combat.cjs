@@ -1,4 +1,5 @@
 const { freshStats, heal, publicStats } = require("./match-stats.cjs");
+const Flanker = require("./flanker.cjs");
 const Ballistics = require("./ballistics.cjs");
 const arena = require("./map.js");
 const crypto = require("node:crypto");
@@ -142,7 +143,7 @@ function playerPublic(p) {
     slowUntil: p.slowUntil,
     stationBuff: p.stationBuff,
     breachUntil: p.breachUntil,
-    railAt: p.railAt,
+    wingSide: p.classId === "flanker" ? p.wingSide : undefined,
     seekingUntil: p.seekingUntil,
     incendiaryUntil: p.incendiaryUntil,
     firepowerStart: p.firepowerStart,
@@ -303,6 +304,10 @@ function snapshot(r, now = Date.now()) {
     ws.send(
       JSON.stringify({
         ...state,
+        wings: tanks(r).filter(o => o.alive && o.classId === "flanker" && o.wing &&
+          near(r, viewer, o.wing) && (o.team === viewer.team ||
+            (!(o.cloakUntil > now) && !unseen(o.wing, viewer, r.fields, now))))
+          .map(o => Flanker.view(o, viewer, now)),
         ...(shopping(r, p) && { purchases: p.purchases }),
         ...(spectating && { spectating }),
         ...(r.mode === "ffa" && {
@@ -356,7 +361,8 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1, map = "yard") {
     dashTouch: new Set(),
     dashHits: new Set(),
     breachUntil: 0,
-    railAt: 0,
+    wing: null,
+    wingSide: 0,
     dashTicks: 0,
     dashAngle: 0,
     seekingUntil: 0,
@@ -892,7 +898,7 @@ function action(r, p, m, now = Date.now()) {
       if (m.type === "flashover") {
         Special.igniteOil(r, p, now);
         p.rushUntil = Math.max(p.rushUntil, now + 2000);
-      } else p.railAt = now + DEMO.rail.windup;
+      } else Special.fireRail(r, p, hitBy(p), broadcast);
       broadcast(r, { type: "ability", name: m.type, id: p.id, x: p.x, y: p.y });
       return;
     }
@@ -1227,6 +1233,8 @@ function tick(r, now) {
     const now = Math.hypot(p.x - p.fromX, p.y - p.fromY) / STEP;
     p.pace = (p.pace || 0) + (Math.min(now, 1000) - (p.pace || 0)) * Math.min(1, (STEP * 1000) / DEMO.fade.pace);
   }
+  for (const p of r.players.values())
+    if (p.alive && p.classId === "flanker") Flanker.step(r, p, now);
   Juggernaut.step(r, now, hitBy, broadcast);
   Mirage.step(r, now);
   stepStorm(r, now);

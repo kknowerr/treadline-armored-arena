@@ -136,7 +136,7 @@ const viewWidth = () => innerWidth / zoom,
   viewHeight = () => innerHeight / zoom;
 // Tanks whose ultimate sits on the weapon-mode key, Q by default.
 const modeUlt = (p) => ["mountaineer", "hive", "flamer", "warden", "sapper", "lodestone", "lancer", "mirage", "juggernaut"].includes(p.classId);
-const targeted = ["grenade", "charge", "hop", "supply", "slam", "rockwall", "icicle", "tripwire"];
+const targeted = ["grenade", "charge", "pincer", "supply", "slam", "rockwall", "icicle", "tripwire"];
 const castRanges = {
   cut: [demo.cut.reach, 0],
   shield: [0, 50],
@@ -146,8 +146,7 @@ const castRanges = {
   hammer: [demo.hammer.reach + 30, 0],
   blitz: [demo.blitz.range, 0],
   frenzy: [0, 43],
-  oil: [-28, 52],
-  hop: [demo.hop.range, demo.hop.radius],
+  pincer: [demo.wing.range, 30],
   mine: [0, demo.mine.radius],
   volley: [(demo.miniMissile.speed * demo.miniMissile.life) / 1000, 0],
   siege: [0, 50],
@@ -232,27 +231,6 @@ const enemiesIn = (players) => players.filter((p) => p.team !== myTeam());
 // The tanks this one can bump into. Hidden ones have no known position.
 const tanksAround = (players) =>
   players.filter((p) => p.id !== seat.id && !p.hidden);
-// Shows the real landing spot, after cover and other tanks are avoided.
-function drawHopAim(local) {
-  if (local.hopTicks > 0) return;
-  const d = sight("hop").d,
-    spot = hopTarget(
-      local,
-      local.x + d * Math.cos(aim),
-      local.y + d * Math.sin(aim),
-      tanksAround(latest.players),
-    );
-  ctx.save();
-  ctx.strokeStyle = settings.prefs.contrast ? "#111" : "#147697";
-  ctx.lineWidth = 2;
-  ctx.setLineDash([8, 5]);
-  ctx.beginPath();
-  ctx.moveTo(local.x - camera.x, local.y - camera.y);
-  ctx.lineTo(spot.x - camera.x, spot.y - camera.y);
-  ctx.stroke();
-  ctx.restore();
-  landingMark(spot, "#147697");
-}
 // Corner brackets around the tank Blitzkrieg is locked on to.
 function drawLock(target, color, now) {
   ctx.save();
@@ -295,7 +273,7 @@ function drawSight(local, now) {
     ((aimTrace?.until || 0) > now && aimTrace.type);
   // The hammer shows its reach only once it can swing.
   if (!type || (type === "hammer" && !hammerReady)) return;
-  if (type === "hop") return drawHopAim(local);
+  if (type === "relay") return;
   if (
     type === "blitz" &&
     (local.blitzLock && serverNow(now) < local.blitzEnd
@@ -308,12 +286,11 @@ function drawSight(local, now) {
     y = local.y - camera.y;
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(
-    charge
-      ? Math.atan2(charge.y - local.y, charge.x - local.x)
-      : aim,
-  );
-  let end = charge ? Math.hypot(charge.x - local.x, charge.y - local.y) : d;
+  const spot = type === "pincer"
+    ? hopTarget(local, local.x + d * Math.cos(aim), local.y + d * Math.sin(aim), [], demo.wing.range)
+    : charge;
+  ctx.rotate(spot ? Math.atan2(spot.y - local.y, spot.x - local.x) : aim);
+  let end = spot ? Math.hypot(spot.x - local.x, spot.y - local.y) : d;
   if (type === "rocket") {
     const block = DuelMap.hit(
       local.x,
@@ -751,7 +728,11 @@ function updateState(m, now) {
   const next = { ...self, cooldowns: { ...self.cooldowns } },
     others = tanksAround(m.players);
   for (const i of pending) simulate(next, i, others, m.serverTime);
-  if (!reset) {
+  if (!reset && self.wingSide !== predicted.wingSide) {
+    smoothX = smoothY = 0;
+    lastPrint.delete(self.id);
+    dashFrame = null;
+  } else if (!reset) {
     smoothX += predicted.x - next.x;
     smoothY += predicted.y - next.y;
   }
@@ -1223,7 +1204,7 @@ const running = {
   breakdown: "breakdownUntil",
   frenzy: "frenzyUntil",
   blitz: "blitzEnd",
-  oil: "rushUntil",
+  flashover: "rushUntil",
   incendiary: "incendiaryUntil",
   firepower: "firepowerUntil",
   seeking: "seekingUntil",
@@ -1443,7 +1424,7 @@ function inputStep(now) {
   }
 }
 function blended(a, b, q) {
-  if (!a || a.life !== b.life || a.alive !== b.alive || a.hidden !== b.hidden)
+  if (!a || a.life !== b.life || a.wingSide !== b.wingSide || a.alive !== b.alive || a.hidden !== b.hidden)
     return b;
   const result = { ...b, x: a.x + (b.x - a.x) * q, y: a.y + (b.y - a.y) * q };
   if (Number.isFinite(b.trackTravel))
@@ -1556,6 +1537,49 @@ function render(now, elapsed) {
   });
   drawLowEffects(ctx, scene);
   drawDashes(ctx, scene);
+  // The local pilot switches immediately, ahead of interpolated remote movement.
+  const wings = (end.wings ? interp("wings") : []).map(w =>
+    w.owner === local.id && w.wingSide !== local.wingSide
+      ? latest.wings?.find(next => next.owner === local.id) || w : w);
+  for (const w of wings) {
+    const ally = w.team === local.team, own = w.owner === watched.id;
+    const x = w.x - camera.x, y = w.y - camera.y;
+    const color = own ? "#ffe38d" : ally ? "#89e3ff" : "#ff9b87";
+    if (own && w.goal) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(w.goal.x - camera.x, w.goal.y - camera.y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(w.goal.x - camera.x, w.goal.y - camera.y, 24, 0, 2 * Math.PI);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(0.82, 0.82);
+    ctx.globalAlpha = 0.73;
+    drawPlayerTank(ctx, { ...w, classId: "flanker", wingSide: 1 - w.wingSide },
+      { ...scene, camera: w, portrait: true, isLocal: ally });
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.arc(0, 0, 40, 0, 2 * Math.PI);
+    ctx.stroke();
+    ctx.fillStyle = "#102429";
+    ctx.fillRect(-28, -64, 56, 20);
+    ctx.fillStyle = color;
+    ctx.textAlign = "center";
+    ctx.font = "bold 15px system-ui";
+    ctx.fillText(own ? "MY AI" : "AI", 0, -49);
+    ctx.restore();
+  }
   for (const p of players)
     if (p.alive && p.hopTicks > 0)
       landingMark({ x: p.hopX, y: p.hopY }, p.team === local.team ? "#147697" : "#c2403a");
@@ -1735,6 +1759,7 @@ function render(now, elapsed) {
     touch.on,
     storm,
     (ffa() ? $("board").offsetHeight : barsHeight) + 36,
+    wings.find(w => w.owner === watched.id),
   );
   ctx.restore();
 }

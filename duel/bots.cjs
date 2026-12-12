@@ -371,11 +371,10 @@ function useKit(r, p, mind, now, aim) {
       if (can("frenzy") && clear && d < 380) return use("frenzy");
       break;
     case "flanker": {
-      const oil = r.fields.filter((f) => f.mode === "oil" && f.owner === p.id);
-      if (can("flashover") && oil.some((f) => gap(f, t) < f.radius + 25)) return use("flashover");
-      if (can("hop") && clear && d > 130 && d < Kit.demo.hop.range)
-        return use("hop", lead(mind, t, 0.6));
-      if (can("oil") && clear && d < 520) return use("oil");
+      if (can("flashover") && clear && d < 200) return use("flashover");
+      if (can("relay") && hurt && p.wing && gap(p.wing, t) > d + 90) return use("relay");
+      if (can("pincer") && clear && d < 400)
+        return use("pincer", { x: t.x - Math.sin(aim) * 180, y: t.y + Math.cos(aim) * 180 });
       break;
     }
     case "artillery":
@@ -626,4 +625,4 @@ function step(r, now) {
     } else if (now >= r.startsAt) drive(r, p, now);
   }
 }
-module.exports = { makeBot, step, LEVELS };
+module.exports = { makeBot, step, LEVELS, waypoint };
