@@ -235,7 +235,7 @@ function step(r, now, hit, emit) {
           foe.snaredUntil = now + mark.snare;
           foe.dashTicks = 0;
           emit(r, { type: "snare", id: foe.id, x: foe.x, y: foe.y });
-        } else if (dealt && gun && owner.markReady) {
+        } else if (dealt && gun && owner.markReady && owner.markReadyUntil > now) {
           owner.markReady = false;
           foe.markBy = owner.id;
           foe.markUntil = now + mark.time;

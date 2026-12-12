@@ -557,19 +557,25 @@ test("Scout blinks through cover but never lands inside it", () => {
   assert(b.a.x < 1915 && arena.clear(b.a.x, b.a.y));
 });
 
-test("railgun fires at once along the current aim and pierces cover for 125", () => {
+test("railgun charges for 0.3s, then fires along the aim and pierces cover for 125", () => {
   for (const [angle, damage] of [
     [0, 125],
     [0.5, 0],
     [Math.PI, 0],
   ]) {
-    const { a, b, use } = duel("scout", "gunner");
+    const { a, b, use, advance, start } = duel("scout", "gunner");
     a.x = 2200;
     b.x = 2400;
     a.y = b.y = 2200;
     use(a, "railgun", 0, angle);
+    assert.equal(a.railAt, start + 300);
+    advance(0, 17);
+    assert.equal(b.hp, b.maxHp);
+    advance(290, 2);
     assert.equal(b.maxHp - b.hp, damage);
-    use(a, "railgun", 50, 0);
+    assert.equal(a.railAt, 0);
+    use(a, "railgun", 400, 0);
+    advance(400, 30);
     assert.equal(b.maxHp - b.hp, damage);
   }
 });
@@ -624,6 +630,7 @@ test("nobody can act or move until the round countdown ends", () => {
   tick(r, r.startsAt);
   assert(a.x < from);
   action(r, a, { type: "railgun", angle: 0, life: a.life }, r.startsAt + 5000);
+  tick(r, r.startsAt + 5300);
   assert.equal(b.maxHp - b.hp, 125);
 });
 
@@ -1166,6 +1173,7 @@ test("training starts alone, repairs tanks, and swaps tanks and items freely", (
   // Destroying the target counts and repairs it without ending the round.
   target.hp = 100;
   action(r, p, { type: "railgun", angle: 0, life: p.life }, start);
+  tick(r, start + 300);
   assert.equal(view.destroyed, 1);
   assert.equal(target.hp, target.maxHp);
   assert.equal(r.phase, "fight");
@@ -1173,10 +1181,12 @@ test("training starts alone, repairs tanks, and swaps tanks and items freely", (
 
   // Cooldowns apply until they are switched off.
   action(r, p, { type: "railgun", angle: 0, life: p.life }, start + 10);
+  tick(r, start + 310);
   assert.equal(target.hp, target.maxHp);
   send({ noCooldowns: true });
   run(20, 1);
-  action(r, p, { type: "railgun", angle: 0, life: p.life }, start + 40);
+  action(r, p, { type: "railgun", angle: 0, life: p.life }, start + 340);
+  tick(r, start + 640);
   assert.equal(target.maxHp - target.hp, 125);
 
   send({ item: "plating" });
@@ -1522,6 +1532,7 @@ test("ultimates unlock five seconds into a round", () => {
   fire(4999);
   assert.equal(b.hp, b.maxHp);
   fire(5000);
+  tick(r, start + 5300);
   assert.equal(b.hp, b.maxHp - 125);
   assert.equal(a.cooldowns.railgun, start + 5000 + 15000);
   assert(!Kit.ultLocked(0, start));
@@ -2090,7 +2101,7 @@ test("only kills made by an ultimate count toward Ultimate Abuser", () => {
     d.advance(10, 30);
   };
   assert.equal(kills("scout", firing()), 0);
-  assert.equal(kills("scout", ({ a, use }) => use(a, "railgun")), 1);
+  assert.equal(kills("scout", ({ a, use, advance }) => (use(a, "railgun"), advance(0, 20))), 1);
   assert.equal(kills("soldier", firing(({ a, use }) => use(a, "breach"))), 1);
   assert.equal(kills("tesla", firing()), 0);
   assert.equal(
@@ -2354,11 +2365,19 @@ test("Mark snares on the second hit, and only for the tank that placed it", () =
   assert.equal(startDash(b, 0, now), false);
   assert(Kit.speed(b, b.snaredUntil + 1) > 0);
   assert.equal(shot(2700), plain);
-  // A mark runs out if nothing follows it up.
+  // A mark runs out after 5s if nothing follows it up.
   use(a, "mark", 10000);
   shot(10000);
   assert.equal(b.markBy, a.id);
-  assert.equal(shot(19000), plain);
+  assert.equal(shot(15100), plain);
+  // With no hit in the 3s window, there is no mark.
+  use(a, "mark", 20000);
+  assert.equal(a.markReady, true);
+  advance(20000, 185);
+  assert.equal(a.markReady, false);
+  shot(23200);
+  assert.notEqual(b.markUntil > start + 23300, true);
+  assert.equal(a.cooldowns.mark, start + 20000 + 9000);
 });
 
 test("Supply Drop warns, crushes cover, hurts enemies and supplies a teammate", () => {

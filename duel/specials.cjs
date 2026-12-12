@@ -166,6 +166,7 @@ function use(r, p, m, now, hit, emit) {
       break;
     case "mark":
       p.markReady = true;
+      p.markReadyUntil = now + Kit.demo.mark.window;
       break;
     case "supply": {
       const { range, radius, fall, stay } = Kit.demo.supply,
@@ -225,7 +226,8 @@ function packUp(p, now) {
   p.siegeEnd = p.siegeReadyAt = p.siegeRounds = 0;
   p.cooldowns.siege = now + Kit.ultCooldown(p, Kit.ultimates.artillery[2]);
 }
-// The beam is instant and ignores cover, armor and falloff.
+// The beam ignores cover, armor and falloff. It fires along the turret as it
+// points when the charge ends.
 function fireRail(r, p, hit, emit) {
   const spec = Kit.demo.rail,
     cos = Math.cos(p.angle),
@@ -259,6 +261,11 @@ function igniteOil(r, p, now) {
 }
 
 function stepPlayer(r, p, now, hit, emit) {
+  if (p.markReady && now >= p.markReadyUntil) p.markReady = false;
+  if (p.railAt && now >= p.railAt) {
+    p.railAt = 0;
+    fireRail(r, p, hit, emit);
+  }
   if (p.hammerHitAt && now >= p.hammerHitAt) {
     p.hammerHitAt = 0;
     const empowered = p.hammerSwingEmpowered;

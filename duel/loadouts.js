@@ -45,7 +45,7 @@ const DuelKit = (() => {
     }),
     tracker: chassis(440, 255, 800, 68, 2100, ["Sniper", "Rewards distance", "Snares"], {
       first: ["Bouncing Round", "ricochet", 8000],
-      second: ["Mark", "mark", 8000],
+      second: ["Mark", "mark", 9000],
     }),
   };
   const ultimates = {
@@ -189,9 +189,9 @@ const DuelKit = (() => {
     mine: { trigger: 76, radius: 118 },
     // The loaded round bounces off cover for "time", with "bonus" more damage.
     ricochet: { time: 3000, bonus: 0.25 },
-    // The shot that hits first leaves a mark for "time". The next one adds
-    // "damage" and holds the target in place for "snare".
-    mark: { time: 8000, damage: 40, snare: 800 },
+    // For "window" ms the next hit leaves a mark that lasts "time". The hit
+    // after that adds "damage" and holds the target in place for "snare".
+    mark: { window: 3000, time: 5000, damage: 40, snare: 800 },
     // The crate lands after "fall" and waits "stay" for a teammate to drive
     // within "pickup" of it. The health and speed last "boost".
     supply: {
@@ -212,7 +212,8 @@ const DuelKit = (() => {
     hermes: { perHit: 0.005, max: 0.15, time: 3000 },
     smash: { damage: 40 },
     seeking: { range: 900, cone: Math.PI / 4, turn: 0.075 },
-    rail: { range: 1800, width: 16, damage: 125 },
+    // The beam charges for "windup" ms, where everyone can see it, then fires.
+    rail: { range: 1800, width: 16, damage: 125, windup: 300 },
     // A dash started within "dodge" ms of the hit cancels it, and one started
     // within "graze" ms halves it.
     miniMissile: {
@@ -267,12 +268,12 @@ const DuelKit = (() => {
     siege: "Zooms out over the arena. Place 4 shots for 100 damage each",
     charge: "Sticks to a tank inside its circle, but not through walls. Press again: 115 damage, or destroys a tank below 20% health",
     blink: "Teleport up to 240 units, even through walls",
-    railgun: "Instant beam through walls for 125 damage",
+    railgun: "Charges for 0.3s, then fires a beam through walls for 125 damage",
     incendiary: "For 5.2s, every 10 hits set the target on fire. Minigun rounds don't count",
     station: "Area that heals you and speeds up your fire for 5s",
     firepower: "Minigun for 6.5s. Hold fire to spin it up",
     ricochet: "Your next shot bounces off walls for 3s and deals 25% more damage",
-    mark: "Your next hit marks the target. The hit after that deals 40 more damage and stops it moving for 0.8s",
+    mark: "For 3s, your next hit marks the target for 5s. The hit after that deals 40 more damage and stops it moving for 0.8s",
     supply: "Drops a crate that crushes cover and deals 140 damage. Drive over it for 100 extra health and 12% speed for 8s",
     seeking: "Your shots curve toward targets for 3s",
     gatling: "Deploys a turret for 5s",

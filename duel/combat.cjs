@@ -77,6 +77,7 @@ function playerPublic(p) {
     stationBuff: p.stationBuff,
     plateSlowUntil: p.plateSlowUntil,
     breachUntil: p.breachUntil,
+    railAt: p.railAt,
     seekingUntil: p.seekingUntil,
     incendiaryUntil: p.incendiaryUntil,
     firepowerStart: p.firepowerStart,
@@ -264,6 +265,7 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1) {
     dashTouch: new Set(),
     dashHits: new Set(),
     breachUntil: 0,
+    railAt: 0,
     dashTicks: 0,
     dashAngle: 0,
     seekingUntil: 0,
@@ -282,6 +284,7 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1) {
     snaredUntil: 0,
     bounceReady: false,
     markReady: false,
+    markReadyUntil: 0,
     markBy: null,
     markUntil: 0,
     supplyUntil: 0,
@@ -648,7 +651,7 @@ function action(r, p, m, now = Date.now()) {
         Special.igniteOil(r, p, now);
         p.rushUntil = Math.max(p.rushUntil, now + 2000);
       } else if (m.type === "railgun") {
-        Special.fireRail(r, p, hitBy(p), broadcast);
+        p.railAt = now + DEMO.rail.windup;
       } else p.breachUntil = now + 4000;
       broadcast(r, { type: "ability", name: m.type, id: p.id, x: p.x, y: p.y });
       return;

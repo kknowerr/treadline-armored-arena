@@ -34,6 +34,7 @@ export function drawPlayerTank(ctx, p, s) {
     ctx.stroke();
     ctx.restore();
   }
+  if (p.railAt > s.serverTime) drawRailCharge(ctx, p, s, x, y);
   const aura = p.breachUntil > s.serverTime ? "#d67039" : null;
   if (aura) {
     ctx.save();
@@ -70,6 +71,30 @@ export function drawPlayerTank(ctx, p, s) {
     ctx.fillText(text, x, y - up);
   }
   if (p.burnStacks) drawHeat(ctx, x, y + 54, p.burnStacks);
+  ctx.restore();
+}
+// A thin line that thickens and brightens while the Railgun charges.
+function drawRailCharge(ctx, p, s, x, y) {
+  const spec = DuelKit.demo.rail,
+    t = 1 - (p.railAt - s.serverTime) / spec.windup;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(p.angle);
+  ctx.strokeStyle = teamColor(s, p.id);
+  ctx.globalAlpha = 0.25 + 0.55 * t;
+  ctx.lineWidth = 2 + 6 * t;
+  ctx.setLineDash([18, 10]);
+  ctx.lineDashOffset = -s.time / 6;
+  ctx.beginPath();
+  ctx.moveTo(40, 0);
+  ctx.lineTo(spec.range, 0);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#fff";
+  ctx.globalAlpha = 0.6 + 0.4 * t;
+  ctx.beginPath();
+  ctx.arc(70, 0, 4 + 8 * t, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 }
 // Turning brackets around a marked tank. They lock shut while it is snared.
