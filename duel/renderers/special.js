@@ -17,7 +17,11 @@ import {
 import { drawMountaineer } from "./mountaineer.js";
 import { drawHive } from "./hive.js";
 import { drawFlamer } from "./flamer.js";
+import { drawWarden } from "./warden.js";
+import { drawSapper } from "./sapper.js";
 const hulls = new Map([
+  ["warden", drawWarden],
+  ["sapper", drawSapper],
   ["hive", drawHive],
   ["flamer", drawFlamer],
   ["mountaineer", drawMountaineer],

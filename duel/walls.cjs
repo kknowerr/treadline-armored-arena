@@ -1,7 +1,7 @@
 // Breaks cover, piece by piece. Each room keeps its own walls, and the border
 // never breaks. How much each weapon does is in loadouts.js, under wall.
 const arena = require("./map.js");
-const { wall: SPEC, rock: ROCK } = require("./loadouts.js").demo;
+const { wall: SPEC, rock: ROCK, rivet: RIVET } = require("./loadouts.js").demo;
 
 // Rock Wall boulders have health instead of pieces. Explosives hurt them most.
 function syncRocks(r) {
@@ -170,7 +170,9 @@ function round(r, b, wall) {
   if (!wall || wall.block === undefined) return;
   if (arena.isRock(wall.block)) {
     const explosive = type === "hesh" || type === "breach";
-    return hurtRock(r, wall.block, b.damage * (explosive ? ROCK.blast : rounds[type] === undefined ? 1 : Math.max(1, rounds[type])));
+    // Sapper's rivets do double damage to rocks, plates and Ramparts.
+    const rivet = b.classId === "sapper" ? RIVET.deployables : 1;
+    return hurtRock(r, wall.block, b.damage * rivet * (explosive ? ROCK.blast : rounds[type] === undefined ? 1 : Math.max(1, rounds[type])));
   }
   const amount = b.damage * (rounds[type] ?? guns[b.classId]);
   wear(r, wall.block, wall.x, wall.y, chip, (d) =>

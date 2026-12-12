@@ -15,6 +15,8 @@ const DEMO = Kit.demo;
 const Mountain = require("./mountaineer.cjs");
 const Hive = require("./hive.cjs");
 const Flamer = require("./flamer.cjs");
+const Warden = require("./warden.cjs");
+const Sapper = require("./sapper.cjs");
 const CRATERS = DEMO.wall.craters;
 // How far teammates start from the middle lane, by team size.
 const LANES = { 1: [0], 2: [-85, 85], 3: [-150, 0, 150] };
@@ -83,6 +85,12 @@ function playerPublic(p) {
     shockUntil: p.shockUntil,
     litUntil: p.litUntil,
     meltdownUntil: p.meltdownUntil,
+    beamTarget: p.beamTarget,
+    beamAt: p.beamAt,
+    tetherTo: p.tetherTo,
+    tetherUntil: p.tetherUntil,
+    bunkerUntil: p.bunkerUntil,
+    tripUntil: p.tripUntil,
     empUntil: p.empUntil,
     fixUntil: p.fixUntil,
     assaultUntil: p.assaultUntil,
@@ -155,10 +163,13 @@ const near = (r, viewer, o) =>
   r.mode !== "ffa" ||
   viewer.siegeReadyAt > 0 ||
   Math.hypot(o.x - viewer.x, o.y - viewer.y) < FAR;
+// Hive drones and a tripped Tripwire show a tank to the other team.
+const revealed = (r, viewer, p, now) =>
+  Hive.spotted(r, viewer.team, p, r.fields, now) || (p.revealUntil > now && p.revealTeam === viewer.team);
 function seenBy(r, viewer, p, now) {
   const state = playerPublic(p);
   if (r.mode === "ffa" && p !== viewer) {
-    if (p.alive && near(r, viewer, p) && (!unseen(p, viewer, r.fields, now) || Hive.spotted(r, viewer.team, p, r.fields, now)))
+    if (p.alive && near(r, viewer, p) && (!unseen(p, viewer, r.fields, now) || revealed(r, viewer, p, now)))
       return state;
     // Just enough for the scoreboard.
     const { id, name, bot, team, classId, kills, deaths, alive, life, ready } =
@@ -183,7 +194,7 @@ function seenBy(r, viewer, p, now) {
     !p.alive ||
     (r.phase && r.phase !== "fight") ||
     !unseen(p, viewer, r.fields, now) ||
-    Hive.spotted(r, viewer.team, p, r.fields, now)
+    revealed(r, viewer, p, now)
   )
     return state;
   return {
@@ -218,7 +229,8 @@ function snapshot(r, now = Date.now()) {
     grenades: r.grenades,
     picks: r.picks || [],
     hive: (r.hive || []).map(({ id, kind, owner, team, x, y, hp, maxHp, angle, screen }) => ({ id, kind, owner, team, x, y, hp, maxHp, angle, screen })),
-    rocks: (r.rocks || []).map(({ id, owner, x, y, s, hp, maxHp, end }) => ({ id, owner, x, y, s, hp: Math.round(hp), maxHp, end })),
+    rocks: (r.rocks || []).map(({ id, kind, owner, x, y, s, hp, maxHp, born, end }) => ({ id, kind, owner, x, y, s, hp: Math.round(hp), maxHp, born, end })),
+    trips: (r.trips || []).map(({ id, owner, team, ax, ay, bx, by, born, end }) => ({ id, owner, team, ax, ay, bx, by, born, end })),
 
     drones: r.drones || [],
     mode: r.mode,
@@ -363,6 +375,14 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1) {
     litUntil: 0,
     meltdownUntil: 0,
     meltNext: 0,
+    beamTarget: null,
+    beamAt: 0,
+    tetherTo: null,
+    tetherUntil: 0,
+    bunkerUntil: 0,
+    tripUntil: 0,
+    revealUntil: 0,
+    revealTeam: null,
     empUntil: 0,
     fixUntil: 0,
     assaultUntil: 0,
@@ -449,6 +469,15 @@ function applyDamage(
     now < p.spawnProtectedUntil
   )
     return;
+  // A Warden's Tether moves part of the damage onto the Warden.
+  const warden = !p.sharing && Warden.tetheredBy(r, p, now);
+  if (warden) {
+    const moved = amount * DEMO.tether.share;
+    amount -= moved;
+    warden.sharing = true;
+    applyDamage(r, warden, moved, warden.x, warden.y, blast, { pen, pierce, by, ult });
+    warden.sharing = false;
+  }
   if (blast && Kit.has(p, "era") && !(p.cooldowns.era > now)) {
     amount *= 0.5;
     p.cooldowns.era = now + DEMO.era.cooldown;
@@ -626,7 +655,7 @@ function resetRound(r, fresh = false) {
   r.resigned = null;
   r.round = fresh ? 1 : (r.round || 1) + 1;
   r.winner = null;
-  for (const key of ["fields", "grenades", "missiles", "bullets", "picks", "rocks", "hive"]) r[key] = [];
+  for (const key of ["fields", "grenades", "missiles", "bullets", "picks", "rocks", "hive", "trips"]) r[key] = [];
   r.walls = null;
   if (r.mode === "ffa") {
     r.rematchAt = 0;
@@ -802,6 +831,11 @@ function action(r, p, m, now = Date.now()) {
   ) {
     // Shots wait for the next simulation step. Carrying that wait over keeps
     // the true rate of fire, so small fire-rate bonuses count.
+    if (p.classId === "warden") {
+      p.lastShot = late < 25 ? now - late : now;
+      Warden.beam(r, p, now, hitBy, broadcast);
+      return;
+    }
     if (p.classId === "flamer") {
       if (p.overheatUntil > now) return;
       const since = Math.min(gap * 2, now - p.lastShot);
@@ -897,6 +931,8 @@ function action(r, p, m, now = Date.now()) {
       return;
     }
   } else if (p.classId === "mountaineer") Mountain.use(r, p, m, now, broadcast);
+  else if (p.classId === "warden") Warden.use(r, p, m, now, broadcast);
+  else if (p.classId === "sapper") Sapper.use(r, p, m, now, broadcast);
   else if (p.classId === "hive") Hive.use(r, p, m, now, broadcast);
   else if (p.classId === "flamer") Flamer.use(r, p, m, now, hitBy, broadcast);
   else Special.use(r, p, m, now, hitBy(p), broadcast);
@@ -1056,6 +1092,7 @@ function tick(r, now) {
     if (p.landing) p.airUntil = now + p.hopTicks * STEP * 1000;
     if (p.alive) Special.stepPlayer(r, p, now, hitBy(p), broadcast);
     Hive.stepPlayer(r, p, now);
+    Warden.stepPlayer(r, p, now);
     Flamer.stepPlayer(r, p, now, hitBy, broadcast);
     Mountain.stepPlayer(r, p, now, () => {
       Ballistics.shoot(r, p, now);
@@ -1088,8 +1125,12 @@ function tick(r, now) {
   Ballistics.step(r, now, applyDamage, broadcast);
   Mountain.step(r, now, hitBy, broadcast);
   Hive.step(r, now, hitBy, broadcast);
+  Sapper.step(r, now, broadcast);
   Walls.expireRocks(r, now);
-  for (const e of r.rockEvents?.splice(0) || []) broadcast(r, e);
+  for (const e of r.rockEvents?.splice(0) || []) {
+    Sapper.salvage(r, e, now);
+    broadcast(r, e);
+  }
   for (let i = r.missiles.length - 1; i >= 0; i--) {
     const m = r.missiles[i],
       owner = r.players.get(m.owner);

@@ -17,6 +17,8 @@ const BUILDS = {
   mountaineer: ["belt", "sleeve", "emp", "plating", "feeder", "core", "vent"],
   hive: ["belt", "caliber", "plating", "vent", "feeder", "core", "fortress"],
   flamer: ["fidelity", "treads", "sleeve", "plating", "draining", "bulwarkPlate", "core"],
+  warden: ["belt", "plating", "vent", "fortress", "feeder", "core", "fixer"],
+  sapper: ["belt", "caliber", "plating", "feeder", "core", "fortress", "vent"],
 };
 // Tanks that do well against each tank.
 const COUNTERS = {
@@ -29,8 +31,10 @@ const COUNTERS = {
   gunner: ["artillery", "scout", "tracker", "mountaineer"],
   tracker: ["flanker", "scout", "enforcer"],
   mountaineer: ["artillery", "tracker", "scout", "flamer"],
-  hive: ["flanker", "scout", "artillery"],
+  hive: ["flanker", "scout", "artillery", "sapper"],
   flamer: ["enforcer", "flanker", "gunner", "hive"],
+  warden: ["flamer", "scout", "tracker"],
+  sapper: ["artillery", "tracker", "scout"],
 };
 // swap: chance to change tanks once the current one keeps losing
 // plan: whether it counters enemies and saves up for better items

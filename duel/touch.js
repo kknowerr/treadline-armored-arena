@@ -50,6 +50,12 @@ const icons = {
   heatvent: "M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M5 19l3-3M16 8l3-3",
   thermite: "M3 12h10l4-4v8l-4-4M19 9c2 1 2 5 0 6",
   meltdown: "M12 2c3 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3 0-3-1-5 0-7z",
+  tether: "M6 12a3 3 0 1 0 .1 0zM18 12a3 3 0 1 0 .1 0zM9 12h6",
+  bulkhead: "M3 8h5v10H3zM9.5 8h5v10h-5zM16 8h5v10h-5zM3 6h18",
+  overhaul: "M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z",
+  rampart: "M4 9h16v11H4zM4 9l2-4h12l2 4M8 13h8",
+  tripwire: "M4 6v14M20 6v14M4 12h16M2 6h4M18 6h4",
+  bunker: "M3 18a9 9 0 0 1 18 0zM8 14h8M12 9v5",
 };
 export const captions = {
   cut: "Cut",
@@ -94,6 +100,12 @@ export const captions = {
   heatvent: "Vent",
   thermite: "Thermite",
   meltdown: "Meltdown",
+  tether: "Tether",
+  bulkhead: "Bulkhead",
+  overhaul: "Overhaul",
+  rampart: "Rampart",
+  tripwire: "Tripwire",
+  bunker: "Bunker",
 };
 export function icon(type) {
   const ns = "http://www.w3.org/2000/svg",

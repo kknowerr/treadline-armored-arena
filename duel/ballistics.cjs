@@ -16,6 +16,7 @@ const curves = {
   // Tracker gains damage with distance instead of losing it.
   tracker: [200, 840, -0.25],
   hive: [220, 560, 0.5],
+  sapper: [200, 400, 0.3],
 };
 function primaryDamage(base, travel, cls = "soldier", kind = "shell") {
   const [start, span, loss] = curves[cls] || curves.soldier;
@@ -65,7 +66,12 @@ function shoot(r, p, now, from = p, turret = false) {
           : "shell",
     shrapnel: !turret && Kit.has(p, "shrapnel"),
     born: now,
-    life: bounces ? ricochet.time : 1800,
+    // Sapper's rivets drop after a short flight, twice as far in its Bunker.
+    life: bounces
+      ? ricochet.time
+      : !turret && p.classId === "sapper"
+        ? (1000 * Kit.demo.rivet.range * (p.bunkerUntil > now ? Kit.demo.bunker.reach : 1)) / speed
+        : 1800,
     // Counts bounces, and "turn" is where the last one happened.
     ...(bounces && { bounces: 0, turn: null }),
     tracer,
@@ -218,6 +224,8 @@ function step(r, now, hit, emit) {
     const ping = b.tracer && target && target.mode !== "mine";
     if (ping) owner.ping = { x: target.x, y: target.y, until: now + 2500 };
     function damage(entity, amount, blast = false) {
+      // Rivets tear through drones and mines.
+      if (owner.classId === "sapper" && !foes.includes(entity)) amount *= Kit.demo.rivet.deployables;
       if (entity.kind === "drone") return Hive.hurt(r, entity, amount, emit, now);
       if (foes.includes(entity)) {
         const foe = entity,

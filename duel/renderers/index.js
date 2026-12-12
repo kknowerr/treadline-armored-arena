@@ -5,6 +5,8 @@ import { drawProjectileSet } from "./projectiles.js";
 import { drawPicks, drawOrbit, drawFrost } from "./mountaineer.js";
 import { drawDrones, drawScreen } from "./hive.js";
 import { drawStream, drawHeatState, drawSlug } from "./flamer.js";
+import { drawBeam, drawTether, drawOverhaul } from "./warden.js";
+import { drawBunker, drawTrips } from "./sapper.js";
 export { drawRocks } from "./mountaineer.js";
 export { drawStuckCharges, drawSmoke } from "./projectiles.js";
 export {
@@ -14,7 +16,11 @@ export {
   drawHighEffects,
 } from "./effects.js";
 export function drawPlayerTank(ctx, p, s) {
-  if (!s.portrait) drawStream(ctx, p, s);
+  if (!s.portrait) {
+    drawStream(ctx, p, s);
+    drawTether(ctx, p, s);
+    drawBunker(ctx, p, s);
+  }
   ctx.save();
   // Your own tank stays faintly visible to you while Saboflage runs.
   if (s.isLocal && p.cloakUntil > s.serverTime) ctx.globalAlpha = 0.4;
@@ -29,6 +35,7 @@ export function drawPlayerTank(ctx, p, s) {
   drawFrost(ctx, p, s);
   drawScreen(ctx, p, s);
   drawHeatState(ctx, p, s);
+  drawBeam(ctx, p, s);
   const x = p.x - s.camera.x,
     y = p.y - s.camera.y,
     col = s.isLocal ? "#2aa7df" : "#d95f59";
@@ -234,6 +241,7 @@ export function drawProjectilesAndFields(ctx, s) {
   drawPicks(ctx, { ...s, picks: picks.filter((k) => k.kind !== "slug") });
   for (const k of picks) if (k.kind === "slug") drawSlug(ctx, k, s);
   drawDrones(ctx, s);
+  drawTrips(ctx, s);
 }
 // Both players see where a Scout left, the path it took and where it landed.
 function drawBlink(ctx, e, t, s) {
@@ -301,6 +309,8 @@ export function drawCombatEvents(ctx, events, s) {
     }
     if (e.type === "ability" && e.name === "blink" && age < 800)
       drawBlink(ctx, e, age / 800, s);
+    if (e.type === "ability" && e.name === "overhaul" && age < 700)
+      drawOverhaul(ctx, e, age / 700, s);
     if (e.type === "rail" && age < 380) {
       const left = 1 - age / 380,
         spec = DuelKit.demo.rail;

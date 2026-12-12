@@ -66,6 +66,19 @@ const DuelKit = (() => {
       second: ["Thermite Slug", "thermite", 11000],
       mode: ["Meltdown", "meltdown", 24000],
     }),
+    // Hold fire for a repair beam that locks on: it heals a teammate or drains
+    // an enemy. "damage" is each beam tick against an enemy.
+    warden: chassis(520, 225, 100, 3, 0, ["Team support", "Heals", "Weak alone"], {
+      first: ["Tether", "tether", 9000],
+      second: ["Bulkhead", "bulkhead", 12000],
+      mode: ["Overhaul", "overhaul", 25000],
+    }),
+    // A short-range rivet gun that tears through walls and deployables.
+    sapper: chassis(500, 220, 120, 12, 1500, ["Builder", "Breaks walls", "Holds ground"], {
+      first: ["Rampart", "rampart", 8000],
+      second: ["Tripwire", "tripwire", 10000],
+      mode: ["Bunker", "bunker", 26000],
+    }),
   };
   const ultimates = {
     soldier: ["Crushing Slam", "slam", 26000],
@@ -79,6 +92,8 @@ const DuelKit = (() => {
     mountaineer: classes.mountaineer.abilities.mode,
     hive: classes.hive.abilities.mode,
     flamer: classes.flamer.abilities.mode,
+    warden: classes.warden.abilities.mode,
+    sapper: classes.sapper.abilities.mode,
   };
   for (const [id, spec] of Object.entries(ultimates))
     classes[id].abilities.ultimate = spec;
@@ -101,9 +116,11 @@ const DuelKit = (() => {
     mountaineer: [330, "Climber · drives over its own Rock Wall in a short hop, 10% faster for 2s after"],
     hive: [330, "Relay · your drones see for you and your team"],
     flamer: [330, "Running Hot · 10% more armor class above 60 Heat. Stores two dashes"],
+    warden: [330, "Field Medic · healing you give heals you for 25% of it"],
+    sapper: [330, "Salvage · a wall destroyed near you takes 2s off Rampart"],
   };
   for (const [id, c] of Object.entries(classes)) {
-    const demoChassis = ["soldier", "tesla", "artillery", "enforcer", "tracker", "mountaineer", "hive", "flamer"].includes(id);
+    const demoChassis = ["soldier", "tesla", "artillery", "enforcer", "tracker", "mountaineer", "hive", "flamer", "warden", "sapper"].includes(id);
     c.dash = {
       ticks: demoChassis ? 18 : 15,
       cooldown: demoChassis ? 5000 : 6500,
@@ -120,6 +137,8 @@ const DuelKit = (() => {
       mountaineer: 0.05,
       hive: 0.05,
       flamer: 0.08,
+      warden: 0.1,
+      sapper: 0.08,
       scout: 0,
     }[id];
   }
@@ -157,6 +176,9 @@ const DuelKit = (() => {
         mountaineer: 0.4,
         hive: 0.3,
         flamer: 0.5,
+        warden: 0,
+        // Rivets do double the damage to walls a Soldier's shells do.
+        sapper: 1.2,
         tesla: 0.3,
         gunner: 0.3,
         flanker: 0.3,
@@ -294,6 +316,30 @@ const DuelKit = (() => {
     // Meltdown: "time" of aura within "radius" for "dps", wearing cover by
     // "wear" every half second. 10% slower. Ends in a "blast" for "damage".
     meltdown: { time: 6000, radius: 220, dps: 30, wear: 10, slow: 0.1, blast: 200, damage: 100, crater: 70 },
+    // Warden. The beam reaches "range" and locks on to the tank nearest the aim
+    // within "cone" radians. It heals a teammate "heal" a second. Field Medic
+    // heals the Warden "medic" of the healing it gives.
+    beam: { range: 180, cone: 0.5, heal: 40, medic: 0.25, hold: 300 },
+    // Tether: a teammate within "range" for "time". The Warden takes "share" of
+    // their damage. It snaps beyond "snap".
+    tether: { range: 450, time: 5000, share: 0.3, snap: 700 },
+    // Bulkhead: "count" plates "size" across, "spacing" apart, "range" ahead.
+    bulkhead: { range: 120, count: 3, size: 44, spacing: 44, hp: 250, time: 8000 },
+    // Overhaul heals every teammate within "radius" for "heal" and clears burn,
+    // slows, stuns, Cold and Scorch.
+    overhaul: { radius: 400, heal: 150 },
+    // Sapper. Rivets fly "range" and do "deployables" times damage to drones and
+    // mines. Rocks, plates and Ramparts take the gun's wall share.
+    rivet: { range: 300, deployables: 2 },
+    // Rampart: one block "size" across, "range" ahead, up to "max" at a time.
+    rampart: { range: 90, size: 50, hp: 300, time: 20000, max: 3 },
+    // Tripwire: two posts "length" apart across the aim, up to "range" ahead.
+    // An enemy crossing the laser is slowed by "slow" and seen for "effect".
+    tripwire: { range: 220, length: 260, time: 15000, slow: 0.3, effect: 2000 },
+    // Bunker: rooted for "time", "armor" more armor class, rivets fly "reach" times as far.
+    bunker: { time: 8000, armor: 0.4, reach: 2 },
+    // Salvage: a wall destroyed within "radius" takes "refund" ms off Rampart.
+    salvage: { radius: 350, refund: 2000 },
     // Opponents see a mine or remote charge fully, then watch it fade.
     conceal: { shown: 1000, fade: 1000 },
     smoke: { radius: 170, time: 3000, cooldown: 10000 },
@@ -396,6 +442,12 @@ const DuelKit = (() => {
     heatvent: "Dump your Heat in a 160-unit ring: 30 damage plus 0.9 per Heat, and a push. More if it drives them into cover",
     thermite: "A slow slug that sticks. On cover it melts a hole after 1.2s, on a tank it burns for 90 and adds 4 Scorch",
     meltdown: "6s aura that burns 30 damage a second and melts cover. The stream never overheats. Ends in a 100-damage blast",
+    tether: "Link to the teammate nearest your aim for 5s. You take 30% of the damage they take",
+    bulkhead: "Drop a wall of 3 plates ahead of you, 250 health each, for 8s",
+    overhaul: "Heal every teammate within 400 for 150 and clear burn, slows, stuns, Cold and Scorch",
+    rampart: "Place a 300-health wall block ahead of you for 20s. Up to 3 at once",
+    tripwire: "Two posts with a laser between them for 15s. An enemy crossing it is slowed 30% and seen for 2s",
+    bunker: "Dig in for 8s: you can't move, you have 40% more armor class and your rivets reach twice as far",
     gatling: "Deploys a turret for 5s",
     smoke: "3s cloud around you that blocks sight from outside",
     saboflage: "Invisible for 4s, until hit or within 300 units of the enemy",
@@ -594,9 +646,9 @@ const DuelKit = (() => {
   // Later rounds pay more. Losing two or more rounds in a row adds a credit.
   const roundCredits = (round, lossStreak = 0) =>
     1 + round + (lossStreak >= 2 ? 1 : 0);
-  // Artillery's rockets and Flamer's stream take no gun-round items.
+  // Artillery's rockets, Flamer's stream and Warden's beam take no gun-round items.
   const fits = (classId, id) =>
-    !["artillery", "flamer"].includes(classId) ||
+    !["artillery", "flamer", "warden"].includes(classId) ||
     !["hesh", "shrapnel", "velocity", "seeking"].includes(id);
   function restriction(p, id) {
     if (has(p, id)) return "Equipped";
@@ -630,6 +682,7 @@ const DuelKit = (() => {
       p.siegeReadyAt ? demo.orbital.guard : 0,
       p.capacitorUntil > now ? demo.capacitor.armor : 0,
       p.classId === "flamer" && p.heat > demo.heat.hot ? demo.heat.armor : 0,
+      p.bunkerUntil > now ? demo.bunker.armor : 0,
     ]);
   // Only items give penetration. The combined total is subtracted from armor
   // class, which can go negative and add damage.
@@ -700,6 +753,7 @@ const DuelKit = (() => {
       p.blitzEnd > now ||
       p.stunnedUntil > now ||
       p.snaredUntil > now ||
+      p.bunkerUntil > now ||
       p.dashTicks > 0 ||
       p.hopTicks > 0
     )
@@ -723,6 +777,7 @@ const DuelKit = (() => {
       (p.coldUntil > now ? 1 - demo.cold.move * p.cold : 1) *
       (p.vaultBoostUntil > now ? 1 + demo.rock.boost : 1) *
       (p.meltdownUntil > now ? 1 - demo.meltdown.slow : 1) *
+      (p.tripUntil > now ? 1 - demo.tripwire.slow : 1) *
       (now < p.slowUntil && !(now < p.airUntil) ? 0.48 : 1)
     );
   }

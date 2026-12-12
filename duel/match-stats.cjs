@@ -8,6 +8,7 @@ function heal(source, target, amount) {
   const restored = Math.max(0, Math.min(amount, target.maxHp - target.hp));
   target.hp += restored;
   source.matchStats.healed += restored;
+  return restored;
 }
 function publicStats(p) {
   const { dealt, taken, healed, peak, ultimates, ultKills, ticks } = p.matchStats;

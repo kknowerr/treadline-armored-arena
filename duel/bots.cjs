@@ -38,6 +38,8 @@ const RANGE = {
   mountaineer: 420,
   hive: 480,
   flamer: 110,
+  warden: 150,
+  sapper: 240,
 };
 // Tanks that shoot cover out of the way when someone hides behind it.
 const BREAKERS = ["artillery", "enforcer", "soldier"];
@@ -392,6 +394,21 @@ function useKit(r, p, mind, now, aim) {
       if (can("recall") && drones && hurt && d < 600) return use("recall");
       break;
     }
+    case "warden": {
+      const mates = [...r.players.values()].filter((o) => o.alive && o.team === p.team && gap(p, o) <= Kit.demo.overhaul.radius),
+        hurtMates = mates.filter((o) => o.hp < o.maxHp * 0.5 || o.stunnedUntil > now || o.burnUntil > now || o.coldUntil > now);
+      if (can("overhaul") && (hurtMates.length >= 2 || (hurtMates.length && low))) return use("overhaul");
+      const buddy = mates.filter((o) => o !== p && o.hp < o.maxHp * 0.7 && gap(p, o) <= Kit.demo.tether.range)[0];
+      if (can("tether") && buddy && d < 700)
+        return use("tether", { angle: toward(p, buddy) });
+      if (can("bulkhead") && clear && hurt && d > 200 && d < 600) return use("bulkhead");
+      break;
+    }
+    case "sapper":
+      if (can("bunker") && clear && d > 160 && d < 2 * Kit.demo.rivet.range - 60) return use("bunker");
+      if (can("tripwire") && t && d < 700 && d > 150) return use("tripwire", { range: Math.min(d / 2, Kit.demo.tripwire.range) });
+      if (can("rampart") && clear && hurt && d > 160 && d < 600) return use("rampart");
+      break;
     case "flamer":
       if (can("meltdown") && clear && d < 320) return use("meltdown");
       if (can("heatvent") && d < Kit.demo.vent.radius + 20 && p.heat > 45) return use("heatvent");
@@ -429,9 +446,11 @@ function drive(r, p, now) {
 
   const t = mind.target,
     d = t ? gap(p, t) : 0,
+    // A Warden turns its beam on a hurt teammate unless an enemy is in reach.
+    mate = p.classId === "warden" ? patient(r, p, t, now) : null,
     artillery = p.classId === "artillery",
     speed = p.firepowerUntil > now ? 1000 : Kit.classes[p.classId].bulletSpeed,
-    spot = t && lead(mind, t, leads * Math.min(1.1, d / speed)),
+    spot = mate || (t && lead(mind, t, leads * Math.min(1.1, d / speed))),
     steady = Math.max(0, 1 - (now - mind.noticed) / 2500),
     // The aim sways across the target and settles the longer it tracks it.
     sway = Math.sin(now / 310 + mind.wobble) + 0.6 * Math.sin(now / 127 + 2 * mind.wobble),
@@ -439,13 +458,14 @@ function drive(r, p, now) {
     wanted = spot ? toward(p, spot) + error : (mind.heading ?? p.angle);
   const aim = p.angle + Math.max(-turn, Math.min(turn, turnTo(p.angle, wanted)));
   // It shoots when it thinks it is on target, sway and all.
-  const onTarget = !!t && Math.abs(turnTo(aim, wanted)) < Math.atan2(40, Math.max(d, 1)) + 0.03;
-  const fire =
-    !!t &&
+  const onTarget = !!spot && Math.abs(turnTo(aim, wanted)) < Math.atan2(40, Math.max(gap(p, mate || t || p), 1)) + 0.03;
+  const fire = mate
+    ? onTarget && gap(p, mate) < Kit.demo.beam.range + 20 && open(p, mate)
+    : !!t &&
     now - mind.noticed > reaction &&
     t.spawnProtectedUntil <= now &&
     onTarget &&
-    d < (artillery ? Kit.demo.rocket.range : p.classId === "flamer" ? flameReach(p, now) : SIGHT) &&
+    d < reach(p, now) &&
     (open(p, t) || (BREAKERS.includes(p.classId) && breakable(p, t)));
 
   if (now >= mind.thinkAt) {
@@ -455,6 +475,7 @@ function drive(r, p, now) {
     mind.y = p.y;
     chooseTarget(p, mind, visible, now);
     mind.heading = steer(r, p, mind, now);
+    if (mate && gap(p, mate) > 120) mind.heading = toward(p, waypoint(p, mate));
     dodge(r, p, mind, now);
     if (p.siegeReadyAt) shell(r, p, mind, now);
     else if (Math.random() < kit) useKit(r, p, mind, now, aim);
@@ -472,6 +493,23 @@ function drive(r, p, now) {
   mind.dash = undefined;
   if (fire && artillery && !p.siegeReadyAt)
     action(r, p, { type: "rocket", angle: aim, life: p.life }, now);
+}
+// How close the target must be before the bot fires.
+function reach(p, now) {
+  if (p.classId === "artillery") return Kit.demo.rocket.range;
+  if (p.classId === "flamer") return flameReach(p, now);
+  if (p.classId === "warden") return Kit.demo.beam.range + 20;
+  if (p.classId === "sapper") return Kit.demo.rivet.range * (p.bunkerUntil > now ? Kit.demo.bunker.reach : 1) - 10;
+  return SIGHT;
+}
+// The most hurt teammate in the open nearby, while no enemy is in beam reach
+// or the teammate is in real trouble.
+function patient(r, p, t, now) {
+  const mate = [...r.players.values()]
+    .filter((o) => o.alive && o !== p && o.team === p.team && o.hp < o.maxHp * 0.85 && gap(p, o) < 600 && open(p, o))
+    .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+  if (!mate) return null;
+  return !t || gap(p, t) > Kit.demo.beam.range + 20 || mate.hp < mate.maxHp * 0.4 ? mate : null;
 }
 // A Flamer holds its fire until it is close, and near overheating only when it
 // is very close, unless Meltdown is on.

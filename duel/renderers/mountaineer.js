@@ -1,6 +1,8 @@
 // Mountaineer's hull, its Rock Wall boulders, the Ice-a-Rang, Ice³ icicles
 // and the frost on tanks that carry Cold.
 import { barrel, clamp, hatch, kick, muzzleFlash, shape, STEEL, STEEL_DARK } from "./common.js";
+import { drawPlate } from "./warden.js";
+import { drawRampart } from "./sapper.js";
 
 const ICE = "#bff0ff",
   ICE_DARK = "#5fb6d9",
@@ -189,8 +191,15 @@ export function drawFrost(ctx, p, s) {
 }
 
 // Rock Wall boulders crack as they lose health and settle into dust at the end.
+// Bulkhead plates and Ramparts share the list.
 export function drawRocks(ctx, camera, rocks, serverTime) {
   for (const k of rocks || []) {
+    if (k.kind === "bulkhead" || k.kind === "rampart") {
+      const rise = clamp((serverTime - (k.born ?? serverTime)) / 200, 0, 1),
+        sink = clamp((k.end - serverTime) / 400, 0, 1);
+      (k.kind === "bulkhead" ? drawPlate : drawRampart)(ctx, k, k.x - camera.x, k.y - camera.y, (k.s / 2) * (0.6 + 0.4 * rise), 0.4 + 0.6 * sink);
+      continue;
+    }
     const x = k.x - camera.x,
       y = k.y - camera.y,
       rise = clamp((serverTime - (k.end - DuelKit.demo.rock.time)) / 200, 0, 1),

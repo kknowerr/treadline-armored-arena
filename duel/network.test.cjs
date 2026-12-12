@@ -3105,3 +3105,129 @@ test("Flamer twists: thermal shock, lit smoke, enemy oil, Aegis and Rock Walls",
   assert(b.hp < hp - 20);
   assert.equal(a.hp, a.maxHp);
 });
+
+// A room with any tanks, each [class, team]. Fire is held for the tanks given
+// to "advance".
+function squad(list) {
+  const tanks = list.map(([c, team], i) => makePlayer(null, c, team, 0, 1));
+  const r = { started: true, snapshotSeq: 0, players: new Map(tanks.map((p) => [p.id, p])) };
+  resetRound(r, true);
+  const start = Date.now();
+  r.startsAt = start - 60000;
+  const use = (p, type, age = 0, extra = {}) => action(r, p, { type, life: p.life, angle: p.angle, ...extra }, start + age);
+  const advance = (from, steps, ...firing) => {
+    for (let i = 0; i < steps; i++) {
+      for (const f of firing) f.queue.push({ seq: f.lastProcessedInput + 1, x: 0, y: 0, angle: f.angle, fire: true });
+      tick(r, start + from + (i * 1000) / 60);
+    }
+  };
+  return { r, tanks, start, use, advance };
+}
+
+test("Warden: the beam heals a teammate or drains an enemy; Tether, Bulkhead and Overhaul", () => {
+  const Kit = require("./loadouts.js");
+  const { r, tanks: [w, mate, foe], start, use, advance } = squad([["warden", 0], ["soldier", 0], ["gunner", 1]]);
+  Object.assign(w, { x: 2000, y: 2500, angle: 0 });
+  Object.assign(mate, { x: 2150, y: 2500 });
+  Object.assign(foe, { x: 2700, y: 2700 });
+  // 40 a second to the teammate, and a quarter of that back to the Warden.
+  mate.hp = 200;
+  w.hp = 400;
+  advance(0, 60, w);
+  assert.equal(w.beamTarget, mate.id);
+  assert.equal(mate.hp, 240);
+  assert.equal(w.hp, 410);
+  // Scorch cuts the healing.
+  mate.hp = 200;
+  Object.assign(mate, { scorch: 4, scorchUntil: start + 9000 });
+  advance(1000, 60, w);
+  assert(mate.hp - 200 < 25);
+  mate.scorchUntil = 0;
+  // Against an enemy it drains 30 a second, less armor.
+  Object.assign(mate, { x: 2000, y: 2900 });
+  Object.assign(foe, { x: 2150, y: 2500 });
+  advance(2000, 60, w);
+  assert.equal(w.beamTarget, foe.id);
+  assert.equal(foe.maxHp - foe.hp, Math.round(3 * (1 - Kit.classes.gunner.armor)) * 10);
+  // Out of reach, the beam lets go.
+  foe.x = 2400;
+  advance(3000, 10, w);
+  assert.equal(w.beamTarget, null);
+  // Tether: the Warden takes 30% of its teammate's damage.
+  Object.assign(mate, { x: 2000, y: 2700 });
+  w.angle = Math.PI / 2;
+  use(w, "tether", 4000);
+  assert.equal(w.tetherTo, mate.id);
+  w.hp = w.maxHp;
+  mate.hp = mate.maxHp;
+  foe.angle = Math.atan2(mate.y - foe.y, mate.x - foe.x);
+  advance(4000, 40, foe);
+  const share = (w.maxHp - w.hp) / (w.maxHp - w.hp + mate.maxHp - mate.hp);
+  assert(share > 0.22 && share < 0.38, String(share));
+  // Bulkhead: three 250-health plates ahead.
+  w.angle = 0;
+  foe.x = 2700;
+  use(w, "bulkhead", 5000);
+  const plates = r.rocks.filter((k) => k.kind === "bulkhead");
+  assert.equal(plates.length, 3);
+  assert(plates.every((k) => k.hp === 250 && k.end === start + 5000 + 8000));
+  // Overhaul heals 150 and clears what hurts and holds.
+  Object.assign(mate, { hp: 100, burnUntil: start + 9000, stunnedUntil: start + 9000, cold: 3, coldUntil: start + 9000, slowUntil: start + 9000 });
+  use(w, "overhaul", 5100);
+  assert.equal(mate.hp, 250);
+  assert(!mate.burnUntil && !mate.stunnedUntil && !mate.cold && !mate.slowUntil);
+  assert(w.cooldowns.overhaul > start + 5100);
+});
+
+test("Sapper: short rivets, Bunker, Rampart, Tripwire and Salvage", () => {
+  const Kit = require("./loadouts.js");
+  const { r, tanks: [s, foe], start, use, advance } = squad([["sapper", 0], ["soldier", 1]]);
+  Object.assign(s, { x: 2000, y: 2500, angle: 0 });
+  Object.assign(foe, { x: 2250, y: 2500, angle: Math.PI });
+  advance(0, 60, s);
+  assert(foe.maxHp - foe.hp > 80);
+  // Rivets drop before 400.
+  foe.hp = foe.maxHp;
+  foe.x = 2400;
+  advance(1000, 60, s);
+  assert.equal(foe.hp, foe.maxHp);
+  // Bunker: rooted, 40% more armor class, and rivets reach twice as far.
+  use(s, "bunker", 2000);
+  advance(2000, 60, s);
+  assert(foe.hp < foe.maxHp);
+  assert.equal(Kit.speed(s, start + 2100), 0);
+  assert(Kit.armor(s, start + 2100) > 0.4);
+  s.bunkerUntil = 0;
+  // Rampart: up to three, the oldest goes first.
+  for (let i = 0; i < 4; i++) {
+    s.angle = (i * Math.PI) / 2 + Math.PI / 2;
+    s.cooldowns.rampart = 0;
+    use(s, "rampart", 3000 + i * 10);
+  }
+  const ramparts = r.rocks.filter((k) => k.kind === "rampart");
+  assert.equal(ramparts.length, 3);
+  // Rivets do double damage to it: 24 a rivet.
+  assert(!ramparts.some((k) => k.y > s.y + 50));
+  const block = ramparts.find((k) => k.x < s.x - 50);
+  s.angle = Math.atan2(block.y - s.y, block.x - s.x);
+  foe.x = 3000;
+  advance(4000, 13, s);
+  assert.equal(block.hp, Kit.demo.rampart.hp - 2 * 24);
+  // Salvage: a wall broken nearby takes 2s off Rampart.
+  s.cooldowns.rampart = start + 14000;
+  require("./walls.cjs").hurtRock(r, "r" + block.id, 1000);
+  advance(4300, 1);
+  assert.equal(s.cooldowns.rampart, start + 12000);
+  // Tripwire: an enemy crossing it is slowed and seen.
+  s.angle = 0;
+  use(s, "tripwire", 41000, { range: 200 });
+  assert.equal(r.trips.length, 1);
+  Object.assign(foe, { x: 2200, y: 2300 });
+  for (let i = 0; i < 60; i++) {
+    foe.y += 5;
+    tick(r, start + 41100 + i * 16);
+  }
+  assert(foe.tripUntil > start + 42000);
+  assert.equal(foe.revealTeam, s.team);
+  assert(Math.abs(Kit.speed(foe, start + 42000) - Kit.classes.soldier.speed * 0.7) < 1);
+});

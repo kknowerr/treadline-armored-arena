@@ -73,6 +73,7 @@ function startDash(p, angle, now) {
       (until) => until > now,
     ) ||
     p.siegeReadyAt ||
+    p.bunkerUntil > now ||
     p.hopTicks > 0 ||
     p.volleyEnd > now
   )
