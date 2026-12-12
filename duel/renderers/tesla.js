@@ -15,7 +15,7 @@ import {
   STEEL_LIGHT,
   teamPaint,
 } from "./common.js";
-const RECHARGE = 4200,
+const RECHARGE = DuelKit.demo.grenade.recharge,
   HANDOFF = 115,
   CHAMBER = 520;
 const modeColor = (p) => (p.grenadeMode === "magnetic" ? "#c97be8" : "#70d9ef");

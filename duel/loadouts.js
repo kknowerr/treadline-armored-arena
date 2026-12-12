@@ -169,7 +169,8 @@ const DuelKit = (() => {
       tick: 500,
     },
     cut: { reach: 266, halfAngle: (105 * Math.PI) / 360 },
-    grenade: { electricDamage: 12, range: 620, electricRadius: 118, magneticRadius: 158 },
+    // Each spent charge comes back after "recharge". A magnetic field lasts "magneticTime".
+    grenade: { electricDamage: 12, range: 620, electricRadius: 118, magneticRadius: 158, recharge: 6500, magneticTime: 1000 },
     // "prep" is how long the hammer takes to ready before it can swing.
     hammer: { reach: 216, halfAngle: (75 * Math.PI) / 360, prep: 560 },
     // Blitzkrieg locks on to a tank it can see within "lock". It follows the
@@ -227,8 +228,10 @@ const DuelKit = (() => {
     capacitor: {
       armor: 0.25,
       time: 3000,
-      breakdown: 4000,
-      perPoint: 0.0025,
+      breakdown: 5000,
+      perPoint: 0.0019,
+      // Dielectric Breakdown builds the bonus faster.
+      breakdownPerPoint: 0.0025,
       max: 0.5,
       linger: 2000,
     },
@@ -250,7 +253,7 @@ const DuelKit = (() => {
     breach: "Explosive shells with 30% more damage for 4s",
     grenade: "Throws a grenade that leaves a field where it lands",
     capacitor: "+25% armor class for 3s. Damage taken boosts your shots by up to 50%",
-    breakdown: "4s of Capacitor Mode and faster movement",
+    breakdown: "5s of Capacitor Mode that builds shot damage faster, and faster movement",
     grenadeMode: "Switches fields between pulling and damaging",
     hammer: "Press to ready, press again to swing for 70 damage and a stun",
     frenzy: "Fire faster for 4s. Hits heal 15% of damage, up to 40% at low health",

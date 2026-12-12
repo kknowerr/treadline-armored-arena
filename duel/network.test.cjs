@@ -735,8 +735,8 @@ test("Capacitor Mode turns damage taken into stronger shots, then fades", () => 
   advance(463, 1);
   // Tesla's own 5% armor leaves 114 of 120. The capacitor takes a quarter off.
   assert.equal(b.maxHp - b.hp, 85);
-  assert.equal(b.capacitorAmp.toFixed(4), (114 * 0.0025).toFixed(4));
-  assert.equal(shot(600).toFixed(4), (base * (1 + 114 * 0.0025)).toFixed(4));
+  assert.equal(b.capacitorAmp.toFixed(4), (114 * 0.0019).toFixed(4));
+  assert.equal(shot(600).toFixed(4), (base * (1 + 114 * 0.0019)).toFixed(4));
   assert(shot(4900) > base);
   assert.equal(shot(5100), base);
   b.lastBreakdown = 0;
@@ -744,8 +744,8 @@ test("Capacitor Mode turns damage taken into stronger shots, then fades", () => 
   b.grenadeRechargeAt = start + 9000;
   use(b, "breakdown", 6000);
   assert.equal(b.capacitorAmp, 0);
-  assert.equal(b.breakdownUntil, start + 10000);
-  assert.equal(b.capacitorUntil, start + 10000);
+  assert.equal(b.breakdownUntil, start + 11000);
+  assert.equal(b.capacitorUntil, start + 11000);
   // The ultimate leaves grenades to recharge as usual.
   assert.equal(b.grenadeCharges, 0);
   assert.equal(b.grenadeRechargeAt, start + 9000);

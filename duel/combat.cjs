@@ -368,9 +368,9 @@ function applyDamage(
   }
   const taken = (armor) => amount * (pierce ? 1 : 1 - armor + pen);
   if (p.capacitorUntil > now) {
-    const { max, perPoint } = DEMO.capacitor,
+    const { max, perPoint, breakdownPerPoint } = DEMO.capacitor,
       without = Kit.armor({ ...p, capacitorUntil: 0 }, now);
-    p.capacitorAmp = Math.min(max, p.capacitorAmp + taken(without) * perPoint);
+    p.capacitorAmp = Math.min(max, p.capacitorAmp + taken(without) * (p.breakdownUntil > now ? breakdownPerPoint : perPoint));
   }
   amount = Math.max(1, Math.round(taken(Kit.armor(p, now))));
   const absorbed = Math.min(p.bonusHp, amount),
@@ -706,7 +706,7 @@ function action(r, p, m, now = Date.now()) {
       Math.abs(m.y) < 10000
     ) {
       p.grenadeCharges--;
-      if (!p.grenadeRechargeAt) p.grenadeRechargeAt = now + 4200;
+      if (!p.grenadeRechargeAt) p.grenadeRechargeAt = now + DEMO.grenade.recharge;
       const tx = Number(m.x),
         ty = Number(m.y),
         dx = tx - p.x,
@@ -901,7 +901,7 @@ function tick(r, now) {
     if (p.classId === "tesla") {
       if (p.grenadeCharges < 2 && p.grenadeRechargeAt && now >= p.grenadeRechargeAt) {
         p.grenadeCharges++;
-        p.grenadeRechargeAt = p.grenadeCharges < 2 ? now + 4200 : 0;
+        p.grenadeRechargeAt = p.grenadeCharges < 2 ? now + DEMO.grenade.recharge : 0;
       }
     }
   }
@@ -1015,7 +1015,7 @@ function tick(r, now) {
             ? DEMO.grenade.magneticRadius
             : DEMO.grenade.electricRadius,
         born: now,
-        end: now + (g.mode === "magnetic" ? 1250 : 3000),
+        end: now + (g.mode === "magnetic" ? DEMO.grenade.magneticTime : 3000),
         lastTick: 0,
       });
       broadcast(r, {
