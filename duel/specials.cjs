@@ -72,6 +72,7 @@ function use(r, p, m, now, hit, emit) {
     }
     case "frenzy":
       p.frenzyUntil = now + 4000;
+      p.cooldowns.frenzy += 4000;
       break;
     case "blitz":
       p.blitzStart = now + Kit.demo.blitz.channel;
@@ -193,7 +194,8 @@ function use(r, p, m, now, hit, emit) {
       break;
     }
     case "incendiary":
-      p.incendiaryUntil = now + 5200;
+      p.incendiaryUntil = now + Kit.demo.incendiary.time;
+      p.cooldowns.incendiary += Kit.demo.incendiary.time;
       break;
     case "firepower":
       p.firepowerStart = now;
@@ -306,10 +308,12 @@ function stepPlayer(r, p, now, hit, emit) {
       const target = p.blitzLock && r.players.get(p.blitzLock);
       if (target && !p.blitzHit && blitzClear(p, target, r.fields, now)) {
         const aim = Math.atan2(target.y - p.y, target.x - p.x) - p.blitzAngle,
-          off = Math.atan2(Math.sin(aim), Math.cos(aim)),
-          most = now < p.blitzStart ? Math.PI : spec.turn;
-        p.blitzAngle += Math.max(-most, Math.min(most, off));
-      }
+          off = Math.atan2(Math.sin(aim), Math.cos(aim));
+        p.blitzAngle += off;
+        // Still in sight: the rush goes on until it reaches the target.
+        if (now >= p.blitzStart && p.blitzEnd - now < 40)
+          p.blitzEnd = Math.min(p.blitzStart + spec.time + spec.chase, p.blitzEnd + 1000 / 60);
+      } else if (p.blitzLock) p.blitzLock = null;
       p.angle = p.bodyAngle = p.blitzAngle;
       if (now >= p.blitzStart) {
         const step = (spec.range * 1000) / spec.time / 60;
@@ -372,6 +376,20 @@ function stepPlayer(r, p, now, hit, emit) {
 }
 function stepField(r, f, p, now, hit, emit) {
   const foes = enemies(r, p);
+  if (f.mode === "emp") {
+    const { grow, time } = Kit.demo.emp,
+      reach = f.radius * Math.min(1, (now - f.born) / grow);
+    for (const o of foes)
+      if (!f.hit[o.id] && distance(f, o) <= reach + 30) {
+        f.hit[o.id] = true;
+        o.empUntil = now + time;
+        o.hammerReadied = false;
+        o.markReady = false;
+        o.bounceReady = false;
+        emit(r, { type: "emped", id: o.id, x: o.x, y: o.y });
+      }
+    return;
+  }
   if (f.mode === "slam") {
     const { ticks, pull } = Kit.demo.slam;
     for (const o of foes) {

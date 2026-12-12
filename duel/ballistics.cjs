@@ -33,7 +33,9 @@ function shoot(r, p, now, from = p, turret = false) {
   const muzzle = turret ? 15 : rocket ? Kit.demo.rocket.muzzle : 60;
   const speed = turret
     ? 1350
-    : c.bulletSpeed * (Kit.has(p, "velocity") ? 1.11 : 1);
+    : c.bulletSpeed *
+      (Kit.has(p, "velocity") ? 1.2 : 1) *
+      (Kit.has(p, "draining") ? 1 + Kit.demo.draining.velocity : 1);
   const tracer = !turret && Kit.has(p, "tracer") && !(p.tracerAt > now);
   if (tracer) p.tracerAt = now + 7000;
   const amp = !turret && p.ampUntil > now ? p.capacitorAmp : 0;
@@ -58,9 +60,8 @@ function shoot(r, p, now, from = p, turret = false) {
         ? "rocket"
         : Kit.has(p, "hesh")
           ? "hesh"
-          : Kit.has(p, "shrapnel")
-            ? "shrapnel"
-            : "shell",
+          : "shell",
+    shrapnel: !turret && Kit.has(p, "shrapnel"),
     born: now,
     life: bounces ? ricochet.time : 1800,
     // Counts bounces, and "turn" is where the last one happened.
@@ -220,6 +221,10 @@ function step(r, now, hit, emit) {
           gun = !["fragment", "turret", "minigun"].includes(b.kind),
           marked = gun && foe.markBy === owner.id && foe.markUntil > now;
         if (marked) amount += mark.damage;
+        // A weak spot from Advanced Plate Targeting, on the side facing this round.
+        const { apt } = Kit.demo;
+        if (gun && foe.weakUntil > now && Math.cos(b.angle - foe.weakAngle) > Math.cos(apt.cone))
+          amount *= 1 + apt.bonus;
         const dealt = hit(
           r,
           foe,
@@ -227,7 +232,7 @@ function step(r, now, hit, emit) {
           b.x,
           b.y,
           blast,
-          { pen: Kit.penetration(owner), by: owner, ult: b.breach || b.miniGun },
+          { pen: Kit.penetration(owner, now), by: owner, ult: b.breach || b.miniGun },
         );
         if (dealt && marked) {
           foe.markBy = null;
@@ -241,6 +246,10 @@ function step(r, now, hit, emit) {
           foe.markUntil = now + mark.time;
           emit(r, { type: "marked", id: foe.id, x: foe.x, y: foe.y });
         }
+        if (dealt && gun && Kit.has(owner, "draining"))
+          heal(owner, owner, Math.round(dealt * Kit.demo.draining.share));
+        if (dealt && b.shrapnel && b.travel <= Kit.demo.shrapnel.range)
+          foe.shrapnelSlowUntil = now + Kit.demo.shrapnel.time;
         if (dealt && owner.frenzyUntil > now)
           heal(owner,owner,Math.round(dealt * Kit.lifesteal(owner)));
         if (dealt && b.incendiary) {
@@ -268,7 +277,9 @@ function step(r, now, hit, emit) {
             Math.max(2, Math.round(900 / Kit.classes[owner.classId].fireRate))
           ) {
             owner.plateHits = 0;
-            foe.plateSlowUntil = now + 2000;
+            foe.weakUntil = now + Kit.demo.apt.time;
+            foe.weakAngle = b.angle;
+            emit(r, { type: "weak", id: foe.id, x: foe.x, y: foe.y, angle: b.angle });
           }
         }
       } else {
@@ -301,25 +312,31 @@ function step(r, now, hit, emit) {
           0,
           Math.hypot(b.x - obj.x, b.y - obj.y) - (foes.includes(obj) ? 30 : 16),
         );
-        if (
-          d > radius ||
-          (obj !== target &&
-            arena.hit(
-              b.x - (wall && !target ? Math.cos(b.angle) * 0.1 : 0),
-              b.y - (wall && !target ? Math.sin(b.angle) * 0.1 : 0),
-              obj.x,
-              obj.y,
-            ))
-        )
-          continue;
+        const blocked =
+          obj !== target &&
+          arena.hit(
+            b.x - (wall && !target ? Math.cos(b.angle) * 0.1 : 0),
+            b.y - (wall && !target ? Math.sin(b.angle) * 0.1 : 0),
+            obj.x,
+            obj.y,
+          );
+        // HESH reaches through cover up to "thin" thick, at "through" strength.
+        const { thin, through } = Kit.demo.heshBlast,
+          past = blocked && b.kind === "hesh" && {
+            x: b.x + Math.cos(b.angle) * thin,
+            y: b.y + Math.sin(b.angle) * thin,
+          },
+          seeps = past && arena.clear(past.x, past.y, 1) && !arena.hit(past.x, past.y, obj.x, obj.y);
+        if (d > radius || (blocked && !seeps)) continue;
         const direct = obj === target;
         const n = rocket
           ? direct
             ? b.damage
             : (b.damage * (58 - (40 * d) / radius)) / 74
           : amount *
-            (b.breach ? 1.3 : 1.12) *
-            (direct ? 1 : 0.75 * (1 - d / radius));
+            (b.breach ? 1.3 : 1.17) *
+            (direct ? 1 : 0.75 * (1 - d / radius)) *
+            (blocked ? Kit.demo.heshBlast.through : 1);
         if (n > 0) damage(obj, n, true);
       }
       // After the damage above, so a wall still shields whoever is behind it.
@@ -336,30 +353,6 @@ function step(r, now, hit, emit) {
     if (target) damage(target, amount);
     if (atWall) Walls.round(r, b, wall);
     // Rounds never ricochet: they stop at the first tank or wall they touch.
-    if (b.kind === "shrapnel") {
-      const spread = wall && !target ? Math.atan2(wall.ny, wall.nx) : b.angle;
-      for (const offset of [-0.44, 0, 0.44]) {
-        const angle = spread + offset,
-          c = Math.cos(angle),
-          s = Math.sin(angle);
-        r.bullets.push({
-          ...b,
-          id: randomUUID(),
-          kind: "fragment",
-          angle,
-          x: b.x + c * 2,
-          y: b.y + s * 2,
-          vx: c * 960,
-          vy: s * 960,
-          damage: b.damage * 0.23,
-          travel: 0,
-          life: 180,
-          born: now,
-          tracer: false,
-          seeking: false,
-        });
-      }
-    }
   }
 }
 module.exports = {

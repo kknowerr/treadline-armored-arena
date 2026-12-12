@@ -37,6 +37,8 @@ const icons = {
   supply: "M4 11h16v10H4zM4 15h16M12 11v10M4 8c2-7 14-7 16 0M4 8l4 3M20 8l-4 3",
   smoke: "M6 18a4 4 0 0 1-1-8 5 5 0 0 1 9-3 4 4 0 0 1 5 5 3 3 0 0 1-1 6z",
   saboflage: "M2 12c5-7 15-7 20 0-5 7-15 7-20 0zM4 20 20 4",
+  emp: "M12 9a3 3 0 1 0 .1 0zM6 6a8 8 0 0 0 0 12M18 6a8 8 0 0 1 0 12M3 3a12 12 0 0 0 0 18M21 3a12 12 0 0 1 0 18",
+  fixer: "M14 4a5 5 0 0 0-6 6L3 15l3 3 5-5a5 5 0 0 0 6-6l-3 3-3-3z",
   dash: "M4 7h9M2 12h9M4 17h9M14 5l7 7-7 7",
 };
 export const captions = {
@@ -69,6 +71,8 @@ export const captions = {
   supply: "Supply",
   smoke: "Smoke",
   saboflage: "Cloak",
+  emp: "EMP",
+  fixer: "Repair",
   dash: "Dash",
 };
 export function icon(type) {

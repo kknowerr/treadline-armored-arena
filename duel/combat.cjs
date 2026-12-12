@@ -61,6 +61,14 @@ function playerPublic(p) {
     supplyUntil: p.supplyUntil,
     bonusHp: p.bonusHp,
     guardHp: p.guardHp,
+    barrierHp: p.barrierHp,
+    barrierUntil: p.barrierUntil,
+    empUntil: p.empUntil,
+    fixUntil: p.fixUntil,
+    assaultUntil: p.assaultUntil,
+    shrapnelSlowUntil: p.shrapnelSlowUntil,
+    weakUntil: p.weakUntil,
+    weakAngle: p.weakAngle,
     slamUntil: p.slamUntil,
     slamX: p.slamX,
     slamY: p.slamY,
@@ -79,7 +87,6 @@ function playerPublic(p) {
     rushUntil: p.rushUntil,
     slowUntil: p.slowUntil,
     stationBuff: p.stationBuff,
-    plateSlowUntil: p.plateSlowUntil,
     breachUntil: p.breachUntil,
     railAt: p.railAt,
     seekingUntil: p.seekingUntil,
@@ -283,7 +290,6 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1) {
     dashTicks: 0,
     dashAngle: 0,
     seekingUntil: 0,
-    plateSlowUntil: 0,
     plateHits: 0,
     tracerAt: 0,
     ping: null,
@@ -306,6 +312,16 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1) {
     bonusHp: 0,
     // Extra health inside the Soldier's own Crushing Slam arena.
     guardHp: 0,
+    barrierHp: 0,
+    barrierUntil: 0,
+    empUntil: 0,
+    fixUntil: 0,
+    assaultUntil: 0,
+    assaultDealt: 0,
+    assaultAt: 0,
+    shrapnelSlowUntil: 0,
+    weakUntil: 0,
+    weakAngle: 0,
     slamUntil: 0,
     slamX: 0,
     slamY: 0,
@@ -386,7 +402,7 @@ function applyDamage(
     return;
   if (blast && Kit.has(p, "era") && !(p.cooldowns.era > now)) {
     amount *= 0.5;
-    p.cooldowns.era = now + 8000;
+    p.cooldowns.era = now + DEMO.era.cooldown;
   }
   const taken = (armor) => amount * (pierce ? 1 : 1 - armor + pen);
   if (p.capacitorUntil > now) {
@@ -395,13 +411,27 @@ function applyDamage(
     p.capacitorAmp = Math.min(max, p.capacitorAmp + taken(without) * (p.breakdownUntil > now ? breakdownPerPoint : perPoint));
   }
   amount = Math.max(1, Math.round(taken(Kit.armor(p, now))));
-  // Arena guard goes first, then supply health, then the hull.
+  // Arena guard goes first, then item shields, then supply health, then the hull.
   const guarded = Math.min(p.guardHp, amount),
-    supplied = Math.min(p.bonusHp, amount - guarded),
-    absorbed = guarded + supplied,
+    shielded = Math.min(p.barrierHp, amount - guarded),
+    supplied = Math.min(p.bonusHp, amount - guarded - shielded),
+    absorbed = guarded + shielded + supplied,
     damage = absorbed + Math.min(p.hp, amount - absorbed);
   p.guardHp -= guarded;
+  p.barrierHp -= shielded;
   p.bonusHp -= supplied;
+  p.fixUntil = 0;
+  // Assault Turbine counts damage dealt within a few seconds.
+  if (by && by.team !== p.team && Kit.has(by, "turbine")) {
+    const { dealt, window, time } = DEMO.assault;
+    if (now - by.assaultAt > window) by.assaultDealt = 0;
+    if (!by.assaultDealt) by.assaultAt = now;
+    by.assaultDealt += damage;
+    if (by.assaultDealt >= dealt) {
+      by.assaultDealt = 0;
+      by.assaultUntil = now + time;
+    }
+  }
   p.hp -= damage - absorbed;
   p.matchStats.taken += damage;
   if (by && by.team !== p.team) by.matchStats.dealt += damage;
@@ -593,13 +623,13 @@ function shopAction(r, p, m) {
     return;
   if (m.type === "buy" && shopping(r, p)) {
     if (!Object.hasOwn(Kit.store, m.item) || Kit.restriction(p, m.item)) return;
-    const cost = Kit.store[m.item][2];
-    if (p.credits < cost) return;
-    p.credits -= cost;
+    const paid = Kit.price(p, m.item);
+    if (p.credits < paid) return;
+    p.credits -= paid;
     const parent = Kit.store[m.item][5];
     if (parent) p.items = p.items.filter((id) => id !== parent);
     p.items.push(m.item);
-    if (p.ws?.readyState === 1) p.ws.send(JSON.stringify({ type: "purchased", item: m.item, credits: p.credits }));
+    if (p.ws?.readyState === 1) p.ws.send(JSON.stringify({ type: "purchased", item: m.item, credits: p.credits, paid }));
   }
   if (m.type === "tank" && Object.hasOwn(CLASS, m.classId)) {
     p.classId = m.classId;
@@ -626,10 +656,15 @@ function chargeCapacitor(p, time, now) {
   p.capacitorUntil = now + time;
   p.ampUntil = p.capacitorUntil + DEMO.capacitor.linger;
 }
+// Item shields don't stack: a new one tops up the old one.
+function shieldUp(p, amount, time, now) {
+  p.barrierHp = Math.max(p.barrierHp, amount);
+  p.barrierUntil = Math.max(p.barrierUntil, now + time);
+}
 function dash(p, angle, now) {
   if (!startDash(p, angle, now)) return;
   p.dashHits.clear();
-  if (Kit.has(p, "patch")) heal(p,p,4);
+  if (Kit.has(p, "patch")) heal(p, p, Math.round(p.maxHp * DEMO.patch.share));
 }
 function action(r, p, m, now = Date.now()) {
   arena.use(r.map, r.walls);
@@ -646,6 +681,8 @@ function action(r, p, m, now = Date.now()) {
   // Attacking ends spawn protection. Dashing away does not.
   if (m.type !== "dash") p.spawnProtectedUntil = 0;
   if (p.blitzEnd > now) return;
+  // An EMP leaves only the gun and the dash.
+  if (p.empUntil > now && !["shoot", "dash"].includes(m.type)) return;
   if (p.classId === "artillery") {
     if (m.type === "strike") return Special.queueStrike(r, p, m, now);
     if (m.type === "siege" && p.siegeReadyAt) {
@@ -661,7 +698,16 @@ function action(r, p, m, now = Date.now()) {
     if (!Kit.has(p, m.type) || p.cooldowns[m.type] > now) return;
     if (m.type === "seeking") {
       p.seekingUntil = now + 3000;
-      p.cooldowns.seeking = now + 32000;
+      p.cooldowns.seeking = now + DEMO.seeking.cooldown;
+    } else if (m.type === "emp") {
+      const { radius, grow, cooldown } = DEMO.emp;
+      Special.zone(r, p, "emp", radius, grow + 100, now).hit = {};
+      p.cooldowns.emp = now + cooldown;
+      broadcast(r, { type: "emp", id: p.id, x: p.x, y: p.y });
+    } else if (m.type === "fixer") {
+      p.fixUntil = now + DEMO.fixer.time;
+      p.fixNext = now;
+      p.cooldowns.fixer = now + DEMO.fixer.cooldown;
     } else if (m.type === "smoke") {
       const { radius, time, cooldown } = DEMO.smoke;
       Special.zone(r, p, "smoke", radius, time, now);
@@ -678,8 +724,7 @@ function action(r, p, m, now = Date.now()) {
   const ult = Kit.ultimates[p.classId];
   if (m.type === ult[1]) {
     if (p.cooldowns[m.type] > now || Kit.ultLocked(r.startsAt, now)) return;
-    if (Kit.has(p, "reserve"))
-      heal(p,p,Math.round(p.maxHp * 0.08));
+    if (Kit.has(p, "reserve")) shieldUp(p, DEMO.reserve.shield, DEMO.reserve.time, now);
     if (["flashover", "railgun"].includes(m.type)) {
       p.matchStats.ultimates++;
       p.cooldowns[m.type] = now + Kit.ultCooldown(p, ult[2]);
@@ -725,8 +770,8 @@ function action(r, p, m, now = Date.now()) {
     if (m.type === "shield" && now - p.lastShield >= cooldown("second")) {
       p.lastShield = now;
       p.cooldowns.shield = now + cooldown("second");
-      p.shieldUntil = now + 1940;
-      broadcast(r, { type: "shield", id: p.id, duration: 1940 });
+      p.shieldUntil = now + DEMO.shield.time;
+      broadcast(r, { type: "shield", id: p.id, duration: DEMO.shield.time });
       return;
     }
     if (m.type === "slam") Special.use(r, p, m, now, hitBy(p), broadcast);
@@ -871,6 +916,12 @@ function tick(r, now) {
 
   for (const p of r.players.values()) {
     if (p.bonusHp && now >= p.supplyUntil) p.bonusHp = 0;
+    if (p.barrierHp && now >= p.barrierUntil) p.barrierHp = 0;
+    // Fix Er' Up repairs in steps of a quarter second.
+    if (p.alive && p.fixUntil > now && now >= p.fixNext) {
+      heal(p, p, DEMO.fixer.rate / 4);
+      p.fixNext = now + 250;
+    }
     const burn = DEMO.burn,
       burnAt = (p.burnTick || 0) + burn.tick;
     if (p.alive && burnAt <= Math.min(now, p.burnUntil || 0)) {
@@ -932,6 +983,7 @@ function tick(r, now) {
         if (t.team !== p.team && !p.dashHits.has(t)) {
           p.dashHits.add(t);
           hitBy(p)(r, t, DEMO.smash.damage);
+          shieldUp(p, DEMO.smash.shield, DEMO.smash.time, now);
         }
       p.dashTouch.clear();
       hopStep(p, input || { x: 0, y: 0 }, others(r, p));

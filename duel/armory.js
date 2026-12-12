@@ -119,14 +119,15 @@ export function showArmory(state, self, send, destroyedBy) {
       const items = Object.entries(DuelKit.store)
         .filter(([, it]) => it[4] === category)
         .sort((a, b) => a[1][1] - b[1][1] || a[1][2] - b[1][2]);
-      for (const [id, [name, tier, price, desc]] of items) {
+      for (const [id, [name, tier, listed, desc]] of items) {
+        const price = DuelKit.price(self, id);
         const b = document.createElement("button");
         b.dataset.tier = tier;
         b.dataset.item = id;
         const reason = DuelKit.restriction(self, id);
         b.disabled = self.ready || self.credits < price || !!reason;
         for (const [tag, text] of [
-          ["small", "Tier " + tier],
+          ["small", "Tier " + tier + (price < listed ? " · upgrade" : "")],
           ["b", name],
           ["span", desc],
           [

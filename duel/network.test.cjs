@@ -214,10 +214,10 @@ test("Relay drones pay once for rocket splash; a rematch resets both builds", ()
   tick(r, Date.now());
   assert.equal(a.credits, 2);
   r.phase = "buy";
-  a.credits = 12;
+  a.credits = 9;
   shopAction(r, a, { type: "buy", item: "fortress", round: r.round });
   for (const p of [a, b]) shopAction(r, p, { type: "ready", round: r.round });
-  assert.equal(a.hp, 650);
+  assert.equal(a.hp, Math.round(450 * 1.22));
   r.startsAt = 0;
   assert.equal(a.credits, 0);
   a.wins = 4;
@@ -388,7 +388,8 @@ test("shop enforces prerequisites, prices, ammo exclusivity and active-item owne
   buy(a, "apt");
   buy(a, "caliber");
   assert.deepEqual(a.items, ["apt"]);
-  assert.equal(a.credits, 31);
+  // The upgrade costs 7 less the 2 already paid for Enhanced Caliber.
+  assert.equal(a.credits, 33);
   buy(a, "shrapnel");
   buy(a, "hesh");
   buy(b, "hesh");
@@ -411,7 +412,7 @@ test("shop enforces prerequisites, prices, ammo exclusivity and active-item owne
   assert(r.bullets.some((p) => p.seeking));
   advance(40, 16);
   assert(b.hp < b.maxHp);
-  assert.equal(a.cooldowns.seeking, start + 32000);
+  assert.equal(a.cooldowns.seeking, start + 22000);
 });
 
 test("each chassis has an ultimate; the new class effects change actual combat", () => {
@@ -424,7 +425,7 @@ test("each chassis has an ultimate; the new class effects change actual combat",
     b.x = a.x + 145;
     use(a, type);
     const hp = a.hp;
-    assert(hp > a.maxHp - 100);
+    assert.equal(a.barrierHp, Kit.demo.reserve.shield);
     use(a, type, 1);
     assert.equal(a.hp, hp);
     if (id === "artillery") {
@@ -450,16 +451,20 @@ test("each chassis has an ultimate; the new class effects change actual combat",
   }
 });
 
-test("shrapnel splits once, HESH splashes, and both blast defenses have cooldowns", () => {
-  const { a, b, r, use, advance } = duel("soldier", "gunner");
-  a.x = 1980;
-  a.y = 2310;
+test("shrapnel hits harder and slows up close, HESH splashes, and both blast defenses have cooldowns", () => {
+  const Kit = require("./loadouts.js");
+  const { a, b, r, use, advance, start } = duel("soldier", "gunner");
+  a.x = 2150;
+  a.y = 2500;
+  b.y = a.y;
+  b.x = a.x + 300;
   a.items = ["shrapnel"];
-  use(a, "shoot", 0, -Math.PI / 2);
-  advance(0, 1);
-  assert.equal(r.bullets.filter((b) => b.kind === "fragment").length, 3);
-  advance(25, 14);
-  assert.equal(r.bullets.length, 0);
+  use(a, "shoot", 0);
+  advance(0, 30);
+  assert.equal(b.maxHp - b.hp, Math.round(Math.round(18 * 1.13) * 0.85));
+  assert(Kit.speed(b, start + 500) < Kit.classes.gunner.speed);
+  assert(!(Kit.speed(b, start + 1600) < Kit.classes.gunner.speed));
+  b.hp = b.maxHp;
   a.x = 2150;
   a.y = 2500;
   b.x = a.x + 170;
@@ -529,7 +534,9 @@ test("Gunner incendiary rounds ignite after ten hits and the minigun spins up", 
   const beforeMinigun = b.hp;
   hold(3000, 90);
   assert(b.hp < beforeMinigun);
-  assert(a.incendiaryUntil > start + 4400);
+  assert(a.incendiaryUntil > start + 3000);
+  // The cooldown starts when the rounds run out.
+  assert.equal(a.cooldowns.incendiary, a.incendiaryUntil + 9000);
   assert.equal(b.burnStacks, 0);
   a.lastShot = 0;
   assert(a.miniSpin > 0.72);
@@ -703,10 +710,10 @@ test("HESH ignores falloff and plate targeting pushes armor below zero", () => {
   };
   assert.equal(shot(["hesh"], 900), shot(["hesh"], 150));
   assert(shot([], 900) < shot([], 150));
-  assert.equal(shot(["apt"], 150), Math.round(18 * 1.13));
+  assert.equal(shot(["apt"], 150), Math.round(18 * 1.15));
   const { a, b } = duel("soldier", "scout");
   a.items = ["apt"];
-  assert.equal(Kit.penetration(a).toFixed(4), "0.1300");
+  assert.equal(Kit.penetration(a).toFixed(4), "0.1500");
   // No tank has penetration of its own.
   for (const classId of Object.keys(Kit.classes))
     assert.equal(Kit.penetration({ classId, items: [] }), 0);
@@ -717,14 +724,14 @@ test("armor class sources multiply together and never reach immunity", () => {
   const { b } = duel("soldier", "gunner");
   const left = (...shares) => shares.reduce((n, share) => n * (1 - share), 1);
   const near = (actual, expected) => assert(Math.abs(actual - expected) < 1e-9);
-  b.items = ["fidelity", "weave"];
-  near(Kit.armor(b), 1 - left(0.15, 0.07, 0.14));
+  b.items = ["fidelity", "fortress"];
+  near(Kit.armor(b), 1 - left(0.15, 0.07, 0.05));
   b.classId = "tesla";
-  b.items = ["bulwarkPlate", "weave", "fortress"];
-  near(Kit.armor(b), 1 - left(0.05, 0.2, 0.14, 0.1));
+  b.items = ["bulwarkPlate", "fortress"];
+  near(Kit.armor(b), 1 - left(0.05, 0.15, 0.05));
   b.capacitorUntil = 10;
-  near(Kit.armor(b, 5), 1 - left(0.05, 0.2, 0.14, 0.1, 0.25));
-  near(Kit.armor(b, 11), 1 - left(0.05, 0.2, 0.14, 0.1));
+  near(Kit.armor(b, 5), 1 - left(0.05, 0.15, 0.05, 0.25));
+  near(Kit.armor(b, 11), 1 - left(0.05, 0.15, 0.05));
 });
 
 test("Capacitor Mode turns damage taken into stronger shots, then fades", () => {
@@ -941,8 +948,8 @@ test("a remote charge sticks to a nearby tank and its fuse leaves time to react"
   const { r, a, b, start, use, advance } = duel("scout", "soldier");
   const charge = (range, age = 0) =>
     action(r, a, { type: "charge", life: a.life, angle: 0, range }, start + age);
-  Object.assign(b, { x: a.x + 360, y: a.y });
-  charge(205);
+  Object.assign(b, { x: a.x + 340, y: a.y });
+  charge(185);
   assert.equal(r.fields[0].stuck, undefined);
   r.fields = [];
   a.cooldowns = {};
@@ -1400,7 +1407,7 @@ test("Hermes Rounds stack speed per hit, cap at 15% and expire together", () => 
     advance(i * 300, 10);
   }
   assert.equal(a.hermesStacks, 3);
-  assert.equal(bonus(1000), 0.015);
+  assert.equal(bonus(1000), 0.03);
   a.hermesStacks = 45;
   assert.equal(bonus(1000), 0.15);
   assert.equal(bonus(3800), 0);
@@ -1535,7 +1542,7 @@ test("ultimates unlock five seconds into a round", () => {
   fire(5000);
   tick(r, start + 5300);
   assert.equal(b.hp, b.maxHp - 125);
-  assert.equal(a.cooldowns.railgun, start + 5000 + 15000);
+  assert.equal(a.cooldowns.railgun, start + 5000 + 14000);
   assert(!Kit.ultLocked(0, start));
 });
 
@@ -2330,7 +2337,7 @@ test("Tracker hits harder with distance, and the bouncing round turns corners", 
   advance(1000, 60);
   // 68 x 1.25 x the full 25% range bonus, less Soldier's 8% armor class.
   assert.equal(b.maxHp - b.hp, Math.round(Math.round(68 * 1.25 * 1.25) * 0.92));
-  // It stops bouncing after three seconds.
+  // It stops bouncing after four seconds.
   Object.assign(b, { x: 3300, y: 1950 });
   use(a, "ricochet", 12000);
   use(a, "shoot", 12000, 0.4);
@@ -2338,7 +2345,7 @@ test("Tracker hits harder with distance, and the bouncing round turns corners", 
   advance(12000, 170);
   assert(round.bounces > 2);
   assert(arena.inside(round.x, round.y, 0));
-  advance(12000 + 170 * 17, 20);
+  advance(16000, 20);
   assert.equal(r.bullets.length, 0);
 });
 
@@ -2409,9 +2416,9 @@ test("Supply Drop warns, crushes cover, hurts enemies and supplies a teammate", 
   Object.assign(a, { x: x + w / 2, y: y + h / 2 });
   run(1100, 1200);
   assert.equal(r.fields.length, 0);
-  assert.equal(a.bonusHp, 100);
+  assert.equal(a.bonusHp, 75);
   const speed = Kit.speed(a, start + 1200);
-  assert(Math.abs(speed / Kit.classes.tracker.speed - 1.12) < 1e-9);
+  assert(Math.abs(speed / Kit.classes.tracker.speed - 1.1) < 1e-9);
   // The extra health takes damage first.
   Object.assign(b, { x: a.x + 120, y: a.y });
   action(r, b, { type: "shoot", life: b.life, angle: Math.PI }, start + 1300);
@@ -2732,4 +2739,93 @@ test("pause votes need both sides, resignations end the match, chat has limits",
   assert.equal(x.ws.sent.at(-1).system, true);
   Tools.chat(r, x, { text: "x".repeat(500) }, 20000);
   assert.equal(z.ws.sent.at(-1).text.length, Tools.CHAT.length);
+});
+
+test("new items: EMP, Fix Er' Up, item shields, Draining Rounds, weak spots and Assault Turbine", () => {
+  const Kit = require("./loadouts.js");
+  const { applyDamage } = require("./combat.cjs");
+  let { a, b, r, use, advance, start } = duel("soldier", "enforcer");
+  Object.assign(a, { x: 2150, y: 2500 });
+  Object.assign(b, { x: 2350, y: 2500 });
+  a.items = ["emp"];
+  use(a, "emp");
+  advance(10, 30);
+  assert(b.empUntil > start + 2000);
+  assert.equal(a.cooldowns.emp, start + Kit.demo.emp.cooldown);
+  // Abilities don't work, the gun does.
+  use(b, "frenzy", 600);
+  assert(!(b.frenzyUntil > 0));
+  assert(Kit.speed(b, start + 600) < Kit.classes.enforcer.speed * 0.81);
+  use(b, "shoot", 700, Math.PI);
+  assert(r.bullets.some((x) => x.owner === b.id));
+  r.bullets = [];
+  use(b, "frenzy", 3000);
+  assert(b.frenzyUntil > start + 3000);
+  // Frenzy's cooldown starts when it ends.
+  assert.equal(b.cooldowns.frenzy, start + 3000 + 4000 + 8000);
+
+  ({ a, b, r, use, advance, start } = duel("soldier", "enforcer"));
+  Object.assign(b, { x: 4000, y: 4000 });
+  a.items = ["fixer"];
+  a.hp = 300;
+  use(a, "fixer");
+  advance(10, 60);
+  assert(a.hp >= 314 && a.hp <= 318);
+  applyDamage(r, a, 10);
+  const after = a.hp;
+  advance(1100, 60);
+  assert.equal(a.hp, after);
+
+  // Item shields soak damage before the hull, and don't stack.
+  ({ a, b, r, use, advance, start } = duel("soldier", "enforcer"));
+  a.barrierHp = 50;
+  a.barrierUntil = Date.now() + 5000;
+  applyDamage(r, a, 30, a.x, a.y, false, { pierce: true });
+  assert.equal(a.hp, a.maxHp);
+  assert.equal(a.barrierHp, 20);
+
+  ({ a, b, r, use, advance, start } = duel("gunner", "soldier"));
+  Object.assign(a, { x: 2150, y: 2500 });
+  Object.assign(b, { x: 2320, y: 2500 });
+  a.items = ["draining"];
+  a.hp = 100;
+  use(a, "shoot");
+  advance(0, 20);
+  assert(a.hp > 100);
+
+  // A weak spot only counts for rounds arriving on its side.
+  ({ a, b, r, use, advance, start } = duel("soldier", "scout"));
+  Object.assign(a, { x: 2150, y: 2500 });
+  Object.assign(b, { x: 2320, y: 2500 });
+  b.weakUntil = Date.now() + 3000;
+  b.weakAngle = 0;
+  use(a, "shoot");
+  advance(0, 20);
+  assert.equal(b.maxHp - b.hp, Math.round(18 * 1.2));
+  b.hp = b.maxHp;
+  b.weakAngle = Math.PI;
+  use(a, "shoot", 1000);
+  advance(1000, 20);
+  assert.equal(b.maxHp - b.hp, 18);
+
+  ({ a, b, r } = duel("flanker", "soldier"));
+  a.items = ["turbine"];
+  for (let i = 0; i < 25; i++) applyDamage(r, b, 12, b.x, b.y, false, { by: a, pierce: true });
+  assert(a.assaultUntil > Date.now());
+  assert.equal(Kit.penetration(a, Date.now()).toFixed(2), "0.08");
+});
+
+test("Blitzkrieg chases a locked target out of range until it loses sight of it", () => {
+  const { a, b, r, use, advance, start } = duel("enforcer", "scout");
+  r.startsAt = start - 60000;
+  Object.assign(a, { x: 2150, y: 2500 });
+  Object.assign(b, { x: 2500, y: 2500 });
+  use(a, "blitz");
+  assert.equal(a.blitzLock, b.id);
+  // The target drives away: the rush still reaches it.
+  for (let i = 0; i < 120 && b.hp === b.maxHp; i++) {
+    b.x += 4;
+    tick(r, start + (i * 1000) / 60);
+  }
+  assert(b.hp < b.maxHp);
 });

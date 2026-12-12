@@ -6,14 +6,15 @@ const { shopAction } = require("./combat.cjs");
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 // What each tank wants, in order. Upgrades follow the item they replace.
 const BUILDS = {
-  soldier: ["sleeve", "belt", "plating", "seeking", "core", "feeder", "weave"],
+  soldier: ["sleeve", "belt", "plating", "seeking", "core", "feeder", "fortress"],
   tesla: ["belt", "fidelity", "feeder", "bulwarkPlate", "vent", "plating"],
-  enforcer: ["fidelity", "treads", "sprint", "plating", "bulwarkPlate", "smash", "weave", "fortress"],
+  enforcer: ["fidelity", "treads", "sprint", "plating", "bulwarkPlate", "smash", "fixer", "fortress"],
   flanker: ["treads", "belt", "hermes", "feeder", "saboflage", "turbine", "plating"],
-  artillery: ["sleeve", "fidelity", "reserve", "core", "vent", "weave"],
+  artillery: ["sleeve", "fidelity", "reserve", "core", "vent", "fortress"],
   scout: ["sleeve", "smoke", "hesh", "core", "vent", "treads"],
-  gunner: ["fidelity", "belt", "plating", "gatling", "feeder", "weave", "core"],
+  gunner: ["fidelity", "belt", "plating", "gatling", "feeder", "draining", "core"],
   tracker: ["sleeve", "belt", "treads", "core", "smoke", "feeder", "vent"],
+  mountaineer: ["belt", "sleeve", "emp", "plating", "feeder", "core", "vent"],
 };
 // Tanks that do well against each tank.
 const COUNTERS = {
@@ -73,7 +74,7 @@ function buy(r, p, habits) {
     r.mode === "ffa" ? Kit.demo.ffa.killPay : Kit.roundCredits((r.round || 1) + 1);
   for (const item of wishlist(r, p, habits)) {
     if (Kit.restriction(p, item)) continue;
-    const price = Kit.store[item][2];
+    const price = Kit.price(p, item);
     // One more payday covers it, so it keeps its credits.
     if (habits.plan && price > p.credits && price <= p.credits + income && p.items.length >= 2)
       return;

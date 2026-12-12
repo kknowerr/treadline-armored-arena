@@ -296,6 +296,8 @@ function useKit(r, p, mind, now, aim) {
   if (item("saboflage") && ((low && hurt) || (d > 450 && clear))) return use("saboflage");
   if (item("seeking") && clear && d < 800) return use("seeking");
   if (item("gatling") && clear && d < 480) return use("gatling");
+  if (item("emp") && clear && d < Kit.demo.emp.radius - 20) return use("emp");
+  if (item("fixer") && low && !hurt) return use("fixer");
   // Dash out of a losing fight, or into one at close range.
   if (clear && ready(p, "dash", now)) {
     if (low && hurt && d < 320 && p.classId !== "enforcer")

@@ -160,6 +160,8 @@ const castRanges = {
   gatling: [0, 520],
   smoke: [0, demo.smoke.radius],
   saboflage: [0, 50],
+  emp: [0, demo.emp.radius],
+  fixer: [0, 50],
   ricochet: [0, 50],
   mark: [0, 50],
   supply: [demo.supply.range, demo.supply.radius],
@@ -420,8 +422,9 @@ function endPeek() { if (peeking) scoreboard(false); peeking = false; }
 addEventListener("keyup", e => { if (e.code === "Tab") endPeek(); });
 addEventListener("blur", endPeek);
 let receiptTimer;
-function receipt(id, balance) {
-  const [name,tier,price] = DuelKit.store[id];
+function receipt(id, balance, paid) {
+  const [name, tier, listed] = DuelKit.store[id],
+    price = paid ?? listed;
   purchaseSound(price);
   const box = $("receipt");
   box.textContent = name + " equipped · −" + price + " credits · " + balance + " left";
@@ -550,7 +553,7 @@ function connect() {
       updateState(m, now);
       return;
     }
-    if (m.type === "purchased") { receipt(m.item,m.credits); return; }
+    if (m.type === "purchased") { receipt(m.item,m.credits,m.paid); return; }
     if (started && m.id === seat.id && m.type === "shot") play("cannon");
     if (started && m.id === seat.id && ["ability","breakdown","shield","capacitor","grenade_launch"].includes(m.type)) play("ability");
     if (started && m.type === "damage")
@@ -760,7 +763,7 @@ function showBars(m, self) {
         p.classId.toUpperCase() +
         "   " +
         p.hp +
-        (p.bonusHp + p.guardHp ? " +" + (p.bonusHp + p.guardHp) : "") +
+        (p.bonusHp + p.guardHp + p.barrierHp ? " +" + (p.bonusHp + p.guardHp + p.barrierHp) : "") +
         " / " +
         p.maxHp;
       bar.max = p.maxHp;
@@ -1173,6 +1176,7 @@ const running = {
   firepower: "firepowerUntil",
   seeking: "seekingUntil",
   saboflage: "cloakUntil",
+  fixer: "fixUntil",
 };
 function updateAbilities(local, kit, items, serverTime) {
   const unlock = DuelKit.ultLocked(latest.startsAt, serverTime)

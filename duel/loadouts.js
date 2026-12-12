@@ -12,8 +12,8 @@ const DuelKit = (() => {
   // The three traits are the descriptors shown under each tank in the lobby.
   const classes = {
     soldier: chassis(500, 240, 198, 18, 1420, ["Versatile", "Shielded", "Burst damage"], {
-      first: ["Devastating Cut", "cut", 3500],
-      second: ["Aegis Shield", "shield", 6000],
+      first: ["Devastating Cut", "cut", 5000],
+      second: ["Aegis Shield", "shield", 9000],
     }),
     tesla: chassis(500, 240, 110, 9, 1560, ["Area control", "Adaptive", "Resilient"], {
       secondary: ["Charged Salvo", "grenade"],
@@ -22,8 +22,8 @@ const DuelKit = (() => {
       mode: ["Grenade mode", "grenadeMode"],
     }),
     enforcer: chassis(590, 215, 483, 31, 1660, ["Brawler", "Stuns", "Self-healing"], {
-      first: ["Reckless Hammer", "hammer", 5200],
-      second: ["Frenzy", "frenzy", 10000],
+      first: ["Reckless Hammer", "hammer", 9000],
+      second: ["Frenzy", "frenzy", 8000],
       mode: ["Blitzkrieg", "blitz", 22000],
     }),
     flanker: chassis(400, 285, 100, 11, 1200, ["Close range", "Hit and run", "Slows"], {
@@ -40,7 +40,7 @@ const DuelKit = (() => {
       second: ["Blink", "blink", 7500],
     }),
     gunner: chassis(550, 200, 133, 14, 1500, ["Sustained fire", "Armored", "Field support"], {
-      first: ["Incendiary Rounds", "incendiary", 11000],
+      first: ["Incendiary Rounds", "incendiary", 9000],
       second: ["Field station", "station", 15000],
     }),
     tracker: chassis(440, 255, 800, 68, 2100, ["Sniper", "Rewards distance", "Snares"], {
@@ -51,7 +51,7 @@ const DuelKit = (() => {
   const ultimates = {
     soldier: ["Crushing Slam", "slam", 26000],
     flanker: ["Flashover", "flashover", 23000],
-    scout: ["Railgun", "railgun", 15000],
+    scout: ["Railgun", "railgun", 14000],
     gunner: ["Unnecessary Firepower", "firepower", 26000],
     tracker: ["Supply Drop", "supply", 24000],
     tesla: classes.tesla.abilities.second,
@@ -132,7 +132,7 @@ const DuelKit = (() => {
         artillery: 3,
       },
       // These replace the gun's share.
-      rounds: { minigun: 0.8, fragment: 0.6, hesh: 1.3 },
+      rounds: { minigun: 2.4, fragment: 0.6, hesh: 1.3 },
       // How far from the blast these carve a hole at once. The sword peels this
       // much off along its swing, and the Railgun bores this far to each side.
       craters: {
@@ -175,7 +175,13 @@ const DuelKit = (() => {
     hammer: { reach: 216, halfAngle: (75 * Math.PI) / 360, prep: 560 },
     // Blitzkrieg locks on to a tank it can see within "lock". It follows the
     // target freely while channeling and turns up to "turn" per step after that.
-    blitz: { range: 360, channel: 600, time: 420, lock: 428, turn: 0.04 },
+    // Once locked, the rush keeps chasing its target for up to "chase" ms more
+    // while it can still see it, so driving out of range doesn't escape it.
+    blitz: { range: 360, channel: 600, time: 420, lock: 428, turn: 0.04, chase: 900 },
+    // Aegis Shield lasts "time", and slows the Soldier by "slow" while up.
+    shield: { time: 3000, slow: 0.12 },
+    // Incendiary Rounds last "time". Its cooldown starts when they end.
+    incendiary: { time: 3500 },
     // Share of gun damage healed during Frenzy, at full health and at 1 HP.
     lifesteal: { full: 0.15, low: 0.4 },
     // "steer" is how fast movement keys shift the landing point in the air.
@@ -189,11 +195,11 @@ const DuelKit = (() => {
     oil: { rush: 1.4, radius: 52, damage: 6, burnDamage: 12, burnTime: 4000 },
     // A charge attaches to a tank that is inside its blast circle when placed.
     // It destroys anyone below the "execute" share of health outright.
-    charge: { range: 310, radius: 150, fuse: 700, damage: 115, execute: 0.2 },
+    charge: { range: 200, radius: 150, fuse: 700, damage: 115, execute: 0.2 },
     rocket: { range: 760, muzzle: 52, radius: 92 },
     mine: { trigger: 76, radius: 118 },
     // The loaded round bounces off cover for "time", with "bonus" more damage.
-    ricochet: { time: 3000, bonus: 0.25 },
+    ricochet: { time: 4000, bonus: 0.25 },
     // For "window" ms the next hit leaves a mark that lasts "time". The hit
     // after that adds "damage" and holds the target in place for "snare".
     mark: { window: 3000, time: 5000, damage: 40, snare: 800 },
@@ -206,17 +212,34 @@ const DuelKit = (() => {
       damage: 140,
       stay: 10000,
       pickup: 70,
-      health: 100,
-      speed: 0.12,
+      health: 75,
+      speed: 0.1,
       boost: 8000,
     },
     // Opponents see a mine or remote charge fully, then watch it fade.
     conceal: { shown: 1000, fade: 1000 },
     smoke: { radius: 170, time: 3000, cooldown: 10000 },
     saboflage: { time: 4000, cooldown: 25000, reveal: 300 },
-    hermes: { perHit: 0.005, max: 0.15, time: 3000 },
-    smash: { damage: 40 },
-    seeking: { range: 900, cone: Math.PI / 4, turn: 0.075 },
+    hermes: { perHit: 0.01, max: 0.15, time: 3000 },
+    // A Smash & Dash hit gives a "shield" that lasts "time".
+    smash: { damage: 40, shield: 25, time: 4000 },
+    seeking: { range: 900, cone: Math.PI / 4, turn: 0.075, cooldown: 22000 },
+    // Shrapnel slows targets hit from within "range".
+    shrapnel: { range: 400, slow: 0.15, time: 1000 },
+    // Every "hits" gun hits (about 0.9s of fire) opens a weak spot on the side
+    // that was hit. Rounds arriving within "cone" of that side deal "bonus" more.
+    apt: { time: 3000, bonus: 0.2, cone: Math.PI / 4 },
+    // Assault Turbine: "dealt" damage within "window" gives "pen" for "time".
+    assault: { dealt: 250, window: 5000, pen: 0.08, time: 4000 },
+    era: { cooldown: 7000 },
+    // HESH splash reaches tanks behind cover up to "thin" units thick, at "through" strength.
+    heshBlast: { thin: 24, through: 0.5 },
+    reserve: { shield: 50, time: 5000 },
+    patch: { share: 0.0125 },
+    draining: { share: 0.15, velocity: 0.08 },
+    // The pulse grows to "radius" over "grow" ms.
+    emp: { radius: 280, grow: 400, time: 2750, slow: 0.2, cooldown: 25000 },
+    fixer: { rate: 16, time: 6000, cooldown: 20000 },
     // The beam charges for "windup" ms, where everyone can see it, then fires.
     // Teleporter pads near the corners. The pairs change every "cycle" ms.
     // A tank within "reach" of a pad comes out "exit" units from its partner,
@@ -259,15 +282,15 @@ const DuelKit = (() => {
   // One line per ability for the HUD, keyed by ability type.
   const describe = {
     cut: "Close sword sweep for 120 damage after a short wind-up",
-    shield: "Blocks rounds and missiles from the front for 1.9s",
+    shield: "Blocks rounds and missiles from the front for 3s. You can still fire, 12% slower",
     slam: "Leap up to 300 units, over cover too, for 110 damage. Makes a 5s arena where you are faster and tougher, and pulls back an enemy who leaves it once",
     grenade: "Throws a grenade that leaves a field where it lands",
     capacitor: "+25% armor class for 3s. Damage taken boosts your shots by up to 50%",
     breakdown: "5s of Capacitor Mode that builds shot damage faster, and faster movement",
     grenadeMode: "Switches fields between pulling and damaging",
     hammer: "Press to ready, press again to swing for 70 damage and a stun",
-    frenzy: "Fire faster for 4s. Hits heal 15% of damage, up to 40% at low health",
-    blitz: "Charge for 125 damage. Your next hammer stuns for longer. Locks on to a tank in range",
+    frenzy: "Fire faster for 4s, cooldown starts after. Hits heal 15% of damage, up to 40% at low health",
+    blitz: "Charge for 125 damage. Your next hammer stuns for longer. Locks on to a tank in range and chases it until it breaks line of sight",
     oil: "Speed boost for 2.2s that leaves slowing oil behind",
     hop: "Aim where to land, over cover too, for 85 damage. Steer in the air",
     flashover: "Sets all your oil on fire for 4s. 2s speed boost that lays more",
@@ -278,12 +301,12 @@ const DuelKit = (() => {
     charge: "Sticks to a tank inside its circle, but not through walls. Press again: 115 damage, or destroys a tank below 20% health",
     blink: "Teleport up to 240 units, even through walls",
     railgun: "Charges for 0.3s, then fires a beam through walls for 125 damage",
-    incendiary: "For 5.2s, every 10 hits set the target on fire. Minigun rounds don't count",
+    incendiary: "For 3.5s, every 10 hits set the target on fire. Minigun rounds don't count",
     station: "Area that heals you and speeds up your fire for 5s",
-    firepower: "Minigun for 6.5s. Hold fire to spin it up",
-    ricochet: "Your next shot bounces off walls for 3s and deals 25% more damage",
+    firepower: "Minigun for 6.5s that tears through cover. Hold fire to spin it up",
+    ricochet: "Your next shot bounces off walls for 4s and deals 25% more damage",
     mark: "For 3s, your next hit marks the target for 5s. The hit after that deals 40 more damage and stops it moving for 0.8s",
-    supply: "Drops a crate that crushes cover and deals 140 damage. Drive over it for 100 extra health and 12% speed for 8s",
+    supply: "Drops a crate that crushes cover and deals 140 damage. Drive over it for 75 extra health and 10% speed for 8s",
     seeking: "Your shots curve toward targets for 3s",
     gatling: "Deploys a turret for 5s",
     smoke: "3s cloud around you that blocks sight from outside",
@@ -304,22 +327,22 @@ const DuelKit = (() => {
       "Hermes Rounds",
       2,
       5,
-      "Each gun hit adds 0.5% movement speed, up to 15%. Lost 3s after your last hit",
+      "Each gun hit adds 1% movement speed, up to 15% after 15 hits. Lost 3s after your last hit",
       "Utility",
     ],
-    sprint: ["Sprint Drive", 2, 4, "Dashes go 15% further", "Utility"],
+    sprint: ["Sprint Drive", 2, 4, "Dashes go 15% further and recharge 10% faster", "Utility"],
     smash: [
       "Smash & Dash",
       3,
-      7,
-      "Dashes pass through tanks and deal 40 damage on contact. Keeps the 15% distance. Replaces Sprint Drive.",
+      8,
+      "Dashes pass through tanks and deal 40 damage on contact. A hit gives a 25-health shield for 4s. Keeps Sprint Drive's bonuses and replaces it.",
       "Utility",
       "sprint",
     ],
     double: [
       "Double Dash",
       3,
-      7,
+      8,
       "Store two dashes. Dash recharges 13% faster. Replaces Dash Coupler.",
       "Utility",
       "drive",
@@ -327,15 +350,15 @@ const DuelKit = (() => {
     saboflage: [
       "Saboflage",
       3,
-      9,
+      8,
       "Active · invisible for 4s. A hit ends it, and enemies within 300 units still see you · 25s cooldown",
       "Utility",
     ],
     turbine: [
       "Assault Turbine",
       3,
-      12,
-      "+10% speed and 14% shorter firing interval",
+      9,
+      "+10% speed and 14% shorter firing interval. Unsustainable Assault: dealing 250 damage within 5s gives 8% armor penetration for 4s",
       "Munitions",
     ],
     fidelity: [
@@ -346,12 +369,11 @@ const DuelKit = (() => {
       "Sustain",
     ],
     plating: ["Hull Plating", 2, 5, "+85 maximum health", "Sustain"],
-    weave: ["Reactive Weave", 3, 8, "Increase armor class by 14%", "Sustain"],
     bulwarkPlate: [
       "Bulwark",
       3,
       7,
-      "Increase armor class by 20%. +10% health, −5% speed. Replaces Plate Fidelity.",
+      "Increase armor class by 15%. +10% health, −5% speed, −10% dash distance. Replaces Plate Fidelity.",
       "Sustain",
       "fidelity",
     ],
@@ -359,59 +381,66 @@ const DuelKit = (() => {
       "Explosive Reactive Armor",
       3,
       8,
-      "Halve one incoming blast every 8s",
+      "Halve one incoming blast every 7s",
       "Sustain",
     ],
     aps: [
       "Active Protection System",
       3,
-      9,
+      8,
       "Intercept one incoming rocket or missile within 115 units every 12s",
       "Sustain",
     ],
     fortress: [
       "Fortress Hull",
       3,
-      12,
-      "+200 health. Increase armor class by 10%",
+      9,
+      "+22% health. Increase armor class by 5%",
       "Sustain",
     ],
     sleeve: ["Barrel Sleeve", 1, 2, "+8% primary damage", "Munitions"],
-    belt: ["Enhanced Belt", 1, 2, "+9% primary rounds per second", "Munitions"],
+    belt: ["Enhanced Belt", 1, 2, "+8% primary rounds per second", "Munitions"],
     caliber: [
       "Enhanced Caliber",
       1,
       2,
-      "Increase armor penetration by 5%",
+      "Shred 7% of the target's armor class",
       "Munitions",
     ],
     velocity: [
       "Enhanced Muzzle Velocity",
       1,
       2,
-      "+11% gun round speed",
-      "Munitions",
-    ],
-    tracer: [
-      "Tracer Rounds",
-      2,
-      4,
-      "Every 7s, a round pings a tank or drone impact for 2.5s",
+      "+20% gun round speed",
       "Munitions",
     ],
     shrapnel: [
       "Shrapnel Rounds",
       2,
-      5,
-      "Shells burst into three short-range fragments on first contact. Cannot combine with HESH.",
+      4,
+      "+13% primary damage. Hits within 400 units slow the target 15% for 1s. Cannot combine with HESH.",
       "Munitions",
     ],
-    feeder: ["Belt Feeder", 2, 5, "12% shorter firing interval", "Munitions"],
+    feeder: [
+      "Belt Feeder",
+      2,
+      4,
+      "+18% primary rounds per second. Replaces Enhanced Belt.",
+      "Munitions",
+      "belt",
+    ],
+    draining: [
+      "Draining Rounds",
+      2,
+      4,
+      "Gun hits heal you for 15% of their damage. +8% gun round speed",
+      "Munitions",
+    ],
     apt: [
       "Advanced Plate Targeting",
       3,
       7,
-      "Increase armor penetration by 13%. Repeated hits slow by 7% for 2s. Replaces Enhanced Caliber.",
+      "Increase armor penetration by 15%. Repeated hits open a weak spot on that side of the target for 3s, which takes 20% more gun damage. Replaces Enhanced Caliber.",
       "Munitions",
       "caliber",
     ],
@@ -419,14 +448,14 @@ const DuelKit = (() => {
       "Guided Round System",
       3,
       8,
-      "Active · shots curve toward targets within 45° of your aim for 3s · 32s cooldown",
+      "Active · shots curve toward targets within 45° of your aim for 3s · 22s cooldown",
       "Munitions",
     ],
     hesh: [
       "HESH Ordnance",
       3,
       8,
-      "Shells burst on contact for +12% damage with splash, and lose no damage at range. Cannot combine with shrapnel.",
+      "Shells burst on contact for +17% damage with splash, and lose no damage at range. The blast reaches just past thin cover. Cannot combine with shrapnel.",
       "Munitions",
     ],
     gatling: [
@@ -436,25 +465,44 @@ const DuelKit = (() => {
       "Active · deploy a turret for 5s · 30% gun damage · 25s cooldown",
       "Munitions",
     ],
-    core: ["Impact Core", 3, 8, "+25% primary damage", "Munitions"],
+    core: ["Impact Core", 3, 8, "+28% primary damage", "Munitions"],
     patch: [
       "Field Patch",
       1,
       2,
-      "Recover 4 health after using dash",
+      "Recover 1.25% of maximum health after using dash",
       "Ability",
     ],
     reserve: [
       "Reserve Cell",
       2,
-      5,
-      "Recover 8% maximum health when activating your ultimate",
+      4,
+      "A 50-health shield for 5s when you activate your ultimate",
       "Ability",
     ],
-    vent: ["Cycle Vent", 3, 8, "Ultimate cooldown is 20% shorter", "Ability"],
+    vent: ["Cycle Vent", 3, 8, "Ultimate cooldown is 24% shorter", "Ability"],
+    emp: [
+      "EMP",
+      2,
+      5,
+      "Active · a pulse spreads 280 units around you. Enemies it reaches can't use abilities and move 20% slower for 2.75s · 25s cooldown",
+      "Utility",
+    ],
+    fixer: [
+      "Fix Er' Up",
+      2,
+      5,
+      "Active · repair 16 health a second for 6s. Taking damage stops it · 20s cooldown",
+      "Sustain",
+    ],
   };
   // Shop items with their own key.
-  const actives = ["seeking", "gatling", "smoke", "saboflage"];
+  const actives = ["seeking", "gatling", "smoke", "saboflage", "emp", "fixer"];
+  // An upgrade costs its price minus what the item it replaces cost.
+  const price = (p, id) => {
+    const parent = store[id][5];
+    return Math.max(0, store[id][2] - (parent && has(p, parent) ? store[parent][2] : 0));
+  };
   // Later rounds pay more. Losing two or more rounds in a row adds a credit.
   const roundCredits = (round, lossStreak = 0) =>
     1 + round + (lossStreak >= 2 ? 1 : 0);
@@ -487,28 +535,33 @@ const DuelKit = (() => {
   const armor = (p, now = 0) =>
     combine([
       classes[p.classId].armor,
-      has(p, "bulwarkPlate") ? 0.2 : has(p, "fidelity") ? 0.07 : 0,
-      has(p, "weave") ? 0.14 : 0,
-      has(p, "fortress") ? 0.1 : 0,
+      has(p, "bulwarkPlate") ? 0.15 : has(p, "fidelity") ? 0.07 : 0,
+      has(p, "fortress") ? 0.05 : 0,
       p.classId === "enforcer" && p.hp < p.maxHp / 3 ? 0.15 : 0,
       p.siegeReadyAt ? demo.orbital.guard : 0,
       p.capacitorUntil > now ? demo.capacitor.armor : 0,
     ]);
   // Only items give penetration. The combined total is subtracted from armor
   // class, which can go negative and add damage.
-  const penetration = (p) =>
-    combine([has(p, "caliber") ? 0.05 : 0, has(p, "apt") ? 0.13 : 0]);
+  const penetration = (p, now = 0) =>
+    combine([
+      has(p, "caliber") ? 0.07 : 0,
+      has(p, "apt") ? 0.15 : 0,
+      p.assaultUntil > now ? demo.assault.pen : 0,
+    ]);
   const lifesteal = (p) => {
     const { full, low } = demo.lifesteal;
     return full + ((low - full) * (p.maxHp - p.hp)) / Math.max(1, p.maxHp - 1);
   };
-  const ultCooldown = (p, ms) => Math.round(ms * (has(p, "vent") ? 0.8 : 1));
+  const ultCooldown = (p, ms) => Math.round(ms * (has(p, "vent") ? 0.76 : 1));
   const dashCooldown = (p) =>
     classes[p.classId].dash.cooldown *
-    (has(p, "double") ? 0.87 : has(p, "drive") ? 0.9 : 1);
+    (has(p, "double") ? 0.87 : has(p, "drive") ? 0.9 : 1) *
+    (has(p, "sprint") || has(p, "smash") ? 0.9 : 1);
   const dashDistance = (p) =>
     classes[p.classId].dash.distance *
-    (has(p, "sprint") || has(p, "smash") ? 1.15 : 1);
+    (has(p, "sprint") || has(p, "smash") ? 1.15 : 1) *
+    (has(p, "bulwarkPlate") ? 0.9 : 1);
   // Dashes recharge one at a time. "cooldowns.dash" is when the next one is
   // ready, so every other stored dash is ready one full cooldown later.
   const dashStore = (p) => (has(p, "double") ? 2 : 1);
@@ -564,8 +617,10 @@ const DuelKit = (() => {
       classes[p.classId].speed *
       (p.classId === "gunner" && now < p.firepowerUntil ? 0.85 : 1) *
       (has(p, "bulwarkPlate") ? 0.95 : 1) *
-      (p.plateSlowUntil > now ? 0.93 : 1) *
+      (p.shieldUntil > now ? 1 - demo.shield.slow : 1) *
       (p.electricUntil > now ? 0.62 : 1) *
+      (p.empUntil > now ? 1 - demo.emp.slow : 1) *
+      (p.shrapnelSlowUntil > now ? 1 - demo.shrapnel.slow : 1) *
       (p.hammerReadied ? 1.12 : 1) *
       (has(p, "treads") ? 1.06 : 1) *
       (has(p, "turbine") ? 1.1 : 1) *
@@ -580,8 +635,7 @@ const DuelKit = (() => {
   function interval(p, now) {
     return (
       classes[p.classId].fireRate *
-      (has(p, "belt") ? 1 / 1.09 : 1) *
-      (has(p, "feeder") ? 0.88 : 1) *
+      (has(p, "feeder") ? 1 / 1.18 : has(p, "belt") ? 1 / 1.08 : 1) *
       (has(p, "turbine") ? 0.86 : 1) *
       (now < p.frenzyUntil ? 0.78 : 1) *
       (now < p.stationBuff ? 0.72 : 1)
@@ -590,18 +644,19 @@ const DuelKit = (() => {
   const damage = (p) =>
     classes[p.classId].damage *
     (has(p, "sleeve") ? 1.08 : 1) *
-    (has(p, "core") ? 1.25 : 1);
+    (has(p, "shrapnel") ? 1.13 : 1) *
+    (has(p, "core") ? 1.28 : 1);
   const health = (p) =>
     Math.round(
-      (classes[p.classId].hp +
-        (has(p, "plating") ? 85 : 0) +
-        (has(p, "fortress") ? 200 : 0)) *
-        (has(p, "bulwarkPlate") ? 1.1 : 1),
+      (classes[p.classId].hp + (has(p, "plating") ? 85 : 0)) *
+        (has(p, "bulwarkPlate") ? 1.1 : 1) *
+        (has(p, "fortress") ? 1.22 : 1),
     );
   return {
     classes,
     ultimates,
     restriction,
+    price,
     roundCredits,
     actives,
     storm,
