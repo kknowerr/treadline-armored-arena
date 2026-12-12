@@ -20,7 +20,7 @@ export function friends(send) {
       a.href = "?room=" + encodeURIComponent(m.code);
       a.textContent = "Open room " + m.code + " from " + m.id;
       $("friendStatus").replaceChildren(a);
-      $("social").open = true;
+      $("friends").classList.add("invited");
       return true;
     }
     if (m.type !== "contacts") return false;

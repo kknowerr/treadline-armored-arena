@@ -1,6 +1,6 @@
 # Treadline online duel
 
-Two players share one room. Pick one of eight tanks from the carousel with the arrows, a swipe or the arrow keys. Each tank shows three descriptors of how it plays. Then create a room and send the invite link. Your opponent opens it, chooses a tank and clicks **Join room**. A four-character code also works when both players open the same host.
+In the Night Ops hangar, enter your callsign and choose a game mode. Create a room or join with a four-character code. Share the invite link from Tank Select or the waiting room. Open **Tank Info** to preview all 15 tanks, review their abilities and compare simulation results.
 
 ## Contributing
 
@@ -52,7 +52,7 @@ The build runs as a single Node web service with WebSocket upgrades on `/play`. 
 
 ## Play a match
 
-Type a name before you create or join a room. It can be up to 16 characters, and the browser remembers it. The waiting room shows your tank and the open seat. Once both players are in, the match opens with both tanks side by side for three seconds, then the usual countdown. During play, each tank shows its player's name above its class.
+The browser remembers your callsign (up to 16 characters). Click a tank or use the arrow keys, then select **Lock in** or press Enter. Your seat is reserved while you choose. A duel starts once every seat is filled and everyone has locked in. The team reveal and countdown follow the host clock. **Skip intro** shows the arena early without starting combat. Training opens immediately after lock-in.
 
 In a **1v1 duel**, the first player to win five rounds wins the match. Both players earn 2 credits for round 1, and each later round pays 1 more than the last. A player who has lost two or more rounds in a row also gets 1 extra credit for each of those losses, starting with the second. Each round ends with a screen showing who won, the score and the credits you earned. The shop opens after 3 seconds, or when you select **Open shop**. Between rounds, you can switch tanks. Your equipment and credits carry over, and equipment the new tank cannot use is refunded. You can also buy an upgrade or save your credits, then select **Ready for next round**. Both players must be ready. Browse 32 items across Utility, Sustain, Munitions and Ability. Tier 1 costs 2 credits, Tier 2 costs 4–5, and Tier 3 costs 7–9. Bulwark, Advanced Plate Targeting, Smash & Dash, Double Dash and Belt Feeder replace their prerequisites, and you pay only the difference: the upgrade's price less what the item it replaces cost. The shop shows that lower price. Shrapnel and HESH occupy the same ammo slot. Artillery, Flamer, Warden and Lancer can't use the gun-round items: Muzzle Velocity, HESH, Shrapnel and Guided Rounds. Items apply for the rest of that match. A rematch resets both inventories and balances.
 
@@ -75,7 +75,7 @@ The clock stops while a player is disconnected. Training has no clock or storm.
 - You always see your teammates and their mines. You don't see enemies that only a teammate can see.
 - If someone leaves, the match goes on as long as both teams have a player. Whoever takes the seat joins in the next round, with the credits paid so far.
 
-**Free-for-all** puts up to 8 tanks in a larger arena, everyone for themselves. The host starts it once two tanks are in, and people can join while it runs.
+**Free-for-all** puts up to 8 tanks in a larger arena, everyone for themselves. The host starts it once at least two tanks are in and everyone has locked in, and people can join while it runs.
 
 - The first to 15 kills wins, or whoever leads after 8 minutes. Deaths break ties.
 - A kill pays 2 credits and being destroyed pays 1. The shop is open while your tank is out, and you can return after 3 seconds. You return on your own after 20.
@@ -219,4 +219,4 @@ Open **Scoreboard** during combat or hold **Tab** in the arena. The final report
 
 ## Font
 
-The game uses Black Ops One, stored in `duel/fonts/` with its license, the SIL Open Font License 1.1.
+The game uses Black Ops One, Barlow and Barlow Condensed. The fonts and their SIL Open Font Licenses are stored in `duel/fonts/`.

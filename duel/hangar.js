@@ -1,0 +1,529 @@
+import { paintVista } from "./vista.js";
+import { setupSelection } from "./selection.js";
+import { size, survey, line, dot, ring, halo, drawTile, renderModel, TAU } from "./tank-art.js";
+import { keyName } from "./settings.js";
+
+const { sin, cos, PI, min, max } = Math;
+const $ = (id) => document.getElementById(id),
+  kit = DuelKit,
+  tanks = kit.classes;
+const icons = {
+  moon: "M21 13A9 9 0 1111 3a7 7 0 0010 10Z",
+  sun: "M16 12a4 4 0 11-8 0 4 4 0 018 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5",
+  settings:
+    "M10 2h4l.7 2.4 2 .9L19 4l2 3.5-1.7 2v4.8l1.7 2-2 3.5-2.4-1.1-2 .9L14 22h-4l-.7-2.4-2-.9-2.3 1.1-2-3.5 1.7-2V9.5L3 7.5 5 4l2.3 1.3 2-.9ZM15.5 12a3.5 3.5 0 11-7 0 3.5 3.5 0 017 0Z",
+  replay: "M4 10a8 8 0 11.5 6M4 4v6h6",
+  heart: "M12 21 3.4 12A5.4 5.4 0 0112 5.5a5.4 5.4 0 018.6 6.5Z",
+  shield: "M12 2 3.8 5v6q0 7 8.2 11 8.2-4 8.2-11V5Z",
+  speed: "M3.5 18a10 10 0 1117 0ZM12 14l4-5M6 11l1 .5M11 7v1",
+  forward: "M4 12h16m-6-6 6 6-6 6",
+  left: "M15 5l-7 7 7 7",
+  right: "M9 5l7 7-7 7",
+  grid: "M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z",
+  pilot: "M16 7a4 4 0 11-8 0 4 4 0 018 0ZM4 21v-2a8 5 0 0116 0v2Z",
+  battle: "M4 3l4 1 11 13-2 2L4 7ZM15 20l5-5M18 18l3 3M3 21l7-7M4 15l5 5M15 8l3-4 3-1-1 4-3 3",
+  down: "M5 9l7 7 7-7",
+  double: "M4 5l7 7-7 7M13 5l7 7-7 7",
+  join: "M13 3h7v18h-7M2 12h13m-5-5 5 5-5 5",
+  keyboard: "M2 5h20v14H2ZM6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8",
+  save: "M12 2v13m-5-5 5 5 5-5M3 16v5h18v-5",
+  close: "M5 5l14 14M19 5 5 19",
+};
+const svg = (n) =>
+  '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' +
+  icons[n] +
+  '"/></svg>';
+document
+  .querySelectorAll("#nightOps [data-icon]")
+  .forEach((e) => e.insertAdjacentHTML("afterbegin", svg(e.dataset.icon)));
+const modes = ["1v1 Duel", "2v2 Team Duel", "3v3 Team Duel", "Free-for-all", "Relay Hunt", "Training"];
+function modeBadge(n) {
+  const wrap = (art) =>
+    '<svg viewBox="0 0 64 52" aria-hidden="true" fill="currentColor" stroke-linejoin="round" stroke-linecap="round">' +
+    art +
+    "</svg>";
+  const mirror = (art) => '<g transform="translate(64 0) scale(-1 1)">' + art + "</g>";
+  if (n < 3) {
+    const sword =
+      '<path d="M2-2.65H24L31 0 24 2.65H2ZM-2-6H1V6H-2ZM-10-1.7H-3V1.7H-10Z"/><circle cx="-10" r="2.45"/>';
+    if (n === 0) {
+      const single = '<g transform="translate(16 39) rotate(-45) scale(1.54 1.32)">' + sword + "</g>";
+      return wrap(
+        single +
+          '<path d="M20 8 52 40" fill="none" stroke="var(--badgeBg)" stroke-width="11"/>' +
+          mirror(single),
+      );
+    }
+    let side = "";
+    for (let j = 0; j <= n; j++)
+      side +=
+        '<g transform="translate(11 ' +
+        (30.7 + (j - n / 2) * 14.2) +
+        ') rotate(-28) scale(1.11 .82)">' +
+        sword +
+        "</g>";
+    return wrap(
+      side +
+        mirror(
+          side.replaceAll(
+            "<path d=",
+            '<path stroke="var(--badgeBg)" stroke-width="2.6" paint-order="stroke" d=',
+          ),
+        ),
+    );
+  }
+  if (n === 3) {
+    const tank = (x, y, a) =>
+      '<g transform="translate(' +
+      x +
+      " " +
+      y +
+      ") rotate(" +
+      a +
+      ') scale(.78)"><rect x="-9" y="-10" width="18" height="4" rx="1.5"/><rect x="-9" y="6" width="18" height="4" rx="1.5"/><rect x="-7" y="-5" width="14" height="10" rx="3"/><path d="M6-1.8H16V1.8H6Z"/></g>';
+    return wrap(
+      '<g stroke="currentColor" stroke-width="2.6" fill="none"><path d="M2 11V2H11M53 2H62V11M2 41V50H11M53 50H62V41"/><path d="M4 32Q13 29 20 40M44 40Q51 29 60 32" stroke-dasharray="2 4" opacity=".7"/></g>' +
+        tank(14, 14, 33) +
+        tank(32, 43, -90) +
+        tank(50, 14, 147),
+    );
+  }
+  if (n === 4)
+    return wrap(
+      '<g stroke="currentColor" stroke-width="4" fill="none"><path d="M21 8Q9 19 21 30M13 2Q-3 19 13 36M43 8Q55 19 43 30M51 2Q67 19 51 36M22 49 32 19 42 49M26 40H38"/></g><circle cx="32" cy="19" r="6"/>',
+    );
+  return wrap(
+    '<g transform="translate(5 6) rotate(-9 7 20)"><rect width="14" height="42" rx="1.5" stroke="currentColor" stroke-width="3" fill="none"/><path d="M14 7H7M14 14H10M14 21H7M14 28H10M14 35H7" fill="none" stroke="currentColor" stroke-width="2.5"/></g><g transform="translate(30 3)"><path d="M1 0H23L30 7H7V46H1ZM0 24H30L23 31H0Z"/><rect x="-3" y="21" width="15" height="13" rx="2"/><path d="M3 11H5M3 16H5M3 38H5M3 43H5" stroke="var(--badgeBg)" stroke-width="1.5"/><circle cx="4.5" cy="27.5" r="2.5" fill="var(--badgeBg)"/></g>',
+  );
+}
+
+const rules = ["duel", "2v2", "3v3", "ffa", "relay", "training"];
+const roles = {
+  soldier: "Frontline",
+  tesla: "Area control",
+  enforcer: "Heavy assault",
+  gunner: "Heavy support",
+  flamer: "Close assault",
+  scout: "Recon",
+  artillery: "Siege",
+  hive: "Drone carrier",
+  flanker: "Skirmisher",
+  tracker: "Marksman",
+  mountaineer: "Terrain control",
+  warden: "Field medic",
+  sapper: "Combat engineer",
+  lodestone: "Displacement",
+  lancer: "Beam specialist",
+};
+const ids = Object.keys(roles),
+  title = (id) => id[0].toUpperCase() + id.slice(1);
+const panel = $("panel"),
+  track = $("track"),
+  cards = new Map();
+export function setupHangar({ settings, enter, send, leave, modeUlt, resuming }) {
+  let selected = "soldier",
+    active = selected,
+    hoverTimer,
+    hovered = null;
+  const reduced = () => $("motion").checked;
+  $("motion").checked = localStorage.menuMotion
+    ? localStorage.menuMotion === "reduced"
+    : matchMedia("(prefers-reduced-motion:reduce)").matches;
+  $("hover").checked = localStorage.menuHover !== "off";
+  function syncMotion() {
+    $("nightOps").classList.toggle("calm", reduced());
+  }
+  syncMotion();
+  $("motion").onchange = () => {
+    syncMotion();
+    localStorage.menuMotion = reduced() ? "reduced" : "full";
+    if (!$("library").hidden) intro(selected);
+  };
+  $("hover").onchange = () => {
+    localStorage.menuHover = $("hover").checked ? "on" : "off";
+  };
+  function abilityList(id) {
+    const seen = new Set(),
+      result = [];
+    for (const [slot, [name, type, ms]] of Object.entries(tanks[id].abilities)) {
+      if (seen.has(type)) continue;
+      seen.add(type);
+      const binding =
+        type === kit.ultimates[id][1] ? (modeUlt({ classId: id }) ? "mode" : "ultimate") : slot;
+      const label = document.createElement("span");
+      label.textContent = keyName(settings.prefs.binds[binding]);
+      result.push({ name, type, ms, key: label.innerHTML });
+    }
+    return result;
+  }
+  let ctx, W, H, R, cx, cy;
+  function resizeStage() {
+    survey($("map"));
+    let [c, w, h] = size($("dial"));
+    [ctx, W, H] = size($("model"));
+    cx = w / 2;
+    cy = h / 2;
+    R = min(w * 0.325, h * 0.426);
+    const ink = "#b9d8ed",
+      accent = "#ff914b";
+    c.translate(cx, cy);
+    halo(c, 0, 0, R * 1.52, "#07131d9a");
+    dot(c, 0, 0, R * 0.94, "#172733db");
+    ring(c, 0, 0, R, ink + "52");
+    ring(c, 0, 0, R * 0.935, ink + "38");
+    c.setLineDash([2, 6]);
+    ring(c, 0, 0, R * 0.8, ink + "44");
+    c.setLineDash([]);
+    for (let i = 0; i < 120; i++) {
+      let a = (i * TAU) / 120,
+        tick = i % 10 === 0 ? 11 : i % 5 === 0 ? 6 : 3;
+      let col = i % 30 === 0 ? accent : ink + (i % 5 ? "63" : "a0");
+      line(c, R * cos(a), R * sin(a), (R + tick) * cos(a), (R + tick) * sin(a), col, i % 10 ? 1 : 1.8);
+    }
+    for (let i = 0; i < 4; i++) {
+      c.rotate(PI / 2);
+      ring(c, 0, 0, R * 0.94, accent, 2, -0.117, 0.117);
+      line(c, R * 1.02, 0, R * 1.105, 0, accent, 1.6);
+      c.fillStyle = accent;
+      c.beginPath();
+      c.moveTo(R * 0.86, 0);
+      c.lineTo(R * 0.9, -3.6);
+      c.lineTo(R * 0.9, 3.6);
+      c.fill();
+    }
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.font = "bold 10px Courier New";
+    c.fillStyle = ink + "a5";
+    if (R > 115)
+      for (let i = 1; i < 8; i += 2)
+        c.fillText(
+          String(i * 45).padStart(3, "0"),
+          R * 1.12 * sin((i * PI) / 4),
+          -R * 1.12 * cos((i * PI) / 4),
+        );
+    if (w > R * 2.8) {
+      for (let j of [-1, 1]) {
+        const xx = j * (R + 22);
+        line(c, xx, 0, j * w * 0.405, 0, ink + "54");
+        for (let i = 0; i < 5; i++) line(c, xx + j * i * 4, -3, xx + j * i * 4, 3, ink + "85");
+      }
+    }
+    drawFrame(performance.now());
+  }
+  let start = 0,
+    frame = 0,
+    force = false;
+  function intro(id, replay = false) {
+    start = performance.now();
+    force = replay;
+    cancelAnimationFrame(frame);
+    if (ctx) loop(start);
+  }
+  function loop(now) {
+    drawFrame(now);
+    if ((!reduced || force) && now - start < 2200) frame = requestAnimationFrame(loop);
+  }
+
+  function drawFrame(now) {
+    if (!ctx || !R) return;
+    const u = reduced() && !force ? 2.2 : Math.max(0, Math.min((now - start) / 1000, 2.2));
+    drawTile(cards.get(active).querySelector("canvas"), active, u);
+    renderModel({ id: active, c: ctx, W, H, R, cx, cy, u });
+  }
+  function selectMode(n) {
+    const b = $("mode");
+    b.value = rules[n];
+    b.innerHTML = modeBadge(n) + "<span>" + modes[n] + "</span>" + svg("down");
+    b.setAttribute("aria-label", "Game mode, " + modes[n]);
+    $("action").textContent = n === 5 ? "Start training" : "Create room";
+  }
+  function modePicker() {
+    modal("Hangar", "Game mode", '<div id="choices"></div>');
+    modes.forEach((name, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("aria-pressed", rules[i] === $("mode").value);
+      b.innerHTML = modeBadge(i) + "<span>" + name + "</span>";
+      b.onclick = () => {
+        selectMode(i);
+        panel.close();
+      };
+      $("choices").append(b);
+    });
+    $("choices").querySelector("[aria-pressed=true]").focus({ preventScroll: true });
+  }
+  function card(id, inGrid = false) {
+    const b = document.createElement("button"),
+      cv = document.createElement("canvas");
+    b.className = "tank";
+    b.dataset.id = id;
+    cv.width = 300;
+    cv.height = 182;
+    b.append(cv, title(id));
+    drawTile(cv, id);
+    b.setAttribute("aria-pressed", id === selected);
+    b.onclick = () => {
+      if (inGrid) panel.close();
+      pick(id);
+      if (innerWidth <= 780 && window.scrollY > 32)
+        window.scrollTo({ top: 0, behavior: reduced() ? "instant" : "smooth" });
+    };
+    if (!inGrid) {
+      cards.set(id, b);
+      b.onpointerenter = (e) => {
+        if (!$("hover").checked || e.pointerType === "touch") return;
+        clearTimeout(hoverTimer);
+        hoverTimer = setTimeout(() => {
+          hovered = id;
+          show(id);
+        }, 95);
+      };
+      b.onpointerleave = () => {
+        clearTimeout(hoverTimer);
+        hovered = null;
+        hoverTimer = setTimeout(() => {
+          if (!hovered && active !== selected) show(selected);
+        }, 130);
+      };
+      b.onfocus = () => {
+        if (b.matches(":focus-visible")) show(id);
+      };
+      b.onblur = () => {
+        if (!hovered && active !== selected) show(selected);
+      };
+    }
+    return b;
+  }
+  function show(id) {
+    if (active !== id && cards.has(active)) drawTile(cards.get(active).querySelector("canvas"), active);
+    active = id;
+    const p = { classId: id, items: [] };
+    $("role").textContent = roles[id];
+    $("title").textContent = title(id);
+    $("line").innerHTML = tanks[id].traits.map((word) => "<span>" + word + "</span>").join(" <b>·</b> ");
+    $("armor").textContent = Math.round(100 * kit.armor(p, 0)) + "%";
+    $("speed").textContent = kit.speed(p, 0);
+    $("health").textContent = kit.health(p);
+    $("simLink").hash = id;
+    $("model").setAttribute("aria-label", title(id) + " introduction");
+    for (const [key, b] of cards) b.classList.toggle("peek", key === active && key !== selected);
+    fitTitle();
+    intro(id);
+  }
+  function fitTitle() {
+    if ($("library").hidden) return;
+    const h = $("title");
+    h.style.transform = "";
+    h.style.width = "max-content";
+    h.style.fontSize = "";
+    const width =
+      h.parentNode.clientWidth -
+      (innerWidth <= 950 ? 0 : document.querySelector(".stats").offsetWidth + 22);
+    if (h.offsetWidth > width)
+      h.style.fontSize =
+        ((parseFloat(getComputedStyle(h).fontSize) * width) / h.offsetWidth) * 0.98 + "px";
+  }
+  function pick(id) {
+    clearTimeout(hoverTimer);
+    selected = id;
+    for (let [key, b] of cards) b.setAttribute("aria-pressed", key === id);
+    if (!$("library").hidden) show(id);
+  }
+  function page(info) {
+    clearTimeout(hoverTimer);
+    cancelAnimationFrame(frame);
+    hovered = null;
+    $("library").hidden = !info;
+    $("scenery").hidden = info;
+    for (const b of [$("home"), $("intel")]) {
+      const active = (b === $("intel")) === info;
+      b.classList.toggle("active", active);
+      if (active) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
+    }
+    history.replaceState(null, "", info ? "#tank-info" : location.pathname + location.search);
+    if (info) {
+      resizeStage();
+      pick(selected);
+    } else paintVista();
+    window.scrollTo(0, 0);
+  }
+  function notes() {
+    modal(
+      "12 December 2026",
+      "Patch notes",
+      `
+ <div class="row"><b>Tank animations</b><p>All 15 tanks have new motion effects. Dashes look smoother, and Flamer, Gunner and Soldier have new animations for their abilities.</p></div>
+ <div class="row"><b>Tesla grenades</b><p>Magnetic and electric fields have different effects so you can tell the two modes apart at a glance.</p></div>
+ <div class="row"><b>Match honors</b><p>The final scoreboard highlights players for damage, healing, speed and more. Players can earn several honors, and tied players share an award.</p></div>
+ <div class="row"><b>Tank Info</b><p>Browse all 15 tanks, compare their base stats and review each ability before you enter a room.</p></div>
+ <button class="secondary" id="seeTanks">Tank Info</button>`,
+    );
+    $("seeTanks").onclick = () => {
+      panel.close();
+      page(true);
+      $("intel").focus();
+    };
+  }
+  function modal(label, name, body, grid = false) {
+    panel.classList.toggle("full", grid);
+    $("sheet").innerHTML = '<div class="eyebrow">' + label + "</div><h3>" + name + "</h3>" + body;
+    panel.setAttribute("aria-label", name);
+    if (!panel.open) panel.showModal();
+    panel.scrollTop = 0;
+  }
+  function ability(id) {
+    const k = tanks[id];
+    let html =
+      '<div class="row"><b><kbd>Passive</kbd>' +
+      k.passive.split(" · ")[0] +
+      "</b><p>" +
+      k.passive.split(" · ").slice(1).join(" · ") +
+      "</p></div>";
+    for (const { name, type, ms, key } of abilityList(id)) {
+      html +=
+        '<div class="row"><b><kbd>' +
+        key +
+        "</kbd>" +
+        name +
+        "<span>" +
+        (ms ? ms / 1000 + "s" : "") +
+        "</span></b><p>" +
+        (kit.describe[type] || "") +
+        "</p></div>";
+    }
+    modal(roles[id], title(id), html + '<button id="catalog" class="secondary">All tanks</button>');
+    $("catalog").onclick = () => gallery();
+  }
+  function gallery() {
+    modal("15 chassis", "Tank Info", '<div class="all"></div>', true);
+    for (const key of ids) {
+      let b = card(key, true);
+      b.onclick = () => ability(key);
+      panel.querySelector(".all").append(b);
+    }
+  }
+  ids.forEach((id) => track.append(card(id)));
+  $("replay").onclick = () => intro(active, true);
+  $("heroArt").onpointerenter = (e) => {
+    if (
+      e.pointerType === "mouse" &&
+      $("hover").checked &&
+      !reduced() &&
+      performance.now() - start > 2000
+    )
+      intro(active);
+  };
+  $("home").onclick = () => page(false);
+  $("intel").onclick = () => page(true);
+  $("notes").onclick = notes;
+  $("details").onclick = () => ability(selected);
+  drawTile($("patchArt"), "gunner");
+
+  $("friends").onclick = () => {
+    $("friends").classList.remove("invited");
+    $("friendsDialog").showModal();
+  };
+  $("menuSettings").onclick = settings.open;
+  for (const dialog of document.querySelectorAll("#nightOps dialog")) {
+    dialog.querySelector(".dismiss").onclick = () => dialog.close();
+    dialog.onclick = (e) => {
+      if (e.target === dialog) {
+        const r = dialog.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+          dialog.close();
+      }
+    };
+  }
+  $("openJoin").onclick = () => {
+    $("joinName").value = $("playerName").value;
+    $("joinDialog").showModal();
+    if ($("code").value) $("joinName").select();
+    else $("code").select();
+  };
+  $("joinForm").onsubmit = (e) => {
+    e.preventDefault();
+    $("joinDialog").close();
+    $("playerName").value = $("joinName").value;
+    $("playerName").dispatchEvent(new Event("input"));
+    enter(e.submitter === $("watch") ? "watch" : "join", selected);
+  };
+  const selection = setupSelection({
+    ids,
+    card,
+    title,
+    roles,
+    ability,
+    abilityList,
+    modeBadge,
+    modes,
+    svg,
+    reduced,
+    leave,
+    lock: (id, training) => {
+      selected = id;
+      if (training) return enter("create", id);
+      return send({ type: "selectTank", classId: id });
+    },
+  });
+  $("create").onclick = () => {
+    if ($("mode").value === "training") selection.train(selected);
+    else enter("create", selected);
+  };
+  $("keys").onclick = () =>
+    modal(
+      "Menu",
+      "Controls",
+      '<div class="row"><b><kbd>I</kbd> Tank Info</b><p>Browse tanks, compare stats and view abilities. Click or tap a tank to keep it selected.</p></div><div class="row"><b><kbd>←</kbd><kbd>→</kbd> Browse tanks</b><p>In Tank Info, press Space to replay an intro or I to see abilities.</p></div><div class="row"><b><kbd>Enter</kbd> Lock in</b><p>Use the arrow keys in Tank Select, then press Enter to confirm. Press Esc to go back.</p></div>',
+    );
+  selectMode(0);
+  $("mode").onclick = modePicker;
+  document.addEventListener("keydown", (e) => {
+    if (
+      $("menuScreens").hidden ||
+      $("setup").hidden ||
+      !$("flow").hidden ||
+      document.querySelector("dialog[open]") ||
+      e.metaKey ||
+      e.ctrlKey ||
+      e.altKey ||
+      e.target.matches("input,select")
+    )
+      return;
+    if ($("library").hidden) {
+      if (e.code === "KeyI") page(true);
+      return;
+    }
+    if (e.key === "Escape") {
+      page(false);
+      $("home").focus();
+      return;
+    }
+    if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
+      e.preventDefault();
+      const next =
+        ids[(ids.indexOf(selected) + (e.key === "ArrowLeft" ? -1 : 1) + ids.length) % ids.length];
+      pick(next);
+      if (e.target.closest("#track")) cards.get(next).focus({ preventScroll: true });
+    } else if (e.code === "KeyI") ability(selected);
+    else if (e.code === "Space" && !e.target.matches("button")) {
+      e.preventDefault();
+      intro(selected, true);
+    }
+  });
+
+  new ResizeObserver(() => {
+    if (!$("library").hidden && !$("menuScreens").hidden) {
+      fitTitle();
+      resizeStage();
+    }
+  }).observe($("heroArt"));
+  new ResizeObserver(() => {
+    if (!$("scenery").hidden && !$("menuScreens").hidden && !$("setup").hidden) paintVista();
+  }).observe($("scenery"));
+  document.fonts.ready.then(fitTitle);
+  page(location.hash === "#tank-info");
+  if ($("code").value && !resuming) $("openJoin").click();
+  return selection;
+}
