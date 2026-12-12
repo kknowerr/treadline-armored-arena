@@ -1074,7 +1074,7 @@ test("the page links to files by build so cached scripts cannot go stale", async
   const links = [...page.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
   // The manifest keeps one address so an installed app always finds it.
   links.splice(links.indexOf("manifest.webmanifest"), 1);
-  assert.equal(links.length, 7);
+  assert.equal(links.length, 8);
   const font = await fetch(base + links.find((l) => l.endsWith(".ttf")));
   assert.equal(font.headers.get("content-type"), "font/ttf");
   // Phones open the game as an app and cannot zoom the page by accident.

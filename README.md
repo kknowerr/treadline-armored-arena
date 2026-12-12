@@ -113,7 +113,7 @@ Choose **Training** as the game mode to practice alone. It starts right away on 
 - make the target move or fire back
 - turn off your cooldowns
 - reset positions and damage
-- open the **Tank ability guide**, a page listing every tank's abilities with what they do and their base cooldowns
+- open **Tank info**, a page with every tank's stats, abilities, cooldowns and the latest simulation results
 
 The readout at the top shows damage dealt and taken, damage per second and how long the target took to destroy. It starts over after three seconds without a hit. Rings on the ground mark the distance from the target's starting spot.
 

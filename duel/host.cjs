@@ -40,8 +40,9 @@ const assets = new Set([
   "settings.js",
   "armory.js",
   "training.js",
-  "ability-guide.html",
-  "ability-guide.js",
+  "tanks.html",
+  "tanks.js",
+  "sim-data.json",
   "tank-select.js",
   "touch.js",
   "skills.js",
@@ -182,6 +183,8 @@ const server = http.createServer((req, res) => {
         ? "text/css"
         : name.endsWith(".webmanifest")
           ? "application/manifest+json"
+          : name.endsWith(".json")
+            ? "application/json"
           : name.endsWith(".ttf")
             ? "font/ttf"
             : name.endsWith(".txt")

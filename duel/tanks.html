@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tank info · Treadline</title>
+<style>
+:root { color-scheme:dark; font:1rem/1.5 system-ui,sans-serif; background:#132126; color:#edf6f7 }
+main { max-width:46rem; margin:auto; padding:1rem }
+h1 { margin:.2rem 0 .6rem }
+h2 { margin:1.6rem 0 .4rem; font-size:1.15rem; color:#b5f3d4 }
+select { font:inherit; padding:.4rem; min-width:12rem }
+.traits { color:#9fb7bb; margin:.3rem 0 0 }
+.stats { display:grid; grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr)); gap:.5rem; margin:.6rem 0 }
+.stat { background:#1b2d33; border-radius:8px; padding:.45rem .6rem }
+.stat b { display:block; font-size:1.15rem }
+.stat span { color:#9fb7bb; font-size:.85rem }
+.ability { background:#1b2d33; border-radius:8px; padding:.6rem .75rem; margin:.5rem 0 }
+.ability.ult { border-left:4px solid #993956 }
+.ability header { display:flex; flex-wrap:wrap; gap:.4rem; align-items:baseline }
+.key { background:#2c4650; border-radius:4px; padding:0 .4rem; font-weight:700; font-size:.85rem }
+.ult .key { background:#993956 }
+.cd { margin-left:auto; color:#9fb7bb; font-size:.9rem }
+.try { display:inline-block; margin-top:.35rem; font-size:.85rem; color:#6f888d; border:1px dashed #3d565d; border-radius:4px; padding:.1rem .45rem }
+table { border-collapse:collapse; width:100%; font-size:.9rem }
+td, th { padding:.25rem .4rem; text-align:left; border-bottom:1px solid #24393f }
+td.n { text-align:right; font-variant-numeric:tabular-nums }
+.bar { display:inline-block; height:.55rem; background:#4fc46f; border-radius:3px; vertical-align:middle }
+.bad { background:#e0574f }
+.note { color:#9fb7bb; font-size:.85rem }
+.items { display:grid; grid-template-columns:1fr 1fr; gap:1rem }
+@media (max-width:520px) { .items { grid-template-columns:1fr } .cd { margin-left:0 } }
+</style>
+<main>
+<h1>Tank info</h1>
+<label>Tank <select id="tank"></select></label>
+<p class="traits" id="traits"></p>
+<div class="stats" id="stats"></div>
+<h2>Abilities</h2>
+<p class="note">Cooldowns are base values, before items.</p>
+<div id="abilities"></div>
+<h2>Simulation</h2>
+<div id="sim"><p class="note">Loading…</p></div>
+</main>
+<script src="loadouts.js"></script>
+<script src="tanks.js"></script>
+</html>
