@@ -96,6 +96,8 @@ export function play(name) {
   sounds[name]();
 }
 
+sounds.matchReveal = () => { tone(0, .64, 120, 37, .17, "sine"); tone(.04, .2, 330, 90, .055); };
+sounds.matchTick = () => { tone(0, .2, 520, 480, .055, "sine"); tone(0, .25, 112, 52, .13, "sine"); };
 sounds.menu = () => tone(0,.065,340,560,.10);
 sounds.chassis = () => { noise(0,.09,840,220,.17); tone(.05,.11,270,405,.15); };
 sounds.ability = () => { tone(0,.12,180,480,.13); tone(.07,.12,480,640,.12); };

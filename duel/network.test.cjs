@@ -1004,8 +1004,11 @@ test("Devastating Cut reaches 266 units", () => {
 
 test("every tank has three distinct descriptors for the lobby", () => {
   const Kit = require("./loadouts.js");
-  for (const [id, c] of Object.entries(Kit.classes))
+  for (const [id, c] of Object.entries(Kit.classes)) {
     assert.equal(new Set(c.traits).size, 3, id);
+    assert.equal(c.traits.length, 3, id);
+    for (const trait of c.traits) assert.match(trait, /^[A-Z0-9][A-Z0-9 -]*$/, id);
+  }
 });
 
 test("every ability on the HUD has a description", () => {
@@ -1089,6 +1092,14 @@ test("the page links to files by build so cached scripts cannot go stale", async
   const style = links.find((l) => l.endsWith("/style.css")),
     nested = style.replace(/[^/]+$/, "renderers/index.js");
   assert.equal((await fetch(base + nested)).status, 200);
+  for (const file of ["hangar.js", "selection.js", "tank-art.js", "vista.js", "night-ops.css",
+    "fonts/Barlow500.ttf", "fonts/Barlow700.ttf", "fonts/BarlowCondensed700.ttf"]) {
+    const response = await fetch(base + style.replace(/[^/]+$/, file));
+    assert.equal(response.status, 200, file);
+  }
+  for (const id of ["playerName", "track", "lock", "reveal", "joinForm", "social", "settings", "skills"])
+    assert.equal(page.split('id="' + id + '"').length, 2, id);
+
   assert.equal((await fetch(base + nested.replace("renderers/index", "touch"))).status, 200);
   assert.equal((await fetch(base + style.replace(/[^/]+$/, "host.cjs"))).status, 404);
 });
@@ -3470,4 +3481,64 @@ test("Juggernaut: Momentum, rams by speed, no fire at speed, Plow into cover, Br
   assert(a.x > 2400, `${a.x}`);
   assert.notEqual(r.walls.code, code);
   assert.equal(a.stunnedUntil, 0);
+});
+
+test(
+  "Night Ops reserves seats, restores a pending pick and starts on the last lock",
+  { timeout: 15000 },
+  async (t) => {
+    const { open } = await liveHost(t);
+    const a = await open(),
+      b = await open();
+    a.send({ type: "create", choose: true, classId: "soldier" });
+    await a.until((c) => c.joined);
+    const { code } = a.joined;
+    b.send({ type: "join", code, choose: true });
+    await b.until((c) => c.state?.players.length === 2);
+    assert.equal(b.state.live, false);
+    assert(b.state.players.every((p) => p.choosing));
+    a.send({ type: "selectTank", classId: "flamer" });
+    await b.until((c) => c.state.players.some((p) => p.classId === "flamer" && !p.choosing));
+    assert.equal(b.state.started, false);
+    b.ws.close();
+    await once(b.ws, "close");
+    const c = await open();
+    c.send({ type: "resume", code, token: b.joined.token });
+    await c.until((s) => s.state?.players.some((p) => p.id === b.joined.id && p.choosing));
+    c.send({ type: "selectTank", classId: "unknown" });
+    c.send({ type: "selectTank", classId: "warden" });
+    await a.until((s) => s.state.started);
+    assert.deepEqual(
+      a.state.players.map((p) => p.classId),
+      ["flamer", "warden"],
+    );
+    assert(a.state.startsAt > a.state.serverTime);
+    assert(a.state.players.every((p) => !p.choosing));
+    const seq = a.state.seq;
+    a.send({ type: "selectTank", classId: "tracker" });
+    await a.until((s) => s.state.seq > seq + 1);
+    assert.equal(a.state.players.find((p) => p.id === a.joined.id).classId, "flamer");
+  },
+);
+
+test("free-for-all hosts wait for tank picks, then explicitly start", { timeout: 15000 }, async (t) => {
+  const { open } = await liveHost(t);
+  const host = await open(),
+    guest = await open();
+  host.send({ type: "create", mode: "ffa", choose: true });
+  await host.until((c) => c.joined);
+  guest.send({ type: "join", code: host.joined.code, choose: true });
+  await host.until((c) => c.state?.players.length === 2);
+  host.send({ type: "selectTank", classId: "hive" });
+  host.send({ type: "start" });
+  host.send({ type: "bot", add: true });
+  await host.until((c) => c.state.players.length === 3);
+  assert.equal(host.state.live, false);
+  assert(host.state.players.some((p) => p.choosing));
+  guest.send({ type: "selectTank", classId: "sapper" });
+  await host.until((c) => c.state.players.every((p) => !p.choosing));
+  assert.equal(host.state.started, false);
+  host.send({ type: "start" });
+  await guest.until((c) => c.state?.started);
+  assert.equal(guest.state.players.find((p) => p.id === guest.joined.id).classId, "sapper");
 });

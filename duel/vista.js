@@ -1,0 +1,240 @@
+// Draw the hangar backdrop only when its size changes.
+import { size, hash, noise, line, dot, halo, ring } from "./tank-art.js";
+const { abs, min, max } = Math;
+const $ = (id) => document.getElementById(id);
+export function paintVista() {
+  const [c, w, h] = size($("vista"));
+  if (!w || !h) return;
+  const narrow = w <= 950,
+    phone = w <= 620;
+  const base = phone ? $("patches").offsetTop - 18 : h * (narrow ? 0.73 : 0.795);
+  const x0 = phone ? 0.37 * w : 0.19 * w,
+    y0 = phone ? base - 64 : h * 0.475,
+    s = phone ? 0.45 : min(w / (narrow ? 1850 : 1440), h / 660);
+  const anchor = phone ? 0.257 : narrow ? 0.098 : 0.131;
+  function poly(color, ...a) {
+    c.beginPath();
+    c.moveTo(a[0], a[1]);
+    for (let i = 2; i < a.length; i += 2) c.lineTo(a[i], a[i + 1]);
+    c.closePath();
+    c.fillStyle = color;
+    c.fill();
+  }
+  function rect(x, y, width, height, fill) {
+    c.fillStyle = fill;
+    c.fillRect(x, y, width, height);
+  }
+  function gradient(x, y, a, b, ...stops) {
+    const g = c.createLinearGradient(x, y, a, b);
+    for (const [k, v] of stops) g.addColorStop(k, v);
+    return g;
+  }
+  const sky = gradient(
+    0,
+    0,
+    0,
+    h,
+    [0, "#0c1622"],
+    [0.23, "#1c3347"],
+    [0.47, "#546674"],
+    [0.65, "#c08c6a"],
+    [1, "#08141e"],
+  );
+  rect(0, 0, w, h, sky);
+  for (let i = 0; i < w * 0.16; i++)
+    dot(c, hash(i) * w, hash(i + 560) * h * 0.4, 0.28 + hash(i + 3) * 0.76, "#c4e4fa68");
+  halo(c, x0, y0, min(h * 0.445, w * 0.25), "#ff7143e6");
+  halo(c, x0, y0, min(h * 0.28, w * 0.24), "#ffb85ebb");
+  dot(c, x0, y0, s * 68, "#ffedbd");
+  halo(c, x0, y0, 110 * s, "#fffbb7a0");
+  // Strips of windswept cloud, broken up along the horizon.
+  for (let i = 0; i < 77; i++) {
+    const x = w * hash(i + 412),
+      y = hash(i + 13) * h * 0.49 + h * 0.07,
+      r = (0.03 + hash(i + 48) * 0.18) * w,
+      t = (2 + hash(i + 84) * 20) * s;
+    const verts = [];
+    for (let j = -24; j <= 24; j++) {
+      const a = j / 24;
+      verts.push(
+        x + a * r,
+        y - a * 10 - (1 - a * a) * t * (0.3 + noise(j * 0.3, i) + 0.22 * hash(j * i)),
+      );
+    }
+    poly(y / h > 0.41 ? "#ffbd8526" : "#13213447", ...verts);
+  }
+  function pine(x, y, r, color, seed) {
+    const a = [x, y - r];
+    for (let i = 1; i <= 8; i++) {
+      const k = i / 9,
+        d = k * r * 0.24 * (0.65 + hash(seed + i) * 0.6);
+      a.push(x + d, y - r + r * k, x + d * 0.29, y - r + r * k - r * 0.035);
+    }
+    a.push(x + 1, y);
+    for (let i = 8; i >= 1; i--) {
+      const k = i / 9,
+        d = k * r * 0.24 * (0.75 + hash(30 + seed + i) * 0.45);
+      a.push(x - d * 0.25, y - r + r * k - 0.035 * r, x - d, y - r + r * k);
+    }
+    poly(color, ...a);
+  }
+  for (let j = 0; j < 5; j++) {
+    const color = ["#755e5e", "#534b53", "#343b47", "#202f3e", "#132432"][j],
+      z = 55 + 22 * j;
+    const edge = (x) =>
+      (phone ? base - 58 + j * 22 : h * ((narrow ? 0.51 : 0.59) + j * 0.068)) +
+      s *
+        ((noise(x / 174, 8 + j) - 0.5) * z * 2 +
+          (noise(x / 49, 20 + j) - 0.5) * z * 0.43 +
+          (noise(x / 11, j + 17) - 0.5) * 12) -
+      h * 0.15 * (abs(x / w - 0.5) * 2) ** 4;
+    const ridge = [-1, h];
+    for (let x = -1; x < w + 4; x += 2) {
+      const y = edge(x);
+      ridge.push(x, y + hash(x + j) * 3);
+      if (j >= 2 && hash(x + 433) > 0.29)
+        pine(x, y + 6, (8 + hash(x + 609) ** 3 * (j - 1) * 15) * s, color, x);
+    }
+    poly(color, ...ridge, w, h);
+    if (j < 3) halo(c, x0, y0, min(h * 0.32, w * 0.29), ["#ffb27354", "#fd995d48", "#f28b4a32"][j]);
+  }
+  {
+    c.save();
+    c.translate(w * anchor, base);
+    c.scale(s, s);
+    c.rotate(-0.092);
+    // Original hangar illustration, backlit against the distant ridge.
+    const edge = "#cf8955",
+      hull = "#0b1621",
+      metal = "#162431";
+    poly(hull, -152, -70, -120, -80, 92, -80, 160, -48, 151, -25, 117, -2, -118, -2, -159, -29);
+    poly("#060e16", -151, -51, 153, -51, 147, -30, 113, -5, -119, -5, -153, -30);
+    for (let j = -5; j <= 5; j++) {
+      const x = j * 27,
+        y = abs(j) === 5 ? -36 : -22;
+      dot(c, x, y, 15, metal);
+      ring(c, x, y, 14, "#29333a", 1);
+      dot(c, x, y, 11, hull);
+      dot(c, x, y, 6, metal);
+      dot(c, x, y, 3, "#0a121a");
+    }
+    poly(metal, -168, -71, -32, -78, 84, -80, 158, -49, 137, -49, 89, -61, -164, -55);
+    poly("#080f16", -162, -57, 147, -56, 125, -30, -146, -30);
+    for (let j = 0; j < 7; j++) {
+      const x = -148 + j * 39;
+      poly("#12202c", x, -54, x + 37, -54, x + 33, -34, x - 1, -34);
+      line(c, x + 2, -53, x + 36, -53, "#2c3841", 1);
+    }
+    line(c, -163, -72, 85, -80, "#825d45", 1.6);
+    line(c, 85, -80, 157, -50, edge, 1.4);
+    rect(-92, -86, 139, 10, hull);
+    poly(hull, -121, -120, -62, -123, -38, -135, 35, -135, 90, -106, 69, -83, -102, -82);
+    poly(metal, -112, -117, -54, -119, -34, -131, 28, -131, 65, -110, -18, -114, -57, -109, -108, -107);
+    poly("#34353a", 24, -134, 35, -134, 90, -106, 74, -103);
+    line(c, -38, -135, 35, -135, edge, 1.6);
+    line(c, 35, -135, 90, -106, "#ffbd68", 2);
+    for (let j = 0; j < 3; j++)
+      poly("#df8d41", -62 + j * 10, -106, -56 + j * 10, -106, -63 + j * 10, -93, -69 + j * 10, -93);
+    rect(-37, -144, 40, 10, hull);
+    rect(-32, -149, 31, 6, hull);
+    line(c, -32, -149, 0, -149, edge, 1);
+    rect(14, -145, 12, 11, hull);
+    rect(-99, -126, 12, 6, hull);
+    line(c, -91, -123, -94, -218, hull, 1.8);
+    line(c, -76, -122, -89, -186, hull, 1.4);
+    poly("#a44528", -94, -216, -111, -212, -145, -217, -132, -207, -151, -197, -118, -193, -94, -196);
+    poly("#ec7944", -94, -216, -111, -212, -145, -217, -132, -207, -108, -211, -94, -207);
+    c.save();
+    c.translate(61, -109);
+    c.rotate(-0.109);
+    poly(hull, 0, -9, 46, -9, 54, -6, 209, -6, 209, 6, 55, 6, 45, 10, 0, 10);
+    rect(197, -9, 37, 18, hull);
+    rect(109, -8, 20, 16, hull);
+    line(c, 52, -6, 197, -6, "#efac67", 1.5);
+    line(c, 197, -9, 234, -9, "#ffcd83", 1.5);
+    line(c, 79, -3, 180, -3, "#3c3d3e", 1.2);
+    c.restore();
+    rect(128, -51, 11, 4, "#ffd795");
+    halo(c, 135, -49, 30, "#ff9e466b");
+    c.restore();
+  }
+  const ground = [0, h];
+  for (let x = 0; x <= w + 4; x += 3) {
+    const u = x / w,
+      offset =
+        u < anchor + (160 * s) / w
+          ? (u - anchor) * -0.092 * w
+          : -14 * s + min(1, (u - anchor - (160 * s) / w) * 7) * h * 0.179;
+    let y = base + offset + (noise(x / 32, 4) - 0.5) * 14 + hash(x + 33) * 6;
+    if (u > (phone ? 0.6 : 0.32)) y = h * 0.94 + h * 0.09 * noise(x / 98, 7) - h * 0.16 * u ** 5;
+    ground.push(x, y);
+    if (u > 0.21 && hash(x + 27) > 0.72)
+      for (let i = 0; i < 4; i++)
+        line(c, x, y + 8, x + hash(27 * i + x) * 18 - 11, y - 23 * hash(x * i + 33), "#0a131c", 1.4);
+  }
+  poly("#09121c", ...ground, w, h);
+  for (let i = 0; i < 320; i++) {
+    const x = hash(i * 9) * w * 0.35,
+      y = base + hash(i + 67) * h * 0.24 + max(0, x - 0.183 * w) * 0.55;
+    poly("#61718321", x, y, x + 22 * hash(i + 92), y - 4, x + 8, y + 1);
+  }
+  const mask = gradient(
+    0,
+    0,
+    w,
+    0,
+    [0, "#08111b31"],
+    [0.16, "#08111b00"],
+    [0.245, "#08111b16"],
+    [0.36, "#0b1521df"],
+    [0.51, "#0c1622fb"],
+    [0.7, "#0e1a29c7"],
+    [1, "#0b1724aa"],
+  );
+  if (!phone) rect(0, 0, w, h, mask);
+  if (phone)
+    rect(
+      0,
+      0,
+      w,
+      h,
+      gradient(
+        0,
+        base - 350,
+        0,
+        base + 65,
+        [0, "#0a1420bb"],
+        [0.5, "#0a1420c9"],
+        [0.76, "#0b182022"],
+        [1, "#08101b00"],
+      ),
+    );
+  else if (narrow) rect(0, 0, w, h, "#07121c34");
+  rect(
+    0,
+    0,
+    w,
+    h,
+    gradient(0, 0, 0, h, [0, "#07121a45"], [0.3, "#0c172000"], [0.76, "#0b121a00"], [1, "#080f17e5"]),
+  );
+  if (!document.querySelector(".dust").children.length)
+    for (let i = 0; i < 40; i++) {
+      const mote = document.createElement("i"),
+        r = 0.7 + hash(88 + i) * 2.1;
+      mote.style.cssText =
+        "left:" +
+        hash(i + 74) * 32 +
+        "%;top:" +
+        (70 + hash(i + 42) * 38) +
+        "%;width:" +
+        r +
+        "px;height:" +
+        r +
+        "px;animation-duration:" +
+        (3 + hash(i) * 7) +
+        "s;animation-delay:-" +
+        hash(i + 49) * 12 +
+        "s";
+      document.querySelector(".dust").append(mote);
+    }
+}

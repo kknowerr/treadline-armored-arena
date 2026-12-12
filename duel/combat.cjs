@@ -42,6 +42,7 @@ function playerPublic(p) {
     name: p.name,
     team: p.team,
     classId: p.classId,
+    ...(p.choosing && { choosing: true }),
     lossStreak: p.lossStreak,
     credits: p.credits,
     bot: p.bot,
@@ -212,6 +213,7 @@ function seenBy(r, viewer, p, now) {
       alive,
       life,
       ready,
+      ...(state.choosing && { choosing: true }),
       matchStats: state.matchStats,
       hidden: true,
     };

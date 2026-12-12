@@ -10,7 +10,7 @@ import { friends } from "./social.js";
 import { setupMatchTools } from "./match-tools.js";
 import { setupSettings, keyName } from "./settings.js";
 import { showArmory } from "./armory.js";
-import { setupTankSelect } from "./tank-select.js";
+import { setupHangar } from "./hangar.js";
 import { setupTouch, goFullscreen } from "./touch.js";
 import { setupTraining, toggleTraining, updateTraining } from "./training.js";
 import {
@@ -38,7 +38,6 @@ const query = new URLSearchParams(location.search),
   keys = {},
   camera = { x: 0, y: 0 };
 let ws,
-  selected = "soldier",
   seat = JSON.parse(sessionStorage.getItem("treadline-seat") || "null");
 if (query.has("room") && seat?.code !== query.get("room").toUpperCase())
   seat = null;
@@ -472,7 +471,7 @@ function receipt(id, balance, paid) {
 }
 document.addEventListener("click",e => {
   const b=e.target.closest("button");
-  if(b && !b.disabled && !b.dataset.item) play(b.closest("#tankSelect, #tanks") ? "chassis" : "menu");
+  if(b && !b.disabled && !b.dataset.item) play(b.closest("#track, #choicesGrid, #tanks") ? "chassis" : "menu");
 });
 function showGame(active) {
   if (active !== started) {
@@ -492,17 +491,24 @@ function showGame(active) {
   field.hidden = $("hud").hidden = !active;
   // Matches draw the touch controls, so the menu has to put them away.
   if (!active) touch.update(false);
-  $("lobby").hidden = active;
+  if (active !== $("menuScreens").hidden) {
+    menu.reset();
+    for (const dialog of document.querySelectorAll("#nightOps dialog[open]")) dialog.close();
+  }
+  $("menuScreens").hidden = active;
+  $("options").hidden = !active;
   if (!active && document.pointerLockElement === field)
     document.exitPointerLock();
   $("setup").hidden = !!seat;
   $("waiting").hidden = !seat;
+  $("home").hidden = $("intel").hidden = !!seat;
 }
 function buttons() {
   const disabled = ws?.readyState !== WebSocket.OPEN || lifecycleBusy;
   $("create").disabled = $("join").disabled = $("watch").disabled = disabled;
 }
 function forget() {
+  menu.reset();
   seat = null;
   tools.reset();
   document.body.classList.remove("watching");
@@ -531,6 +537,7 @@ function connect() {
   };
   ws.onclose = () => {
     social.disconnected();
+    menu.reset();
     stopInput();
     showGame(false);
     buttons();
@@ -554,6 +561,7 @@ function connect() {
     }
     if (m.type === "error") {
       if (lifecycleBusy && seat) forget();
+      menu.close();
       lifecycleBusy = false;
       buttons();
       $("status").textContent = m.detail;
@@ -570,6 +578,7 @@ function connect() {
       $("roomName").textContent = m.code;
       const link = new URL(location.href);
       link.search = "";
+      link.hash = "";
       link.searchParams.set("room", m.code);
       $("invite").value = link.href;
       $("status").textContent = "";
@@ -715,7 +724,13 @@ function updateState(m, now) {
     self.life !== predicted.life ||
     self.alive !== predicted.alive;
   showGame(m.started || !!m.held);
-  if (!m.started && !m.held) showWaiting(m, self);
+  if (!m.started && !m.held) {
+    if (self.choosing && !seat.spectator) menu.draft(m, self);
+    else {
+      menu.close();
+      showWaiting(m, self);
+    }
+  }
   updateCover(m, now);
   DuelMap.use(m.map, cover.walls);
   if (reset) {
@@ -840,7 +855,9 @@ function showWaiting(m, self) {
   $("botLevelRow").hidden = !seats;
   $("fillBots").hidden = !seats || open < 1;
   $("startMatch").hidden = !isHost || m.mode !== "ffa";
-  $("startMatch").disabled = m.players.length < 2;
+  const picking = m.players.some((p) => p.choosing);
+  $("roomMode").textContent = menu.modeName(m);
+  $("startMatch").disabled = m.players.length < 2 || picking;
   if (m.mode === "ffa") {
     showLineup($("lineup"), m.players, seat.id, size, seats, m.botLevel);
     $("switchTeam").hidden = true;
@@ -851,7 +868,7 @@ function showWaiting(m, self) {
         ? "Waiting for the host to start…"
         : m.players.length < 2
           ? "Invite someone or add a bot to start."
-          : "Start when everyone is in.";
+          : picking ? "Waiting for tank selections…" : "Start when everyone is in.";
     return;
   }
   showMatchup($("lineup"), m.players, seat.id, m.teamSize, seats, m.botLevel);
@@ -860,9 +877,10 @@ function showWaiting(m, self) {
     seat.spectator || m.teamSize === 1 || m.players.length - mine >= m.teamSize;
   $("inviteHelp").textContent =
     (m.teamSize === 1
-      ? "Send this link to your opponent. The duel starts when both seats are filled."
-      : `Send this link to the other players. The match starts when all ${size} seats are filled.`) +
+      ? "Send this link to your opponent. The duel starts when both players lock in."
+      : `Send this link to the other players. The match starts when all ${size} players lock in.`) +
     (seats ? " Bots can fill any seat." : "");
+  if (!m.live && !open && picking) $("status").textContent = "Waiting for tank selections…";
   if (!m.live && open > 0)
     $("status").textContent =
       open === 1 ? "Waiting for one more player…" : `Waiting for ${open} more players…`;
@@ -909,7 +927,7 @@ function hideRoundEnd() {
   roundEndUntil = 0;
 }
 $("roundSkip").onclick = () => (roundEndUntil = 0);
-function enter(type) {
+function enter(type, classId) {
   if (touch.on) goFullscreen();
   const code = $("code").value.trim().toUpperCase();
   if (type !== "create" && !/^[A-Z0-9]{4}$/.test(code)) {
@@ -919,12 +937,14 @@ function enter(type) {
   lifecycleBusy = send({
     type,
     code,
-    classId: selected,
+    classId,
+    choose: true,
     name: $("playerName").value,
-    mode: $("rules").value,
+    mode: $("mode").value,
     botLevel: $("botLevel").value,
   });
   buttons();
+  return lifecycleBusy;
 }
 $("playerName").value = localStorage.duelName || "";
 $("playerName").oninput = () => {
@@ -932,17 +952,7 @@ $("playerName").oninput = () => {
     localStorage.duelName = $("playerName").value.trim();
   } catch {}
 };
-$("rules").onchange = () => {
-  $("create").textContent =
-    $("rules").value === "training" ? "Start training" : "Create room";
-};
 setupTraining(send);
-$("create").onclick = () => enter("create");
-$("watch").onclick = () => enter("watch");
-$("joinForm").onsubmit = (e) => {
-  e.preventDefault();
-  enter("join");
-};
 $("copy").onclick = async () => {
   try {
     await navigator.clipboard.writeText($("invite").value);
@@ -967,7 +977,8 @@ $("leaveMatch").onclick = leave;
 $("switchTeam").onclick = () => send({ type: "team" });
 $("fillBots").onclick = () => send({ type: "bot", fill: true });
 $("startMatch").onclick = () => send({ type: "start" });
-setupTankSelect(selected, (id) => (selected = id));
+const menu = setupHangar({ settings, enter, send, leave, modeUlt, resuming: !!seat });
+$("options").hidden = true;
 const serverNow = (now) => latest.serverTime + now - latest.arrival;
 // Each round opens with a countdown before anyone can move or fire.
 const counting = (now) => serverNow(now) < latest.startsAt;
@@ -1171,14 +1182,10 @@ function frameCamera(local, elapsed) {
 function updateCountdown(serverTime) {
   const wait = latest.startsAt - serverTime,
     show = latest.phase === "fight" && latest.startsAt > 0 && wait > -700,
-    intro = show && wait > 3000;
-  // A new match shows both tanks before the countdown.
-  $("versus").hidden = !intro;
-  if (intro)
-    showMatchup($("versus"), latest.players, seat.id, latest.teamSize);
+    intro = menu.countdown(latest, seat, wait);
   $("countdown").hidden = !show || intro;
   if (show)
-    $("countdown").textContent = wait > 0 ? Math.ceil(wait / 1000) : "Fight!";
+    $("countdown").textContent = wait > 3000 ? "Get ready" : wait > 0 ? Math.ceil(wait / 1000) : "Fight!";
 }
 // Time left in the round, then how long until the storm closes.
 let stormSeen = false;
@@ -1697,7 +1704,7 @@ function render(now, elapsed) {
     ].join(" · "),
     rows,
   );
-  updateCountdown(scene.serverTime);
+  updateCountdown(serverNow(now));
   showFeed(now);
   updateClock(local, scene.serverTime, storm);
   updateAbilities(local, kit, activeItems, scene.serverTime);

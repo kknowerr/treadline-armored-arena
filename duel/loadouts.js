@@ -11,95 +11,95 @@ const DuelKit = (() => {
   ) => ({ hp, speed, fireRate, damage, bulletSpeed, traits, abilities });
   // The three traits are the descriptors shown under each tank in the lobby.
   const classes = {
-    soldier: chassis(500, 240, 198, 18, 1420, ["Versatile", "Shielded", "Burst damage"], {
+    soldier: chassis(500, 240, 198, 18, 1420, ["ALL-ROUNDED", "DEDICATED", "FLAGBEARER"], {
       first: ["Devastating Cut", "cut", 5000],
       second: ["Aegis Shield", "shield", 9000],
     }),
-    tesla: chassis(500, 240, 110, 9, 1560, ["Area control", "Adaptive", "Resilient"], {
+    tesla: chassis(500, 240, 110, 9, 1560, ["CHARGING", "GRENADES", "PARALLEL-PLATED"], {
       secondary: ["Charged Salvo", "grenade"],
       first: ["Capacitor Mode", "capacitor", 7000],
       second: ["Dielectric Breakdown", "breakdown", 24000],
       mode: ["Grenade mode", "grenadeMode"],
     }),
-    enforcer: chassis(590, 215, 483, 31, 1660, ["Brawler", "Stuns", "Self-healing"], {
+    enforcer: chassis(590, 215, 483, 31, 1660, ["HAMMER TIME", "BULKY", "RUSHDOWN"], {
       first: ["Reckless Hammer", "hammer", 9000],
       second: ["Frenzy", "frenzy", 8000],
       mode: ["Blitzkrieg", "blitz", 22000],
     }),
-    flanker: chassis(400, 285, 100, 11, 1200, ["Close range", "Hit and run", "Slows"], {
+    flanker: chassis(400, 285, 100, 11, 1200, ["SLICK", "AIRBORNE", "FLASHOVER"], {
       first: ["Oil rush", "oil", 9500],
       second: ["Impact hop", "hop", 7000],
     }),
-    artillery: chassis(450, 215, 760, 74, 408, ["Siege", "Splash damage", "Traps"], {
+    artillery: chassis(450, 215, 760, 74, 408, ["EXPLOSIVE", "BOMBASTIC", "ATMOSPHERIC"], {
       first: ["Proximity Mine", "mine", 4200],
       second: ["Mini Missile Volley", "volley", 11000],
       mode: ["Orbital Strike", "siege", 20000],
     }),
-    scout: chassis(375, 310, 97, 10, 1900, ["Long range", "Evasive", "Fragile"], {
+    scout: chassis(375, 310, 97, 10, 1900, ["C4", "ZIPPING", "LIGHT SPEED"], {
       first: ["Remote charge", "charge", 8500],
       second: ["Blink", "blink", 7500],
     }),
-    gunner: chassis(550, 200, 133, 14, 1500, ["Sustained fire", "Armored", "Field support"], {
+    gunner: chassis(550, 200, 133, 14, 1500, ["SELF-SUSTAINING", "FIREPOWER", "UNSTOPPABLE FORCE"], {
       first: ["Incendiary Rounds", "incendiary", 9000],
       second: ["Field station", "station", 15000],
     }),
-    tracker: chassis(440, 255, 800, 68, 2100, ["Sniper", "Rewards distance", "Snares"], {
+    tracker: chassis(440, 255, 800, 68, 2100, ["HIGH CALIBER", "TRAPPING", "WELL-PREPARED"], {
       first: ["Bouncing Round", "ricochet", 8000],
       second: ["Mark", "mark", 9000],
     }),
     // Fires three-round bursts: "fireRate" is the time between bursts.
-    mountaineer: chassis(465, 232, 600, 19, 1450, ["Area control", "Debuffs", "Builds walls"], {
+    mountaineer: chassis(465, 232, 600, 19, 1450, ["RUGGED", "CHILLING", "BURST"], {
       secondary: ["Icicle", "icicle"],
       first: ["Ice-a-Rang", "icerang", 7000],
       second: ["Rock Wall", "rockwall", 11000],
       mode: ["Ice³", "ice", 24000],
     }),
     // Launches up to three gun drones that follow it and fire at its target.
-    hive: chassis(460, 245, 110, 8, 1500, ["Drone carrier", "Vision", "Pressure"], {
+    hive: chassis(460, 245, 110, 8, 1500, ["LOYAL", "STINGING", "AUTONOMOUS"], {
       first: ["Launch", "launch", 6000],
       second: ["Recall Screen", "recall", 10000],
       mode: ["Swarm", "swarm", 25000],
     }),
     // Hold fire for a flame stream: "fireRate" is the time between flame ticks.
-    flamer: chassis(520, 235, 100, 10, 0, ["Close range", "Breaks cover", "Cuts healing"], {
+    flamer: chassis(520, 235, 100, 10, 0, ["INTENSE", "BREACHING", "ENTHALPY"], {
       first: ["Heat Vent", "heatvent", 8000],
       second: ["Thermite Slug", "thermite", 11000],
       mode: ["Meltdown", "meltdown", 24000],
     }),
     // Hold fire for a repair beam that locks on: it heals a teammate or drains
     // an enemy. "damage" is each beam tick against an enemy.
-    warden: chassis(520, 225, 100, 3, 0, ["Team support", "Heals", "Weak alone"], {
+    warden: chassis(520, 225, 100, 3, 0, ["SUPPORTING", "ADRENALINE", "LIFESAVER"], {
       first: ["Tether", "tether", 9000],
       second: ["Bulkhead", "bulkhead", 12000],
       mode: ["Overhaul", "overhaul", 25000],
     }),
     // A short-range rivet gun that tears through walls and deployables.
-    sapper: chassis(500, 220, 120, 12, 1500, ["Builder", "Breaks walls", "Holds ground"], {
+    sapper: chassis(500, 220, 120, 12, 1500, ["FORTIFIED", "HUNKERED", "WALLED OFF"], {
       first: ["Rampart", "rampart", 8000],
       second: ["Tripwire", "tripwire", 10000],
       mode: ["Bunker", "bunker", 26000],
     }),
     // Polarity rounds mark what they hit red or blue, in turn.
-    lodestone: chassis(540, 230, 160, 15, 1450, ["Displacement", "Pulls", "Pushes"], {
+    lodestone: chassis(540, 230, 160, 15, 1450, ["MAGNETIC", "POLARIZING", "GROUNDED"], {
       first: ["Attract", "attract", 8000],
       second: ["Repel", "repel", 8000],
       mode: ["Polar Flip", "flip", 24000],
     }),
     // Hold fire for a beam that grows stronger on the same target. "damage" is
     // each tick before the ramp.
-    lancer: chassis(480, 235, 100, 4, 0, ["Beam", "Ramps up", "Long reach"], {
+    lancer: chassis(480, 235, 100, 4, 0, ["LASER-FOCUSED", "WAVE", "PARTICLE"], {
       first: ["Focus Lens", "lens", 9000],
       second: ["Vent Dash", "ventdash", 7000],
       mode: ["Prism Spread", "prism", 24000],
     }),
     // A scattergun: each shot is several pellets, "damage" apiece.
-    mirage: chassis(400, 275, 420, 9, 1500, ["Ambush", "Stealth", "Burst"], {
+    mirage: chassis(400, 275, 420, 9, 1500, ["ELUSIVE", "AMBUSHING", "DECEPTIVE"], {
       first: ["Decoy", "decoy", 9000],
       second: ["Fade", "fade", 11000],
       mode: ["Ambush", "ambush", 22000],
     }),
     // A twin shotgun. "speed" is where Momentum starts.
-    juggernaut: chassis(640, 200, 400, 8, 1400, ["Momentum", "Rams", "Moves enemies"], {
+    juggernaut: chassis(640, 200, 400, 8, 1400, ["UNSTOPPABLE", "RAMMING", "BULLDOZING"], {
       first: ["Plow", "plow", 9000],
       second: ["Brace", "brace", 11000],
       mode: ["Stampede", "stampede", 26000],

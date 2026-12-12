@@ -44,6 +44,15 @@ const assets = new Set([
   "tanks.js",
   "sim-data.json",
   "tank-select.js",
+  "hangar.js",
+  "selection.js",
+  "tank-art.js",
+  "vista.js",
+  "night-ops.css",
+  "fonts/Barlow-OFL.txt",
+  "fonts/Barlow500.ttf",
+  "fonts/Barlow700.ttf",
+  "fonts/BarlowCondensed700.ttf",
   "touch.js",
   "skills.js",
   "matchup.js",
@@ -263,7 +272,7 @@ function refresh(room) {
   }
   const manned = [0, 1].every((team) => teamOf(room, team).length);
   if (!manned) room.live = false;
-  else if (!room.live && seated(room).length === seats(room)) {
+  else if (!room.live && seated(room).length === seats(room) && !seated(room).some((p) => p.choosing)) {
     room.live = true;
     if (room.mode !== "training") resetRound(room, true);
   }
@@ -310,7 +319,7 @@ function botCommand(room, player, m) {
   )
     return;
   if (m.type === "start") {
-    if (room.mode !== "ffa" || seated(room).length < 2) return;
+    if (room.mode !== "ffa" || seated(room).length < 2 || seated(room).some((p) => p.choosing)) return;
     room.live = true;
     resetRound(room, true);
   }
@@ -480,6 +489,9 @@ sockets.on("connection", (ws) => {
         );
         seat(room, player, team);
         respawn(player);
+        // Reserve a real seat while the hangar is open. Clients that already
+        // picked a tank and players joining a live match enter as before.
+        player.choosing = m.choose === true && !room.live && room.mode !== "training";
         player.name = playerName(m.name);
         room.players.set(player.id, player);
         if (room.mode === "training") Training.start(room, player);
@@ -503,6 +515,16 @@ sockets.on("connection", (ws) => {
       detach(room, player);
       player = null;
       room = null;
+      return;
+    }
+    if (m.type === "selectTank") {
+      if (room.live || room.mode === "training" || !player.choosing) return;
+      if (typeof m.classId !== "string" || !Object.hasOwn(Kit.classes, m.classId)) return;
+      player.classId = m.classId;
+      player.choosing = false;
+      respawn(player);
+      refresh(room);
+      snapshot(room);
       return;
     }
     if (m.type === "team") {

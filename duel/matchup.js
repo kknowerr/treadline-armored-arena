@@ -19,12 +19,13 @@ function card(player, isLocal, seats, team, level) {
     const art = document.createElement("canvas");
     art.width = 330;
     art.height = 420;
-    portrait(art, player.classId, isLocal);
+    if (!player.choosing) portrait(art, player.classId, isLocal);
+    else box.classList.add("choosing");
     box.append(art);
     name.textContent = player.name;
     tank.textContent =
-      title(player.classId) + (player.bot && level ? " · " + title(level) + " bot" : "");
-    traits.textContent = DuelKit.classes[player.classId].traits.join(" · ");
+      player.choosing ? "Choosing…" : title(player.classId) + (player.bot && level ? " · " + title(level) + " bot" : "");
+    traits.textContent = player.choosing ? "" : DuelKit.classes[player.classId].traits.join(" · ");
   } else {
     box.classList.add("empty");
     name.textContent = "Open seat";
@@ -41,10 +42,10 @@ export function showMatchup(box, players, selfId, size, seats, level) {
     ours = [self, ...players.filter((p) => p !== self && p.team === self.team)],
     theirs = players.filter((p) => p.team !== self.team);
   const stamp = JSON.stringify([
-    size,
+    selfId, size,
     !!seats,
     level,
-    ...[ours, theirs].map((team) => team.map((p) => [p.id, p.name, p.classId])),
+    ...[ours, theirs].map((team) => team.map((p) => [p.id, p.name, p.classId, p.choosing, p.bot])),
   ]);
   if (box.dataset.stamp === stamp) return;
   box.dataset.stamp = stamp;
@@ -57,6 +58,7 @@ export function showMatchup(box, players, selfId, size, seats, level) {
     for (let i = 0; i < size; i++) column.append(card(team[i], isLocal, seats, number, level));
     return column;
   };
+  box.classList.remove("everyone");
   box.classList.toggle("teams", size > 1);
   box.replaceChildren(side(ours, true), versus, side(theirs, false));
 }
@@ -66,7 +68,7 @@ export function showLineup(box, players, selfId, size, seats, level) {
     "ffa",
     !!seats,
     level,
-    ...players.map((p) => [p.id, p.name, p.classId]),
+    ...players.map((p) => [p.id, p.name, p.classId, p.choosing, p.bot]),
   ]);
   if (box.dataset.stamp === stamp) return;
   box.dataset.stamp = stamp;
