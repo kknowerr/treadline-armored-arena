@@ -1,4 +1,5 @@
 import { play, setVolume } from "./sound.js";
+import { themeNames } from "./renderers/themes.js";
 const defaults = {
   up: "KeyW",
   down: "KeyS",
@@ -54,7 +55,9 @@ export function setupSettings(clear) {
   try {
     saved = JSON.parse(localStorage.duelControls || "{}") || {};
   } catch {}
+  const validTheme = (id) => typeof id === "string" && Object.hasOwn(themeNames, id);
   const prefs = {
+    theme: validTheme(saved.theme) ? saved.theme : "default",
     aim: saved.aim === "mouse" ? "mouse" : "trackpad",
     dash: saved.dash === "mouse" ? "mouse" : "move",
     contrast: !!saved.contrast,
@@ -96,6 +99,15 @@ export function setupSettings(clear) {
       localStorage.duelControls = JSON.stringify(prefs);
     } catch {}
   };
+  const themeSelect = get("mapTheme");
+  for (const [id, name] of Object.entries(themeNames)) themeSelect.add(new Option(name, id));
+  function setTheme(id) {
+    if (!validTheme(id)) return;
+    prefs.theme = themeSelect.value = id;
+    save();
+  }
+  themeSelect.value = prefs.theme;
+  themeSelect.onchange = () => setTheme(themeSelect.value);
   function refresh() {
     get("aimMode").value = prefs.aim;
     get("dashMode").value = prefs.dash;
@@ -232,6 +244,7 @@ export function setupSettings(clear) {
     prefs,
     open,
     dialog,
+    setTheme,
     toggleAutofire() {
       prefs.autofire = !prefs.autofire;
       save();

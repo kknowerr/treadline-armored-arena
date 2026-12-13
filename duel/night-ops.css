@@ -3432,20 +3432,73 @@ body.inFlow {
   background:#2c3640;
 }
 #nightOps #arenaCards button[aria-pressed=true] b {color:var(--accent);}
-#arenaCards svg {
-  width:100%;
-  height:clamp(72px,15svh,144px);
-  padding:5px;
+#nightOps #panel:has(#arenaCards) {max-width:min(94vw,650px);padding:22px;}
+#nightOps #panel:has(#arenaCards) h3 {margin:5px 0 12px;}
+#themeLabel {
+  display:flex;
+  justify-content:space-between;
+  color:var(--ink);
+  font:700 15px var(--head);
+  text-transform:uppercase;
+  letter-spacing:.06em;
+}
+#themeLabel span {font:500 13px Barlow,sans-serif; text-transform:none; letter-spacing:0; color:#b7c8d6;}
+#themeOptions {
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:5px;
+  margin:6px 0 15px;
+}
+#nightOps #themeOptions button {
+  padding:6px 3px;
+  color:#dce6ee;
+  background:var(--field);
+  border:1px solid var(--strong);
+  border-radius:5px;
+  font:700 15px/1.1 var(--head);
+}
+#themeOptions button span {
+  display:block;
+  height:14px;
+  border-radius:2px;
+  margin:0 3px 5px;
+}
+#nightOps #themeOptions button:hover {background:#243749;}
+#nightOps #themeOptions button[aria-pressed=true] {
+  border-color:var(--accent);
+  color:var(--accent);
+  box-shadow:inset 0 0 0 1px var(--accent);
+}
+#arenaCards .arenaPreview {
+  position:relative;
+  height:clamp(68px,13svh,138px);
   background-color:#0e1e2b;
   background-image:linear-gradient(#8295ad14 1px,transparent 1px),linear-gradient(90deg,#8295ad14 1px,transparent 1px);
   background-size:14px 14px;
   margin-bottom:4px;
 }
+#arenaCards .arenaPreview :is(svg,canvas) {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:contain;
+  padding:4px;
+}
+#arenaCards canvas:not([hidden]) + svg g {display:none;}
 #arenaCards b {font:700 21px/1 var(--head);text-transform:uppercase;}
 #nightOps #arenaCards small {font:500 14px/1.2 Barlow,sans-serif;color:#c1d2de;letter-spacing:normal;text-transform:none;}
 #arenaCards button:last-child {grid-column:1/-1;}
 #nightOps #arenaCards button:focus:not(:focus-visible) {outline:none;}
 #nightOps #arenaCards button:focus-visible {outline:2px solid white;outline-offset:2px;}
+@media (max-width:520px) {
+  #nightOps #panel:has(#arenaCards) {padding:14px;}
+  #nightOps #themeOptions button {font-size:13px;}
+  #nightOps #arenaCards {gap:6px;}
+  #nightOps #arenaCards button {padding:7px;}
+  #arenaCards b {font-size:17px;}
+  #nightOps #arenaCards small {font-size:12px;}
+}
 @media (max-height:510px) and (min-width:660px) {
   #nightOps #panel:has(#arenaCards) {max-width:94vw;padding:16px;}
   #nightOps #arenaCards {grid-template-columns:repeat(4,minmax(0,1fr));}

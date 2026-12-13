@@ -1130,6 +1130,7 @@ test("the page links to files by build so cached scripts cannot go stale", async
     assert.equal(page.split('id="' + id + '"').length, 2, id);
 
   assert.equal((await fetch(base + nested.replace("renderers/index", "touch"))).status, 200);
+  assert.equal((await fetch(base + nested.replace("renderers/index", "renderers/themes"))).status, 200);
   assert.equal((await fetch(base + style.replace(/[^/]+$/, "host.cjs"))).status, 404);
 });
 

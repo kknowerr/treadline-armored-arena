@@ -1,6 +1,7 @@
+import { palettes, drawTheme } from "./themes.js";
 // Distance rings around the training target, for checking damage at range.
-function drawRange(ctx, target) {
-  ctx.fillStyle = "#7f8f93";
+function drawRange(ctx, target, color = "#7f8f93") {
+  ctx.fillStyle = color;
   ctx.font = "14px 'Black Ops One', system-ui";
   ctx.textAlign = "center";
   for (const distance of [200, 400, 600, 900, 1200]) {
@@ -290,7 +291,9 @@ function drawWalls(ctx) {
   }
 }
 // Use the simulation rectangles for both views so the drawn cover matches collisions.
-export function drawYard(ctx, camera, width = ctx.canvas.width, height = ctx.canvas.height) {
+export function drawYard(ctx, camera, width = ctx.canvas.width, height = ctx.canvas.height, theme, time) {
+  if (palettes[theme])
+    return drawTheme(ctx, camera, width, height, palettes[theme], time, lookOf, drawRange);
   const { x, y, w, h } = DuelMap.bounds;
   ctx.save();
   ctx.translate(-camera.x, -camera.y);
@@ -427,7 +430,8 @@ export function drawPortals(ctx, camera, elapsed, time) {
 }
 // Blades go over the tanks, so you can see yourself standing in the grass.
 const foliage = new WeakMap();
-export function drawGrass(ctx, camera, time, width, height) {
+export function drawGrass(ctx, camera, time, width, height, theme) {
+  const colors = palettes[theme];
   let patches = foliage.get(DuelMap.grass);
   if (!patches) {
     patches = DuelMap.grass.map(([x, y, w, h], index) => {
@@ -456,9 +460,9 @@ export function drawGrass(ctx, camera, time, width, height) {
     ctx.translate(x - camera.x, y - camera.y);
     const lean = time ? Math.sin(time / 650 + x / 190 + y / 260) * 0.03 : 0;
     ctx.transform(1, 0, lean, 1, -lean * h / 2, 0);
-    ctx.strokeStyle = "#416649";
+    ctx.strokeStyle = colors?.grass ?? "#416649";
     ctx.stroke(paths[0]);
-    ctx.strokeStyle = "#b8ce86";
+    ctx.strokeStyle = colors?.rim ?? "#b8ce86";
     ctx.stroke(paths[1]);
     ctx.restore();
   }
