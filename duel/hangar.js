@@ -401,7 +401,7 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
       "12 December 2026",
       "Patch notes",
       `
- <div class="row"><b>Kai's balance list</b><p>Railgun swaps in over 1s, then gives you 5s for one shot that fires 0.1s after you click. Hive drones hit twice as hard and stay out of walls. Mines can't be shot. Bouncing Round is slower and lasts 1s. Pincer reaches twice as far and the partner hunts for 5s afterwards. Brace heals 40 and doubles gun damage. Attract and Repel both reach 450. Burn build-up fades. Soldier has 470 health.</p></div>
+ <div class="row"><b>Kai's balance list</b><p>Railgun swaps in over 1s, then gives you 5s for one shot that fires 0.1s after you click. Hive drones hit twice as hard and stay out of walls. Mines can't be shot. Bouncing Round is slower and lasts 1s. Pincer reaches twice as far, and the partner hunts for 5s afterwards and hits harder. Brace heals 40 and adds 50% gun damage. Attract reaches 450 and Repel 380. Burn build-up fades. Tracker hits for 56, Soldier and Tesla have 470 health and Mirage has 490.</p></div>
  <div class="row"><b>Line of sight</b><p>Enemies behind cover disappear from your screen and minimap until you or a teammate can see them.</p></div>
  <div class="row"><b>Cancel lock-in</b><p>Changed your mind before the match starts? Cancel lock-in in the waiting room and pick again. Your credits now show at the top right of the shop.</p></div>
  <div class="row"><b>New tanks: Mirage and Juggernaut</b><p>Mirage hides with Fade, sends out a Decoy that looks just like it and hits hard out of Ambush. Juggernaut builds speed driving straight, rams for damage, Plows tanks into cover and Stampedes through walls.</p></div>

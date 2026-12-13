@@ -65,7 +65,7 @@ test("collision and movement are shared; shot damage and respawn stay authoritat
   assert.equal(r.phase, "fight");
   assert.deepEqual(a.items, ["sleeve"]);
   assert.equal(b.life, 2);
-  assert.equal(b.hp, 500);
+  assert.equal(b.hp, b.maxHp);
   action(r, b, { type: "grenade", life: 1, x: a.x, y: a.y });
   assert.equal(r.grenades.length, 0);
 });
@@ -2473,7 +2473,7 @@ test("Tracker hits harder with distance, and the bouncing round turns corners", 
   assert.equal(primaryDamage(62, 1040, "tracker"), 78);
   assert.equal(primaryDamage(62, 3000, "tracker"), 78);
   assert.equal(primaryDamage(62, 1040, "tracker", "hesh"), 78);
-  assert.equal(Math.round((1000 * Kit.classes.tracker.damage) / Kit.classes.tracker.fireRate), 78);
+  assert.equal(Math.round((1000 * Kit.classes.tracker.damage) / Kit.classes.tracker.fireRate), 70);
 
   const { a, b, r, use, advance } = duel("tracker", "soldier");
   arena.use(r.map, r.walls);
@@ -2490,8 +2490,8 @@ test("Tracker hits harder with distance, and the bouncing round turns corners", 
   use(a, "shoot", 1000, up);
   assert.equal(a.bounceReady, false);
   advance(1000, 60);
-  // 62 x 1.25 x the full 25% range bonus, less Soldier's 8% armor class.
-  assert.equal(b.maxHp - b.hp, Math.round(Math.round(62 * 1.25 * 1.25) * 0.92));
+  // 56 x 1.25 x the full 25% range bonus, less Soldier's 8% armor class.
+  assert.equal(b.maxHp - b.hp, Math.round(Math.round(56 * 1.25 * 1.25) * 0.92));
   // It flies at 60% speed and is gone after one second.
   Object.assign(b, { x: 3300, y: 1950 });
   use(a, "ricochet", 12000);
@@ -2522,7 +2522,7 @@ test("Mark snares on the second hit, and only for the tank that placed it", () =
   assert.equal(shot(900), plain);
   assert.equal(b.markBy, a.id);
   assert(!(b.snaredUntil > start + 900));
-  assert.equal(shot(1800), Math.round((62 + 40) * 0.92));
+  assert.equal(shot(1800), Math.round((56 + 40) * 0.92));
   const now = start + 1900;
   assert(b.snaredUntil > now);
   assert.equal(Kit.speed(b, now), 0);
@@ -3976,7 +3976,7 @@ test("Hive drones settle outside cover and deal 6 a shot", () => {
   assert(arena.clear(down.x, down.y, Kit.demo.drone.radius));
 });
 
-test("Brace heals 40 over 2s and doubles gun damage while it holds", () => {
+test("Brace heals 40 over 2s and adds 50% gun damage while it holds", () => {
   const Kit = require("./loadouts.js");
   const { a, b, r, use, advance, start } = duel("juggernaut", "soldier");
   Object.assign(a, { x: 2000, y: 2500, angle: 0, hp: 300 });
@@ -3991,7 +3991,7 @@ test("Brace heals 40 over 2s and doubles gun damage while it holds", () => {
   a.braceUntil = start + 9000;
   r.bullets = [];
   use(a, "shoot", 3000);
-  assert(r.bullets.length && r.bullets.every((x) => x.damage === Kit.classes.juggernaut.damage * 2));
+  assert(r.bullets.length && r.bullets.every((x) => x.damage === Kit.classes.juggernaut.damage * Kit.demo.brace.gun));
 });
 
 test("Pincer reaches 860, and the partner hunts for 5s after a Pincer or a switch", () => {

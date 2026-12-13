@@ -15,7 +15,7 @@ const DuelKit = (() => {
       first: ["Devastating Cut", "cut", 5000],
       second: ["Aegis Shield", "shield", 9000],
     }),
-    tesla: chassis(500, 240, 110, 9, 1560, ["CHARGING", "GRENADES", "PARALLEL-PLATED"], {
+    tesla: chassis(470, 240, 110, 9, 1560, ["CHARGING", "GRENADES", "PARALLEL-PLATED"], {
       secondary: ["Charged Salvo", "grenade"],
       first: ["Capacitor Mode", "capacitor", 7000],
       second: ["Dielectric Breakdown", "breakdown", 24000],
@@ -43,7 +43,7 @@ const DuelKit = (() => {
       first: ["Incendiary Rounds", "incendiary", 9000],
       second: ["Field station", "station", 15000],
     }),
-    tracker: chassis(440, 255, 800, 62, 2300, ["HIGH CALIBER", "TRAPPING", "WELL-PREPARED"], {
+    tracker: chassis(440, 255, 800, 56, 2300, ["HIGH CALIBER", "TRAPPING", "WELL-PREPARED"], {
       first: ["Bouncing Round", "ricochet", 8000],
       second: ["Mark", "mark", 9000],
     }),
@@ -93,7 +93,7 @@ const DuelKit = (() => {
       mode: ["Prism Spread", "prism", 24000],
     }),
     // A scattergun: each shot is several pellets, "damage" apiece.
-    mirage: chassis(450, 275, 420, 9, 1500, ["ELUSIVE", "AMBUSHING", "DECEPTIVE"], {
+    mirage: chassis(490, 275, 420, 9, 1500, ["ELUSIVE", "AMBUSHING", "DECEPTIVE"], {
       first: ["Decoy", "decoy", 9000],
       second: ["Fade", "fade", 9000],
       mode: ["Ambush", "ambush", 22000],
@@ -283,7 +283,7 @@ const DuelKit = (() => {
     lifesteal: { full: 0.15, low: 0.4 },
     // "steer" is how fast movement keys shift the landing point in the air.
     // "chase": ms the wing hunts enemies after a Pincer ends or a switch.
-    wing: { range: 860, hold: 4000, damage: 0.55, cadence: 280, rear: 0.25, chase: 5000 },
+    wing: { range: 860, hold: 4000, damage: 0.7, cadence: 280, rear: 0.25, chase: 5000 },
     hop: { range: 340, radius: 140, ticks: 48, steer: 150, damage: 85 },
     // Soldier leaps up to "range" and lands for "damage" within "radius". The
     // arena around the landing spot lasts "time". Inside it the Soldier gets
@@ -391,7 +391,7 @@ const DuelKit = (() => {
     // within "range" by "pull". Repel pushes blue-marked tanks within "near" by
     // "push", and a tank driven into cover is stunned for "stun". Polar Flip
     // swaps with a marked enemy within "flip".
-    polarity: { time: 5000, range: 450, pull: 200, near: 450, push: 250, stun: 600, flip: 700 },
+    polarity: { time: 5000, range: 450, pull: 200, near: 380, push: 250, stun: 600, flip: 700 },
     // Lancer. The beam reaches "range" and its damage grows from the base to
     // "top" times it over "ramp" ms on one target. Focus Lens: "lensReach"
     // times the reach and no ramp loss for "lens". Prism Spread: "beams" beams
@@ -424,7 +424,7 @@ const DuelKit = (() => {
     plow: { ready: 5000, carry: 2000, stun: 800, crater: 60, steer: 0.6 },
     // Brace: rooted for "time", taking "cut" less damage.
     // Brace also heals "heal" over its time, and gun damage is "gun" times.
-    brace: { time: 2000, cut: 0.3, heal: 40, gun: 2 },
+    brace: { time: 2000, cut: 0.3, heal: 40, gun: 1.5 },
     // Stampede: "time" at top speed through walls, "ram" damage per ram.
     stampede: { time: 4000, ram: 150, carve: 56 },
     // Opponents see a mine or remote charge fully, then watch it fade.
@@ -537,7 +537,7 @@ const DuelKit = (() => {
     rampart: "Place a 300-health wall block ahead of you for 20s. Up to 3 at once",
     tripwire: "Two posts with a laser between them for 15s. An enemy crossing it is slowed 30% and seen for 2s",
     attract: "Pull every enemy you've marked red within 450 up to 200 toward you",
-    repel: "Push every enemy you've marked blue within 450 up to 250 away. Into cover, it's stunned for 0.6s",
+    repel: "Push every enemy you've marked blue within 380 up to 250 away. Into cover, it's stunned for 0.6s",
     flip: "Swap places with a marked enemy within 700, then Attract and Repel every marked enemy at once",
     lens: "For 3s your beam reaches 50% farther and keeps its ramp when you switch targets or lose sight",
     ventdash: "A short dash toward your aim that leaves a heat trail burning enemies for 20 damage a second",
@@ -546,7 +546,7 @@ const DuelKit = (() => {
     fade: "Invisible for up to 4s, until you fire. Moving faster than half speed shows a shimmer",
     ambush: "Fully invisible for 3s, then your next 3 shots deal 60% more",
     plow: "Your next ram within 5s pins the tank and carries it until you stop. Driven into cover, it's stunned for 0.8s and the cover is smashed",
-    brace: "Stop dead for 2s: 30% less damage, heal 40, double gun damage, and nothing can push or pull you. You leave at full speed",
+    brace: "Stop dead for 2s: 30% less damage, heal 40, 50% more gun damage, and nothing can push or pull you. You leave at full speed",
     stampede: "4s at full speed through walls, immune to slows, pulls and stuns. Every ram deals 150",
     bunker: "Dig in for 8s: you can't move, you have 40% more armor class and your rivets reach twice as far",
     gatling: "Deploys a turret for 5s",
