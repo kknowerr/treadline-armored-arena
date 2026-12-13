@@ -18,6 +18,10 @@ The first launch installs the Node dependencies if needed. The toggle starts the
 
 For a local network game, run `node hosting/toggle.cjs --lan` and share the printed LAN address. For manual hosting, run `npm ci` and `npm start`. Direct hosting uses port 3000 by default. The toggle uses 3307, or the port set by `TREADLINE_PORT`.
 
+### Windows load monitor
+
+On a Windows host, open `hosting/windows/Treadline Load.cmd` to see how much of the PC Treadline uses. A small window shows the host's CPU and memory next to the whole PC's, and whether hosting is online. It updates every 2 seconds. Closing it leaves hosting running.
+
 ### Password
 
 To make players enter a password before the game loads, put it alone in a file named `password` in the host data folder (`~/.treadline-host/password` on macOS/Linux), then restart hosting. Delete the file and restart to open the game again. For manual hosting, set `TREADLINE_PASSWORD` or point `TREADLINE_PASSWORD_FILE` at a file. Keep the password out of the project folder.
