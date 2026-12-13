@@ -39,6 +39,7 @@ const assets = new Set([
   "motion.js",
   "map.js",
   "renderers/arena.js",
+  "renderers/themes.js",
   "loadouts.js",
   "settings.js",
   "armory.js",

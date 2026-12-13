@@ -139,7 +139,7 @@ The readout at the top shows damage dealt and taken, damage per second and how l
 
 **Cover can be destroyed.** Walls wear away bit by bit where they are hit, and you can shoot or drive through any hole that is big enough. The outer wall never breaks. Most guns only chip at cover. Rockets, missiles, mines, charges, hammers, hops and Orbital Strike carve round holes, the sword peels off a strip, and the Railgun bores a straight tunnel. Every round starts with whole walls. In free-for-all broken pieces return after 45 seconds, once no tank is near that wall. The numbers are under `wall` in `duel/loadouts.js`.
 
-In 1v1 and 2v2, select **Choose arena** in the hangar. The preview shows blue and red spawns, pale cover, green grass and gold teleporter pads. Select a layout and press **Create room**. Both teams see the arena name in Tank Select. **Shuffle** draws a new map on each rematch, using all four before repeating. The arena stays the same between rounds.
+In 1v1 and 2v2, select **Choose arena** in the hangar. The preview shows blue and red spawns, cover, grass and gold teleporter pads. Select a layout and press **Create room**. Both teams see the arena name in Tank Select. **Shuffle** draws a new map on each rematch, using all four before repeating. The arena stays the same between rounds.
 
 | Arena | Layout | Opening move |
 | --- | --- | --- |
@@ -147,6 +147,8 @@ In 1v1 and 2v2, select **Choose arena** in the hangar. The preview shows blue an
 | Switchback | Compact corridors with two walls blocking the first shot across the center | Split around the inner walls and watch the grass between them. |
 | Proving Ground | Wide gaps, isolated cover and distant spawns | Cross open ground in short bursts between outcrops. |
 | Four Corners | Four corner barricades around a contested courtyard | Take a side gate to support your teammate from another angle. |
+
+Each player can choose **Settings → Map theme** before or during a match. Default keeps the original artwork. Blue Steel, Pine Ridge, Red Mesa and Violet Hour change only how the arena looks on your screen. Your browser remembers your choice across modes and rematches. The same preference is available in **Choose arena**, where the thumbnails update as you try each theme.
 
 3v3 and Relay Hunt use Motor Pool. Training and Free-for-all keep their own maps.
 

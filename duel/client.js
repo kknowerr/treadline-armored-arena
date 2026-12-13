@@ -1549,7 +1549,7 @@ function render(now, elapsed) {
       players.find((p) => p.alive && !p.decoy && p.team === local.team)) ||
     local;
   frameCamera(watched, elapsed);
-  drawYard(ctx, camera, viewWidth(), viewHeight());
+  drawYard(ctx, camera, viewWidth(), viewHeight(), settings.prefs.theme, $("motion").checked ? 0 : now);
   drawRocks(ctx, camera, end.rocks, serverNow(now));
   drawPortals(ctx, camera, serverNow(now) - latest.startsAt, now);
   // Shade the floor your team can't see, where enemies could be hiding.
@@ -1665,7 +1665,7 @@ function render(now, elapsed) {
     if (target)
       drawLock(target, p.team === local.team ? "#147697" : "#c2403a", now);
   }
-  drawGrass(ctx, camera, scene.reducedMotion ? 0 : now, viewWidth(), viewHeight());
+  drawGrass(ctx, camera, scene.reducedMotion ? 0 : now, viewWidth(), viewHeight(), settings.prefs.theme);
   drawSmoke(ctx, { ...scene, fields: end.fields });
   const storm = latest.training || ffa()
     ? null

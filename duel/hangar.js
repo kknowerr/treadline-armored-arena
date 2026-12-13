@@ -2,6 +2,7 @@ import { paintVista } from "./vista.js";
 import { setupSelection } from "./selection.js";
 import { size, survey, line, dot, ring, halo, drawTile, renderModel, TAU } from "./tank-art.js";
 import { keyName } from "./settings.js";
+import { palettes, previewTheme, themeNames } from "./renderers/themes.js";
 
 const { sin, cos, PI, min, max } = Math;
 const $ = (id) => document.getElementById(id),
@@ -261,6 +262,8 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
   function arenaPicker() {
     const teams = $("mode").value === "2v2" ? 2 : 1;
     modal(modes[teams - 1], "Choose arena",
+      '<div class="themeLabel" id="themeLabel">Map theme <span>Your screen only</span></div>' +
+      '<div id="themeOptions" role="group" aria-labelledby="themeLabel"></div>' +
       '<div id="arenaCards" role="group" aria-label="Arena"></div>' +
       '<button class="major" id="hostArena">Create room</button>');
     const cards = $("arenaCards");
@@ -284,15 +287,44 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
         const dots = (points, color, radius) => points.map((p) =>
           `<circle cx="${p.x}" cy="${p.y}" r="${radius}" fill="${color}" stroke="#102434" stroke-width="12"/>`).join("");
         const spawns = (side) => Array.from({ length: teams }, (_, i) => DuelMap.spawnPoint(id, side, teams, i));
-        card.innerHTML = `<svg aria-hidden="true" viewBox="${x} ${y} ${w} ${h}">
-          ${boxes(layout.grass, "#508269")}${boxes(layout.walls.slice(4), "#b8c7cf")}
+        card.innerHTML = `<div class="arenaPreview"><canvas hidden aria-hidden="true"></canvas>
+          <svg aria-hidden="true" viewBox="${x} ${y} ${w} ${h}">
+          <g>${boxes(layout.grass, "#508269")}${boxes(layout.walls.slice(4), "#b8c7cf")}</g>
           ${dots(layout.pads, "#eab158", 34)}${dots(spawns(0), "#5ecfff", 55)}${dots(spawns(1), "#ff796e", 55)}
-          </svg><b>${layout.title}</b><small>${layout.hint}</small>`;
+          </svg></div><b>${layout.title}</b><small>${layout.hint}</small>`;
       } else {
         card.innerHTML = "<b>Shuffle</b><small>New arena each rematch · all four before repeats</small>";
       }
       cards.append(card);
     }
+    const themes = $("themeOptions");
+    function showTheme(key) {
+      const palette = palettes[key];
+      for (const button of themes.children)
+        button.setAttribute("aria-pressed", button.value === key);
+      for (const card of cards.children) {
+        const canvas = card.querySelector("canvas");
+        if (!canvas) continue;
+        canvas.hidden = !palette;
+        if (palette) previewTheme(canvas, card.value, palette);
+      }
+    }
+    for (const [key, name] of Object.entries(themeNames)) {
+      const button = document.createElement("button");
+      button.value = key;
+      const p = palettes[key];
+      const colors = p ? [p.base, p.grass, p.light] : ["#c8cfd1", "#829979", "#718692"];
+      const swatch = document.createElement("span");
+      swatch.style.background = "linear-gradient(115deg," + colors[0] + " 40%," +
+        colors[1] + " 40% 70%," + colors[2] + " 70%)";
+      button.append(swatch, name);
+      button.onclick = () => {
+        settings.setTheme(key);
+        showTheme(key);
+      };
+      themes.append(button);
+    }
+    showTheme(settings.prefs.theme);
     select(choice);
     cards.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
     $("hostArena").onclick = () => {
