@@ -13,7 +13,7 @@ import {
   shape,
   STEEL,
   STEEL_DARK,
-  STEEL_LIGHT,
+  muzzleWake,
   sweep,
   teamPaint,
 } from "./common.js";
@@ -42,6 +42,7 @@ export function drawSoldier(ctx, p, s) {
     breach = p.breachUntil > s.serverTime;
   barrel(ctx, 7 - back, 0, 48, 16);
   plate(ctx, 46 - back, -10, 11, 20, 3, breach ? "#c96b43" : STEEL_DARK);
+  muzzleWake(ctx, shot, s, 58 - back, 16);
   muzzleFlash(ctx, shot, time, 58 - back, 0, breach ? 24 : 17);
   shape(
     ctx,
@@ -85,6 +86,15 @@ function drawShield(ctx, p, s, x, y) {
   ctx.moveTo(0, 0);
   ctx.arc(0, 0, 43, -edge, edge);
   ctx.clip();
+  // A convex face with a bright spine, bounded by the original shield arc.
+  const glass = ctx.createLinearGradient(0, 0, 43, 0);
+  glass.addColorStop(0, "#07356666");
+  glass.addColorStop(0.7, "#11659ccc");
+  glass.addColorStop(1, "#65f8ff");
+  ctx.globalAlpha = a;
+  ctx.fillStyle = glass;
+  ctx.fillRect(0, -43, 43, 86);
+
   ctx.strokeStyle = "#50cfee";
   ctx.lineWidth = 1;
   for (let i = 0; i < 6; i++) {
@@ -98,6 +108,26 @@ function drawShield(ctx, p, s, x, y) {
       }
       ctx.stroke();
     }
+  }
+  ctx.globalAlpha = a;
+  // Kite-shaped boss and inset chevrons unfold with the two wings.
+  shape(ctx, [[4,-13],[20,-20],[36,-13],[34,5],[29,13],[20,21],[11,13],[6,5]], "#a6faff");
+  shape(ctx, [[8,-10],[20,-15],[32,-10],[30,5],[20,16],[10,5]], "#0c456d");
+  ctx.fillStyle = "#1d82b7";
+  ctx.beginPath();
+  ctx.moveTo(20,-14);
+  ctx.lineTo(31,-10);
+  ctx.lineTo(29,5);
+  ctx.lineTo(20,15);
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#efffff";
+  for (const y of [-6, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(13, y + 4);
+    ctx.lineTo(20, y);
+    ctx.lineTo(27, y + 4);
+    ctx.stroke();
   }
   ctx.restore();
   for (const side of [-1, 1])
@@ -119,29 +149,37 @@ function drawShield(ctx, p, s, x, y) {
       ctx.restore();
     }
   }
-  ctx.globalAlpha = 0.18 * a;
-  ctx.strokeStyle = "#8bdcf5";
-  ctx.lineWidth = 12;
+  ctx.globalAlpha = a;
+  ctx.lineCap = "round";
   ctx.beginPath();
-  ctx.arc(
-    0, 0, 43, -edge, edge,
-  );
-  ctx.stroke();
-  ctx.globalAlpha = 0.62 * a;
-  ctx.lineWidth = 3;
-  ctx.stroke();
+  ctx.arc(0, 0, 43, -edge, edge);
+  for (const [width, color] of [[9, "#143e62"], [6, "#20bfed"], [2, "#dcffff"]]) {
+    ctx.lineWidth = width;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+  }
   ctx.restore();
 }
+
 function drawBlade(ctx, length) {
-  plate(ctx, 22, -4, 14, 8, 3, STEEL_DARK);
-  plate(ctx, 35, -11, 6, 22, 2, STEEL);
-  shape(ctx, [[41, -6], [length - 24, -5], [length, 0], [length - 24, 5], [41, 6]], "#e6f7fd");
-  ctx.strokeStyle = STEEL_LIGHT;
-  ctx.lineWidth = 1.5;
+  plate(ctx, 20, -5, 23, 10, 3, STEEL_DARK);
+  shape(ctx, [[36,-18],[48,-12],[43,0],[48,12],[36,18],[39,0]], "#ffd27b");
+  shape(ctx, [[43,-8],[length-24,-5],[length,0],[length-24,5],[43,8]], "#b0efff");
+  ctx.fillStyle = "#168cce";
   ctx.beginPath();
-  ctx.moveTo(46, 0);
-  ctx.lineTo(length - 18, 0);
+  ctx.moveTo(44,0);
+  ctx.lineTo(length-5,0);
+  ctx.lineTo(length-24,4);
+  ctx.lineTo(44,7);
+  ctx.fill();
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(45,-6);
+  ctx.lineTo(length-24,-4);
+  ctx.lineTo(length-2,0);
   ctx.stroke();
+  shape(ctx, [[33,0],[42,-7],[54,0],[42,7]], "#57e8ff");
 }
 // The sword draws back during the wind-up, then sweeps the whole area it hits.
 // The host applies damage 460ms in, halfway through the sweep.
@@ -151,7 +189,7 @@ function drawCut(ctx, p, s, x, y, e) {
     ready = ease(age / 300),
     slash = ease((age - 350) / 220),
     fade = 1 - ease((age - 570) / 260),
-    turn = -halfAngle * 1.15 + 2.15 * halfAngle * slash;
+    turn = halfAngle * (2 * slash - ready);
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(e.angle ?? p.angle);
@@ -166,12 +204,25 @@ function drawCut(ctx, p, s, x, y, e) {
   } else {
     const from = Math.max(-halfAngle, turn - 1.5);
     const to = Math.max(-halfAngle, turn);
-    sweep(ctx, from, to, 60, reach, "#bfefff", 0.75 * fade);
+    sweep(ctx, from, to, 48, reach, "#008ae2", 0.6 * fade);
+    sweep(ctx, from, to, reach * 0.72, reach, "#64efff", 0.8 * fade);
+    if (!s.reducedMotion) {
+      ctx.save();
+      ctx.globalAlpha = fade;
+      ctx.strokeStyle = "#e0ffff";
+      for (let i = 0; i < 9; i++) {
+        ctx.lineWidth = i % 3 === 0 ? 2 : 1;
+        ctx.beginPath();
+        ctx.arc(0, 0, reach * (0.5 + i * 0.05), Math.max(from, to - 0.24 - (i % 4) * 0.21), to);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     sweep(ctx, from, to, reach - 12, reach, "#ffffff", fade);
     ctx.globalAlpha = fade;
   }
   ctx.rotate(turn);
-  drawBlade(ctx, 60 + (reach - 60) * ready);
-  if (age >= 350) glow(ctx, reach, 0, 26, "#60daff", fade);
+  drawBlade(ctx, 60 + (reach - 60) * ready * fade);
+  if (age >= 350 && age < 570) glow(ctx, reach, 0, 26, "#60daff", fade);
   ctx.restore();
 }
