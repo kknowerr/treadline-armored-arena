@@ -33,6 +33,7 @@ export function setupSelection({
 }) {
   const flow = $("flow"),
     grid = $("choicesGrid"),
+    tiles = new Map(),
     reveal = $("reveal");
   let currentMode,
     draftId,
@@ -135,6 +136,7 @@ export function setupSelection({
     }
   }
   function inspect(id) {
+    if (viewId && viewId !== id) drawTile(tiles.get(viewId), viewId);
     viewId = id;
     const p = { classId: id, items: [] };
     $("kind").textContent = roles[id];
@@ -156,10 +158,14 @@ export function setupSelection({
     $("pickSkills").innerHTML = abilityList(id)
       .map(({ key, name }) => "<span><kbd>" + key + "</kbd>" + name + "</span>")
       .join("");
+    playIntro(id);
+  }
+  function playIntro(id) {
     const t0 = performance.now();
     cancelAnimationFrame(bayAnimation);
     function render(at) {
-      const u = reduced() ? 2.2 : min(2.2, (at - t0) / 1000);
+      const u = reduced() ? 2.2 : min(2.2, Math.max(0, at - t0) / 1000);
+      drawTile(tiles.get(id), id, u);
       renderModel({ id, c: $("bay").getContext("2d"), W: 900, H: 540, R: 246, cx: 450, cy: 270, u });
       if (u < 2.2) bayAnimation = requestAnimationFrame(render);
     }
@@ -201,8 +207,11 @@ export function setupSelection({
       b = card(id, true);
     b.dataset.num = String(i + 1).padStart(2, "0");
     b.onclick = () => selectTank(id);
-    b.onpointermove = (e) => {
-      if (e.pointerType === "mouse" && $("hover").checked && viewId !== id) inspect(id);
+    tiles.set(id, b.querySelector("canvas"));
+    b.onpointerenter = (e) => {
+      if (e.pointerType === "touch" || !$("hover").checked) return;
+      if (viewId !== id) inspect(id);
+      else if (!reduced()) playIntro(id);
     };
     b.onpointerleave = () => {
       if (!flow.hidden && reveal.hidden && viewId !== draftId) inspect(draftId);
@@ -213,6 +222,10 @@ export function setupSelection({
     grid.append(b);
   }
 
+  $("stand").onpointerenter = (e) => {
+    if (viewId && e.pointerType !== "touch" && $("hover").checked && !reduced())
+      playIntro(viewId);
+  };
   $("pickSkills").onclick = () => ability(draftId);
   $("lock").onclick = () => {
     if (lock(draftId, currentMode === 5)) {
