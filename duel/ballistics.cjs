@@ -26,9 +26,9 @@ function primaryDamage(base, travel, cls = "soldier", kind = "shell") {
   const [start, span, loss] = curves[cls] || curves.soldier;
   if (kind === "hesh" && loss > 0) return base;
   const range = kind === "fragment" ? 0.32 : 1;
-  return Math.round(
-    base * (1 - loss * clamp((travel / range - start) / span, 0, 1)),
-  );
+  const amount = base * (1 - loss * clamp((travel / range - start) / span, 0, 1));
+  // Preserve the fractional burst damage until armor is applied.
+  return cls === "mountaineer" ? amount : Math.round(amount);
 }
 // "bonus" multiplies the damage, for a Mirage's Ambush and Opener.
 const Latency = require("./latency.cjs");

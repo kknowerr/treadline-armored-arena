@@ -36,7 +36,7 @@ export function drawTesla(ctx, p, s) {
   ctx.lineWidth = 2;
   ctx.stroke();
   // Coils on each side light up with the shot bonus.
-  const charge = p.ampUntil > s.serverTime ? p.capacitorAmp * 2 : 0;
+  const charge = p.ampUntil > s.serverTime ? p.capacitorAmp / DuelKit.demo.capacitor.max : 0;
   for (const side of [-1, 1]) {
     plate(ctx, -12, side * 18 - 4, 24, 8, 3, dark);
     ctx.fillStyle = "#bff4ff";

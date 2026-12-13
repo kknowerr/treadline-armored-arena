@@ -195,7 +195,7 @@ function use(r, p, m, now, hit, emit) {
       break;
     case "firepower":
       p.firepowerStart = now;
-      p.firepowerUntil = now + 6500;
+      p.firepowerUntil = now + Kit.demo.firepower.time;
       p.miniSpin = 0;
       p.miniLastShot = now;
       break;
@@ -475,7 +475,7 @@ function stepField(r, f, p, now, hit, emit) {
     for (const t of r.players.values()) {
       if (!t.alive || t.team !== p.team || distance(f, t) > f.radius) continue;
       t.stationBuff = now + 80;
-      if (heals) heal(p,t,6);
+      if (heals) heal(p, t, Kit.demo.station.heal);
     }
     return;
   }

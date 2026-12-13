@@ -114,7 +114,7 @@ function perch(owner, a, orbit) {
       y = owner.y + sin * orbit * k;
     if (arena.clear(x, y, DRONE.radius)) return { x, y };
   }
-  return { x: owner.x + cos * orbit, y: owner.y + sin * orbit };
+  return { x: owner.x, y: owner.y };
 }
 function stepDrone(r, d, owner, slot, now, hitBy, emit) {
   const screen = owner.screenUntil > now,
@@ -131,7 +131,7 @@ function stepDrone(r, d, owner, slot, now, hitBy, emit) {
     d.y += ((gy - d.y) / dist) * reach;
   }
   d.screen = screen;
-  if (screen || now < d.nextShot) return true;
+  if (screen || now < d.nextShot || !arena.clear(d.x, d.y, DRONE.radius)) return true;
   // Fires at the Hive's last target, or the nearest enemy the team can see.
   const ok = (t) =>
     Math.hypot(t.x - d.x, t.y - d.y) < DRONE.range &&

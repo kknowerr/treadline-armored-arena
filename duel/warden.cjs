@@ -103,7 +103,7 @@ function use(r, p, m, now, emit) {
 // Overhaul clears burn, slows, stuns, Cold and Scorch.
 function cleanse(t) {
   t.burnUntil = t.burnStacks = 0;
-  t.slowUntil = t.shrapnelSlowUntil = t.electricUntil = t.tripUntil = 0;
+  t.slowUntil = t.shrapnelSlowUntil = t.electricUntil = t.repelSlowUntil = t.tripUntil = 0;
   t.stunnedUntil = t.snaredUntil = 0;
   t.cold = t.coldUntil = 0;
   t.scorch = t.scorchUntil = 0;

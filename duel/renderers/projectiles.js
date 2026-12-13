@@ -532,6 +532,18 @@ const zones = {
   orbital(ctx, f, age, t) {
     const near = clamp(age / (f.end - f.born), 0, 1);
     area(ctx, f.radius, "#d0552a", 0.1 + 0.16 * near, 0.85);
+    // Keep the impact boundary visible while the warning collapses.
+    ctx.save();
+    ctx.strokeStyle = "#30151c";
+    ctx.lineWidth = 6;
+    ring(ctx, f.radius);
+    ctx.stroke();
+    ctx.strokeStyle = "#ffce74";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([12, 6]);
+    ring(ctx, f.radius);
+    ctx.stroke();
+    ctx.restore();
     ctx.strokeStyle = "#a84925";
     ctx.lineWidth = 4;
     ring(ctx, f.radius * (1.5 - 1.42 * near));

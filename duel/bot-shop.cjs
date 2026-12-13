@@ -69,7 +69,7 @@ function chooseTank(r, p, { plan }) {
     [worst] = tanks
       .filter((t) => t.team !== p.team)
       .sort((a, b) => threat(b) - threat(a)),
-    fresh = (ids) => ids.filter((id) => id !== p.classId && !mates.includes(id)),
+    fresh = (ids) => ids.filter((id) => Kit.pickable(id) && id !== p.classId && !mates.includes(id)),
     counters = plan && worst ? fresh(COUNTERS[worst.classId]) : [];
   return pick(counters.length ? counters : fresh(Kit.tankIds));
 }

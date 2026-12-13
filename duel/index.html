@@ -74,7 +74,7 @@
                 <div class="rosterHeading">
                   <h2>Tank Info</h2>
                   <div class="rule"></div>
-                  <div class="controls"><span id="index">16 TANKS</span></div>
+                  <div class="controls"><span id="index">15 TANKS</span></div>
                 </div>
                 <div id="track" role="group" aria-label="Tank roster"></div>
               </section>
@@ -118,13 +118,13 @@
             <aside id="patches">
               <div class="noteHead">
                 <h2>Patch notes</h2>
-                <time datetime="2026-12-12">12 DEC 2026</time>
+                <time datetime="2026-12-13">13 DEC 2026</time>
               </div>
               <div class="note">
                 <canvas id="patchArt" width="300" height="182" aria-hidden="true"></canvas>
                 <div>
-                  <h3>Shop refunds</h3>
-                  <p>Refund new purchases before the next round starts.</p>
+                  <h3>Enemy gear</h3>
+                  <p>See what opponents bought between rounds.</p>
                 </div>
               </div>
               <div class="note">
@@ -136,8 +136,8 @@
                   <path d="M28 6 13 28H23L20 44 37 21H26Z" fill="currentColor" />
                 </svg>
                 <div>
-                  <h3>Tesla grenades</h3>
-                  <p>Magnetic and electric fields now have distinct visuals.</p>
+                  <h3>Tesla changes</h3>
+                  <p>Grenades recharge in 8s. Capacitor adds up to 25% damage.</p>
                 </div>
               </div>
               <div class="note">
@@ -419,6 +419,7 @@
           <button id="showTanks" aria-controls="tankPage">Tank select</button>
           <button id="showShop" aria-controls="shopPage">Item shop</button>
         </nav>
+        <div id="enemyGear" hidden></div>
         <section id="tankPage">
           <h3 id="tankLabel"></h3>
           <div id="tanks"></div>
@@ -439,7 +440,7 @@
           <div id="refunds" aria-label="Refund purchases"></div>
         </section>
         <div class="shopActions">
-          <button id="editLoadout" hidden>Edit loadout</button>
+          <button id="editLoadout" hidden>Cancel ready</button>
           <button class="primary" id="ready"></button
           ><button id="leaveMatch">Leave room</button>
         </div>

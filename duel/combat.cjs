@@ -96,6 +96,7 @@ function playerPublic(p) {
     tetherTo: p.tetherTo,
     tetherUntil: p.tetherUntil,
     bunkerUntil: p.bunkerUntil,
+    repelSlowUntil: p.repelSlowUntil,
     tripUntil: p.tripUntil,
     pol: p.polUntil > Date.now() ? p.pol : null,
     polarity: p.classId === "lodestone" ? p.polarity : undefined,
@@ -214,9 +215,12 @@ function inSight(r, viewer, p, now) {
   if (clear) r.sight.set(key, now);
   return clear || now - (r.sight.get(key) || 0) < SIGHT_GRACE;
 }
-// "pub" holds each tank's public state, built once per snapshot.
+// Only the attacking player sees their Saturation stacks.
 function seenBy(r, viewer, p, now, pub) {
-  const state = pub?.get(p) || playerPublic(p);
+  const base = pub?.get(p) || playerPublic(p);
+  const mark = viewer.saturation?.get(p);
+  const state = mark?.until > now && mark.life === p.life
+    ? { ...base, saturationStacks: mark.stacks } : base;
   if (r.mode === "ffa" && p !== viewer) {
     if (
       p.alive &&
@@ -361,6 +365,7 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1, map = "yard") {
     team,
     lane,
     teamSize,
+    saturation: classId === "artillery" ? new WeakMap() : null,
     id: crypto.randomUUID(),
     token: crypto.randomUUID(),
     queue: [],
@@ -447,6 +452,7 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1, map = "yard") {
     tetherTo: null,
     tetherUntil: 0,
     bunkerUntil: 0,
+    repelSlowUntil: 0,
     tripUntil: 0,
     revealUntil: 0,
     revealTeam: null,
@@ -567,6 +573,14 @@ function applyDamage(
     now < p.spawnProtectedUntil
   )
     return;
+  // Count one blast on the original target, before any Tether redistribution.
+  if (blast && by?.saturation && by.team !== p.team && !p.sharing) {
+    const { bonus, cap, duration } = DEMO.saturation;
+    const mark = by.saturation.get(p);
+    const stacks = mark?.until > now && mark.life === p.life ? mark.stacks : 0;
+    amount *= 1 + stacks * bonus;
+    by.saturation.set(p, { stacks: Math.min(cap, stacks + 1), until: now + duration, life: p.life });
+  }
   // A Warden's Tether moves part of the damage onto the Warden.
   const warden = !p.sharing && Warden.tetheredBy(r, p, now);
   if (warden) {
@@ -1076,7 +1090,7 @@ function action(r, p, m, now = Date.now()) {
   } else if (p.classId === "mountaineer") Mountain.use(r, p, m, now, broadcast);
   else if (p.classId === "warden") Warden.use(r, p, m, now, broadcast);
   else if (p.classId === "sapper") Sapper.use(r, p, m, now, broadcast);
-  else if (p.classId === "lodestone") Lodestone.use(r, p, m, now, broadcast);
+  else if (p.classId === "lodestone") Lodestone.use(r, p, m, now, broadcast, hitBy(p));
   else if (p.classId === "lancer") Lancer.use(r, p, m, now, broadcast);
   else if (p.classId === "mirage") Mirage.use(r, p, m, now, broadcast);
   else if (p.classId === "juggernaut") Juggernaut.use(r, p, m, now, broadcast);
@@ -1172,6 +1186,12 @@ function tick(r, now) {
     }
     const burn = DEMO.burn,
       burnAt = (p.burnTick || 0) + burn.tick;
+    // Each Scorch stack occupies one quarter of the remaining cooling window.
+    if (p.scorch > 0) {
+      const { time, max } = DEMO.scorch;
+      const remaining = Math.max(0, p.scorchUntil - now);
+      p.scorch = Math.min(p.scorch, Math.ceil(remaining * max / time));
+    }
     // Built-up Incendiary hits dissipate when the hits stop.
     if (p.burnStacks > 0 && now - (p.burnStackAt || 0) > burn.fade) {
       p.burnStacks--;

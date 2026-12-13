@@ -34,6 +34,17 @@ export function showArmory(state, self, send, destroyedBy) {
       self,
       finished ? undefined : 4,
     );
+  const enemies = state.phase === "buy" && !ffa
+    ? state.players.filter((p) => p.team !== self.team) : [];
+  // Keep live purchases independent of the shop redraw so clicks are preserved.
+  const gear = document.getElementById("enemyGear");
+  const inventory = enemies.map((p) => {
+    const names = (p.items || []).map((id) => DuelKit.store[id][0]);
+    return (p.name || p.classId) + " · " + (names.join(", ") || "No items");
+  }).join("   /   ");
+  gear.hidden = !inventory;
+  const label = inventory ? "Enemy gear   /   " + inventory : "";
+  if (gear.textContent !== label) gear.textContent = label;
   const stamp = JSON.stringify([
     state.round,
     state.phase,
