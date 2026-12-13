@@ -1,138 +1,838 @@
 {
- "build": "c745090",
+ "build": "42cbd12",
  "date": "2026-12-13",
  "duels": 57120,
  "note": "Hard bots on the duel yard. Duel win rates mix item budgets of 0, 6, 16 and 27 credits. 2v2 pairs each tank with a random partner against a random tank and the same partner, without items.",
  "tanks": {
   "soldier": {
-   "duel": 66.7,
-   "team": 71.4,
+   "duel": 67.8,
+   "team": 73.6,
    "vs": {
-    "lancer": 53.6,
-    "flanker": 93.8,
-    "enforcer": 61.4,
-    "tesla": 32.9,
-    "gunner": 25.5,
-    "tracker": 33.1,
-    "lodestone": 74.5,
-    "mountaineer": 51,
-    "flamer": 91.4,
-    "artillery": 94.3,
-    "mirage": 97.9,
+    "lancer": 53.3,
     "warden": 100,
-    "hive": 60.2,
-    "scout": 55.5,
-    "juggernaut": 49,
-    "sapper": 93.1
+    "lodestone": 77.6,
+    "tesla": 35,
+    "enforcer": 64,
+    "flamer": 92.1,
+    "sapper": 92.9,
+    "scout": 51.9,
+    "gunner": 34.3,
+    "tracker": 39.5,
+    "mountaineer": 57.6,
+    "hive": 62.9,
+    "artillery": 92.9,
+    "flanker": 89.8,
+    "mirage": 96,
+    "juggernaut": 45.7
    },
    "best": [
     [
      "saboflage",
-     11.2
+     10.7
     ],
     [
-     "fidelity",
-     4.7
+     "apt",
+     9.7
     ],
     [
-     "shrapnel",
-     4
+     "core",
+     5.4
     ]
    ],
    "worst": [
     [
-     "smash",
-     -11.1
+     "era",
+     -9.9
+    ],
+    [
+     "vent",
+     -6.9
     ],
     [
      "double",
-     -10.6
-    ],
-    [
-     "era",
-     -7.4
+     -5.9
     ]
    ]
   },
   "tesla": {
-   "duel": 77.5,
-   "team": 67.3,
+   "duel": 73.1,
+   "team": 60.5,
    "vs": {
-    "sapper": 95.7,
-    "mountaineer": 71.7,
-    "mirage": 96.2,
+    "flanker": 90,
+    "artillery": 91.9,
+    "soldier": 65,
+    "scout": 50.5,
+    "gunner": 40.2,
+    "lancer": 58.8,
+    "sapper": 97.1,
     "warden": 100,
-    "soldier": 67.1,
-    "tracker": 27.1,
-    "hive": 75.2,
-    "juggernaut": 85.7,
-    "lancer": 66.9,
-    "gunner": 53.6,
-    "flamer": 91.9,
-    "flanker": 96.4,
-    "lodestone": 87.6,
-    "scout": 57.4,
-    "artillery": 95.2,
-    "enforcer": 72.4
+    "mirage": 94,
+    "mountaineer": 61.7,
+    "lodestone": 83.8,
+    "flamer": 87.9,
+    "hive": 66.9,
+    "tracker": 25.2,
+    "juggernaut": 87.9,
+    "enforcer": 68.8
+   },
+   "best": [
+    [
+     "apt",
+     15.8
+    ],
+    [
+     "hesh",
+     6.7
+    ],
+    [
+     "saboflage",
+     6.6
+    ]
+   ],
+   "worst": [
+    [
+     "era",
+     -8.3
+    ],
+    [
+     "sprint",
+     -7.8
+    ],
+    [
+     "vent",
+     -6.4
+    ]
+   ]
+  },
+  "enforcer": {
+   "duel": 61.4,
+   "team": 49.2,
+   "vs": {
+    "soldier": 36,
+    "artillery": 88.8,
+    "mirage": 89.5,
+    "mountaineer": 18.1,
+    "juggernaut": 8.6,
+    "gunner": 26.9,
+    "sapper": 27.6,
+    "flamer": 60.7,
+    "lancer": 78.3,
+    "lodestone": 88.6,
+    "tracker": 71.2,
+    "scout": 83.3,
+    "warden": 100,
+    "tesla": 31.2,
+    "hive": 82.9,
+    "flanker": 90
+   },
+   "best": [
+    [
+     "bulwarkPlate",
+     16.7
+    ],
+    [
+     "fortress",
+     9.2
+    ],
+    [
+     "core",
+     9
+    ]
+   ],
+   "worst": [
+    [
+     "double",
+     -28.3
+    ],
+    [
+     "vent",
+     -8.8
+    ],
+    [
+     "smash",
+     -8
+    ]
+   ]
+  },
+  "flanker": {
+   "duel": 31.8,
+   "team": 29.7,
+   "vs": {
+    "tesla": 10,
+    "lodestone": 37.6,
+    "juggernaut": 51.9,
+    "sapper": 73.1,
+    "mirage": 31.9,
+    "tracker": 6.9,
+    "flamer": 26.2,
+    "warden": 100,
+    "gunner": 2.4,
+    "hive": 29.5,
+    "scout": 19.5,
+    "lancer": 9.8,
+    "artillery": 64.8,
+    "mountaineer": 25,
+    "soldier": 10.2,
+    "enforcer": 10
    },
    "best": [
     [
      "hesh",
-     6.6
+     17.1
     ],
     [
-     "shrapnel",
-     6.2
+     "bulwarkPlate",
+     16.3
     ],
     [
-     "fortress",
-     5.7
+     "plating",
+     9
     ]
    ],
    "worst": [
     [
      "smash",
-     -20
+     -15.7
+    ],
+    [
+     "gatling",
+     -11.2
     ],
     [
      "double",
-     -19.2
-    ],
-    [
-     "era",
-     -9.9
+     -10.5
     ]
    ]
   },
-  "enforcer": {
-   "duel": 61.1,
-   "team": 48.7,
+  "artillery": {
+   "duel": 29.3,
+   "team": 27.1,
    "vs": {
-    "mirage": 96.2,
-    "soldier": 38.6,
-    "sapper": 27.4,
-    "flanker": 91.2,
-    "lodestone": 86.9,
-    "mountaineer": 16,
-    "hive": 85,
-    "scout": 84,
-    "lancer": 78.8,
-    "juggernaut": 3.6,
-    "artillery": 88.6,
+    "tesla": 8.1,
+    "scout": 2.4,
+    "flamer": 21.7,
+    "sapper": 81,
+    "tracker": 2.6,
     "warden": 100,
-    "tesla": 27.6,
-    "flamer": 62.4,
-    "tracker": 60.2,
-    "gunner": 30.7
+    "enforcer": 11.2,
+    "mountaineer": 7.1,
+    "hive": 19.3,
+    "gunner": 9.3,
+    "soldier": 7.1,
+    "lodestone": 9.8,
+    "flanker": 35.2,
+    "juggernaut": 74,
+    "mirage": 67.6,
+    "lancer": 12.9
+   },
+   "best": [
+    [
+     "gatling",
+     37.5
+    ],
+    [
+     "reserve",
+     3.6
+    ],
+    [
+     "plating",
+     3
+    ]
+   ],
+   "worst": [
+    [
+     "feeder",
+     -10.9
+    ],
+    [
+     "apt",
+     -9.7
+    ],
+    [
+     "double",
+     -8.6
+    ]
+   ]
+  },
+  "scout": {
+   "duel": 60.5,
+   "team": 58.9,
+   "vs": {
+    "artillery": 97.6,
+    "tesla": 49.5,
+    "soldier": 48.1,
+    "enforcer": 16.7,
+    "flanker": 80.5,
+    "mountaineer": 59.5,
+    "gunner": 60.2,
+    "flamer": 55.5,
+    "juggernaut": 47.9,
+    "tracker": 16.7,
+    "lodestone": 61.7,
+    "warden": 99.8,
+    "hive": 70.2,
+    "sapper": 90,
+    "mirage": 65.2,
+    "lancer": 48.8
+   },
+   "best": [
+    [
+     "saboflage",
+     16.2
+    ],
+    [
+     "feeder",
+     7.5
+    ],
+    [
+     "core",
+     6.7
+    ]
+   ],
+   "worst": [
+    [
+     "smash",
+     -11
+    ],
+    [
+     "vent",
+     -9.9
+    ],
+    [
+     "bulwarkPlate",
+     -7.9
+    ]
+   ]
+  },
+  "gunner": {
+   "duel": 73.8,
+   "team": 71.1,
+   "vs": {
+    "tesla": 59.8,
+    "soldier": 65.7,
+    "enforcer": 73.1,
+    "flanker": 97.6,
+    "artillery": 90.7,
+    "scout": 39.8,
+    "hive": 64,
+    "flamer": 94.8,
+    "warden": 100,
+    "mirage": 99,
+    "lancer": 73.3,
+    "sapper": 94,
+    "lodestone": 88.1,
+    "juggernaut": 55.2,
+    "tracker": 24.8,
+    "mountaineer": 61.2
+   },
+   "best": [
+    [
+     "saboflage",
+     9.1
+    ],
+    [
+     "apt",
+     7.4
+    ],
+    [
+     "hesh",
+     6.8
+    ]
+   ],
+   "worst": [
+    [
+     "smash",
+     -13.6
+    ],
+    [
+     "vent",
+     -9.6
+    ],
+    [
+     "gatling",
+     -9.3
+    ]
+   ]
+  },
+  "tracker": {
+   "duel": 76.2,
+   "team": 75.1,
+   "vs": {
+    "artillery": 97.4,
+    "soldier": 60.5,
+    "flanker": 93.1,
+    "enforcer": 28.8,
+    "tesla": 74.8,
+    "scout": 83.3,
+    "warden": 100,
+    "hive": 75,
+    "mountaineer": 76.4,
+    "lancer": 81.2,
+    "mirage": 88.1,
+    "juggernaut": 52.9,
+    "sapper": 94.3,
+    "gunner": 75.2,
+    "lodestone": 78.6,
+    "flamer": 59
+   },
+   "best": [
+    [
+     "gatling",
+     14.3
+    ],
+    [
+     "bulwarkPlate",
+     7.2
+    ],
+    [
+     "saboflage",
+     7.1
+    ]
+   ],
+   "worst": [
+    [
+     "smash",
+     -20.8
+    ],
+    [
+     "vent",
+     -7.7
+    ],
+    [
+     "double",
+     -7.5
+    ]
+   ]
+  },
+  "mountaineer": {
+   "duel": 68.6,
+   "team": 61.6,
+   "vs": {
+    "artillery": 92.9,
+    "soldier": 42.4,
+    "enforcer": 81.9,
+    "flanker": 75,
+    "tesla": 38.3,
+    "scout": 40.5,
+    "tracker": 23.6,
+    "juggernaut": 91.4,
+    "warden": 100,
+    "mirage": 95.2,
+    "sapper": 96,
+    "lodestone": 87.6,
+    "hive": 60.7,
+    "lancer": 41.2,
+    "flamer": 92.6,
+    "gunner": 38.8
+   },
+   "best": [
+    [
+     "saboflage",
+     18.2
+    ],
+    [
+     "fidelity",
+     4.8
+    ],
+    [
+     "shrapnel",
+     3.4
+    ]
+   ],
+   "worst": [
+    [
+     "smash",
+     -9.2
+    ],
+    [
+     "era",
+     -7.6
+    ],
+    [
+     "emp",
+     -7.5
+    ]
+   ]
+  },
+  "hive": {
+   "duel": 48.7,
+   "team": 55.7,
+   "vs": {
+    "lodestone": 49.5,
+    "artillery": 80.7,
+    "soldier": 37.1,
+    "flanker": 70.5,
+    "tesla": 33.1,
+    "gunner": 36,
+    "tracker": 25,
+    "scout": 29.8,
+    "juggernaut": 24.8,
+    "lancer": 85,
+    "flamer": 16.4,
+    "mirage": 51,
+    "warden": 100,
+    "mountaineer": 39.3,
+    "sapper": 83.6,
+    "enforcer": 17.1
+   },
+   "best": [
+    [
+     "saboflage",
+     26.3
+    ],
+    [
+     "fidelity",
+     5.3
+    ],
+    [
+     "sleeve",
+     4.8
+    ]
+   ],
+   "worst": [
+    [
+     "double",
+     -20.7
+    ],
+    [
+     "era",
+     -8.4
+    ],
+    [
+     "fixer",
+     -7.1
+    ]
+   ]
+  },
+  "flamer": {
+   "duel": 46.5,
+   "team": 35.7,
+   "vs": {
+    "artillery": 78.3,
+    "soldier": 7.9,
+    "flanker": 73.8,
+    "enforcer": 39.3,
+    "tesla": 12.1,
+    "gunner": 5.2,
+    "scout": 44.5,
+    "sapper": 65.2,
+    "lodestone": 38.3,
+    "hive": 83.6,
+    "lancer": 42.9,
+    "warden": 100,
+    "mirage": 76.2,
+    "mountaineer": 7.4,
+    "juggernaut": 29,
+    "tracker": 41
    },
    "best": [
     [
      "fortress",
-     14.2
+     15.3
+    ],
+    [
+     "bulwarkPlate",
+     13.1
+    ],
+    [
+     "plating",
+     10
+    ]
+   ],
+   "worst": [
+    [
+     "smash",
+     -10.6
+    ],
+    [
+     "vent",
+     -9.4
+    ],
+    [
+     "gatling",
+     -9.1
+    ]
+   ]
+  },
+  "warden": {
+   "duel": 0.9,
+   "team": 38.1,
+   "vs": {
+    "soldier": 0,
+    "artillery": 0,
+    "flanker": 0,
+    "tesla": 0,
+    "enforcer": 0,
+    "tracker": 0,
+    "gunner": 0,
+    "scout": 0.2,
+    "mountaineer": 0,
+    "flamer": 0,
+    "hive": 0,
+    "lancer": 2.1,
+    "lodestone": 0,
+    "juggernaut": 0,
+    "sapper": 11.9,
+    "mirage": 0
+   },
+   "best": [
+    [
+     "plating",
+     0.7
+    ],
+    [
+     "smoke",
+     0.6
+    ],
+    [
+     "vent",
+     0.6
+    ]
+   ],
+   "worst": [
+    [
+     "feeder",
+     -0.7
+    ],
+    [
+     "era",
+     -0.7
+    ],
+    [
+     "apt",
+     -0.5
+    ]
+   ]
+  },
+  "sapper": {
+   "duel": 25.9,
+   "team": 29.2,
+   "vs": {
+    "artillery": 19,
+    "soldier": 7.1,
+    "flanker": 26.9,
+    "tesla": 2.9,
+    "enforcer": 72.4,
+    "gunner": 6,
+    "scout": 10,
+    "flamer": 34.8,
+    "mountaineer": 4,
+    "tracker": 5.7,
+    "hive": 16.4,
+    "lancer": 27.6,
+    "lodestone": 27.4,
+    "warden": 88.1,
+    "juggernaut": 10.2,
+    "mirage": 55.2
+   },
+   "best": [
+    [
+     "saboflage",
+     10.8
+    ],
+    [
+     "smoke",
+     10
     ],
     [
      "hesh",
-     10.4
+     3.4
+    ]
+   ],
+   "worst": [
+    [
+     "double",
+     -16.6
+    ],
+    [
+     "seeking",
+     -5.6
+    ],
+    [
+     "bulwarkPlate",
+     -5.4
+    ]
+   ]
+  },
+  "lodestone": {
+   "duel": 42.6,
+   "team": 50.5,
+   "vs": {
+    "hive": 50.5,
+    "soldier": 22.4,
+    "flanker": 62.4,
+    "enforcer": 11.4,
+    "artillery": 90.2,
+    "tesla": 16.2,
+    "scout": 38.3,
+    "gunner": 11.9,
+    "flamer": 61.7,
+    "mountaineer": 12.4,
+    "mirage": 64.8,
+    "warden": 100,
+    "sapper": 72.6,
+    "tracker": 21.4,
+    "lancer": 14.3,
+    "juggernaut": 31.4
+   },
+   "best": [
+    [
+     "shrapnel",
+     9.7
+    ],
+    [
+     "saboflage",
+     8.2
+    ],
+    [
+     "bulwarkPlate",
+     8
+    ]
+   ],
+   "worst": [
+    [
+     "seeking",
+     -9.6
+    ],
+    [
+     "era",
+     -8.2
+    ],
+    [
+     "vent",
+     -6.8
+    ]
+   ]
+  },
+  "lancer": {
+   "duel": 54.1,
+   "team": 52.8,
+   "vs": {
+    "soldier": 46.7,
+    "tesla": 41.2,
+    "enforcer": 21.7,
+    "flanker": 90.2,
+    "gunner": 26.7,
+    "tracker": 18.8,
+    "hive": 15,
+    "flamer": 57.1,
+    "scout": 51.2,
+    "mountaineer": 58.8,
+    "sapper": 72.4,
+    "warden": 97.9,
+    "lodestone": 85.7,
+    "mirage": 60.5,
+    "juggernaut": 34.3,
+    "artillery": 87.1
+   },
+   "best": [
+    [
+     "saboflage",
+     11.9
+    ],
+    [
+     "core",
+     7.9
+    ],
+    [
+     "plating",
+     7
+    ]
+   ],
+   "worst": [
+    [
+     "double",
+     -12
+    ],
+    [
+     "fixer",
+     -9.4
+    ],
+    [
+     "gatling",
+     -9.4
+    ]
+   ]
+  },
+  "mirage": {
+   "duel": 30,
+   "team": 25.1,
+   "vs": {
+    "flanker": 68.1,
+    "enforcer": 10.5,
+    "tesla": 6,
+    "gunner": 1,
+    "artillery": 32.4,
+    "scout": 34.8,
+    "tracker": 11.9,
+    "mountaineer": 4.8,
+    "hive": 49,
+    "soldier": 4,
+    "flamer": 23.8,
+    "lodestone": 35.2,
+    "warden": 100,
+    "sapper": 44.8,
+    "lancer": 39.5,
+    "juggernaut": 13.8
+   },
+   "best": [
+    [
+     "apt",
+     21.2
+    ],
+    [
+     "fortress",
+     11.9
+    ],
+    [
+     "bulwarkPlate",
+     11.4
+    ]
+   ],
+   "worst": [
+    [
+     "seeking",
+     -11.5
+    ],
+    [
+     "vent",
+     -10.4
+    ],
+    [
+     "gatling",
+     -6.9
+    ]
+   ]
+  },
+  "juggernaut": {
+   "duel": 58.8,
+   "team": 43.1,
+   "vs": {
+    "flanker": 48.1,
+    "enforcer": 91.4,
+    "scout": 52.1,
+    "artillery": 26,
+    "tesla": 12.1,
+    "gunner": 44.8,
+    "mountaineer": 8.6,
+    "hive": 75.2,
+    "tracker": 47.1,
+    "soldier": 54.3,
+    "warden": 100,
+    "flamer": 71,
+    "sapper": 89.8,
+    "lodestone": 68.6,
+    "lancer": 65.7,
+    "mirage": 86.2
+   },
+   "best": [
+    [
+     "fortress",
+     13.5
+    ],
+    [
+     "smoke",
+     12
     ],
     [
      "plating",
@@ -141,716 +841,16 @@
    ],
    "worst": [
     [
+     "double",
+     -21.8
+    ],
+    [
+     "gatling",
+     -12
+    ],
+    [
      "seeking",
-     -8.6
-    ],
-    [
-     "feeder",
-     -7.9
-    ],
-    [
-     "era",
-     -7.9
-    ]
-   ]
-  },
-  "flanker": {
-   "duel": 28.6,
-   "team": 21.7,
-   "vs": {
-    "soldier": 6.2,
-    "enforcer": 8.8,
-    "artillery": 62.1,
-    "scout": 14.5,
-    "gunner": 2.4,
-    "hive": 23.6,
-    "juggernaut": 45.7,
-    "warden": 100,
-    "lodestone": 32.9,
-    "mountaineer": 13.3,
-    "tesla": 3.6,
-    "lancer": 7.4,
-    "sapper": 66.4,
-    "mirage": 39.8,
-    "flamer": 25.5,
-    "tracker": 4.8
-   },
-   "best": [
-    [
-     "hesh",
-     12.6
-    ],
-    [
-     "draining",
-     8
-    ],
-    [
-     "smoke",
-     7.3
-    ]
-   ],
-   "worst": [
-    [
-     "gatling",
-     -10.7
-    ],
-    [
-     "vent",
-     -8.3
-    ],
-    [
-     "saboflage",
-     -6.7
-    ]
-   ]
-  },
-  "artillery": {
-   "duel": 29.1,
-   "team": 29,
-   "vs": {
-    "lancer": 12.9,
-    "mountaineer": 7.9,
-    "flanker": 37.9,
-    "gunner": 6.4,
-    "hive": 23.8,
-    "soldier": 5.7,
-    "tracker": 2.6,
-    "juggernaut": 72.1,
-    "enforcer": 11.4,
-    "flamer": 18.1,
-    "lodestone": 7.6,
-    "mirage": 69.5,
-    "tesla": 4.8,
-    "sapper": 81.7,
-    "warden": 100,
-    "scout": 3.1
-   },
-   "best": [
-    [
-     "gatling",
-     36.2
-    ],
-    [
-     "apt",
-     7.9
-    ],
-    [
-     "bulwarkPlate",
-     6.4
-    ]
-   ],
-   "worst": [
-    [
-     "smash",
-     -13.9
-    ],
-    [
-     "double",
-     -8
-    ],
-    [
-     "turbine",
-     -6.3
-    ]
-   ]
-  },
-  "scout": {
-   "duel": 58.5,
-   "team": 53.8,
-   "vs": {
-    "mirage": 66,
-    "lodestone": 57.4,
-    "flamer": 46.4,
-    "warden": 100,
-    "enforcer": 16,
-    "gunner": 63.6,
-    "flanker": 85.5,
-    "hive": 69.5,
-    "sapper": 88.1,
-    "mountaineer": 52.4,
-    "soldier": 44.5,
-    "tesla": 42.6,
-    "tracker": 15.7,
-    "juggernaut": 39.8,
-    "lancer": 52.4,
-    "artillery": 96.9
-   },
-   "best": [
-    [
-     "saboflage",
-     13.3
-    ],
-    [
-     "plating",
-     9.3
-    ],
-    [
-     "fortress",
-     6.3
-    ]
-   ],
-   "worst": [
-    [
-     "double",
-     -16.2
-    ],
-    [
-     "era",
-     -8.4
-    ],
-    [
-     "vent",
-     -7.1
-    ]
-   ]
-  },
-  "gunner": {
-   "duel": 72,
-   "team": 76.3,
-   "vs": {
-    "soldier": 74.5,
-    "artillery": 93.6,
-    "warden": 100,
-    "lancer": 71.2,
-    "flamer": 95.5,
-    "lodestone": 85.5,
-    "scout": 36.4,
-    "tracker": 19.5,
-    "mirage": 99,
-    "mountaineer": 60,
-    "flanker": 97.6,
-    "juggernaut": 49,
-    "hive": 58.6,
-    "tesla": 46.4,
-    "sapper": 96,
-    "enforcer": 69.3
-   },
-   "best": [
-    [
-     "feeder",
-     11.8
-    ],
-    [
-     "hesh",
-     11.8
-    ],
-    [
-     "saboflage",
-     8
-    ]
-   ],
-   "worst": [
-    [
-     "vent",
-     -7.6
-    ],
-    [
-     "aps",
-     -6.2
-    ],
-    [
-     "era",
-     -6.1
-    ]
-   ]
-  },
-  "tracker": {
-   "duel": 80.5,
-   "team": 78.7,
-   "vs": {
-    "tesla": 72.9,
-    "soldier": 66.9,
-    "artillery": 97.4,
-    "mirage": 96.7,
-    "gunner": 80.5,
-    "juggernaut": 65,
-    "mountaineer": 80.2,
-    "flamer": 65.7,
-    "warden": 100,
-    "lodestone": 85,
-    "sapper": 94.3,
-    "scout": 84.3,
-    "lancer": 82.4,
-    "enforcer": 39.8,
-    "hive": 81.2,
-    "flanker": 95.2
-   },
-   "best": [
-    [
-     "gatling",
-     11.2
-    ],
-    [
-     "feeder",
-     7.8
-    ],
-    [
-     "double",
-     6.4
-    ]
-   ],
-   "worst": [
-    [
-     "vent",
-     -5.9
-    ],
-    [
-     "sprint",
-     -5.9
-    ],
-    [
-     "hermes",
-     -5.8
-    ]
-   ]
-  },
-  "mountaineer": {
-   "duel": 69.4,
-   "team": 67.2,
-   "vs": {
-    "tesla": 28.3,
-    "artillery": 92.1,
-    "soldier": 49,
-    "enforcer": 84,
-    "hive": 60,
-    "flamer": 91.2,
-    "gunner": 40,
-    "scout": 47.6,
-    "lancer": 38.1,
-    "sapper": 96.7,
-    "juggernaut": 91,
-    "mirage": 97.1,
-    "flanker": 86.7,
-    "warden": 100,
-    "tracker": 19.8,
-    "lodestone": 88.1
-   },
-   "best": [
-    [
-     "saboflage",
-     12.8
-    ],
-    [
-     "core",
-     5.5
-    ],
-    [
-     "hesh",
-     4.1
-    ]
-   ],
-   "worst": [
-    [
-     "smash",
-     -17.4
-    ],
-    [
-     "vent",
-     -7.8
-    ],
-    [
-     "era",
      -7.2
-    ]
-   ]
-  },
-  "hive": {
-   "duel": 48.8,
-   "team": 43.4,
-   "vs": {
-    "artillery": 76.2,
-    "enforcer": 15,
-    "tesla": 24.8,
-    "mountaineer": 40,
-    "scout": 30.5,
-    "soldier": 39.8,
-    "mirage": 57.6,
-    "juggernaut": 27.6,
-    "flanker": 76.4,
-    "gunner": 41.4,
-    "lancer": 88.3,
-    "flamer": 13.3,
-    "sapper": 83.3,
-    "lodestone": 48.6,
-    "warden": 99.8,
-    "tracker": 18.8
-   },
-   "best": [
-    [
-     "saboflage",
-     27.3
-    ],
-    [
-     "shrapnel",
-     11.8
-    ],
-    [
-     "hesh",
-     11.1
-    ]
-   ],
-   "worst": [
-    [
-     "smash",
-     -14.2
-    ],
-    [
-     "double",
-     -14
-    ],
-    [
-     "vent",
-     -11.5
-    ]
-   ]
-  },
-  "flamer": {
-   "duel": 46.5,
-   "team": 36.7,
-   "vs": {
-    "soldier": 8.6,
-    "scout": 53.6,
-    "gunner": 4.5,
-    "mountaineer": 8.8,
-    "artillery": 81.9,
-    "sapper": 63.6,
-    "lancer": 41.9,
-    "tesla": 8.1,
-    "tracker": 34.3,
-    "lodestone": 36.7,
-    "hive": 86.7,
-    "warden": 100,
-    "enforcer": 37.6,
-    "juggernaut": 18.1,
-    "mirage": 85.2,
-    "flanker": 74.5
-   },
-   "best": [
-    [
-     "bulwarkPlate",
-     13.5
-    ],
-    [
-     "fortress",
-     10.4
-    ],
-    [
-     "plating",
-     8.1
-    ]
-   ],
-   "worst": [
-    [
-     "smash",
-     -11.6
-    ],
-    [
-     "hermes",
-     -8
-    ],
-    [
-     "vent",
-     -7.4
-    ]
-   ]
-  },
-  "warden": {
-   "duel": 1.2,
-   "team": 36.4,
-   "vs": {
-    "tesla": 0,
-    "gunner": 0,
-    "scout": 0,
-    "soldier": 0,
-    "flanker": 0,
-    "mountaineer": 0,
-    "tracker": 0,
-    "enforcer": 0,
-    "flamer": 0,
-    "hive": 0.2,
-    "sapper": 16.4,
-    "lancer": 1.9,
-    "juggernaut": 0,
-    "lodestone": 0.5,
-    "mirage": 0,
-    "artillery": 0
-   },
-   "best": [
-    [
-     "feeder",
-     1.8
-    ],
-    [
-     "apt",
-     1.2
-    ],
-    [
-     "smoke",
-     0.9
-    ]
-   ],
-   "worst": [
-    [
-     "bulwarkPlate",
-     -1.2
-    ],
-    [
-     "double",
-     -1.2
-    ],
-    [
-     "fortress",
-     -1.1
-    ]
-   ]
-  },
-  "sapper": {
-   "duel": 26.6,
-   "team": 28.1,
-   "vs": {
-    "tesla": 4.3,
-    "enforcer": 72.6,
-    "scout": 11.9,
-    "flamer": 36.4,
-    "mountaineer": 3.3,
-    "gunner": 4,
-    "flanker": 33.6,
-    "hive": 16.7,
-    "tracker": 5.7,
-    "warden": 83.6,
-    "lancer": 28.8,
-    "lodestone": 23.8,
-    "artillery": 18.3,
-    "soldier": 6.9,
-    "mirage": 64,
-    "juggernaut": 11.4
-   },
-   "best": [
-    [
-     "smoke",
-     13.3
-    ],
-    [
-     "saboflage",
-     9.5
-    ],
-    [
-     "sleeve",
-     4.3
-    ]
-   ],
-   "worst": [
-    [
-     "double",
-     -17.9
-    ],
-    [
-     "smash",
-     -15.4
-    ],
-    [
-     "seeking",
-     -8.2
-    ]
-   ]
-  },
-  "lodestone": {
-   "duel": 44.3,
-   "team": 60.6,
-   "vs": {
-    "soldier": 25.5,
-    "enforcer": 13.1,
-    "scout": 42.6,
-    "gunner": 14.5,
-    "flanker": 67.1,
-    "tesla": 12.4,
-    "flamer": 63.3,
-    "artillery": 92.4,
-    "tracker": 15,
-    "hive": 51.4,
-    "mountaineer": 11.9,
-    "sapper": 76.2,
-    "warden": 99.5,
-    "lancer": 15.2,
-    "mirage": 77.1,
-    "juggernaut": 31.7
-   },
-   "best": [
-    [
-     "fortress",
-     11.3
-    ],
-    [
-     "shrapnel",
-     7.8
-    ],
-    [
-     "caliber",
-     7.1
-    ]
-   ],
-   "worst": [
-    [
-     "vent",
-     -13.4
-    ],
-    [
-     "era",
-     -9.4
-    ],
-    [
-     "fixer",
-     -7.5
-    ]
-   ]
-  },
-  "lancer": {
-   "duel": 54.2,
-   "team": 55.4,
-   "vs": {
-    "soldier": 46.4,
-    "artillery": 87.1,
-    "gunner": 28.8,
-    "tesla": 33.1,
-    "enforcer": 21.2,
-    "mountaineer": 61.9,
-    "flamer": 58.1,
-    "flanker": 92.6,
-    "hive": 11.7,
-    "tracker": 17.6,
-    "scout": 47.6,
-    "sapper": 71.2,
-    "warden": 98.1,
-    "lodestone": 84.8,
-    "mirage": 72.9,
-    "juggernaut": 34.8
-   },
-   "best": [
-    [
-     "core",
-     11.9
-    ],
-    [
-     "saboflage",
-     10.6
-    ],
-    [
-     "bulwarkPlate",
-     10.4
-    ]
-   ],
-   "worst": [
-    [
-     "gatling",
-     -13.8
-    ],
-    [
-     "smash",
-     -13
-    ],
-    [
-     "era",
-     -11.5
-    ]
-   ]
-  },
-  "mirage": {
-   "duel": 24.4,
-   "team": 22.3,
-   "vs": {
-    "enforcer": 3.8,
-    "tesla": 3.8,
-    "soldier": 2.1,
-    "scout": 34,
-    "tracker": 3.3,
-    "gunner": 1,
-    "hive": 42.4,
-    "mountaineer": 2.9,
-    "flanker": 60.2,
-    "artillery": 30.5,
-    "flamer": 14.8,
-    "warden": 100,
-    "sapper": 36,
-    "lodestone": 22.9,
-    "lancer": 27.1,
-    "juggernaut": 5.7
-   },
-   "best": [
-    [
-     "apt",
-     23.6
-    ],
-    [
-     "fortress",
-     10
-    ],
-    [
-     "plating",
-     9.3
-    ]
-   ],
-   "worst": [
-    [
-     "gatling",
-     -9
-    ],
-    [
-     "vent",
-     -7.6
-    ],
-    [
-     "seeking",
-     -7
-    ]
-   ]
-  },
-  "juggernaut": {
-   "duel": 60.6,
-   "team": 44.1,
-   "vs": {
-    "tesla": 14.3,
-    "artillery": 27.9,
-    "enforcer": 96.4,
-    "gunner": 51,
-    "hive": 72.4,
-    "flanker": 54.3,
-    "tracker": 35,
-    "mountaineer": 9,
-    "scout": 60.2,
-    "soldier": 51,
-    "flamer": 81.9,
-    "warden": 100,
-    "sapper": 88.6,
-    "lodestone": 68.3,
-    "lancer": 65.2,
-    "mirage": 94.3
-   },
-   "best": [
-    [
-     "smoke",
-     9.3
-    ],
-    [
-     "fortress",
-     7.9
-    ],
-    [
-     "plating",
-     7.3
-    ]
-   ],
-   "worst": [
-    [
-     "double",
-     -14.8
-    ],
-    [
-     "vent",
-     -12.4
-    ],
-    [
-     "gatling",
-     -8.2
     ]
    ]
   }
