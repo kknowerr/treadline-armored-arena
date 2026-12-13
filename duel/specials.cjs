@@ -445,7 +445,7 @@ function stepField(r, f, p, now, hit, emit) {
       }
     Hive.zone(r, p, f.x, f.y, radius, damage, emit, now);
     Walls.crater(r, f, CRATERS.charge);
-    emit(r, { type: "explosion", x: f.x, y: f.y, radius });
+    emit(r, { type: "explosion", effect: "charge", x: f.x, y: f.y, radius });
     f.end = now;
     f.boomAt = Infinity;
     return;

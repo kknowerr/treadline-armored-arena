@@ -1,6 +1,6 @@
 // Lodestone's magnet hull, polarity marks and the Attract, Repel and Polar
 // Flip effects.
-import { barrel, clamp, hatch, kick, muzzleFlash, shape, STEEL, STEEL_DARK } from "./common.js";
+import { glow, barrel, clamp, hatch, kick, muzzleFlash, shape, STEEL, STEEL_DARK } from "./common.js";
 
 const RED = "#ff4d4d",
   BLUE = "#4d8dff";
@@ -49,32 +49,83 @@ export function drawPolarityMark(ctx, p, s) {
   ctx.arc(x, y, 40, 0, Math.PI * 2);
   ctx.stroke();
   ctx.setLineDash([]);
-  ctx.fillStyle = color;
-  ctx.font = "bold 13px system-ui";
+  ctx.fillStyle = "#0e192b";
+  ctx.beginPath();
+  ctx.arc(x + 34, y - 34, 10, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 15px system-ui";
   ctx.textAlign = "center";
-  ctx.fillText(p.pol === "red" ? "+" : "−", x + 34, y - 30);
+  ctx.fillText(p.pol === "red" ? "+" : "−", x + 34, y - 29);
   ctx.restore();
 }
 
-// Field lines: inward for Attract, outward for Repel, both for Polar Flip.
-export function drawPolarity(ctx, e, t, s) {
-  const x = e.x - s.camera.x,
-    y = e.y - s.camera.y,
-    out = e.name === "repel",
-    radius = (e.name === "attract" ? DuelKit.demo.polarity.range : DuelKit.demo.polarity.near) * (out ? t : 1 - t);
+// Chevrons travel with the wave, so direction is readable without colour.
+function wave(ctx, t, out, range, still) {
+  const color = out ? BLUE : RED;
+  const radius = 42 + (range - 42) * (out ? t : 1 - t);
   ctx.save();
-  ctx.globalAlpha = 0.7 * (1 - t);
-  ctx.strokeStyle = e.name === "attract" ? RED : e.name === "repel" ? BLUE : "#c58bff";
+  ctx.globalAlpha = 0.85 * (1 - t * t);
+  ctx.strokeStyle = color;
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.arc(x, y, Math.max(10, radius), 0, Math.PI * 2);
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
   ctx.stroke();
-  if (e.name === "flip" && e.tx !== undefined) {
-    ctx.setLineDash([8, 6]);
+  for (let i = 0; i < 12; i++) {
+    ctx.rotate(Math.PI / 6);
+    ctx.save();
+    ctx.translate(radius, 0);
+    if (!out) ctx.rotate(Math.PI);
+    if (!still) glow(ctx, 0, 0, 19, color, 0.8);
+    ctx.strokeStyle = "#efffff";
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(e.tx - s.camera.x, e.ty - s.camera.y);
+    ctx.moveTo(-6, -6);
+    ctx.lineTo(2, 0);
+    ctx.lineTo(-6, 6);
     ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+export function drawPolarity(ctx, e, t, s) {
+  const { range, near } = DuelKit.demo.polarity;
+  ctx.save();
+  ctx.translate(e.x - s.camera.x, e.y - s.camera.y);
+  if (e.name === "flip" && e.tx !== undefined) {
+    const dx = e.tx - e.x, dy = e.ty - e.y, length = Math.hypot(dx, dy);
+    ctx.rotate(Math.atan2(dy, dx));
+    ctx.globalAlpha = 1 - t * t;
+    for (const side of [-1, 1]) {
+      ctx.save();
+      if (side === 1) {
+        ctx.translate(length, 0);
+        ctx.rotate(Math.PI);
+      }
+      const color = side === 1 ? RED : BLUE;
+      const arc = Math.min(88, length * 0.32);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(length / 2, arc, length, 0);
+      ctx.stroke();
+      const u = s.reducedMotion ? 0.5 : t;
+      glow(ctx, length * u, 2 * arc * u * (1 - u), 24, color, 1);
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(length * u, 2 * arc * u * (1 - u), 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 0, 40 + t * 34, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  } else {
+    const out = e.name === "repel";
+    wave(ctx, t, out, out ? near : range, s.reducedMotion);
   }
   ctx.restore();
 }

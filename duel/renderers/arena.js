@@ -534,7 +534,7 @@ function drawMap(ctx, w, local, players, drones) {
 // "between" puts the map between the two health bars, clear of touch buttons.
 export function drawRadar(ctx, local, players, drones, ping, now, between, storm, top, wing) {
   const bounds = DuelMap.bounds,
-    w = between ? 130 : Math.min(170, innerWidth * 0.29);
+    w = between ? Math.max(68, Math.min(86, innerHeight * 0.2)) : Math.min(170, innerWidth * 0.29);
   ctx.save();
   if (between) ctx.translate((innerWidth - w) / 2, 14);
   else ctx.translate(innerWidth - w - 15, top);

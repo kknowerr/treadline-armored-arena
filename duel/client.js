@@ -21,6 +21,8 @@ import {
   drawRocks,
   drawProjectilesAndFields,
   drawCombatEvents,
+  drawScan,
+  drawBouncePoint,
   drawDashes,
   stepEffects,
   drawStuckCharges,
@@ -375,12 +377,14 @@ function bounced(a, b, q) {
     x: from.x + (to.x - from.x) * share,
     y: from.y + (to.y - from.y) * share,
     angle: along < first ? a.angle : b.angle,
+    turn: along < first ? a.turn : b.turn,
   };
 }
 // Shows where a loaded Bouncing Round would go, over its first few bounces.
 function drawBounces(local) {
   if (!local.bounceReady || !local.alive) return;
   let { x, y } = local,
+    firstTurn,
     left = 1300,
     dx = Math.cos(aim),
     dy = Math.sin(aim);
@@ -394,6 +398,7 @@ function drawBounces(local) {
   for (let i = 0; i < 4 && left > 0; i++) {
     const wall = DuelMap.hit(x, y, x + dx * left, y + dy * left);
     if (wall) {
+      if (i === 0) firstTurn = wall;
       left *= 1 - wall.t;
       x = wall.x + wall.nx * 0.5;
       y = wall.y + wall.ny * 0.5;
@@ -408,6 +413,7 @@ function drawBounces(local) {
   }
   ctx.stroke();
   ctx.restore();
+  if (firstTurn) drawBouncePoint(ctx, firstTurn.x - camera.x, firstTurn.y - camera.y);
 }
 // Trackpad aiming hides the pointer, so this shows where the turret points.
 function drawReticle(local) {
@@ -449,6 +455,9 @@ function scoreboard(open) {
 }
 $("scoreToggle").onclick = () => scoreboard($("liveReport").hidden);
 $("closeBoard").onclick = () => scoreboard(false);
+$("matchMenu").onclick = (e) => {
+  if (e.target.closest("button")) scoreboard(false);
+};
 let peeking = false;
 addEventListener("keydown", e => {
   if (e.code !== "Tab" || !started || latest?.phase !== "fight" || settings.dialog.open ||
@@ -505,7 +514,7 @@ function showGame(active) {
     for (const dialog of document.querySelectorAll("#nightOps dialog[open]")) dialog.close();
   }
   $("menuScreens").hidden = active;
-  $("options").hidden = !active;
+  $("options").hidden = $("matchSettings").hidden = !active;
   if (!active && document.pointerLockElement === field)
     document.exitPointerLock();
   $("setup").hidden = !!seat;
@@ -829,16 +838,14 @@ function showBars(m, self) {
         document.createElement("b"),
         document.createElement("progress"),
       );
+      row.firstChild.append(document.createElement("span"), document.createElement("span"));
       box.append(row);
     }
     tanks.forEach((p, i) => {
       const [label, bar] = box.children[i].children;
       box.children[i].className = p.alive ? "" : "out";
-      label.textContent =
-        p.name +
-        " · " +
-        p.classId.toUpperCase() +
-        "   " +
+      label.firstChild.textContent = p.name + " · " + p.classId.toUpperCase();
+      label.lastChild.textContent =
         p.hp +
         (p.bonusHp + p.guardHp + p.barrierHp ? " +" + (p.bonusHp + p.guardHp + p.barrierHp) : "") +
         " / " +
@@ -986,6 +993,7 @@ $("copy").onclick = async () => {
   }
 };
 function leave() {
+  settings.dialog.close();
   send({ type: "leave" });
   forget();
   send({ type: "friendRefresh" });
@@ -1551,6 +1559,7 @@ function render(now, elapsed) {
       : players.filter((p) => p.alive && !p.decoy && p.team === watched.team));
   drawTrail(players, now);
   const scene = {
+    touch: touch.on,
     reducedMotion: $("motion").checked,
     camera,
     time: now,
@@ -1663,25 +1672,7 @@ function render(now, elapsed) {
     : DuelKit.storm(latest.phase === "fight" && latest.startsAt, scene.serverTime);
   if (storm) drawStorm(ctx, camera, storm, now, zoom);
   // Private targeting cues sit above smoke, grass and the shadow pass.
-  const scan = latest.outline;
-  if (scan?.until > scene.serverTime) {
-    ctx.save();
-    ctx.translate(scan.x - camera.x, scan.y - camera.y);
-    ctx.rotate(scan.bodyAngle || 0);
-    ctx.beginPath();
-    ctx.roundRect(-32, -28, 64, 56, 9);
-    ctx.rotate(scan.angle - (scan.bodyAngle || 0));
-    ctx.moveTo(12, 0);
-    ctx.arc(0, 0, 12, 0, 2 * Math.PI);
-    ctx.moveTo(12, 0);
-    ctx.lineTo(48, 0);
-    for (const [width, color] of [[5, "#39152c"], [2.5, "#ff94cf"]]) {
-      ctx.lineWidth = width;
-      ctx.strokeStyle = color;
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
+  drawScan(ctx, latest.outline, scene);
   for (const f of end.fields) if (f.mode === "charge" && f.owner === seat.id) {
     ctx.save();
     ctx.translate(f.x - camera.x, f.y - camera.y);

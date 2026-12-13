@@ -1926,13 +1926,15 @@ body.inFlow {
   }
   #call {
     font: 400 clamp(25px, 3vw, 65px) / 1 var(--stencil);
-    letter-spacing: -0.035em;
+    letter-spacing: .025em;
     text-transform: uppercase;
   }
   #call.tick {
     font-size: clamp(60px, 9svh, 112px);
     color: var(--accent);
-    animation: beat 0.62s ease-out both;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 3px #0a121b, 0 0 24px #ff994e40;
+    animation: beat .38s ease-out both;
   }
   #timeBar {
     display: flex;
@@ -1984,7 +1986,7 @@ body.inFlow {
   }
   @keyframes beat {
     from {
-      transform: scale(1.4);
+      transform: scale(1.12);
       opacity: 0.4;
     }
   }

@@ -146,8 +146,6 @@ input {
 .health,
 #stats,
 #controls,
-#leaveGame,
-#autofire,
 #meter,
 #trainingToggle,
 #respawn {
@@ -169,7 +167,9 @@ input {
   text-align: right;
 }
 .health b {
-  display: block;
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
   margin-bottom: 4px;
 }
 progress {
@@ -188,11 +188,6 @@ progress {
 #stats {
   top: calc(var(--bars, 36px) + 32px);
   left: 14px;
-}
-#leaveGame {
-  bottom: 14px;
-  right: 14px;
-  pointer-events: auto;
 }
 #respawn {
   bottom: 24%;
@@ -214,7 +209,7 @@ select {
 #options {
   position: fixed;
   right: 14px;
-  bottom: 61px;
+  bottom: 14px;
   font-size: 12px;
   z-index: 4;
 }
@@ -368,25 +363,19 @@ summary {
 .deployed :is(#controls, #stats, #options, #hud > button) {
   display: none;
 }
-#autofire {
-  right: 14px;
-  bottom: 108px;
-  pointer-events: auto;
-}
-#autofire[aria-pressed="true"] {
-  background: #187ba7;
-  border-color: #116489;
-  color: white;
-}
 #countdown {
   position: absolute;
   top: 34%;
   left: 50%;
   transform: translate(-50%, -50%);
-  font-size: 120px;
-  font-weight: bold;
-  color: #173c50;
-  -webkit-text-stroke: 8px #fffffff0;
+  font: 400 clamp(32px, 8vw, 84px)/1 var(--font);
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+  letter-spacing: .035em;
+  color: #ffb26b;
+  text-shadow: 0 4px 0 #101922, 0 5px 22px #091421aa;
+  -webkit-text-stroke: 3px #101922;
   paint-order: stroke fill;
 }
 #controls div {
@@ -397,7 +386,7 @@ summary {
 }
 #trainingToggle {
   right: 14px;
-  bottom: 155px;
+  bottom: 61px;
   pointer-events: auto;
 }
 #meter {
@@ -631,17 +620,19 @@ summary {
   display: none;
 }
 /* Sideways phones can have as little as 300px of height. */
+.health b span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.health b span:last-child { white-space:nowrap; flex:none; }
 .touch .health {
-  box-sizing: border-box;
-  width: min(240px, 32vw);
-  padding: 5px 9px;
-  font-size: 11px;
-  white-space: nowrap;
+  width: min(190px, 28vw);
+  padding: 3px 6px;
 }
-.touch .health b {
-  margin-bottom: 1px;
+.touch #hud .health b {
+  font: 700 11px/1.2 "Barlow Condensed", sans-serif;
+  margin-bottom: 2px;
+  gap: 3px;
 }
-.touch :is(#leaveGame, #autofire, #trainingToggle),
+.touch #hud .health progress { display:block; height:5px; }
+.touch #trainingToggle,
 .touch #hud:not([hidden]) ~ #options {
   z-index: 1;
   inset: calc(var(--bars, 36px) + 22px) auto auto 14px;
@@ -650,14 +641,7 @@ summary {
   padding: 0 4px;
   font-size: 11px;
 }
-.touch #autofire {
-  left: 116px;
-}
-.touch #leaveGame {
-  top: calc(var(--bars, 36px) + 58px);
-}
 .touch #trainingToggle {
-  top: calc(var(--bars, 36px) + 58px);
   left: 116px;
 }
 .touch #stats,
@@ -671,9 +655,6 @@ summary {
   transform: none;
   text-align: left;
   white-space: nowrap;
-}
-.touch #countdown {
-  font-size: 84px;
 }
 /* A sideways phone has room beside the arena, not above or below it. */
 @media (min-aspect-ratio: 17/10) {
@@ -1055,7 +1036,7 @@ summary {
 
 /* Brass, enamel and ruled paper carry the tank cards' palette into the interface. */
 :root { --enamel:#142622; --plate:#243b35; --paper:#f1e9d2; --brass:#f2bd66; --mint:#95dfba; }
-#armory .card,dialog#settings {
+#armory .card {
   background:linear-gradient(125deg,#fff9e9,#e9dfc3); color:#1c302a;
   border:1px solid #85795b; border-top:5px solid #ac813d; border-radius:5px;
   box-shadow:0 20px 64px #07171265, inset 0 0 0 3px #faf2dc;
@@ -1370,14 +1351,12 @@ body:not(.touch) #controls {
   top: calc(42% - 38px);
 }
 #matchMenu {
-  position: absolute;
-  right: 14px;
-  bottom: 155px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
 }
+#matchMenu button { margin: 8px 0; color:#142622; min-height:36px; }
+#matchMenu #resignVote { margin-left:auto; color:#8f2d25; }
 #voteBar {
   position: absolute;
   top: 110px;
@@ -1439,11 +1418,6 @@ body.watching #touch {
 .touch #watchBar {
   bottom: 54px;
 }
-.touch #matchMenu {
-  bottom: auto;
-  top: calc(var(--bars, 36px) + 70px);
-}
-
 /* Between rounds, keep the selection and its price visible together. */
 #loadoutPages, #categories {display:flex; gap:5px; margin:10px 0;}
 /* Credits sit at the top right of the shop. */
@@ -1551,34 +1525,61 @@ body.watching #touch {
 
 #enemyGear { margin: 8px 0; padding: 6px 10px; color: #ffddaa; background: #1f2528; border-left: 3px solid var(--brass); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
 
-/* A transparent, non-interactive layer shared by hangar shots and dialogs. */
-.menu-shots, .menu-shots::backdrop, .menu-shots * { pointer-events: none !important; }
-.menu-shots::backdrop { background: transparent; }
-.menu-shots {
-  position: fixed; inset: 0; margin: 0; padding: 0; border: 0;
-  width: 100%; height: 100%; background: transparent; overflow: hidden; z-index: 9999;
+/* Night Ops settings */
+#settings {
+  color-scheme: dark;
+  width: min(450px, 94vw);
+  max-height: 92dvh;
+  padding: 0 22px 20px;
+  color: #e1ebf4;
+  background: #101c28;
+  border: 1px solid #374b5d;
+  border-top: 3px solid #ff994e;
+  border-radius: 8px;
+  box-shadow: 0 24px 72px #020810aa;
+  accent-color: #ff994e;
+  font: 500 15px/1.35 Barlow, sans-serif;
+  scrollbar-color: #506278 #101c28;
 }
-.menu-shots span { position: absolute; display: block; }
-.menu-shots .shell {
-  height: 7px; width: 13px; margin: -3.5px 0 0 -13px; border-radius: 6px;
-  background: #fffce0; box-shadow: 0 0 5px 2px #ffbd51, 0 0 14px 4px #f64b09;
-  transform-origin: right center;
+#settings::backdrop { background: #030b15bb; backdrop-filter: blur(4px); }
+#settings header, #matchSettings {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  padding: 12px 0;
+  border-bottom: 1px solid #314356;
 }
-.menu-shots .shell::before {
-  content: ""; position: absolute; right: 9px; top: 1px; height: 5px; width: 55px;
-  background: linear-gradient(90deg, transparent, #ff761a, #fff6ad);
-  clip-path: polygon(0 50%,100% 0,100% 100%);
+#settings header { position:sticky; top:0; z-index:1; background:#101c28; }
+#settings h2 { margin:0; font:400 23px/1 var(--font); text-transform:uppercase; }
+#settings :is(button, select) {
+  padding: 9px 12px;
+  border: 1px solid #42576a;
+  border-radius: 5px;
+  color: #edf4fb;
+  background: #1b2d3d;
+  font: 700 14px/1.2 Barlow, sans-serif;
 }
-.menu-shots .flash {
-  margin: -35px; width: 70px; height: 70px; opacity: 0;
-  background: radial-gradient(circle, white 5%, #fff7b1 15%, #ffab30bf 33%, #ff551000 70%);
+#settings select { width:100%; font-weight:500; }
+#settings :is(button, select):hover { border-color:#ff994e; }
+#settings :focus-visible { outline:2px solid #ffb577; outline-offset:2px; }
+#settings #closeSettings, #settings #autofire[aria-pressed="true"] {
+  color:#111a23;
+  background:#ff994e;
+  border-color:#ff994e;
 }
-.menu-shots .shock {
-  width: 60px; height: 60px; margin: -30px; opacity: 0;
-  border: 2px solid #ffdc83; border-radius: 50%; box-shadow: 0 0 9px #ff751e;
+#settings #closeSettings { min-width:80px; }
+#settings #leaveGame { background:#35232a; color:#ffb1a4; border-color:#844743; }
+#settings label { margin:12px 0 5px; font:500 15px/1.3 Barlow,sans-serif; }
+#settings label[for], #settings summary {
+  font:700 14px/1.3 "Barlow Condensed",sans-serif;
+  text-transform:uppercase;
+  letter-spacing:.09em;
+  color:#b6c9d9;
 }
-.menu-shots .spark { width: 13px; height: 2px; background: linear-gradient(90deg,#ff681d,#fffbc9); box-shadow: 0 0 4px #ff972b; }
-.menu-shots .chip {
-  width: 7px; height: 5px; background: #474344; border-top: 2px solid #ffbd62;
-  clip-path: polygon(0 25%, 86% 0, 100% 58%, 32% 100%);
-}
+#settings input[type="checkbox"] { width:17px; height:17px; margin:0 8px 0 0; vertical-align:-3px; }
+#settings #volumeText { float:right; color:#ffab68; }
+#settings #volume { width:100%; margin:0; }
+#settings details { border-top:1px solid #314356; margin-top:16px; }
+#settings summary { cursor:pointer; padding-top:14px; }
+#settings summary:hover { color:#ffab68; }

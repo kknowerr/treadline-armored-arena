@@ -1,6 +1,6 @@
 // Mountaineer's hull, its Rock Wall boulders, the Ice-a-Rang, Ice³ icicles
 // and the frost on tanks that carry Cold.
-import { barrel, clamp, hatch, kick, muzzleFlash, shape, STEEL, STEEL_DARK } from "./common.js";
+import { barrel, glow, clamp, hatch, kick, muzzleFlash, shape, STEEL, STEEL_DARK } from "./common.js";
 import { drawPlate } from "./warden.js";
 import { drawRampart } from "./sapper.js";
 
@@ -77,6 +77,40 @@ function pick(ctx, scale = 1) {
   ctx.restore();
 }
 
+// Stable phases keep snow continuous at any frame rate, without a particle pool.
+function snow(ctx, time, count, width, height) {
+  ctx.save();
+  ctx.fillStyle = "#eefeff";
+  for (let i = 0; i < count; i++) {
+    const phase = (i * 0.618 + time / (1150 + (i % 7) * 180)) % 1;
+    const x = ((i * 0.38197) % 1 - 0.5) * width + Math.sin(time / 320 + i) * 6;
+    const y = (phase - 0.5) * height;
+    ctx.globalAlpha = 0.88 * Math.sin(phase * Math.PI);
+    ctx.beginPath();
+    ctx.arc(x, y, 0.9 + (i % 4) * 0.37, 0, 2 * Math.PI);
+    ctx.fill();
+    if (i % 5 === 0) {
+      ctx.fillRect(x - 3.5, y - 0.5, 7, 1);
+      ctx.fillRect(x - 0.5, y - 3.5, 1, 7);
+    }
+  }
+  ctx.restore();
+}
+
+function frostArc(ctx, radius, angle, span) {
+  ctx.save();
+  ctx.lineCap = "round";
+  for (let i = 0; i < 6; i++) {
+    ctx.globalAlpha = (i + 1) / 7;
+    ctx.strokeStyle = i === 5 ? "#ffffff" : "#72dcff";
+    ctx.lineWidth = 1 + i * 0.75;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, angle - span * (6 - i) / 6, angle - span * (5 - i) / 6);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 // Flying picks spin and trail frost. Icicles are long shards.
 export function drawPicks(ctx, s) {
   for (const k of s.picks || []) {
@@ -91,12 +125,25 @@ export function drawPicks(ctx, s) {
       ctx.arc(0, 0, 24, 0, Math.PI * 2);
       ctx.fill();
       ctx.globalAlpha = 1;
-      ctx.rotate(s.time / 45);
+      const spin = s.reducedMotion ? 0 : s.time / 45;
+      if (!s.reducedMotion) {
+        frostArc(ctx, 26, spin, 2.3);
+        frostArc(ctx, 21, spin + Math.PI, 1.9);
+        snow(ctx, s.time, 10, 59, 58);
+      }
+      ctx.rotate(spin);
       ctx.shadowColor = ICE;
       ctx.shadowBlur = 10;
       pick(ctx, 1.25);
     } else {
       ctx.rotate(k.angle);
+      glow(ctx, -10, 0, 20, "#66d8ff", 0.75);
+      ctx.fillStyle = "#a7f1ff99";
+      ctx.beginPath();
+      ctx.moveTo(-60, 0);
+      ctx.lineTo(-8, -4);
+      ctx.lineTo(-8, 4);
+      ctx.fill();
       shard(ctx, 1);
     }
     ctx.restore();
@@ -141,10 +188,17 @@ export function drawOrbit(ctx, p, s) {
   for (let slot = ice.count - p.icicles; slot < ice.count; slot++) {
     const a = (s.serverTime / 1000) * 3 + (slot * Math.PI * 2) / ice.count;
     ctx.save();
-    ctx.translate(x + Math.cos(a) * ice.orbit, y + Math.sin(a) * ice.orbit);
+    ctx.translate(x, y);
+    if (!s.reducedMotion) frostArc(ctx, ice.orbit, a, 1.18);
+    ctx.translate(Math.cos(a) * ice.orbit, Math.sin(a) * ice.orbit);
+    glow(ctx, 0, 0, 21, "#45cbff", 0.65);
     ctx.rotate(a + Math.PI / 2);
     shard(ctx, 1.15);
     ctx.restore();
+  }
+  if (!s.reducedMotion) {
+    ctx.translate(x, y);
+    snow(ctx, s.time, s.touch ? 18 : 33, 150, 154);
   }
   ctx.restore();
 }
@@ -234,6 +288,16 @@ export function drawRocks(ctx, camera, rocks, serverTime) {
     ctx.beginPath();
     ctx.ellipse(-size * 0.1, -size * 0.55, size * 0.5, size * 0.2, 0, 0, Math.PI * 2);
     ctx.fill();
+    if (rise < 1) {
+      ctx.save();
+      ctx.globalAlpha = 1 - rise;
+      ctx.fillStyle = ICE;
+      for (let i = 0; i < 6; i++) {
+        const a = seed + i * 2.4;
+        ctx.fillRect(Math.cos(a) * 27 * rise, Math.sin(a) * 28 * rise - 10 * rise, 3, 3);
+      }
+      ctx.restore();
+    }
     const damage = 1 - k.hp / k.maxHp;
     ctx.strokeStyle = "#2f2a22";
     ctx.lineWidth = 1.5;

@@ -111,6 +111,36 @@ function bullet(ctx, b, c, ally) {
     ctx.stroke();
     ctx.globalAlpha = 1;
   };
+  if (b.classId === "tracker") {
+    const bounce = b.bounces !== undefined;
+    const color = bounce ? "#51ffc3" : t.glow;
+    const distance = b.turn ? Math.hypot(b.x - b.turn.x, b.y - b.turn.y) : b.travel;
+    const length = Math.min(distance ?? 110, bounce ? 72 : 129);
+    if (length > 1) {
+      const wake = ctx.createLinearGradient(-length, 0, 0, 0);
+      wake.addColorStop(0, color + "00");
+      wake.addColorStop(1, color);
+      trail(wake, 7, -length, 0, 0.52);
+      trail(wake, 2, -length, 0, 1);
+    }
+    if (b.turn && distance < 180) {
+      ctx.save();
+      ctx.rotate(-b.angle);
+      ctx.translate(b.turn.x - b.x, b.turn.y - b.y);
+      ctx.globalAlpha = 1 - distance / 180;
+      glow(ctx, 0, 0, 26, color, 1);
+      discharge(ctx, 9 + distance / 7, b.bounces, color, 8);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(-3, -3, 6, 6);
+      ctx.restore();
+    }
+  }
+  if (b.pol) {
+    const pole = b.pol === "red" ? "#ff6464" : "#5aafff";
+    glow(ctx, -6, 0, 18, pole, 0.85);
+    trail(pole, 5, -32, 0, 0.75);
+    trail("#ffffff", 1.5, -26, 0, 0.88);
+  }
   // Electric streak remains visible with special ammo equipped.
   if (b.classId === "tesla") {
     const electric = b.capacitor ? "#fff088" : "#71edff";
@@ -200,6 +230,13 @@ function bullet(ctx, b, c, ally) {
       ctx.stroke();
     }
   } else round(10, 6, 2);
+  if (b.bounces !== undefined) {
+    glow(ctx, 8, 0, 20, "#32ffb1", 0.95);
+    ctx.fillStyle = "#edfff6";
+    ctx.beginPath();
+    ctx.arc(8, 0, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 }
 function missile(ctx, m, c, ally) {
@@ -207,6 +244,16 @@ function missile(ctx, m, c, ally) {
   ctx.translate(m.x - c.x, m.y - c.y);
   ctx.rotate(m.angle);
   if (m.mini) ctx.scale(0.65, 0.65);
+  const jet = 12 + 5 * Math.sin((m.x + m.y) * 0.3);
+  glow(ctx, -16, 0, 18, "#ff8d32", 0.9);
+  for (const [length, width, color] of [[jet + 10, 4, "#ff8229"], [jet, 2, "#fff8bc"]]) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(-12, -width);
+    ctx.lineTo(-12 - length, 0);
+    ctx.lineTo(-12, width);
+    ctx.fill();
+  }
   ctx.globalAlpha = 0.18;
   ctx.strokeStyle = "#666";
   ctx.lineWidth = 7;
@@ -341,7 +388,14 @@ const zones = {
     ctx.restore();
     if (armed === 1) pulse(ctx, 14, trigger, (t % 1400) / 1400, "#e79a3d");
     ctx.save();
-    ctx.rotate(0.3);
+    ctx.rotate(0.3 + (1 - ease(armed)) * Math.PI / 2);
+    if (armed < 1) {
+      ctx.strokeStyle = "#ffda80";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 23, 0, Math.PI * 2 * armed);
+      ctx.stroke();
+    }
     for (let k = 0; k < 6; k++) {
       ctx.rotate(Math.PI / 3);
       plate(ctx, 9, -3, 4 + 6 * ease(armed), 6, 2, STEEL_DARK);
@@ -438,6 +492,13 @@ const zones = {
       ctx.globalAlpha = left * visible;
       area(ctx, f.radius, "#d56633", 0.2, 0.5);
       flames(ctx, f, t, 8, left * visible);
+      const ignition = (f.born + age - f.burning) / 410;
+      if (ignition >= 0 && ignition < 1) {
+        ctx.save();
+        ctx.globalAlpha = left * visible * (1 - ignition);
+        discharge(ctx, f.radius * ease(ignition), f.born, "#ffda62", 10);
+        ctx.restore();
+      }
     }
   },
   gatling(ctx, f, age, t) {
@@ -490,20 +551,47 @@ const zones = {
     ctx.ellipse(0, 0, 9, 5, 0, 0, Math.PI * 2);
     ctx.fill();
     plate(ctx, -2.5, -70 * rise, 5, 70 * rise, 2, STEEL_DARK);
-    ctx.fillStyle = color;
-    ctx.strokeStyle = "#20282b";
-    ctx.lineWidth = 2;
+    if (rise === 0) return;
+    ctx.save();
+    ctx.translate(2, -70 * rise);
+    ctx.scale(rise, rise);
+    // Fabric, trim and insignia share the same moving folds at the free edge.
+    const cloth = (u, v) => {
+      const phase = u * 8 - t / 165 + v * 0.45;
+      return [u * (58 + Math.cos(phase) * 3),
+        v * 34 + u * (4 + 8 * Math.sin(phase) + 2 * Math.sin(2 * phase))];
+    };
+    const strip = (top, bottom, fill, border) => {
+      ctx.beginPath();
+      for (let i = 0; i <= 24; i++) ctx.lineTo(...cloth(i / 24, top));
+      for (let i = 24; i >= 0; i--) ctx.lineTo(...cloth(i / 24, bottom));
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+      if (border) {
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#142939";
+        ctx.stroke();
+      }
+    };
+    strip(0, 1, color, true);
+    strip(0.83, 0.91, "#ffda86");
     ctx.beginPath();
-    const top = -70 * rise,
-      wave = (x, k) => Math.sin(t / 160 - x / 9 + k) * (2 + x / 7);
-    ctx.moveTo(2, top);
-    for (let x = 0; x <= 40; x += 4) ctx.lineTo(2 + x, top + wave(x, 0));
-    for (let x = 40; x >= 0; x -= 4) ctx.lineTo(2 + x, top + 24 + wave(x, 0.6));
-    ctx.closePath();
+    for (let i = 0; i < 10; i++) {
+      const a = i * Math.PI / 5 - Math.PI / 2, r = i % 2 ? 4.2 : 10;
+      ctx.lineTo(...cloth(0.33 + r * Math.cos(a) / 58, 0.43 + r * Math.sin(a) / 34));
+    }
+    ctx.fillStyle = "#fffde8";
     ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#ecf7fb";
-    ctx.fillRect(12, top + 8 + wave(14, 0.3), 12, 6);
+    const folds = ctx.createLinearGradient(0, 0, 58, 0);
+    for (let i = 0; i <= 12; i++) {
+      const shade = Math.cos(i * 8 / 12 - t / 165);
+      folds.addColorStop(i / 12, shade > 0 ? "rgba(255,255,255," + shade * 0.34 + ")" :
+        "rgba(0,14,38," + -shade * 0.46 + ")");
+    }
+    strip(0, 1, folds, false);
+    plate(ctx, -5, -4, 6, 7, 2, "#ffe99e");
+    ctx.restore();
   },
   // A crate under a parachute. The ring closes as it lands.
   supply(ctx, f, age, t) {
@@ -520,7 +608,18 @@ const zones = {
       ctx.fillStyle = "#3a2a24";
       plate(ctx, -20 * near, -20 * near, 40 * near, 40 * near, 4, "#3a2a24");
       ctx.globalAlpha = visible;
-      ctx.translate(0, -300 * (1 - near));
+      // Sway under the canopy, then settle exactly on the indicated landing point.
+      const sway = Math.sin(near * 2 * Math.PI) * (1 - near);
+      ctx.translate(42 * sway, -300 * (1 - near) * (1 - 0.27 * near));
+      ctx.rotate(-0.24 * sway);
+      ctx.strokeStyle = "#ffe7b6";
+      ctx.lineWidth = 2;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(46 * side, -50);
+        ctx.lineTo(50 * side, -74 - 18 * Math.sin(near * 12 + side));
+        ctx.stroke();
+      }
       ctx.strokeStyle = "#6b5a40";
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -537,7 +636,25 @@ const zones = {
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-    } else pulse(ctx, 26, pickup, (t / 1400) % 1, "#e8b23a", 4);
+      for (const offset of [-20, 0, 20]) {
+        ctx.fillStyle = offset ? "#e87928" : "#fff1be";
+        ctx.beginPath();
+        ctx.moveTo(offset - 7, -52);
+        ctx.quadraticCurveTo(offset * 0.6, -84, 0, -89);
+        ctx.quadraticCurveTo(offset * 0.6 + 9, -80, offset + 7, -52);
+        ctx.fill();
+      }
+    } else {
+      pulse(ctx, 26, pickup, (t / 1400) % 1, "#e8b23a", 4);
+      const hit = (age - fall) / 420;
+      if (hit < 1) {
+        ctx.save();
+        ctx.globalAlpha *= 1 - hit;
+        discharge(ctx, 32 + 65 * hit, f.born, "#ffe7ab", 18);
+        ctx.restore();
+        ctx.scale(1 + 0.16 * Math.sin(hit * 2 * Math.PI) * (1 - hit), 1 - 0.24 * Math.sin(hit * 2 * Math.PI) * (1 - hit));
+      }
+    }
     plate(ctx, -20, -20, 40, 40, 4, "#b98a4a");
     ctx.fillStyle = "#8a6230";
     ctx.fillRect(-18, -9, 36, 4);
@@ -585,6 +702,16 @@ const zones = {
     ctx.fill();
     ctx.globalAlpha = 1;
     ctx.translate(0, -drop);
+    const trail = ctx.createLinearGradient(0, -120, 0, -12);
+    trail.addColorStop(0, "#ff501000");
+    trail.addColorStop(1, "#ff9229ee");
+    ctx.fillStyle = trail;
+    ctx.beginPath();
+    ctx.moveTo(-10, -18);
+    ctx.lineTo(0, -120);
+    ctx.lineTo(10, -18);
+    ctx.fill();
+    glow(ctx, 0, -28, 30, "#ffaf30", 0.9);
     shape(ctx, [[-7, -26], [7, -26], [7, -4], [0, 10], [-7, -4]], STEEL_DARK);
     ctx.fillStyle = "#ffb443";
     ctx.fillRect(-4, -40, 8, 12);
@@ -603,7 +730,8 @@ function field(ctx, f, s, visible) {
   }
   const art = zoneArt.get(f.mode);
   if (typeof art === "function") {
-    art(ctx, { ...f, ally: s.ally(f.owner) }, Math.max(0, s.serverTime - f.born), t);
+    const clock = s.reducedMotion && f.mode === "slam" ? 0 : t;
+    art(ctx, { ...f, ally: s.ally(f.owner) }, Math.max(0, s.serverTime - f.born), clock);
     ctx.restore();
     return;
   }

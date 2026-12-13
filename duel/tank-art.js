@@ -183,7 +183,7 @@ function drawTile(cv, id, u = 2.2) {
 }
 const spriteBuffer = document.createElement("canvas");
 spriteBuffer.width = spriteBuffer.height = 900;
-function renderModel({ id, c, W, H, R, cx, cy, u, aim, shotAge = Infinity }) {
+function renderModel({ id, c, W, H, R, cx, cy, u, aim }) {
   if (!c || !R) return;
 
   const arrive = 1 - (1 - clamp(u / 0.64)) ** 4,
@@ -238,7 +238,6 @@ function renderModel({ id, c, W, H, R, cx, cy, u, aim, shotAge = Infinity }) {
   if (id === "mirage" && energy > 0.4) Object.assign(extra, { ambushShots: 3, ambushShotsUntil: 1e12 });
   if (id === "artillery" && energy)
     extra.siegeReadyAt = 20000 + 1000 * u + (1 - energy) * DuelKit.demo.orbital.deploy;
-  if (shotAge < 450) shot(u - shotAge / 1000);
   sprite(b, id, u * 1000, angle, base, travel, shots, extra);
   b.save();
   b.globalCompositeOperation = "source-atop";

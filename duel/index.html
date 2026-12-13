@@ -331,15 +331,21 @@
       <div id="controls"></div>
       <div id="skills" aria-hidden="true" hidden></div>
       <button id="scoreToggle" aria-expanded="false" aria-controls="liveReport" title="Hold Tab during combat">Scoreboard</button>
-      <section id="liveReport" hidden aria-label="Match scoreboard"><div class="reportTop"><h2>Match stats</h2><button id="closeBoard">Close</button></div><div id="liveRows"></div></section>
+      <section id="liveReport" hidden aria-label="Match scoreboard">
+        <div class="reportTop"><h2>Match stats</h2><button id="closeBoard">Close</button></div>
+        <div id="matchMenu">
+          <button id="pauseVote" type="button" hidden>Vote to pause</button>
+          <button id="resumeVote" type="button" hidden>Vote to resume</button>
+          <button id="resignVote" type="button" hidden>Resign</button>
+        </div>
+        <div id="liveRows"></div>
+      </section>
       <div id="stats"></div>
       <output id="networkMeter" hidden aria-live="off"></output>
       <div id="clock" hidden><b></b><span></span></div>
       <div id="countdown" role="status" hidden></div>
       <div id="meter" hidden></div>
       <button id="trainingToggle" hidden></button>
-      <button id="autofire"></button>
-      <button id="leaveGame">Leave duel</button>
       <div id="chat">
         <div id="chatLog" role="log" aria-live="polite"></div>
         <div id="chatBox" hidden>
@@ -348,11 +354,6 @@
         </div>
       </div>
       <button id="chatOpen" type="button" hidden>Chat · Enter</button>
-      <div id="matchMenu">
-        <button id="pauseVote" type="button" hidden>Vote to pause</button>
-        <button id="resumeVote" type="button" hidden>Vote to resume</button>
-        <button id="resignVote" type="button" hidden>Resign</button>
-      </div>
       <div id="voteBar" role="status" hidden>
         <span id="voteText"></span><button id="voteYes" type="button">Yes</button><button id="voteNo" type="button">No</button>
       </div>
@@ -374,7 +375,11 @@
     </div>
     <button id="options" aria-label="Settings">⚙ Settings</button>
     <dialog id="settings">
-      <h2>Settings</h2>
+      <header><h2>Settings</h2><button id="closeSettings">Done</button></header>
+      <div id="matchSettings" hidden>
+        <button id="autofire">Autofire off</button>
+        <button id="leaveGame">Leave duel</button>
+      </div>
       <label for="aimMode">Aim controls</label
       ><select id="aimMode">
         <option value="trackpad">Trackpad · tank-centered</option>
@@ -384,7 +389,7 @@
       <select id="mapTheme"></select>
       <label for="dashMode">Dash direction</label
       ><select id="dashMode">
-        <option value="move">Movement keys · aim when standing still</option>
+        <option value="move">Movement · aim when stationary</option>
         <option value="mouse">Toward aim</option>
       </select>
       <label
@@ -392,21 +397,20 @@
         HUD</label
       >
       <label
-        ><input type="checkbox" id="shadows" /> Shade areas behind cover
-        your team can't see</label
+        ><input type="checkbox" id="shadows" /> Shade areas outside team vision</label
       >
       <label
-        ><input type="checkbox" id="describe" /> Ability descriptions on the
-        HUD</label
+        ><input type="checkbox" id="describe" /> Show ability descriptions</label
       >
-      <label for="volume">Sound effects · <span id="volumeText"></span></label>
+      <label for="volume">Sound effects <span id="volumeText"></span></label>
       <input type="range" id="volume" min="0" max="100" step="5" />
       <label><input type="checkbox" id="motion"> Reduce menu motion</label>
       <label><input type="checkbox" id="hover"> Preview tanks on hover</label>
-      <h3>Key bindings</h3>
-      <div id="bindings"></div>
-      <button id="restore">Default bindings</button>
-      <button id="closeSettings">Done</button>
+      <details>
+        <summary>Key bindings</summary>
+        <div id="bindings"></div>
+        <button id="restore">Default bindings</button>
+      </details>
     </dialog>
     <section id="strike" hidden aria-label="Orbital Strike">
       <p id="strikeInfo"></p>
