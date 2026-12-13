@@ -21,3 +21,7 @@ Register-ScheduledTask -TaskName "Treadline Host" -Action $action -Trigger $trig
 powercfg /change standby-timeout-ac 0
 powercfg /change hibernate-timeout-ac 0
 Write-Host "Task registered and paused. Sleep on AC is off."
+
+# Desktop shortcut to the hardware load page.
+$desktop = [Environment]::GetFolderPath("Desktop")
+Set-Content -Path (Join-Path $desktop "Treadline Host Load.url") -Value "[InternetShortcut]`r`nURL=http://127.0.0.1:47863/load"

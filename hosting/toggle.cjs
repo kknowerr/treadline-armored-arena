@@ -4,6 +4,7 @@ const fs = require("node:fs/promises");
 const http = require("node:http");
 const { homedir } = require("node:os");
 const path = require("node:path");
+const { readLoad, loadPage } = require("./load.cjs");
 const { setTimeout: delay } = require("node:timers/promises");
 
 const loopback = "127.0.0.1";
@@ -122,6 +123,8 @@ function host() {
   let publicUrl = "";
   let namedUrl = "";
   let lanUrls = [];
+  let gamePid = 0;
+  let tunnelPid = 0;
 
   function child(executable, args, options = {}) {
     const process = spawn(executable, args, {
@@ -152,6 +155,7 @@ function host() {
         stdio: ["ignore", "ignore", "pipe"],
       },
     );
+    tunnelPid = cloud.pid || 0;
     cloud.stderr.setEncoding("utf8");
     cloud.stderr.on("data", (chunk) => {
       process.stderr.write(chunk);
@@ -213,6 +217,21 @@ function host() {
       response.end("Treadline hosting is off.\n", () => stop());
       return;
     }
+    if (request.method === "GET" && request.url === "/load") {
+      response.setHeader("Content-Type", "text/html; charset=utf-8");
+      response.end(loadPage);
+      return;
+    }
+    if (request.method === "GET" && request.url === "/load.json") {
+      readLoad({ game: gamePid, tunnel: tunnelPid }).then(
+        (load) => {
+          response.setHeader("Content-Type", "application/json");
+          response.end(JSON.stringify(load));
+        },
+        () => response.writeHead(500).end(),
+      );
+      return;
+    }
     if (request.method === "GET" && request.url === "/status") {
       response.setHeader("Content-Type", "application/json");
       response.setHeader("X-Treadline-Host", "1");
@@ -234,6 +253,7 @@ ${publicUrl || (lan && gameReady) ? "" : '<meta http-equiv="refresh" content="4"
 ${publicUrl ? `<p><a href="${publicUrl}">${publicUrl}</a></p>` : namedUrl ? `<p>Bookmarkable address · ${namedUrl}</p>` : ""}
 ${gameReady ? `<p><a href="${local}">Open local game</a></p>` : ""}
 ${lanUrls.map((url) => `<p><a href="${url}">${url}</a></p>`).join("")}
+<p><a href="/load">Hardware load</a></p>
 <small>You can close this page while hosting. Open the Desktop launcher again to stop hosting.</small>
 </main></html>`);
   });
@@ -270,6 +290,7 @@ ${lanUrls.map((url) => `<p><a href="${url}">${url}</a></p>`).join("")}
           stdio: ["ignore", "pipe", "inherit"],
         },
       );
+      gamePid = game.pid || 0;
       game.on("error", (error) => console.error(error.message));
       game.once("close", () => stop(1));
       game.stdout.setEncoding("utf8");
