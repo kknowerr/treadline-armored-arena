@@ -130,6 +130,7 @@ export function showArmory(state, self, send, destroyedBy) {
   $("showTanks").textContent = "Tank · " + self.classId[0].toUpperCase() + self.classId.slice(1);
   $("showTanks").prepend(insignia(tankMarks[self.classId]));
   $("showShop").textContent = "Shop · " + self.credits + " cr";
+  $("shopCredits").textContent = self.credits + (self.credits === 1 ? " credit" : " credits");
   $("showTanks").onclick = () => page("tank");
   $("showShop").onclick = () => page("shop");
   page(panel.dataset.page);

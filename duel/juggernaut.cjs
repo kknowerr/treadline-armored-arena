@@ -4,6 +4,7 @@ const Kit = require("./loadouts.js");
 const arena = require("./map.js");
 const Walls = require("./walls.cjs");
 const { shove, grounded } = require("./lodestone.cjs");
+const { heal } = require("./match-stats.cjs");
 const { momentum: MOM, plow: PLOW, brace: BRACE, stampede: STAMPEDE } = Kit.demo;
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -56,6 +57,13 @@ function step(r, now, hitBy, emit) {
       continue;
     }
     if (p.stampeding && now >= p.stampedeUntil) p.stampeding = false;
+    // Brace patches the hull up a little while it holds.
+    if (p.braceUntil > now) {
+      p.braceHeal = (p.braceHeal || 0) + (BRACE.heal * 1000) / 60 / BRACE.time;
+      const whole = Math.floor(p.braceHeal);
+      if (whole) heal(p, p, whole);
+      p.braceHeal -= whole;
+    }
     if (p.braceRelease && now >= p.braceUntil) {
       p.braceRelease = false;
       p.momentum = 1;

@@ -172,9 +172,9 @@ test("each new chassis has a working kit and server-owned ability cooldowns", ()
     if (id === "scout") {
       const now = Date.now();
       action(r, p, { type: "charge", life: p.life }, now);
-      assert.equal(o.hp, 500);
+      assert.equal(o.hp, o.maxHp);
       for (let i = 1; i <= 45; i++) tick(r, now + (i * 1000) / 60);
-      assert(o.hp < 500);
+      assert(o.hp < o.maxHp);
     }
     if (id === "gunner") {
       assert(p.incendiaryUntil > Date.now());
@@ -314,7 +314,14 @@ function duel(aClass = "soldier", bClass = "artillery") {
   const advance = (from, steps) => {
     for (let i = 0; i < steps; i++) tick(r, start + from + (i * 1000) / 60);
   };
-  return { r, a, b, start, use, advance };
+  // Scout's railgun: swap it in, click once it's up, and let the shot land.
+  const rail = (p, age = 0, angle = 0) => {
+    const { swap, delay } = require("./loadouts.js").demo.rail;
+    use(p, "railgun", age, angle);
+    use(p, "shoot", age + swap, angle);
+    tick(r, start + age + swap + delay);
+  };
+  return { r, a, b, start, use, advance, rail };
 }
 
 test("cover blocks movement and stops shells without a ricochet; hop clears a barrier", () => {
@@ -337,7 +344,7 @@ test("cover blocks movement and stops shells without a ricochet; hop clears a ba
   assert.equal(b.hp, b.maxHp);
 });
 
-test("mine visibility is per seat and a hidden mine can be shot without a tracer ping", () => {
+test("mine visibility is per seat, and rounds pass over a mine without destroying it or pinging", () => {
   const { snapshot } = require("./combat.cjs");
   const { a, b, r, use, advance, start } = duel("enforcer", "artillery");
   const wire = (p) =>
@@ -361,7 +368,8 @@ test("mine visibility is per seat and a hidden mine can be shot without a tracer
   a.items = ["tracer"];
   use(a, "shoot", 1100);
   advance(1100, 12);
-  assert.equal(r.fields.length, 0);
+  // Mines can't be shot.
+  assert.equal(r.fields.length, 1);
   assert.equal(a.ping, null);
   b.x = a.x + 150;
   b.y = a.y;
@@ -567,22 +575,40 @@ test("Scout blinks through cover but never lands inside it", () => {
   assert(b.a.x < 1915 && arena.clear(b.a.x, b.a.y));
 });
 
-test("railgun fires immediately along the aim and pierces cover for 125", () => {
+test("railgun swaps in for 1s, then fires 0.1s after a click along the aim and pierces cover for 125", () => {
   for (const [angle, damage] of [
     [0, 125],
     [0.5, 0],
     [Math.PI, 0],
   ]) {
-    const { a, b, use, advance, start } = duel("scout", "gunner");
+    const { a, b, r, use, advance, start } = duel("scout", "gunner");
     a.x = 2200;
     b.x = 2400;
     a.y = b.y = 2200;
     use(a, "railgun", 0, angle);
+    // Still swapping: a click does nothing, and the gun is stowed.
+    r.bullets = [];
+    use(a, "shoot", 500, angle);
+    assert.equal(r.bullets.length, 0);
+    assert.equal(a.railFireAt, 0);
+    use(a, "shoot", 1000, angle);
+    tick(r, start + 1050);
+    assert.equal(b.maxHp - b.hp, 0);
+    tick(r, start + 1100);
     assert.equal(b.maxHp - b.hp, damage);
-    use(a, "railgun", 400, 0);
-    advance(400, 30);
-    assert.equal(b.maxHp - b.hp, damage);
+    // One shot per swap, and the ultimate is on cooldown.
+    use(a, "railgun", 1200, 0);
+    assert.equal(a.railUntil, 0);
   }
+  // The shot must be taken within 5s of the swap finishing.
+  const { a, b, r, use, start } = duel("scout", "gunner");
+  a.x = 2200;
+  b.x = 2400;
+  a.y = b.y = 2200;
+  use(a, "railgun", 0, 0);
+  use(a, "shoot", 6100, 0);
+  tick(r, start + 6300);
+  assert.equal(b.hp, b.maxHp);
 });
 
 test("Aegis Shield stops missiles from the front but not from behind", () => {
@@ -635,7 +661,8 @@ test("nobody can act or move until the round countdown ends", () => {
   tick(r, r.startsAt);
   assert(a.x < from);
   action(r, a, { type: "railgun", angle: 0, life: a.life }, r.startsAt + 5000);
-  tick(r, r.startsAt + 5300);
+  action(r, a, { type: "shoot", angle: 0, life: a.life }, r.startsAt + 6000);
+  tick(r, r.startsAt + 6100);
   assert.equal(b.maxHp - b.hp, 125);
 });
 
@@ -1192,21 +1219,23 @@ test("training starts alone, repairs tanks, and swaps tanks and items freely", (
 
   // Destroying the target counts and repairs it without ending the round.
   target.hp = 100;
-  action(r, p, { type: "railgun", angle: 0, life: p.life }, start);
-  tick(r, start + 300);
+  const railShot = (at) => {
+    action(r, p, { type: "railgun", angle: 0, life: p.life }, start + at);
+    action(r, p, { type: "shoot", angle: 0, life: p.life }, start + at + 1000);
+    tick(r, start + at + 1100);
+  };
+  railShot(0);
   assert.equal(view.destroyed, 1);
   assert.equal(target.hp, target.maxHp);
   assert.equal(r.phase, "fight");
   assert.equal(p.credits, 0);
 
   // Cooldowns apply until they are switched off.
-  action(r, p, { type: "railgun", angle: 0, life: p.life }, start + 10);
-  tick(r, start + 310);
-  assert.equal(target.hp, target.maxHp);
+  action(r, p, { type: "railgun", angle: 0, life: p.life }, start + 1200);
+  assert.equal(p.railUntil, 0);
   send({ noCooldowns: true });
-  run(20, 1);
-  action(r, p, { type: "railgun", angle: 0, life: p.life }, start + 340);
-  tick(r, start + 640);
+  run(1220, 1);
+  railShot(1300);
   assert.equal(target.maxHp - target.hp, 125);
 
   send({ item: "plating" });
@@ -1551,9 +1580,10 @@ test("ultimates unlock five seconds into a round", () => {
   const fire = (age) =>
     action(r, a, { type: "railgun", life: a.life, angle: 0 }, start + age);
   fire(4999);
-  assert.equal(b.hp, b.maxHp);
+  assert.equal(a.railUntil, 0);
   fire(5000);
-  tick(r, start + 5300);
+  action(r, a, { type: "shoot", life: a.life, angle: 0 }, start + 6000);
+  tick(r, start + 6100);
   assert.equal(b.hp, b.maxHp - 125);
   assert.equal(a.cooldowns.railgun, start + 5000 + 14000);
   assert(!Kit.ultLocked(0, start));
@@ -1621,6 +1651,7 @@ test("burning deals 20 damage per second for four seconds, even when extended", 
     b.x = a.x + 120;
     const ignite = (t) => {
       b.burnStacks = 9;
+      b.burnStackAt = start + t;
       r.bullets.push({
         id: String(t), owner: a.id, classId: "gunner", x: a.x + 60, y: a.y,
         muzzle: { x: a.x, y: a.y }, angle: 0, travel: 0, vx: 1500, vy: 0,
@@ -1641,6 +1672,17 @@ test("burning deals 20 damage per second for four seconds, even when extended", 
     const each = Math.round(10 * (1 - require("./loadouts.js").armor(b)));
     assert.deepEqual(burnt, Array(total / 10).fill(each));
   }
+});
+
+test("built-up Incendiary hits fade once the hits stop", () => {
+  const { b, r, start } = duel("gunner", "scout");
+  const { fade, decay } = require("./loadouts.js").demo.burn;
+  Object.assign(b, { burnStacks: 6, burnStackAt: start });
+  tick(r, start + fade - 50);
+  assert.equal(b.burnStacks, 6);
+  for (let t = fade; t <= fade + 6 * decay + 100; t += 1000 / 60) tick(r, start + t);
+  assert.equal(b.burnStacks, 0);
+  assert(!(b.burnUntil > start));
 });
 
 // A started room with the given classes on each team.
@@ -1714,6 +1756,8 @@ test("no weapon or ability hurts a teammate, and area attacks hit every enemy", 
     else act(0);
     for (let t = 0; t < 2500; t += 1000 / 60) {
       if (t > 900 && t < 917 && ["hammer", "charge"].includes(what)) act(t);
+      // The railgun fires on a click once it has swapped in.
+      if (t > 1000 && t < 1017 && what === "railgun") act(t, { type: "shoot" });
       tick(r, start + t);
     }
     const label = id + " " + (what.name || what);
@@ -2220,7 +2264,7 @@ test("only kills made by an ultimate count toward Ultimate Abuser", () => {
     d.advance(10, 30);
   };
   assert.equal(kills("scout", firing()), 0);
-  assert.equal(kills("scout", ({ a, use, advance }) => (use(a, "railgun"), advance(0, 20))), 1);
+  assert.equal(kills("scout", ({ a, rail }) => rail(a)), 1);
   assert.equal(kills("soldier", ({ a, b, use, advance }) => ((b.x = a.x + 300), use(a, "slam"), advance(0, 40))), 1);
   assert.equal(kills("tesla", firing()), 0);
   assert.equal(
@@ -2448,15 +2492,16 @@ test("Tracker hits harder with distance, and the bouncing round turns corners", 
   advance(1000, 60);
   // 62 x 1.25 x the full 25% range bonus, less Soldier's 8% armor class.
   assert.equal(b.maxHp - b.hp, Math.round(Math.round(62 * 1.25 * 1.25) * 0.92));
-  // It stops bouncing after four seconds.
+  // It flies at 60% speed and is gone after one second.
   Object.assign(b, { x: 3300, y: 1950 });
   use(a, "ricochet", 12000);
   use(a, "shoot", 12000, 0.4);
   const round = r.bullets[0];
-  advance(12000, 170);
-  assert(round.bounces > 2);
+  assert.equal(Math.round(Math.hypot(round.vx, round.vy)), Math.round(Kit.classes.tracker.bulletSpeed * 0.6));
+  advance(12000, 55);
+  assert(round.bounces >= 1, String(round.bounces));
   assert(arena.inside(round.x, round.y, 0));
-  advance(16000, 20);
+  advance(13000, 20);
   assert.equal(r.bullets.length, 0);
 });
 
@@ -3041,11 +3086,11 @@ test("Hive: drones launch on charges, fire at the target, screen rounds and spli
   assert.equal(r.hive.length, Kit.demo.drone.max);
   assert.equal(a.launchCharges, 0);
   assert.equal(a.cooldowns.launch, start + Kit.demo.drone.recharge);
-  // Drones circle the Hive and shoot the soldier: 3 damage each half second.
+  // Drones circle the Hive and shoot the soldier: 6 damage each half second.
   advance(0, 150);
   assert(r.hive.every((d) => Math.abs(Math.hypot(d.x - a.x, d.y - a.y) - Kit.demo.drone.orbit) < 1));
   const dealt = b.maxHp - b.hp;
-  assert(dealt >= 7 * 3 && dealt <= 15 * 3, "drone damage " + dealt);
+  assert(dealt >= 7 * 6 && dealt <= 15 * 6, "drone damage " + dealt);
   // Rounds can destroy a drone.
   // The soldier fires straight down at the drone on top, which is between it and the Hive.
   for (const x of r.hive) x.hp = 10;
@@ -3374,7 +3419,8 @@ test("Lodestone: rounds mark red and blue, Attract pulls, Repel pushes, Polar Fl
   Object.assign(b, { x: 2500, pol: "red", polUntil: start + 9000 });
   use(a, "flip", 1300);
   assert.equal(Math.round(a.x), 2500);
-  assert.equal(Math.round(b.x), 2200);
+  // Polar Flip's follow-up Attract reaches 450, so at 500 apart it stays put.
+  assert.equal(Math.round(b.x), 2000);
   // Grounded: Heat Vent can't push a Lodestone.
   const Flamer = require("./flamer.cjs");
   const x = a.x;
@@ -3595,6 +3641,11 @@ test(
     a.send({ type: "selectTank", classId: "flamer" });
     await b.until((c) => c.state.players.some((p) => p.classId === "flamer" && !p.choosing));
     assert.equal(b.state.started, false);
+    // A lock-in can be taken back until the match starts, then made again.
+    a.send({ type: "unlockTank" });
+    await b.until((c) => c.state.players.find((p) => p.id === a.joined.id).choosing);
+    a.send({ type: "selectTank", classId: "flamer" });
+    await b.until((c) => c.state.players.some((p) => p.classId === "flamer" && !p.choosing));
     b.ws.close();
     await once(b.ws, "close");
     const c = await open();
@@ -3609,6 +3660,8 @@ test(
     );
     assert(a.state.startsAt > a.state.serverTime);
     assert(a.state.players.every((p) => !p.choosing));
+    // Once the match is on, a lock-in can't be taken back.
+    a.send({ type: "unlockTank" });
     const seq = a.state.seq;
     a.send({ type: "selectTank", classId: "tracker" });
     await a.until((s) => s.state.seq > seq + 1);
@@ -3871,8 +3924,86 @@ test("measured delay helps direct rounds and instant Scout shots, client timesta
       b.y = 2544 - 4 * i;
       L.record(b, start - 16 * i);
     }
-    action(r, a, { type, life: a.life, angle: 0, sent: start - 500, ping: 500 }, start);
+    if (type === "railgun") {
+      // Swap in, then click so the shot lands at "start".
+      action(r, a, { type, life: a.life, angle: 0 }, start - 1100);
+      action(r, a, { type: "shoot", life: a.life, angle: 0, sent: start - 500, ping: 500 }, start - 100);
+    } else action(r, a, { type, life: a.life, angle: 0, sent: start - 500, ping: 500 }, start);
     advance(0, 2);
     assert.equal(b.hp < b.maxHp, lag > 0, type + " " + lag);
   }
+});
+
+test("a wall hides an enemy from a team's view and minimap unless a teammate can see it", () => {
+  const { snapshot } = require("./combat.cjs");
+  const { r, us, them, start } = teams(["soldier", "soldier"], ["scout"]);
+  arena.use(r.map, r.walls);
+  const [x, y, w, h] = arena.walls.find(([, , w, h]) => w > 150 && h < 120 && h > 30);
+  const eye = us[0], mate = us[1], foe = them[0];
+  Object.assign(eye, { x: x + w / 2, y: y - 60 });
+  Object.assign(foe, { x: x + w / 2, y: y + h + 60 });
+  Object.assign(mate, { x: x - 400, y: y - 400 });
+  eye.ws = { readyState: 1, bufferedAmount: 0, send(msg) { this.last = JSON.parse(msg); } };
+  const shown = (at) => (snapshot(r, at), !eye.ws.last.players.find((p) => p.id === foe.id).hidden);
+  Object.assign(mate, { x: eye.x + 10, y: eye.y - 80 });
+  assert.equal(shown(start + 1000), false);
+  // A short grace after being seen keeps tanks from flickering at corners.
+  Object.assign(foe, { x: x + w + 80, y: y + h / 2 });
+  assert.equal(shown(start + 2000), true);
+  Object.assign(foe, { x: x + w / 2, y: y + h + 60 });
+  assert.equal(shown(start + 2100), true);
+  assert.equal(shown(start + 2400), false);
+  // Anyone on the team with a clear line shows it to everyone.
+  Object.assign(mate, { x: x + w / 2, y: y + h + 210 });
+  assert(arena.clear(mate.x, mate.y, 30));
+  assert.equal(shown(start + 3000), true);
+});
+
+test("Hive drones settle outside cover and deal 6 a shot", () => {
+  const Hive = require("./hive.cjs");
+  const Kit = require("./loadouts.js");
+  assert.equal(Kit.demo.drone.damage, 6);
+  const [x, y, w, h] = arena.walls.find(([, , w, h]) => w > 150 && h > 30);
+  const owner = { x: x + w / 2, y: y - 40 };
+  for (let a = 0; a < Math.PI * 2; a += 0.2) {
+    const spot = Hive.perch(owner, a, Kit.demo.drone.orbit);
+    const inWall = !arena.clear(spot.x, spot.y, Kit.demo.drone.radius);
+    // Only when every spot along the line is blocked may it fall back.
+    if (inWall) assert.equal(Math.round(Math.hypot(spot.x - owner.x, spot.y - owner.y)), Kit.demo.drone.orbit);
+  }
+  // Straight down from just above the wall, the orbit spot is in the wall: the drone waits outside it.
+  const down = Hive.perch(owner, Math.PI / 2, Kit.demo.drone.orbit);
+  assert(arena.clear(down.x, down.y, Kit.demo.drone.radius));
+});
+
+test("Brace heals 40 over 2s and doubles gun damage while it holds", () => {
+  const Kit = require("./loadouts.js");
+  const { a, b, r, use, advance, start } = duel("juggernaut", "soldier");
+  Object.assign(a, { x: 2000, y: 2500, angle: 0, hp: 300 });
+  Object.assign(b, { x: 2200, y: 2500 });
+  use(a, "brace", 0);
+  advance(0, 125);
+  assert(Math.abs(a.hp - 340) <= 1, String(a.hp));
+  r.bullets = [];
+  use(a, "shoot", 2100);
+  assert(r.bullets.every((x) => x.damage === Kit.classes.juggernaut.damage));
+  a.lastShot = 0;
+  a.braceUntil = start + 9000;
+  r.bullets = [];
+  use(a, "shoot", 3000);
+  assert(r.bullets.length && r.bullets.every((x) => x.damage === Kit.classes.juggernaut.damage * 2));
+});
+
+test("Pincer reaches 860, and the partner hunts for 5s after a Pincer or a switch", () => {
+  const Flanker = require("./flanker.cjs");
+  const Kit = require("./loadouts.js");
+  assert.equal(Kit.demo.wing.range, 860);
+  const { a, r, start } = duel("flanker", "soldier");
+  Object.assign(a, { x: 2000, y: 2500, angle: 0 });
+  assert(Flanker.order(r, a, { type: "pincer" }, start));
+  assert.equal(a.wing.chaseUntil, start + Kit.demo.wing.hold + Kit.demo.wing.chase);
+  assert(Math.hypot(a.wing.goal.x - a.x, a.wing.goal.y - a.y) > 500);
+  a.wing.until = 0;
+  if (Flanker.order(r, a, { type: "relay" }, start + 6000))
+    assert.equal(a.wing.chaseUntil, start + 6000 + Kit.demo.wing.chase);
 });

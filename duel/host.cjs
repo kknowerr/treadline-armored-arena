@@ -538,6 +538,14 @@ sockets.on("connection", (ws) => {
       snapshot(room);
       return;
     }
+    // Take back a lock-in while the match hasn't started.
+    if (m.type === "unlockTank") {
+      if (room.live || room.mode === "training" || player.choosing || player.bot) return;
+      player.choosing = true;
+      refresh(room);
+      snapshot(room);
+      return;
+    }
     if (m.type === "team") {
       const team = 1 - player.team;
       if (

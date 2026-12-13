@@ -164,6 +164,7 @@
           <div id="lineup" class="matchup"></div>
           <div class="seatButtons">
             <button id="switchTeam" hidden>Switch team</button>
+            <button id="unlockTank" hidden>Cancel lock-in</button>
             <label id="botLevelRow" hidden
               >Bot difficulty
               <select id="botLevel">
@@ -423,9 +424,12 @@
           <div id="tanks"></div>
         </section>
         <section id="shopPage" hidden>
-          <div id="categories" role="group" aria-label="Shop categories">
-            <button>Utility</button><button>Sustain</button>
-            <button>Munitions</button><button>Ability</button>
+          <div class="shopTop">
+            <div id="categories" role="group" aria-label="Shop categories">
+              <button>Utility</button><button>Sustain</button>
+              <button>Munitions</button><button>Ability</button>
+            </div>
+            <b id="shopCredits" aria-live="polite"></b>
           </div>
           <div id="shelf"></div>
           <div id="itemDetail">

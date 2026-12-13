@@ -104,12 +104,23 @@ function step(r, now, hitBy, emit) {
     return stepDrone(r, d, owner, i, now, hitBy, emit);
   });
 }
+// Drones fly over cover but never settle inside it: if the orbit spot is in
+// cover, they wait at the nearest clear spot along the same line.
+function perch(owner, a, orbit) {
+  const cos = Math.cos(a),
+    sin = Math.sin(a);
+  for (const k of [1, 0.8, 1.2, 0.6, 1.4, 0.45, 1.6, 0.3]) {
+    const x = owner.x + cos * orbit * k,
+      y = owner.y + sin * orbit * k;
+    if (arena.clear(x, y, DRONE.radius)) return { x, y };
+  }
+  return { x: owner.x + cos * orbit, y: owner.y + sin * orbit };
+}
 function stepDrone(r, d, owner, slot, now, hitBy, emit) {
   const screen = owner.screenUntil > now,
     spec = screen ? SCREEN : DRONE,
     a = (now / 1000) * spec.spin + (slot * Math.PI * 2) / DRONE.max,
-    gx = owner.x + Math.cos(a) * spec.orbit,
-    gy = owner.y + Math.sin(a) * spec.orbit,
+    { x: gx, y: gy } = perch(owner, a, spec.orbit),
     dist = Math.hypot(gx - d.x, gy - d.y),
     reach = (screen ? 900 : DRONE.speed + Kit.speed(owner, now)) * STEP;
   if (dist <= reach) {
@@ -232,4 +243,4 @@ const line = (r, p, angle, range, width, amount, emit, now) =>
     now,
   );
 
-module.exports = { mine, use, step, stepPlayer, hurt, targets, size, spotted, teamSees, zone, arc, line };
+module.exports = { mine, use, step, stepPlayer, hurt, targets, size, spotted, teamSees, zone, arc, line, perch };

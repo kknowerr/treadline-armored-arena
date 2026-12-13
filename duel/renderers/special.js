@@ -162,10 +162,45 @@ function drawFlanker(ctx, p, s, { body, dark, light }, rect) {
 function drawScout(ctx, p, s, { body, dark, light }, rect) {
   const shot = lastShot(p, s, 110),
     back = 4 * kick(shot, s.time, 110),
-    rail = eventFor(s.events, "rail", p.id, s.time, 500);
-  barrel(ctx, 7 - back, 0, 62, 8);
-  for (const x of [56, 62]) rect(x - back, -6, 3.5, 12, 1, STEEL_DARK);
-  muzzleFlash(ctx, shot, s.time, 69 - back, 0, 11);
+    rail = eventFor(s.events, "rail", p.id, s.time, 500),
+    charge = eventFor(s.events, "railCharge", p.id, s.time, 160),
+    now = s.serverTime ?? s.time,
+    spec = DuelKit.demo.rail,
+    // While the railgun is up, the rifle folds away and twin rails slide out.
+    up = p.railUntil > now ? Math.min(1, 1 - (p.railReadyAt - now) / spec.swap) : 0;
+  if (up > 0) {
+    const ready = p.railReadyAt <= now,
+      reach = 30 + 52 * up,
+      pulse = ready ? 0.55 + 0.45 * Math.sin(s.time / 70) : up * 0.6;
+    for (const y of [-6, 6]) rect(8, y - 2.5, reach, 5, 1.5, STEEL_DARK);
+    ctx.globalAlpha = pulse;
+    ctx.fillStyle = "#7fe9ff";
+    for (let i = 0; i < 4; i++) if (14 + i * 14 < reach) ctx.fillRect(14 + i * 14, -8, 4, 16);
+    ctx.fillRect(10, -1.5, reach - 4, 3);
+    ctx.globalAlpha = 1;
+    if (charge) {
+      ctx.globalAlpha = 1 - (s.time - charge.start) / 160;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(10 + reach, 0, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    // A ring tightens around the hull during the swap.
+    if (!ready) {
+      ctx.strokeStyle = "#7fe9ff";
+      ctx.globalAlpha = 0.8 * (1 - up);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 30 + 30 * (1 - up), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  } else {
+    barrel(ctx, 7 - back, 0, 62, 8);
+    for (const x of [56, 62]) rect(x - back, -6, 3.5, 12, 1, STEEL_DARK);
+    muzzleFlash(ctx, shot, s.time, 69 - back, 0, 11);
+  }
   if (rail) {
     // The barrel stays hot after a rail shot.
     ctx.globalAlpha = 1 - (s.time - rail.start) / 500;
