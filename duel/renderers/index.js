@@ -163,6 +163,60 @@ export function drawPlayerTank(ctx, p, s) {
   if (lift) drawHeat(ctx, x - 35, y - 61, p.burnStacks, burning);
   ctx.restore();
 }
+export function drawBouncePoint(ctx, x, y) {
+  ctx.save();
+  glow(ctx, x, y, 18, "#41ffc7", 0.9);
+  ctx.fillStyle = "#c1ffeb";
+  ctx.strokeStyle = "#113438";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(x, y, 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Only the Tracker receives this outline. Keep the scan above cover and smoke.
+export function drawScan(ctx, scan, scene) {
+  const { camera } = scene;
+  if (scan?.until > scene.serverTime) {
+    ctx.save();
+    ctx.translate(scan.x - camera.x, scan.y - camera.y);
+    const age = DuelKit.demo.mark.time - (scan.until - scene.serverTime);
+    const pulse = scene.reducedMotion ? 0 : 1 - ease(age / 330);
+    ctx.save();
+    ctx.rotate(pulse * Math.PI / 4);
+    const r = 41 + pulse * 24;
+    for (let i = 0; i < 4; i++) {
+      ctx.rotate(Math.PI / 2);
+      ctx.beginPath();
+      ctx.moveTo(r - 13, r);
+      ctx.lineTo(r, r);
+      ctx.lineTo(r, r - 13);
+      ctx.strokeStyle = "#401637";
+      ctx.lineWidth = 6;
+      ctx.stroke();
+      ctx.strokeStyle = pulse > 0.1 ? "#ffffff" : "#ff69ac";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.rotate(scan.bodyAngle || 0);
+    ctx.beginPath();
+    ctx.roundRect(-32, -28, 64, 56, 9);
+    ctx.rotate(scan.angle - (scan.bodyAngle || 0));
+    ctx.moveTo(12, 0);
+    ctx.arc(0, 0, 12, 0, 2 * Math.PI);
+    ctx.moveTo(12, 0);
+    ctx.lineTo(48, 0);
+    for (const [width, color] of [[5, "#39152c"], [2.5, "#ff94cf"]]) {
+      ctx.lineWidth = width;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
 // Turning brackets around a marked tank. They lock shut while it is snared.
 function drawMark(ctx, x, y, time, snared) {
   ctx.save();
@@ -265,6 +319,31 @@ function drawBlink(ctx, e, t, s) {
     left = 1 - t;
   ctx.save();
   ctx.strokeStyle = ctx.fillStyle = teamColor(s, e.id);
+  if (!s.reducedMotion) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.atan2(endY - y, endX - x));
+    const length = Math.hypot(endX - x, endY - y);
+    for (let i = -3; i <= 3; i++) {
+      const u = Math.min(1, t * 1.8 + Math.abs(i) * 0.05);
+      ctx.globalAlpha = 0.8 * (1 - u);
+      ctx.strokeStyle = i % 2 ? "#b5fbff" : "#c9a1ff";
+      ctx.lineWidth = i === 0 ? 4 : 1.7;
+      ctx.beginPath();
+      ctx.moveTo(length * u, 6 * i);
+      ctx.lineTo(length, 9 * i);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 4; i++) {
+      ctx.globalAlpha = 0.6 * left ** 3;
+      ctx.strokeStyle = "#befaff";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(length * (i + t) / 4, 0, 7, 30 * left, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   ctx.globalAlpha = 0.3 * left;
   ctx.lineWidth = 34 * left;
   ctx.lineCap = "round";
@@ -378,6 +457,27 @@ export function drawCombatEvents(ctx, events, s) {
       ctx.restore();
     }
     if (e.type === "explosion" && age < 420) {
+      if (e.effect === "charge" && !s.reducedMotion) {
+        const q = ease(age / 420);
+        ctx.save();
+        ctx.translate(e.x - s.camera.x, e.y - s.camera.y);
+        ctx.globalAlpha = 1 - q;
+        glow(ctx, 0, 0, e.radius, "#ff5626", 0.85);
+        for (let i = 0; i < 16; i++) {
+          ctx.rotate(Math.PI / 8);
+          const reach = e.radius * (0.47 + 0.5 * Math.sqrt(q)) * (0.86 + 0.14 * Math.sin(i * 5));
+          ctx.fillStyle = i % 2 ? "#ff7a28" : "#ffdb6c";
+          ctx.beginPath();
+          ctx.moveTo(12, -10);
+          ctx.lineTo(reach, 0);
+          ctx.lineTo(12, 10);
+          ctx.fill();
+          ctx.fillStyle = "#422b34";
+          ctx.fillRect(reach, -3, 6, 5);
+        }
+        discharge(ctx, e.radius * Math.sqrt(q), e.start, "#fff2c0", 22);
+        ctx.restore();
+      }
       // A flash, then a shockwave that stops at the blast radius.
       const t = Math.max(0, age) / 420,
         size = e.radius || 65,

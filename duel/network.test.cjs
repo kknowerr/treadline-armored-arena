@@ -4192,6 +4192,14 @@ test("Scout auto-detonates once at recharge and cannot stack devices", () => {
     const { r, a, b, start, use, advance } = duel("scout", "soldier");
     Object.assign(a, { x: 2400, y: 2500 });
     Object.assign(b, { x: 2600, y: 2500 });
+    const blasts = [];
+    a.ws = {
+      readyState: 1, bufferedAmount: 0,
+      send(raw) {
+        const event = JSON.parse(raw);
+        if (event.type === "explosion" && event.effect === "charge") blasts.push(event);
+      },
+    };
     use(a, "charge");
     const cd = a.cooldowns.charge - start;
     if (late) use(a, "charge", cd - 100);
@@ -4199,6 +4207,8 @@ test("Scout auto-detonates once at recharge and cannot stack devices", () => {
     assert.equal(b.hp, b.maxHp);
     advance(cd, 2);
     assert.equal(b.maxHp - b.hp, 106);
+    assert.equal(blasts.length, 1);
+    assert.equal(blasts[0].radius, require("./loadouts.js").demo.charge.radius);
     use(a, "charge", cd + 25);
     assert.equal(r.fields.filter(f => f.mode === "charge").length, 1);
   }
