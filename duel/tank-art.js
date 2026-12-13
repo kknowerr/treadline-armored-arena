@@ -183,7 +183,7 @@ function drawTile(cv, id, u = 2.2) {
 }
 const spriteBuffer = document.createElement("canvas");
 spriteBuffer.width = spriteBuffer.height = 900;
-function renderModel({ id, c, W, H, R, cx, cy, u, aim }) {
+function renderModel({ id, c, W, H, R, cx, cy, u, aim, shotAge = Infinity }) {
   if (!c || !R) return;
 
   const arrive = 1 - (1 - clamp(u / 0.64)) ** 4,
@@ -238,6 +238,7 @@ function renderModel({ id, c, W, H, R, cx, cy, u, aim }) {
   if (id === "mirage" && energy > 0.4) Object.assign(extra, { ambushShots: 3, ambushShotsUntil: 1e12 });
   if (id === "artillery" && energy)
     extra.siegeReadyAt = 20000 + 1000 * u + (1 - energy) * DuelKit.demo.orbital.deploy;
+  if (shotAge < 450) shot(u - shotAge / 1000);
   sprite(b, id, u * 1000, angle, base, travel, shots, extra);
   b.save();
   b.globalCompositeOperation = "source-atop";
@@ -254,6 +255,16 @@ function renderModel({ id, c, W, H, R, cx, cy, u, aim }) {
   c.shadowOffsetY = R * 0.07;
   c.drawImage(spriteBuffer, -90, -90, 180, 180);
   c.restore();
+  if (shotAge < 240) {
+    c.save();
+    c.rotate(angle);
+    c.globalAlpha = 1 - shotAge / 240;
+    const x = 50 + shotAge * 0.8;
+    line(c, Math.max(48, x - 30), 0, x, 0, "#ffae48", 4);
+    halo(c, x, 0, 14, "#ffde87ff");
+    dot(c, x, 0, 3.5, "#fff9d6");
+    c.restore();
+  }
   if (energy) fx(c, id, u, energy, angle, false);
   c.restore();
 }

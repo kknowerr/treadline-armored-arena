@@ -4,7 +4,7 @@
 
 Open **Friends · Account** to register a callsign and keep the current friend code and contacts. Save the private sign-in key in a password manager. Enter it on a second device to sign in. Anyone with that key can use the account. There is no email recovery. Sign out before leaving a shared browser. The host stores a verifier and callsign in the existing friends file. Back it up before updating, since older hosts may discard those fields on save. Settings remain local to each browser. Guests and the host's site password still work.
 
-The hangar cycles through sunset, thunderstorms and dawn. The side-view barrel tracks elevation and the Tank Info turret follows the cursor after the intro. Reduced motion keeps the scene still. Thunder follows the sound volume control.
+The hangar cycles through sunset, thunderstorms and dawn. The side-view barrel tracks elevation and the Tank Info turret follows the cursor after the intro. Click the backdrop, tank or menu controls to fire a cosmetic shot. Reduced motion limits the effect. Thunder and shots follow the sound volume control.
 
 In the Night Ops hangar, enter your callsign and choose a game mode. Create a room or join with a four-character code. Share the invite link from Tank Select or the waiting room. Open **Tank Info** to preview all 15 tanks, review their abilities and compare simulation results.
 

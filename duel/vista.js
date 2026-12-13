@@ -1,6 +1,11 @@
 // Cache the detailed terrain. Animate the sky and foreground independently.
 import { play } from "./sound.js";
-let animation, pointer;
+let animation, pointer, fireVista;
+// Capture before a menu control opens a dialog or switches screens.
+// Each resize replaces the drawing callback, never the event listener.
+document.addEventListener("click", event => {
+  if (event.button === 0 && $("scenery").getClientRects().length) fireVista?.(event);
+}, true);
 document.addEventListener("pointermove", e => {
   if (e.pointerType !== "touch") pointer = { x: e.clientX, y: e.clientY };
 });
@@ -214,11 +219,30 @@ export function paintVista() {
   const [front] = size($("weather"));
   let last = -Infinity, lastSky = -Infinity, tilt = -0.109, lastStrike = -1;
   const started = performance.now();
+  const shots = [];
+  const elevation = (x, y) => {
+    const box = front.canvas.getBoundingClientRect();
+    const dx = x - box.left - w * anchor - 51 * s;
+    const dy = y - box.top - base + 114 * s;
+    return max(-0.86, min(0.22, Math.atan2(dy, max(dx, 10)) + 0.092));
+  };
+  // This illustration is a local toy. Never send a match input from the menu.
+  fireVista = event => {
+    const now = performance.now();
+    if (shots.length >= 12) shots.shift();
+    const calm = $("motion").checked;
+    if (!calm && (event.clientX || event.clientY)) tilt = elevation(event.clientX, event.clientY);
+    shots.push({ at: now, angle: tilt });
+    play("cannon");
+    cancelAnimationFrame(animation);
+    last = -Infinity;
+    animate(now);
+  };
   function animate(now) {
     if (!$("scenery").getClientRects().length) return;
     const calm = $("motion").checked;
     if (!calm) animation = requestAnimationFrame(animate);
-    if (now - last < 32) return;
+    if (!calm && now - last < 32) return;
     last = now;
     const t = calm ? 0 : (now - started) / 1000;
     const cycle = t % 96, night = (1 - Math.cos(t * Math.PI / 48)) / 2;
@@ -260,14 +284,13 @@ export function paintVista() {
     }
     c = front;
     c.clearRect(0, 0, w, h);
-    const box = front.canvas.getBoundingClientRect();
-    if (pointer && !calm) {
-      const dx = pointer.x - box.left - w * anchor - 51 * s;
-      const dy = pointer.y - box.top - base + 114 * s;
-      const desired = Math.max(-0.86, Math.min(0.22, Math.atan2(dy, Math.max(dx, 10)) + 0.092));
-      tilt += (desired - tilt) * 0.17;
-    }
-    drawBarrel();
+    while (shots.length && now - shots[0].at >= (calm ? 120 : 850)) shots.shift();
+    const age = shots.length ? max(0, now - shots.at(-1).at) : Infinity;
+    if (pointer && !calm && age > 95) tilt += (elevation(pointer.x, pointer.y) - tilt) * 0.17;
+    const recoil = calm ? 0 : 17 * min(1, age / 30) * max(0, 1 - age / 280) ** 2;
+    drawBarrel(recoil);
+    for (const shot of shots) drawShot(shot.angle, max(0, now - shot.at), calm);
+    if (calm && shots.length) animation = requestAnimationFrame(animate);
     if (night) rect(0, 0, w, h, "rgba(5,16,38," + night * 0.39 + ")");
     if (storm) {
       c.save();
@@ -285,14 +308,47 @@ export function paintVista() {
       c.restore();
     }
   }
-  function drawBarrel() {
-    const hull = "#0b1621";
+  function gunFrame(angle) {
     c.save();
     c.translate(w * anchor, base);
     c.scale(s, s);
     c.rotate(-0.092);
     c.translate(61, -109);
-    c.rotate(tilt);
+    c.rotate(angle);
+  }
+  function drawShot(angle, age, calm) {
+    gunFrame(angle);
+    c.translate(234, 0);
+    const flash = max(0, 1 - age / 120);
+    if (flash) {
+      c.globalAlpha = flash;
+      halo(c, 10, 0, calm ? 19 : 86, "#ff9a36e6");
+      if (!calm) {
+        poly("#ffa22c", 0, -6, 30, -20, 23, -7, 75, 0, 26, 7, 34, 18, 0, 6);
+        poly("#fffac4", 0, -5, 19, -10, 48, 0, 19, 10, 0, 5);
+      }
+    }
+    if (!calm) {
+      // Leave smoke at the firing angle even as the turret follows the cursor.
+      const x = 1.45 * age;
+      c.globalAlpha = max(0, 1 - age / 570);
+      line(c, max(0, x - 85), 0, x, 0, "#ff762e", 6);
+      line(c, max(0, x - 54), 0, x, 0, "#fff4af", 3);
+      halo(c, x, 0, 20, "#ffd572ed");
+      const t = age / 850;
+      c.globalAlpha = (1 - t) ** 2;
+      for (let i = 1; i <= 10; i++) {
+        const dx = hash(i) * 110, dy = hash(i + 10) * 86 - 43;
+        dot(c, 6 + t * dx, t * dy - 30 * t, 5 + t * 22, "#e2d4bc5a");
+        dot(c, t * (dx + 52), dy * t * 2 + 42 * t * t, 2.2, "#ffb14e");
+      }
+    }
+    c.restore();
+  }
+  function drawBarrel(recoil) {
+    const hull = "#0b1621";
+    gunFrame(tilt);
+    c.translate(-recoil, 0);
     poly(hull, 0, -9, 46, -9, 54, -6, 209, -6, 209, 6, 55, 6, 45, 10, 0, 10);
     rect(197, -9, 37, 18, hull);
     rect(109, -8, 20, 16, hull);
