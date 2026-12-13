@@ -4369,3 +4369,19 @@ test("Switchyard lifts wait for tank clearance, cycle collision and emit smoke",
   assert.equal(r.fields.filter(f=>f.vent).length,2);
   assert.equal(z.levels[0],0);
 });
+
+test("combat events received after the frame timestamp wait for the next frame", async (t) => {
+  globalThis.DuelKit = require("./loadouts.js");
+  t.after(() => { delete globalThis.DuelKit; });
+  const { drawCombatEvents } = await import("./renderers/index.js");
+  const events = [{ type: "grenade_detonate", start: 1100, x: 0, y: 0 }];
+  const radii = [], noop = () => {};
+  const ctx = { save: noop, restore: noop, beginPath: noop, stroke: noop,
+    arc: (x, y, radius) => radii.push(radius) };
+  const s = { camera: { x: 0, y: 0 }, time: 1000 };
+  drawCombatEvents(ctx, events, s);
+  assert.deepEqual(radii, []);
+  s.time = 1100;
+  drawCombatEvents(ctx, events, s);
+  assert.deepEqual(radii, [8]);
+});
