@@ -97,6 +97,7 @@ function playerPublic(p) {
     repelSlowUntil: p.repelSlowUntil,
     tripUntil: p.tripUntil,
     pol: p.polUntil > Date.now() ? p.pol : null,
+    polarMove: p.polarMove || undefined,
     polarCast: p.polarCast ? { type: p.polarCast.type, until: p.polarCast.until } : undefined,
     polarity: p.classId === "lodestone" ? p.polarity : undefined,
     polBy: p.polBy,
@@ -460,6 +461,7 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1, map = "yard") {
     tripUntil: 0,
     revealUntil: 0,
     revealTeam: null,
+    polarMove: null,
     polarCast: null,
     polarity: "blue",
     pol: null,
@@ -640,6 +642,7 @@ function applyDamage(
   }
   if (p.hp <= 0) {
     p.alive = false;
+    p.polarMove = null;
     p.polarCast = null;
     p.cutAt = 0;
     p.queue.length = 0;
@@ -1195,6 +1198,7 @@ function tick(r, now) {
     }
   }
 
+  Lodestone.advance(r, now, broadcast, hitBy);
   for (const p of r.players.values()) {
     if (p.polarCast) {
       const released = Lodestone.step(r, p, now, broadcast, hitBy(p));
@@ -1312,7 +1316,8 @@ function tick(r, now) {
       Juggernaut.beforeMove(p, now);
       if (p.blitzEnd > now || p.stunnedUntil > now) continue;
       // A hop moves the tank by itself, toward its landing point.
-      if (!p.hopTicks) {
+      if (p.polarMove) p.angle = input.angle;
+      else if (!p.hopTicks) {
         const previousTravel = p.trackTravel || 0;
         move(p, input, obstacles(p, others(r, p), now), Kit.speed(p, now));
         const speed = Math.round(((p.trackTravel || 0) - previousTravel) / STEP);
@@ -1321,7 +1326,7 @@ function tick(r, now) {
       if (input.fire && p.classId !== "artillery")
         action(r, p, { type: "shoot", life: p.life, angle: input.angle }, now);
     }
-    if (p.alive) teleport(r, p, now);
+    if (p.alive && !p.polarMove) teleport(r, p, now);
     if (p.classId === "tesla") {
       if (p.grenadeCharges < 2 && p.grenadeRechargeAt && now >= p.grenadeRechargeAt) {
         p.grenadeCharges++;

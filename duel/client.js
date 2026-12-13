@@ -712,6 +712,7 @@ function speed(p, serverTime) {
 }
 // Mirrors how the host applies one input, including dashes.
 function simulate(p, input, others, serverTime) {
+  if (p.polarMove) return;
   if (Number.isFinite(input.dash)) startDash(p, input.dash, serverTime);
   dashStep(p, others, serverTime);
   hopStep(p, input, others);
@@ -1564,6 +1565,14 @@ function render(now, elapsed) {
     .filter((p) => !p.hidden)
     .map((p) => {
       if (p.id !== seat.id) return p;
+      // Both halves of a swap must use the same interpolation clock.
+      if (p.life === local.life && p.alive && local.alive &&
+          (p.polarMove || local.polarMove || begin.players.find(a => a.id === p.id)?.polarMove)) {
+        local.x = p.x;
+        local.y = p.y;
+        local.polarMove = p.polarMove;
+        smoothX = smoothY = 0;
+      }
       local.miniAngle = p.miniAngle;
       return local;
     });

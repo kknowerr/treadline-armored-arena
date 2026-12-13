@@ -3460,6 +3460,39 @@ test("Lodestone: invalid targets, EMP and death interrupt charging", () => {
   assert.equal(b.x, 2400);
 });
 
+test("Lodestone: Repel stops and stuns at contact with cover", () => {
+  const { a, b, r, use, start } = duel("lodestone", "soldier");
+  Object.assign(a, { x: 2800, y: 2500 });
+  Object.assign(b, { x: 3050, y: 2500, pol: "blue", polBy: a.id, polUntil: start + 5000 });
+  use(a, "repel");
+  tick(r, start + 250);
+  tick(r, start + 350);
+  assert(b.x > 3050 && !b.stunnedUntil);
+  tick(r, start + 450);
+  assert(!b.polarMove);
+  assert(arena.clear(b.x, b.y));
+  assert(!arena.clear(b.x + 9, b.y));
+  assert.equal(b.stunnedUntil, start + 1050);
+});
+
+test("Lodestone: Flip consumes the mark on landing, then drags the target", () => {
+  const { a, b, r, use, start } = duel("lodestone", "soldier");
+  Object.assign(a, { x: 2000, y: 2500 });
+  Object.assign(b, { x: 2400, y: 2500, pol: "red", polBy: a.id, polUntil: start + 5000 });
+  use(a, "flip");
+  tick(r, start + 250);
+  tick(r, start + 649);
+  assert(b.polUntil && b.hp === b.maxHp);
+  tick(r, start + 650);
+  assert.equal(b.polUntil, 0);
+  assert.equal(b.polarMove.type, "attract");
+  assert.equal(Math.round(b.x), 2000);
+  tick(r, start + 800);
+  assert.equal(Math.round(b.x), 2100);
+  tick(r, start + 950);
+  assert.equal(Math.round(b.x), 2200);
+});
+
 test("Lodestone: rounds mark red and blue, Attract pulls, Repel pushes, Polar Flip swaps, Grounded holds", () => {
   const { a, b, r, use, start } = duel("lodestone", "soldier");
   Object.assign(a, { x: 2000, y: 2500, angle: 0 });
@@ -3480,25 +3513,40 @@ test("Lodestone: rounds mark red and blue, Attract pulls, Repel pushes, Polar Fl
   assert.equal(b.x, 2400);
   tick(r, start + 1250);
   assert.equal(beforePull - b.hp, 23);
+  assert.equal(b.x, 2400);
+  tick(r, start + 1400);
+  assert.equal(Math.round(b.x), 2300);
+  tick(r, start + 1550);
   assert.equal(Math.round(b.x), 2200);
   Object.assign(b, { pol: "blue", polUntil: start + 5000 });
-  use(a, "repel", 1300);
-  tick(r, start + 1549);
+  use(a, "repel", 1600);
+  tick(r, start + 1849);
   assert.equal(Math.round(b.x), 2200);
-  tick(r, start + 1550);
-  assert.equal(b.repelSlowUntil, start + 2250);
+  tick(r, start + 1850);
+  assert.equal(b.repelSlowUntil, start + 2550);
+  assert.equal(Math.round(b.x), 2200);
+  tick(r, start + 2000);
+  assert.equal(Math.round(b.x), 2325);
+  tick(r, start + 2150);
   assert.equal(Math.round(b.x), 2450);
   // Unmarked, Attract does nothing and keeps its cooldown.
   a.cooldowns = {};
   b.polUntil = 0;
-  use(a, "attract", 1600);
+  use(a, "attract", 2200);
   assert(!a.polarCast);
   assert(!(a.cooldowns.attract > start));
   Object.assign(b, { x: 2500, pol: "red", polUntil: start + 9000 });
-  use(a, "flip", 1700);
-  tick(r, start + 1949);
+  use(a, "flip", 2300);
+  tick(r, start + 2549);
   assert.equal(a.x, 2000);
-  tick(r, start + 1950);
+  tick(r, start + 2550);
+  assert.equal(a.x, 2000);
+  tick(r, start + 2750);
+  assert.equal(Math.round(a.x), 2250);
+  assert.equal(Math.round(b.x), 2250);
+  assert(a.y - b.y > 60);
+  tick(r, start + 2950);
+  assert(!a.polarMove && !b.polarMove);
   assert.equal(Math.round(a.x), 2500);
   // Polar Flip's follow-up Attract reaches 450, so at 500 apart it stays put.
   assert.equal(Math.round(b.x), 2000);

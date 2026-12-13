@@ -9,7 +9,7 @@ import { drawDrones, drawScreen } from "./hive.js";
 import { drawStream, drawHeatState, drawSlug } from "./flamer.js";
 import { drawBeam, drawTether, drawOverhaul } from "./warden.js";
 import { drawBunker, drawTrips } from "./sapper.js";
-import { drawPolarityMark, drawPolarity, pulseDuration } from "./lodestone.js";
+import { drawMagneticWake, drawPolarityMark, drawPolarity, pulseDuration } from "./lodestone.js";
 import { drawLance, drawLens, drawTrails } from "./lancer.js";
 import { veil, drawMirageEvent, drawDecoyTag } from "./mirage.js";
 import { drawJuggernautState, drawRam } from "./juggernaut.js";
@@ -45,6 +45,7 @@ export function drawPlayerTank(ctx, p, s) {
       ctx.fill();
       ctx.restore();
     }
+    drawMagneticWake(ctx, p, s);
     drawWake(ctx, p, s);
   }
   (p.classId === "tesla"

@@ -51,6 +51,43 @@ export function drawLodestone(ctx, p, s, { body, dark, light }, rect) {
   hatch(ctx, 1, dark, light);
 }
 
+// Twin ribbons trace the path behind the moving hull. Anchor the tips to
+// the rendered position, including when the network interpolates two ticks.
+export function drawMagneticWake(ctx, p, s) {
+  const m = p.polarMove;
+  if (!m || s.reducedMotion) return;
+  const flip = m.type === "flip";
+  const color = (flip ? m.caster : m.type === "repel") ? BLUE : RED;
+  const along = (p.x - m.x) * Math.cos(m.angle) + (p.y - m.y) * Math.sin(m.angle);
+  const u = clamp(along / m.distance, 0, 1);
+  const arc = flip ? Math.min(88, m.distance * 0.32) : 0;
+  ctx.save();
+  ctx.translate(p.x - s.camera.x, p.y - s.camera.y);
+  ctx.rotate(m.angle);
+  ctx.lineCap = "round";
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 9; i++) {
+      const length = Math.min(along, 116);
+      const x = -length * i / 9, end = -length * (i + 1) / 9;
+      const offset = (d) => {
+        const v = u + d / m.distance;
+        return side * (24 - d * 0.08) + 2 * arc * (v * (1 - v) - u * (1 - u));
+      };
+      ctx.globalAlpha = (1 - i / 9) * Math.sin(Math.PI * u);
+      ctx.beginPath();
+      ctx.moveTo(x, offset(x));
+      ctx.lineTo(end, offset(end));
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 8 - i * 0.7;
+      ctx.stroke();
+      ctx.strokeStyle = "#e9ffff";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 // A ring of the mark's colour round a tank a Lodestone has marked.
 export function drawPolarityMark(ctx, p, s) {
   if (!p.pol || !(p.polUntil > s.serverTime)) return;
@@ -153,10 +190,11 @@ export function drawPolarity(ctx, e, t, s) {
       ctx.moveTo(0, 0);
       ctx.quadraticCurveTo(length / 2, arc, length, 0);
       ctx.stroke();
-      const u = s.reducedMotion ? 0.5 : ease(t);
+      const progress = t * pulseDuration("flip") / DuelKit.demo.polarity.flipTime;
+      const u = s.reducedMotion ? 0.5 : ease(progress);
       if (!s.reducedMotion)
         for (let i = 1; i <= 8; i++) {
-          const v = ease(Math.max(0, t - i * 0.014));
+          const v = ease(progress - i * 0.035);
           glow(ctx, length * v, 2 * arc * v * (1 - v), 16 - i, color, 0.65 - i * 0.07);
         }
       glow(ctx, length * u, 2 * arc * u * (1 - u), 24, color, 1);
