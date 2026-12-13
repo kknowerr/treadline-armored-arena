@@ -2,6 +2,7 @@ import { networkClock } from "./network-clock.js";
 import { insignia, itemMarks } from "./armory-icons.js";
 import {
   drawYard,
+  drawCoverShadows,
   drawPortals,
   drawGrass,
   drawRadar,
@@ -1542,6 +1543,11 @@ function render(now, elapsed) {
   drawYard(ctx, camera, viewWidth(), viewHeight());
   drawRocks(ctx, camera, end.rocks, serverNow(now));
   drawPortals(ctx, camera, serverNow(now) - latest.startsAt, now);
+  // Shade the floor your team can't see, where enemies could be hiding.
+  if (settings.prefs.shadows && watched.alive)
+    drawCoverShadows(ctx, camera, ffa()
+      ? [watched]
+      : players.filter((p) => p.alive && !p.decoy && p.team === watched.team));
   drawTrail(players, now);
   const scene = {
     reducedMotion: $("motion").checked,

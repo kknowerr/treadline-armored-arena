@@ -59,6 +59,7 @@ export function setupSettings(clear) {
     dash: saved.dash === "mouse" ? "mouse" : "move",
     contrast: !!saved.contrast,
     describe: saved.describe !== false,
+    shadows: saved.shadows !== false,
     autofire: !!saved.autofire,
     volume: Number.isFinite(saved.volume)
       ? Math.max(0, Math.min(100, saved.volume))
@@ -100,6 +101,7 @@ export function setupSettings(clear) {
     get("dashMode").value = prefs.dash;
     get("contrast").checked = prefs.contrast;
     get("describe").checked = prefs.describe;
+    get("shadows").checked = prefs.shadows;
     get("volume").value = prefs.volume;
     get("volumeText").textContent = prefs.volume ? prefs.volume + "%" : "Off";
     setVolume(prefs.volume);
@@ -204,6 +206,10 @@ export function setupSettings(clear) {
     prefs.contrast = e.target.checked;
     save();
     refresh();
+  };
+  get("shadows").onchange = (e) => {
+    prefs.shadows = e.target.checked;
+    save();
   };
   get("describe").onchange = (e) => {
     prefs.describe = e.target.checked;
