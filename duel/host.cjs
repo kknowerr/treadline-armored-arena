@@ -52,6 +52,7 @@ const assets = new Set([
   "selection.js",
   "tank-art.js",
   "vista.js",
+  "menu-shots.js",
   "night-ops.css",
   "fonts/Barlow-OFL.txt",
   "fonts/Barlow500.ttf",

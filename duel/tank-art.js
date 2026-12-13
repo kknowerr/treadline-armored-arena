@@ -255,16 +255,6 @@ function renderModel({ id, c, W, H, R, cx, cy, u, aim, shotAge = Infinity }) {
   c.shadowOffsetY = R * 0.07;
   c.drawImage(spriteBuffer, -90, -90, 180, 180);
   c.restore();
-  if (shotAge < 240) {
-    c.save();
-    c.rotate(angle);
-    c.globalAlpha = 1 - shotAge / 240;
-    const x = 50 + shotAge * 0.8;
-    line(c, Math.max(48, x - 30), 0, x, 0, "#ffae48", 4);
-    halo(c, x, 0, 14, "#ffde87ff");
-    dot(c, x, 0, 3.5, "#fff9d6");
-    c.restore();
-  }
   if (energy) fx(c, id, u, energy, angle, false);
   c.restore();
 }

@@ -1,3 +1,4 @@
+import { fireRound, targetPoint, trajectory } from "./menu-shots.js";
 // Cache the detailed terrain. Animate the sky and foreground independently.
 import { play } from "./sound.js";
 let animation, pointer, fireVista;
@@ -220,19 +221,26 @@ export function paintVista() {
   let last = -Infinity, lastSky = -Infinity, tilt = -0.109, lastStrike = -1;
   const started = performance.now();
   const shots = [];
-  const elevation = (x, y) => {
+  // Same pivot as gunFrame, transformed into viewport coordinates.
+  const bearing = target => {
     const box = front.canvas.getBoundingClientRect();
-    const dx = x - box.left - w * anchor - 51 * s;
-    const dy = y - box.top - base + 114 * s;
-    return max(-0.86, min(0.22, Math.atan2(dy, max(dx, 10)) + 0.092));
+    const x = box.left + w * anchor + (61 * Math.cos(0.092) - 109 * Math.sin(0.092)) * s;
+    const y = box.top + base - (61 * Math.sin(0.092) + 109 * Math.cos(0.092)) * s;
+    return trajectory({ x, y }, 234 * s, target);
   };
+  let barrelScale = 1;
   // This illustration is a local toy. Never send a match input from the menu.
   fireVista = event => {
     const now = performance.now();
     if (shots.length >= 12) shots.shift();
     const calm = $("motion").checked;
-    if (!calm && (event.clientX || event.clientY)) tilt = elevation(event.clientX, event.clientY);
-    shots.push({ at: now, angle: tilt });
+    const target = targetPoint(event), path = bearing(target);
+    if (!calm) {
+      tilt = path.angle + 0.092;
+      barrelScale = path.length / (234 * s);
+    }
+    shots.push({ at: now, angle: tilt, length: barrelScale * 234 });
+    fireRound(path, target, event, calm);
     play("cannon");
     cancelAnimationFrame(animation);
     last = -Infinity;
@@ -286,10 +294,16 @@ export function paintVista() {
     c.clearRect(0, 0, w, h);
     while (shots.length && now - shots[0].at >= (calm ? 120 : 850)) shots.shift();
     const age = shots.length ? max(0, now - shots.at(-1).at) : Infinity;
-    if (pointer && !calm && age > 95) tilt += (elevation(pointer.x, pointer.y) - tilt) * 0.17;
+    if (!calm && age > 120) {
+      if (pointer) {
+        const delta = bearing(pointer).angle + 0.092 - tilt;
+        tilt += Math.atan2(Math.sin(delta), Math.cos(delta)) * 0.24;
+      }
+      barrelScale += (1 - barrelScale) * 0.25;
+    }
     const recoil = calm ? 0 : 17 * min(1, age / 30) * max(0, 1 - age / 280) ** 2;
     drawBarrel(recoil);
-    for (const shot of shots) drawShot(shot.angle, max(0, now - shot.at), calm);
+    for (const shot of shots) drawShot(shot, max(0, now - shot.at), calm);
     if (calm && shots.length) animation = requestAnimationFrame(animate);
     if (night) rect(0, 0, w, h, "rgba(5,16,38," + night * 0.39 + ")");
     if (storm) {
@@ -316,9 +330,9 @@ export function paintVista() {
     c.translate(61, -109);
     c.rotate(angle);
   }
-  function drawShot(angle, age, calm) {
-    gunFrame(angle);
-    c.translate(234, 0);
+  function drawShot(shot, age, calm) {
+    gunFrame(shot.angle);
+    c.translate(shot.length, 0);
     const flash = max(0, 1 - age / 120);
     if (flash) {
       c.globalAlpha = flash;
@@ -330,11 +344,6 @@ export function paintVista() {
     }
     if (!calm) {
       // Leave smoke at the firing angle even as the turret follows the cursor.
-      const x = 1.45 * age;
-      c.globalAlpha = max(0, 1 - age / 570);
-      line(c, max(0, x - 85), 0, x, 0, "#ff762e", 6);
-      line(c, max(0, x - 54), 0, x, 0, "#fff4af", 3);
-      halo(c, x, 0, 20, "#ffd572ed");
       const t = age / 850;
       c.globalAlpha = (1 - t) ** 2;
       for (let i = 1; i <= 10; i++) {
@@ -348,6 +357,7 @@ export function paintVista() {
   function drawBarrel(recoil) {
     const hull = "#0b1621";
     gunFrame(tilt);
+    c.scale(barrelScale, 1);
     c.translate(-recoil, 0);
     poly(hull, 0, -9, 46, -9, 54, -6, 209, -6, 209, 6, 55, 6, 45, 10, 0, 10);
     rect(197, -9, 37, 18, hull);
