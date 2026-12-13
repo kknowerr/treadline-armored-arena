@@ -248,6 +248,29 @@ function drawScout(ctx, p, s, { body, dark, light }, rect) {
     muzzleFlash(ctx, shot, s.time, 69 - back, 0, 11);
   }
   if (rail) {
+    // Vent sideways from the muzzle as the rails retract.
+    if (!s.reducedMotion) {
+      const t = clamp((s.time - rail.start) / 500, 0, 1);
+      ctx.save();
+      ctx.translate(67, 0);
+      ctx.globalAlpha = (1 - t) ** 2;
+      ctx.lineWidth = 3 - t;
+      ctx.strokeStyle = "#caffff";
+      ctx.beginPath();
+      ctx.ellipse(42 * t, 0, 6 + 18 * t, 8 + 63 * t, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 7; i++) {
+          const u = Math.sqrt(t) * (1 - i / 10);
+          ctx.globalAlpha = (1 - t) * 0.44;
+          ctx.fillStyle = i % 2 ? "#c0edff" : "#f2ffff";
+          ctx.beginPath();
+          ctx.arc(-24 * u + 5 * Math.cos(i * 4), side * (6 + u * 61), 3 + 9 * t, 0, 2 * Math.PI);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
     // The barrel stays hot after a rail shot.
     ctx.globalAlpha = 1 - (s.time - rail.start) / 500;
     ctx.fillStyle = "#e9fbff";
@@ -292,6 +315,7 @@ function drawTracker(ctx, p, s, { body, dark, light }, rect) {
   ctx.fillStyle = loaded || "#20282b";
   for (const x of [79, 83]) ctx.fillRect(x - back, -4, 1.8, 8);
   if (loaded) {
+    glow(ctx, 87 - back, 0, 15, loaded, 0.9);
     ctx.globalAlpha = 0.55 + 0.35 * Math.sin(s.time / 110);
     ctx.fillRect(36 - back, -1.5, 38, 3);
     ctx.globalAlpha = 1;

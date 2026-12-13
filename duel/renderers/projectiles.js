@@ -111,6 +111,36 @@ function bullet(ctx, b, c, ally) {
     ctx.stroke();
     ctx.globalAlpha = 1;
   };
+  if (b.classId === "tracker") {
+    const bounce = b.bounces !== undefined;
+    const color = bounce ? "#51ffc3" : t.glow;
+    const distance = b.turn ? Math.hypot(b.x - b.turn.x, b.y - b.turn.y) : b.travel;
+    const length = Math.min(distance ?? 110, bounce ? 72 : 129);
+    if (length > 1) {
+      const wake = ctx.createLinearGradient(-length, 0, 0, 0);
+      wake.addColorStop(0, color + "00");
+      wake.addColorStop(1, color);
+      trail(wake, 7, -length, 0, 0.52);
+      trail(wake, 2, -length, 0, 1);
+    }
+    if (b.turn && distance < 180) {
+      ctx.save();
+      ctx.rotate(-b.angle);
+      ctx.translate(b.turn.x - b.x, b.turn.y - b.y);
+      ctx.globalAlpha = 1 - distance / 180;
+      glow(ctx, 0, 0, 26, color, 1);
+      discharge(ctx, 9 + distance / 7, b.bounces, color, 8);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(-3, -3, 6, 6);
+      ctx.restore();
+    }
+  }
+  if (b.pol) {
+    const pole = b.pol === "red" ? "#ff6464" : "#5aafff";
+    glow(ctx, -6, 0, 18, pole, 0.85);
+    trail(pole, 5, -32, 0, 0.75);
+    trail("#ffffff", 1.5, -26, 0, 0.88);
+  }
   // Electric streak remains visible with special ammo equipped.
   if (b.classId === "tesla") {
     const electric = b.capacitor ? "#fff088" : "#71edff";
@@ -200,6 +230,13 @@ function bullet(ctx, b, c, ally) {
       ctx.stroke();
     }
   } else round(10, 6, 2);
+  if (b.bounces !== undefined) {
+    glow(ctx, 8, 0, 20, "#32ffb1", 0.95);
+    ctx.fillStyle = "#edfff6";
+    ctx.beginPath();
+    ctx.arc(8, 0, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 }
 function missile(ctx, m, c, ally) {
@@ -571,7 +608,18 @@ const zones = {
       ctx.fillStyle = "#3a2a24";
       plate(ctx, -20 * near, -20 * near, 40 * near, 40 * near, 4, "#3a2a24");
       ctx.globalAlpha = visible;
-      ctx.translate(0, -300 * (1 - near));
+      // Sway under the canopy, then settle exactly on the indicated landing point.
+      const sway = Math.sin(near * 2 * Math.PI) * (1 - near);
+      ctx.translate(42 * sway, -300 * (1 - near) * (1 - 0.27 * near));
+      ctx.rotate(-0.24 * sway);
+      ctx.strokeStyle = "#ffe7b6";
+      ctx.lineWidth = 2;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(46 * side, -50);
+        ctx.lineTo(50 * side, -74 - 18 * Math.sin(near * 12 + side));
+        ctx.stroke();
+      }
       ctx.strokeStyle = "#6b5a40";
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -588,7 +636,25 @@ const zones = {
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-    } else pulse(ctx, 26, pickup, (t / 1400) % 1, "#e8b23a", 4);
+      for (const offset of [-20, 0, 20]) {
+        ctx.fillStyle = offset ? "#e87928" : "#fff1be";
+        ctx.beginPath();
+        ctx.moveTo(offset - 7, -52);
+        ctx.quadraticCurveTo(offset * 0.6, -84, 0, -89);
+        ctx.quadraticCurveTo(offset * 0.6 + 9, -80, offset + 7, -52);
+        ctx.fill();
+      }
+    } else {
+      pulse(ctx, 26, pickup, (t / 1400) % 1, "#e8b23a", 4);
+      const hit = (age - fall) / 420;
+      if (hit < 1) {
+        ctx.save();
+        ctx.globalAlpha *= 1 - hit;
+        discharge(ctx, 32 + 65 * hit, f.born, "#ffe7ab", 18);
+        ctx.restore();
+        ctx.scale(1 + 0.16 * Math.sin(hit * 2 * Math.PI) * (1 - hit), 1 - 0.24 * Math.sin(hit * 2 * Math.PI) * (1 - hit));
+      }
+    }
     plate(ctx, -20, -20, 40, 40, 4, "#b98a4a");
     ctx.fillStyle = "#8a6230";
     ctx.fillRect(-18, -9, 36, 4);
