@@ -475,6 +475,14 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
   $("intel").onclick = () => page(true);
   $("notes").onclick = notes;
   $("details").onclick = () => ability(selected);
+  for (const control of document.querySelectorAll(".launchRow :is(.entry, .major, .secondary)")) {
+    control.addEventListener("pointermove", (event) => {
+      if (reduced() || event.pointerType === "touch") return;
+      const { left, top } = control.getBoundingClientRect();
+      control.style.setProperty("--pointer", (event.clientX - left) + "px " + (event.clientY - top) + "px");
+    });
+    control.addEventListener("pointerleave", () => control.style.removeProperty("--pointer"));
+  }
   drawTile($("patchArt"), "gunner");
 
   $("friends").onclick = () => {

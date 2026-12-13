@@ -3,7 +3,7 @@ import { size, hash, noise, line, dot, halo, ring } from "./tank-art.js";
 const { abs, min, max } = Math;
 const $ = (id) => document.getElementById(id);
 export function paintVista() {
-  const [c, w, h] = size($("vista"));
+  let [c, w, h] = size($("vista"));
   if (!w || !h) return;
   const narrow = w <= 950,
     phone = w <= 620;
@@ -47,9 +47,11 @@ export function paintVista() {
   halo(c, x0, y0, min(h * 0.28, w * 0.24), "#ffb85ebb");
   dot(c, x0, y0, s * 68, "#ffedbd");
   halo(c, x0, y0, 110 * s, "#fffbb7a0");
-  // Strips of windswept cloud, broken up along the horizon.
+  // Overscan the sky so the moving edges never enter the viewport.
+  const [clouds, width] = size($("clouds"));
+  c = clouds;
   for (let i = 0; i < 77; i++) {
-    const x = w * hash(i + 412),
+    const x = width * hash(i + 412),
       y = hash(i + 13) * h * 0.49 + h * 0.07,
       r = (0.03 + hash(i + 48) * 0.18) * w,
       t = (2 + hash(i + 84) * 20) * s;
@@ -63,6 +65,8 @@ export function paintVista() {
     }
     poly(y / h > 0.41 ? "#ffbd8526" : "#13213447", ...verts);
   }
+  // Keep terrain and foreground shading above the moving cloud layer.
+  [c] = size($("ridge"));
   function pine(x, y, r, color, seed) {
     const a = [x, y - r];
     for (let i = 1; i <= 8; i++) {
@@ -217,24 +221,21 @@ export function paintVista() {
     h,
     gradient(0, 0, 0, h, [0, "#07121a45"], [0.3, "#0c172000"], [0.76, "#0b121a00"], [1, "#080f17e5"]),
   );
-  if (!document.querySelector(".dust").children.length)
-    for (let i = 0; i < 40; i++) {
-      const mote = document.createElement("i"),
-        r = 0.7 + hash(88 + i) * 2.1;
-      mote.style.cssText =
-        "left:" +
-        hash(i + 74) * 32 +
-        "%;top:" +
-        (70 + hash(i + 42) * 38) +
-        "%;width:" +
-        r +
-        "px;height:" +
-        r +
-        "px;animation-duration:" +
-        (3 + hash(i) * 7) +
-        "s;animation-delay:-" +
-        hash(i + 49) * 12 +
-        "s";
-      document.querySelector(".dust").append(mote);
-    }
+  const dust = document.querySelector(".dust");
+  if (dust.children.length) return;
+  for (let i = 0; i < 40; i++) {
+    const mote = document.createElement("i"),
+      r = 0.7 + hash(88 + i) * 2.1,
+      duration = 16 + hash(i) * 14;
+    Object.assign(mote.style, {
+      left: hash(i + 74) * 32 + "%",
+      top: 70 + hash(i + 42) * 38 + "%",
+      width: r + "px",
+      height: r + "px",
+      animationDuration: duration + "s",
+      animationDelay: -hash(i + 49) * duration + "s",
+    });
+    mote.style.setProperty("--drift", (hash(i + 12) * 90 - 25) + "px");
+    dust.append(mote);
+  }
 }
