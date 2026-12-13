@@ -323,6 +323,62 @@ export function drawYard(ctx, camera, width = ctx.canvas.width, height = ctx.can
   drawWalls(ctx);
   ctx.restore();
 }
+// Cover shadows: the floor no one on your team can see, the same area where
+// the host hides enemies. Each eye casts a shadow from every wall box; a spot
+// is shaded only when it is in every teammate's shadow.
+const REACH = 6000;
+let shade = null;
+function castFrom(eye) {
+  const path = new Path2D();
+  for (const [a, b, w, h] of DuelMap.walls) {
+    if (eye.x > a && eye.x < a + w && eye.y > b && eye.y < b + h) continue;
+    const c = [[a, b], [a + w, b], [a + w, b + h], [a, b + h]];
+    // Outward normals of the edges c0-c1, c1-c2, c2-c3, c3-c0.
+    const out = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+    for (let i = 0; i < 4; i++) {
+      const [p, q] = [c[i], c[(i + 1) % 4]];
+      // Only edges facing away from the eye cast the shadow.
+      if (out[i][0] * (eye.x - p[0]) + out[i][1] * (eye.y - p[1]) >= 0) continue;
+      const far = ([x, y]) => {
+        const dx = x - eye.x, dy = y - eye.y, d = Math.hypot(dx, dy) || 1;
+        return [x + (dx / d) * REACH, y + (dy / d) * REACH];
+      };
+      const [fq, fp] = [far(q), far(p)];
+      path.moveTo(p[0], p[1]);
+      path.lineTo(q[0], q[1]);
+      path.lineTo(fq[0], fq[1]);
+      path.lineTo(fp[0], fp[1]);
+      path.closePath();
+    }
+  }
+  return path;
+}
+export function drawCoverShadows(ctx, camera, eyes) {
+  if (!eyes.length || typeof document === "undefined") return;
+  const { width, height } = ctx.canvas;
+  shade ||= document.createElement("canvas");
+  if (shade.width !== width || shade.height !== height) {
+    shade.width = width;
+    shade.height = height;
+  }
+  const s = shade.getContext("2d");
+  s.setTransform(1, 0, 0, 1, 0, 0);
+  s.globalCompositeOperation = "source-over";
+  s.clearRect(0, 0, width, height);
+  s.setTransform(ctx.getTransform());
+  s.translate(-camera.x, -camera.y);
+  s.fillStyle = "#0b1520";
+  eyes.forEach((eye, i) => {
+    // Later eyes keep only the shadow they share with the earlier ones.
+    s.globalCompositeOperation = i ? "destination-in" : "source-over";
+    s.fill(castFrom(eye), "nonzero");
+  });
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 0.34;
+  ctx.drawImage(shade, 0, 0);
+  ctx.restore();
+}
 // Teleporter pads. Each pair shares a colour, a dotted line joins them on the
 // minimap, and the rims flash in the last two seconds before the pairs change.
 let portalTime = 0;
