@@ -1,3 +1,4 @@
+const { attempt } = require("./combat-metrics.cjs");
 // Warden: the repair beam, Tether, Bulkhead and Overhaul.
 const { randomUUID } = require("node:crypto");
 const Kit = require("./loadouts.js");
@@ -33,6 +34,7 @@ function reaches(r, p, o, now) {
 // One beam tick, in place of a round. It keeps hold of its tank while fire is
 // held, or locks on to the tank nearest the aim.
 function beam(r, p, now, hitBy, emit) {
+  const attack = r.metrics && attempt(r, p, "primary");
   let o = p.beamAt > now - BEAM.hold && r.players.get(p.beamTarget);
   if (!o || !reaches(r, p, o, now)) {
     o = [...r.players.values()]
@@ -68,7 +70,7 @@ function beam(r, p, now, hitBy, emit) {
   // Aegis Shield blocks it from the front.
   const a = Math.atan2(o.y - p.y, o.x - p.x);
   if (o.shieldUntil > now && Math.cos(o.angle - a - Math.PI) > 0.4) return;
-  const dealt = hitBy(p)(r, o, amount, o.x, o.y, false, { pen: Kit.penetration(p, now) });
+  const dealt = hitBy(p, "primary", attack)(r, o, amount, o.x, o.y, false, { pen: Kit.penetration(p, now) });
   if (dealt && Kit.has(p, "draining")) heal(p, p, Math.round(dealt * Kit.demo.draining.share));
 }
 

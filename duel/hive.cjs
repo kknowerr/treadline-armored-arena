@@ -144,7 +144,7 @@ function stepDrone(r, d, owner, slot, now, hitBy, emit) {
       list.sort((x, y) => Math.hypot(x.x - d.x, x.y - d.y) - Math.hypot(y.x - d.x, y.y - d.y))[0];
   if (!target) return true;
   d.nextShot = now + DRONE.every;
-  hitBy(owner)(r, target, DRONE.damage, target.x, target.y);
+  hitBy(owner, "drone")(r, target, DRONE.damage, target.x, target.y);
   emit(r, { type: "droneShot", id: d.id, x: d.x, y: d.y, tx: target.x, ty: target.y });
   return true;
 }
@@ -164,7 +164,7 @@ function stepMicro(r, d, owner, now, hitBy, emit) {
     wall = arena.hit(d.x, d.y, ex, ey);
   for (const t of foes(r, owner))
     if (Math.hypot(t.x - ex, t.y - ey) < SWARM.radius + 30) {
-      hitBy(owner)(r, t, SWARM.damage, ex, ey, true);
+      hitBy(owner, "swarm")(r, t, SWARM.damage, ex, ey, true);
       emit(r, { type: "explosion", x: ex, y: ey, radius: 26 });
       return false;
     }

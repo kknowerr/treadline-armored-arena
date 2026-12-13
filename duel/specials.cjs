@@ -1,6 +1,7 @@
 const Latency = require("./latency.cjs");
 const { heal } = require("./match-stats.cjs");
 const arena = require("./map.js");
+const { attempt } = require("./combat-metrics.cjs");
 const Ballistics = require("./ballistics.cjs");
 const { randomUUID } = require("node:crypto");
 const Kit = require("./loadouts.js");
@@ -287,7 +288,7 @@ function stepPlayer(r, p, now, hit, emit) {
         Math.cos(angle) < Math.cos(spec.halfAngle)
       )
         continue;
-      hit(r, t, 70, t.x, t.y, false, { ult: empowered });
+      hit(r, t, 70, t.x, t.y, false, { ult: empowered, source: "hammer" });
       t.stunnedUntil = now + (empowered ? 1400 : 800);
       t.dashTicks = 0;
     }
@@ -321,7 +322,7 @@ function stepPlayer(r, p, now, hit, emit) {
         const struck = !p.blitzHit && nearest(enemies(r, p), p);
         if (struck && distance(p, struck) <= 68) {
           p.blitzHit = true;
-          hit(r, struck, 125, struck.x, struck.y, false, { ult: true });
+          hit(r, struck, 125, struck.x, struck.y, false, { ult: true, source: "blitz" });
         }
       }
     }
@@ -339,6 +340,7 @@ function stepPlayer(r, p, now, hit, emit) {
       y: p.y + Math.sin(p.angle) * 45 + Math.cos(p.angle) * offset,
       born: now,
     });
+    attempt(r, p, "volley", r.missiles.at(-1));
     p.volleyAt += Kit.demo.volley.interval;
     p.volleyRounds--;
   }
@@ -353,7 +355,7 @@ function stepPlayer(r, p, now, hit, emit) {
     const { radius, damage, arena: size, time, guard } = Kit.demo.slam;
     p.landing = false;
     for (const t of enemies(r, p))
-      if (distance(p, t) < radius) hit(r, t, damage, p.x, p.y, true, { ult: true });
+      if (distance(p, t) < radius) hit(r, t, damage, p.x, p.y, true, { ult: true, source: "slam" });
     Hive.zone(r, p, p.x, p.y, radius, damage, emit, now);
     const f = zone(r, p, "slam", size, time, now);
     // "held" says, for each enemy, whether it is inside, was pulled back or is free.
@@ -365,7 +367,7 @@ function stepPlayer(r, p, now, hit, emit) {
     const { radius, damage } = Kit.demo.hop;
     p.landing = false;
     for (const t of enemies(r, p))
-      if (distance(p, t) < radius) hit(r, t, damage);
+      if (distance(p, t) < radius) hit(r, t, damage, p.x, p.y, false, { source: "hop" });
     Hive.zone(r, p, p.x, p.y, radius, damage, emit, now);
     Walls.crater(r, p, CRATERS.hop);
     emit(r, { type: "explosion", x: p.x, y: p.y, radius });

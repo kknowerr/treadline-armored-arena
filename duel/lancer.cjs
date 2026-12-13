@@ -1,3 +1,4 @@
+const { attempt } = require("./combat-metrics.cjs");
 // Lancer: the ramping beam, Focus Lens, Vent Dash, Prism Spread and Overheat.
 const Kit = require("./loadouts.js");
 const arena = require("./map.js");
@@ -35,6 +36,7 @@ function trace(r, p, angle, now) {
 
 // One beam tick, in place of a round.
 function beam(r, p, now, gap, hitBy, emit) {
+  const attack = r.metrics && attempt(r, p, "primary");
   if (p.lanceOffUntil > now) return;
   // Overheat: six seconds of firing shuts the beam off for one.
   if (now - (p.lanceAt || 0) > 300) p.lanceSince = now;
@@ -83,7 +85,7 @@ function beam(r, p, now, gap, hitBy, emit) {
     // Aegis Shield blocks it from the front.
     const a = Math.atan2(o.y - p.y, o.x - p.x);
     if (o.shieldUntil > now && Math.cos(o.angle - a - Math.PI) > 0.4) continue;
-    const dealt = hitBy(p)(r, o, amount, o.x, o.y, false, { pen: Kit.penetration(p, now) });
+    const dealt = hitBy(p, "primary", attack)(r, o, amount, o.x, o.y, false, { pen: Kit.penetration(p, now) });
     if (dealt && Kit.has(p, "draining")) heal(p, p, Math.round(dealt * Kit.demo.draining.share));
   }
   p.lanceRamp = ramp;
@@ -125,7 +127,7 @@ function step(r, now, hitBy) {
     for (const o of foes(r, owner))
       if (!burnt.has(o.id) && Math.hypot(o.x - t.x, o.y - t.y) < VENT.radius + 30) {
         burnt.add(o.id);
-        hitBy(owner)(r, o, VENT.dps / 4, o.x, o.y);
+        hitBy(owner, "ventdash")(r, o, VENT.dps / 4, o.x, o.y);
       }
   }
 }

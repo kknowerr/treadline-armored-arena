@@ -1,6 +1,7 @@
 const { freshStats, heal, publicStats } = require("./match-stats.cjs");
 const Latency = require("./latency.cjs");
 const Flanker = require("./flanker.cjs");
+const { attempt } = require("./combat-metrics.cjs");
 const Ballistics = require("./ballistics.cjs");
 const arena = require("./map.js");
 const crypto = require("node:crypto");
@@ -563,7 +564,7 @@ function applyDamage(
   x,
   y,
   blast = false,
-  { pen = 0, pierce = false, by = null, ult = false } = {},
+  { pen = 0, pierce = false, by = null, ult = false, source = "other", attack } = {},
 ) {
   const now = Date.now();
   if (
@@ -587,7 +588,7 @@ function applyDamage(
     const moved = amount * DEMO.tether.share;
     amount -= moved;
     warden.sharing = true;
-    applyDamage(r, warden, moved, warden.x, warden.y, blast, { pen, pierce, by, ult });
+    applyDamage(r, warden, moved, warden.x, warden.y, blast, { pen, pierce, by, ult, source, attack });
     warden.sharing = false;
   }
   // Brace takes a share off everything.
@@ -626,7 +627,10 @@ function applyDamage(
   }
   p.hp -= damage - absorbed;
   p.matchStats.taken += damage;
-  if (by && by.team !== p.team) by.matchStats.dealt += damage;
+  if (by && by.team !== p.team) {
+    by.matchStats.dealt += damage;
+    r.metrics?.damage(by, source, attack, damage);
+  }
   p.cloakUntil = 0;
   broadcast(r, { type: "damage", id: p.id, amount, x: x ?? p.x, y: y ?? p.y });
   if (r.training) {
@@ -652,9 +656,9 @@ function applyDamage(
 }
 // Damage dealt by this tank, so free-for-all can credit the kill.
 const hitBy =
-  (owner) =>
+  (owner, source, attack) =>
   (r, p, amount, x, y, blast, options) =>
-    applyDamage(r, p, amount, x, y, blast, { ...options, by: owner });
+    applyDamage(r, p, amount, x, y, blast, { source, attack, ...options, by: owner });
 function scoreKill(r, p, by, now) {
   const { kills, killPay, deathPay } = DEMO.ffa;
   p.deaths++;
@@ -1090,7 +1094,7 @@ function action(r, p, m, now = Date.now()) {
   } else if (p.classId === "mountaineer") Mountain.use(r, p, m, now, broadcast);
   else if (p.classId === "warden") Warden.use(r, p, m, now, broadcast);
   else if (p.classId === "sapper") Sapper.use(r, p, m, now, broadcast);
-  else if (p.classId === "lodestone") Lodestone.use(r, p, m, now, broadcast, hitBy(p));
+  else if (p.classId === "lodestone") Lodestone.use(r, p, m, now, broadcast, hitBy(p, "attract"));
   else if (p.classId === "lancer") Lancer.use(r, p, m, now, broadcast);
   else if (p.classId === "mirage") Mirage.use(r, p, m, now, broadcast);
   else if (p.classId === "juggernaut") Juggernaut.use(r, p, m, now, broadcast);
@@ -1200,7 +1204,7 @@ function tick(r, now) {
     if (p.alive && burnAt <= Math.min(now, p.burnUntil || 0)) {
       // Stepping by the interval keeps the rate exact between simulation steps.
       p.burnTick = now - burnAt < 100 ? burnAt : now;
-      hitBy(r.players.get(p.burnBy))(r, p, burn.damage, p.x, p.y);
+      hitBy(r.players.get(p.burnBy), "incendiary")(r, p, burn.damage, p.x, p.y);
     }
     if (p.alive && p.classId === "gunner") {
       // Stop firing while stunned or when inputs stop arriving.
@@ -1231,7 +1235,7 @@ function tick(r, now) {
           Math.hypot(o.x - p.x, o.y - p.y) <= DEMO.cut.reach &&
           Math.cos(a) >= Math.cos(DEMO.cut.halfAngle)
         )
-          hitBy(p)(r, o, 120);
+          hitBy(p, "cut")(r, o, 120);
       }
       if (p.alive) Hive.arc(r, p, p.cutAngle, DEMO.cut.reach, DEMO.cut.halfAngle, 120, broadcast, now);
       if (p.alive)
@@ -1261,7 +1265,7 @@ function tick(r, now) {
       for (const t of p.dashTouch)
         if (t.team !== p.team && !p.dashHits.has(t)) {
           p.dashHits.add(t);
-          hitBy(p)(r, t, DEMO.smash.damage);
+          hitBy(p, "smash")(r, t, DEMO.smash.damage);
           shieldUp(p, DEMO.smash.shield, DEMO.smash.time, now);
         }
       p.dashTouch.clear();
@@ -1271,7 +1275,7 @@ function tick(r, now) {
     if (p.railFireAt && now >= p.railFireAt) {
       p.railFireAt = 0;
       p.railUntil = 0;
-      if (p.alive) Special.fireRail(r, p, hitBy(p), broadcast, now);
+      if (p.alive) Special.fireRail(r, p, hitBy(p, "railgun", r.metrics && attempt(r, p, "railgun")), broadcast, now);
     }
     if (p.alive) Special.stepPlayer(r, p, now, hitBy(p), broadcast);
     Hive.stepPlayer(r, p, now);
@@ -1385,7 +1389,7 @@ function tick(r, now) {
             full: since <= dodge,
           });
         if (since > dodge)
-          hitBy(owner)(
+          hitBy(owner, "volley", m)(
             r,
             struck,
             half ? damage / 2 : damage,
@@ -1461,7 +1465,7 @@ function tick(r, now) {
       for (const target of owner ? enemies(r, owner) : []) {
         if (Math.hypot(target.x - f.x, target.y - f.y) > f.radius + 30)
           continue;
-        hitBy(owner)(r, target, 100, f.x, f.y, true, { ult: true });
+        hitBy(owner, "siege")(r, target, 100, f.x, f.y, true, { ult: true });
         const angle = Math.atan2(target.y - f.y, target.x - f.x);
         arena.slide(
           target,
@@ -1481,7 +1485,7 @@ function tick(r, now) {
     if (!["magnetic", "electric"].includes(f.mode)) {
       // Oil that a Flamer set alight burns that Flamer's enemies instead.
       const by = (f.mode === "oil" && f.litBy && r.players.get(f.litBy)?.alive && r.players.get(f.litBy)) || owner;
-      Special.stepField(r, f, by, now, hitBy(by), broadcast);
+      Special.stepField(r, f, by, now, hitBy(by, f.mode), broadcast);
       continue;
     }
     const shocks = f.mode === "electric" && now - f.lastTick >= 250;
@@ -1511,7 +1515,7 @@ function tick(r, now) {
       } else {
         o.electricUntil = now + 40;
         if (shocks) {
-          hitBy(owner)(r, o, DEMO.grenade.electricDamage, o.x, o.y);
+          hitBy(owner, "electric grenade")(r, o, DEMO.grenade.electricDamage, o.x, o.y);
         }
       }
     }
