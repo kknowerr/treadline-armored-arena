@@ -2409,6 +2409,7 @@ body.inFlow {
   #vista,
   #clouds,
   #ridge,
+  #weather,
   .dust {
     position: absolute;
     inset: 0;
@@ -3476,3 +3477,24 @@ body.inFlow {
     opacity: 0;
   }
 }
+
+#nightOps #matchLength {
+  margin-top: 14px;
+  color: var(--ink);
+  font: 600 16px Barlow, system-ui;
+}
+#nightOps #profileBox {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+  margin-bottom: 18px;
+}
+#nightOps #profileBox input, #nightOps #winTarget {
+  border: 1px solid var(--strong);
+  background: var(--field);
+  color: var(--ink);
+  padding: 9px 12px;
+  border-radius: 5px;
+}
+#nightOps #profileBox #pilotKey { width: 100%; font: 14px monospace; }
+#nightOps #accountStatus { color: var(--accent); }
+#nightOps #profileBox [hidden], #nightOps #matchLength[hidden] { display: none; }

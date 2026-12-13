@@ -407,7 +407,7 @@ function useKit(r, p, mind, now, aim) {
         const spot = lead(mind, t, 0.8);
         return use("supply", { angle: toward(p, spot), range: gap(p, spot) });
       }
-      if (can("mark") && clear) return use("mark");
+      if (can("mark")) return use("mark");
       if (can("ricochet") && d < 900) return use("ricochet");
       break;
     case "mountaineer": {

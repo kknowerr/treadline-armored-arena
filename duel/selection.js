@@ -370,7 +370,7 @@ export function setupSelection({
         ? "First to " + kit.demo.ffa.kills + " kills"
         : currentMode === 4
           ? "Hunt the relay drones"
-          : "First to five rounds";
+          : "First to " + (m.winTarget || 5) + " wins";
       $("split").querySelector("b").textContent = ffa ? "FFA" : "VS";
       $("blueTeam").replaceChildren();
       $("redTeam").replaceChildren();

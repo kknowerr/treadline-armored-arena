@@ -85,6 +85,11 @@ sounds.storm = () => {
   tone(0, 1.1, 180, 360, 0.3, "sawtooth");
   noise(0, 1.4, 300, 1400, 0.3);
 };
+sounds.thunder = () => {
+  noise(0, 1.8, 230, 45, 0.48);
+  tone(0.08, 1.45, 68, 32, 0.09, "sine");
+  noise(0.39, 2.1, 115, 35, 0.26);
+};
 sounds.crumble = () => noise(0, 0.35, 500, 120, 0.3);
 export function play(name) {
   if (!volume || audio?.state !== "running") return;

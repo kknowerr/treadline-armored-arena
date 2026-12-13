@@ -183,7 +183,7 @@ function drawTile(cv, id, u = 2.2) {
 }
 const spriteBuffer = document.createElement("canvas");
 spriteBuffer.width = spriteBuffer.height = 900;
-function renderModel({ id, c, W, H, R, cx, cy, u }) {
+function renderModel({ id, c, W, H, R, cx, cy, u, aim }) {
   if (!c || !R) return;
 
   const arrive = 1 - (1 - clamp(u / 0.64)) ** 4,
@@ -203,6 +203,7 @@ function renderModel({ id, c, W, H, R, cx, cy, u }) {
   }
   let base = -0.58 - 0.21 * (1 - arrive),
     angle = base + 0.36 * (1 - smooth(u / 0.95)) - 0.105 * energy;
+  if (Number.isFinite(aim) && u >= 2.2) angle = aim;
   let travel = -(1 - arrive) * 45;
   c.translate((travel - 7) * k * cos(base), (travel - 7) * k * sin(base));
   c.scale(k, k);

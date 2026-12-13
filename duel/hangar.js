@@ -140,6 +140,7 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
     syncMotion();
     localStorage.menuMotion = reduced() ? "reduced" : "full";
     if (!$("library").hidden) intro(selected);
+    else paintVista();
   };
   $("hover").onchange = () => {
     localStorage.menuHover = $("hover").checked ? "on" : "off";
@@ -233,7 +234,21 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
     drawTile(cards.get(active).querySelector("canvas"), active, u);
     renderModel({ id: active, c: ctx, W, H, R, cx, cy, u });
   }
+  for (const n of DuelKit.winTargets) $("winTarget").add(new Option(n, n));
+  let aiming = 0;
+  document.addEventListener("pointermove", e => {
+    if (reduced() || e.pointerType === "touch" || $("library").hidden ||
+        performance.now() - start < 2200 || !ctx || aiming) return;
+    aiming = requestAnimationFrame(() => {
+      aiming = 0;
+      const box = $("model").getBoundingClientRect();
+      if (!box.width || $("library").hidden) return;
+      const aim = Math.atan2(e.clientY - box.top - cy, e.clientX - box.left - cx);
+      renderModel({ id: active, c: ctx, W, H, R, cx, cy, u: 2.2, aim });
+    });
+  });
   function selectMode(n) {
+    $("matchLength").hidden = n === 3 || n === 5;
     const b = $("mode");
     b.value = rules[n];
     b.innerHTML = modeBadge(n) + "<span>" + modes[n] + "</span>" + svg("down");

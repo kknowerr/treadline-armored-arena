@@ -10,7 +10,6 @@ const Kit = require("./loadouts.js"),
   Walls = require("./walls.cjs");
 const { enemies, nearest } = Ballistics;
 const CLASS = Kit.classes,
-  WINS = 5,
   COUNTDOWN = 3000,
   INTRO = 3000;
 const DEMO = Kit.demo;
@@ -66,8 +65,6 @@ function playerPublic(p) {
     stunnedUntil: p.stunnedUntil,
     snaredUntil: p.snaredUntil,
     bounceReady: p.bounceReady,
-    markReady: p.markReady,
-    markUntil: p.markUntil,
     supplyUntil: p.supplyUntil,
     bonusHp: p.bonusHp,
     guardHp: p.guardHp,
@@ -281,6 +278,7 @@ function snapshot(r, now = Date.now()) {
     started: r.started,
     phase: r.phase || "fight",
     round: r.round || 1,
+    winTarget: r.winTarget || 5,
     winner: r.winner,
     resigned: r.resigned ?? null,
     startsAt: r.startsAt || 0,
@@ -322,12 +320,17 @@ function snapshot(r, now = Date.now()) {
     const viewer = eyes(r, p),
       players = tanks(r).map((q) => seenBy(r, viewer, q, now, pub)),
       ours = (id) => r.players.get(id)?.team === p.team;
+    const target = !spectating && p.alive && p.scan?.until > now && r.players.get(p.scan.id);
+    const outline = target?.alive && target.life === p.scan.life && target.team !== p.team
+      ? { x: target.x, y: target.y, bodyAngle: target.bodyAngle, angle: target.angle, until: p.scan.until }
+      : undefined;
     const fields = r.fields.filter(
       (f) =>
         near(r, viewer, f) &&
-        // A charge stuck to a hidden tank must not give its position away.
-        ((ours(f.owner) &&
-          !players.some((o) => o.id === f.stuck && o.hidden)) ||
+        // Only Scout tracks its device when the carrier is behind cover.
+        ((f.mode === "charge" && f.owner === p.id && !spectating) ||
+          (ours(f.owner) &&
+            !players.some((o) => o.id === f.stuck && o.hidden)) ||
           (f.stuck && ours(f.stuck)) ||
           (f.boomAt && !f.stuck) ||
           (["mine", "charge"].includes(f.mode)
@@ -337,6 +340,7 @@ function snapshot(r, now = Date.now()) {
     ws.send(
       JSON.stringify({
         ...state,
+        outline,
         wings: tanks(r).filter(o => o.alive && o.classId === "flanker" && o.wing &&
           near(r, viewer, o.wing) && (o.team === viewer.team ||
             (!(o.cloakUntil > now) && !unseen(o.wing, viewer, r.fields, now))))
@@ -413,10 +417,7 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1, map = "yard") {
     stunnedUntil: 0,
     snaredUntil: 0,
     bounceReady: false,
-    markReady: false,
-    markReadyUntil: 0,
-    markBy: null,
-    markUntil: 0,
+    scan: null,
     supplyUntil: 0,
     // Extra health from a supply crate. It takes damage first.
     bonusHp: 0,
@@ -730,7 +731,7 @@ function checkRound(r) {
   r.phase = "buy";
   for (const p of tanks(r)) {
     const won = p.team === r.winner;
-    if (won && ++p.wins >= WINS) r.phase = "finished";
+    if (won && ++p.wins >= (r.winTarget || 5)) r.phase = "finished";
     p.lossStreak = won ? 0 : p.lossStreak + 1;
     p.credits += Kit.roundCredits(r.round || 1, p.lossStreak);
     p.ready = false;
@@ -744,7 +745,7 @@ function resign(r, team) {
   r.phase = "finished";
   r.resigned = team;
   for (const p of tanks(r)) {
-    if (p.team === r.winner) p.wins = WINS;
+    if (p.team === r.winner) p.wins = r.winTarget || 5;
     p.ready = false;
     p.queue.length = 0;
   }

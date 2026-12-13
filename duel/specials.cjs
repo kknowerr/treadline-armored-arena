@@ -39,7 +39,7 @@ function use(r, p, m, now, hit, emit) {
   if (m.type === "charge" && charge) {
     // The second press lights the fuse. stepField sets it off.
     if (charge.boomAt) return;
-    charge.boomAt = now + Kit.demo.charge.fuse;
+    charge.boomAt = Math.min(charge.autoAt || Infinity, now + Kit.demo.charge.fuse);
     charge.end = charge.boomAt + 1000;
     return;
   }
@@ -144,6 +144,7 @@ function use(r, p, m, now, hit, emit) {
         now,
         Math.min(range, Number.isFinite(m.range) ? Math.max(0, m.range) : range),
       );
+      placed.autoAt = p.cooldowns.charge;
       // Cover between the tank and either the charge or Scout keeps it off.
       const tank = nearest(
         enemies(r, p).filter(
@@ -175,10 +176,15 @@ function use(r, p, m, now, hit, emit) {
     case "ricochet":
       p.bounceReady = true;
       break;
-    case "mark":
-      p.markReady = true;
-      p.markReadyUntil = now + Kit.demo.mark.window;
+    case "mark": {
+      const target = nearest(enemies(r, p).filter(t => !(t.spawnProtectedUntil > now)), p);
+      if (!target) {
+        delete p.cooldowns.mark;
+        return;
+      }
+      p.scan = { id: target.id, life: target.life, until: now + Kit.demo.mark.time };
       break;
+    }
     case "supply": {
       const { range, radius, fall, stay } = Kit.demo.supply,
         { x, y, w, h } = arena.bounds,
@@ -275,7 +281,7 @@ function igniteOil(r, p, now) {
 }
 
 function stepPlayer(r, p, now, hit, emit) {
-  if (p.markReady && now >= p.markReadyUntil) p.markReady = false;
+  if (p.scan && now >= p.scan.until) p.scan = null;
   if (p.hammerHitAt && now >= p.hammerHitAt) {
     p.hammerHitAt = 0;
     const empowered = p.hammerSwingEmpowered;
@@ -381,7 +387,7 @@ function stepField(r, f, p, now, hit, emit) {
         f.hit[o.id] = true;
         o.empUntil = now + time;
         o.hammerReadied = false;
-        o.markReady = false;
+        o.scan = null;
         o.bounceReady = false;
         emit(r, { type: "emped", id: o.id, x: o.x, y: o.y });
       }
@@ -429,7 +435,7 @@ function stepField(r, f, p, now, hit, emit) {
   if (f.mode === "charge") {
     const tank = f.stuck && r.players.get(f.stuck);
     if (tank?.alive) Object.assign(f, { x: tank.x, y: tank.y });
-    if (!f.boomAt || now < f.boomAt) return;
+    if (now < (f.boomAt || f.autoAt || Infinity)) return;
     const { radius, damage, execute } = Kit.demo.charge;
     for (const o of foes)
       if (distance(f, o) < radius) {

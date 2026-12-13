@@ -1,8 +1,14 @@
-// Draw the hangar backdrop only when its size changes.
+// Cache the detailed terrain. Animate the sky and foreground independently.
+import { play } from "./sound.js";
+let animation, pointer;
+document.addEventListener("pointermove", e => {
+  if (e.pointerType !== "touch") pointer = { x: e.clientX, y: e.clientY };
+});
 import { size, hash, noise, line, dot, halo, ring } from "./tank-art.js";
 const { abs, min, max } = Math;
 const $ = (id) => document.getElementById(id);
 export function paintVista() {
+  cancelAnimationFrame(animation);
   let [c, w, h] = size($("vista"));
   if (!w || !h) return;
   const narrow = w <= 950,
@@ -40,13 +46,7 @@ export function paintVista() {
     [0.65, "#c08c6a"],
     [1, "#08141e"],
   );
-  rect(0, 0, w, h, sky);
-  for (let i = 0; i < w * 0.16; i++)
-    dot(c, hash(i) * w, hash(i + 560) * h * 0.4, 0.28 + hash(i + 3) * 0.76, "#c4e4fa68");
-  halo(c, x0, y0, min(h * 0.445, w * 0.25), "#ff7143e6");
-  halo(c, x0, y0, min(h * 0.28, w * 0.24), "#ffb85ebb");
-  dot(c, x0, y0, s * 68, "#ffedbd");
-  halo(c, x0, y0, 110 * s, "#fffbb7a0");
+  const background = c;
   // Overscan the sky so the moving edges never enter the viewport.
   const [clouds, width] = size($("clouds"));
   c = clouds;
@@ -148,16 +148,6 @@ export function paintVista() {
     line(c, -76, -122, -89, -186, hull, 1.4);
     poly("#a44528", -94, -216, -111, -212, -145, -217, -132, -207, -151, -197, -118, -193, -94, -196);
     poly("#ec7944", -94, -216, -111, -212, -145, -217, -132, -207, -108, -211, -94, -207);
-    c.save();
-    c.translate(61, -109);
-    c.rotate(-0.109);
-    poly(hull, 0, -9, 46, -9, 54, -6, 209, -6, 209, 6, 55, 6, 45, 10, 0, 10);
-    rect(197, -9, 37, 18, hull);
-    rect(109, -8, 20, 16, hull);
-    line(c, 52, -6, 197, -6, "#efac67", 1.5);
-    line(c, 197, -9, 234, -9, "#ffcd83", 1.5);
-    line(c, 79, -3, 180, -3, "#3c3d3e", 1.2);
-    c.restore();
     rect(128, -51, 11, 4, "#ffd795");
     halo(c, 135, -49, 30, "#ff9e466b");
     c.restore();
@@ -221,6 +211,97 @@ export function paintVista() {
     h,
     gradient(0, 0, 0, h, [0, "#07121a45"], [0.3, "#0c172000"], [0.76, "#0b121a00"], [1, "#080f17e5"]),
   );
+  const [front] = size($("weather"));
+  let last = -Infinity, lastSky = -Infinity, tilt = -0.109, lastStrike = -1;
+  const started = performance.now();
+  function animate(now) {
+    if (!$("scenery").getClientRects().length) return;
+    const calm = $("motion").checked;
+    if (!calm) animation = requestAnimationFrame(animate);
+    if (now - last < 32) return;
+    last = now;
+    const t = calm ? 0 : (now - started) / 1000;
+    const cycle = t % 96, night = (1 - Math.cos(t * Math.PI / 48)) / 2;
+    const storm = Math.max(0, Math.min(1, (cycle - 21) / 8, (58 - cycle) / 9));
+    if (now - lastSky > 100) {
+      lastSky = now;
+      c = background;
+      rect(0, 0, w, h, sky);
+      const sy = y0 + h * 0.48 * night;
+      halo(c, x0, sy, min(h * 0.445, w * 0.25), "#ff7143e6");
+      halo(c, x0, sy, min(h * 0.28, w * 0.24), "#ffb85ebb");
+      dot(c, x0, sy, s * 68, "#ffedbd");
+      halo(c, x0, sy, 110 * s, "#fffbb7a0");
+      rect(0, 0, w, h, "rgba(4,14,37," + night * 0.88 + ")");
+      for (let i = 0; i < w * 0.16; i++)
+        dot(c, hash(i) * w, hash(i + 560) * h * 0.4, 0.28 + hash(i + 3) * 0.76, "#c4e4fa78");
+      const streak = (cycle - 67) / 1.6;
+      if (streak > 0 && streak < 1) {
+        const x = w * (0.32 - 0.28 * streak), y = h * (0.07 + 0.23 * streak);
+        line(c, x, y, x + 55, y - 23, "#d4fcffab", 1.5);
+        halo(c, x, y, 12, "#ffffffd0");
+      }
+      for (const strike of [32, 46]) {
+        const age = cycle - strike;
+        if (age < 0 || age > 0.6) continue;
+        const beat = Math.floor(t / 96) * 96 + strike;
+        if (beat !== lastStrike) { play("thunder"); lastStrike = beat; }
+        c.save();
+        c.globalAlpha = Math.exp(-age * 6);
+        let x = w * (strike === 32 ? 0.27 : 0.14);
+        halo(c, x, 0, h * 0.52, "#abc9ffc0");
+        for (let i = 0; i < 14; i++) {
+          const next = x + (hash(i + strike) - 0.55) * 45;
+          line(c, x, i * h / 26, next, (i + 1) * h / 26, "#dcf0ff", 2);
+          x = next;
+        }
+        c.restore();
+      }
+    }
+    c = front;
+    c.clearRect(0, 0, w, h);
+    const box = front.canvas.getBoundingClientRect();
+    if (pointer && !calm) {
+      const dx = pointer.x - box.left - w * anchor - 51 * s;
+      const dy = pointer.y - box.top - base + 114 * s;
+      const desired = Math.max(-0.86, Math.min(0.22, Math.atan2(dy, Math.max(dx, 10)) + 0.092));
+      tilt += (desired - tilt) * 0.17;
+    }
+    drawBarrel();
+    if (night) rect(0, 0, w, h, "rgba(5,16,38," + night * 0.39 + ")");
+    if (storm) {
+      c.save();
+      c.globalAlpha = storm;
+      c.beginPath();
+      for (let i = 1; i < min(300, w / 5); i++) {
+        const y = (hash(i) * h + t * (420 + 440 * hash(i + 10))) % (h + 25);
+        const x = hash(i + 26) * (w + h * 0.2) - y * 0.2;
+        c.moveTo(x, y);
+        c.lineTo(x - 3, y + 15);
+      }
+      c.strokeStyle = "#bcdafa56";
+      c.lineWidth = 1;
+      c.stroke();
+      c.restore();
+    }
+  }
+  function drawBarrel() {
+    const hull = "#0b1621";
+    c.save();
+    c.translate(w * anchor, base);
+    c.scale(s, s);
+    c.rotate(-0.092);
+    c.translate(61, -109);
+    c.rotate(tilt);
+    poly(hull, 0, -9, 46, -9, 54, -6, 209, -6, 209, 6, 55, 6, 45, 10, 0, 10);
+    rect(197, -9, 37, 18, hull);
+    rect(109, -8, 20, 16, hull);
+    line(c, 52, -6, 197, -6, "#efac67", 1.5);
+    line(c, 197, -9, 234, -9, "#ffcd83", 1.5);
+    line(c, 79, -3, 180, -3, "#3c3d3e", 1.2);
+    c.restore();
+  }
+  animate(started);
   const dust = document.querySelector(".dust");
   if (dust.children.length) return;
   for (let i = 0; i < 40; i++) {
