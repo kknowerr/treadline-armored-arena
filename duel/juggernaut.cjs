@@ -105,7 +105,7 @@ function ram(r, p, now, cos, sin, hitBy, emit) {
     if (now - (p.rams[o.id] || 0) < MOM.rest) continue;
     p.rams[o.id] = now;
     const damage = p.stampeding ? STAMPEDE.ram : Math.round(MOM.ram * p.driveSpeed);
-    hitBy(p)(r, o, damage, o.x, o.y);
+    hitBy(p, p.stampeding ? "stampede" : "ram")(r, o, damage, o.x, o.y);
     emit(r, { type: "ram", id: o.id, by: p.id, x: (p.x + o.x) / 2, y: (p.y + o.y) / 2, angle: p.bodyAngle });
     if (!p.stampeding) p.momentum = Math.max(p.momentum || 0, p.momentumBefore * 0.5);
     if (p.plowReady > now && !grounded(o, now) && o.alive) {

@@ -130,7 +130,7 @@ function stepPick(r, k, owner, now, hitBy, emit) {
   for (const o of enemies(r, owner))
     if (!k.hits.includes(o.id) && Math.hypot(o.x - k.x, o.y - k.y) < PICK.radius + 30) {
       k.hits.push(o.id);
-      hitBy(owner)(r, o, k.back ? PICK.back : PICK.out, k.x, k.y);
+      hitBy(owner, "icerang")(r, o, k.back ? PICK.back : PICK.out, k.x, k.y);
       emit(r, { type: "pickHit", id: o.id, x: k.x, y: k.y });
     }
   for (const d of Hive.targets(r, owner))
@@ -177,7 +177,7 @@ function stepIcicle(r, k, owner, now, hitBy, emit) {
     return false;
   }
   if (target) {
-    hitBy(owner)(r, target, ICE.damage, target.x, target.y);
+    hitBy(owner, "ice")(r, target, ICE.damage, target.x, target.y);
     addCold(target, now);
     emit(r, { type: "chilled", id: target.id, x: target.x, y: target.y, cold: target.cold });
     return false;

@@ -1947,7 +1947,7 @@ test("a 2v2 room fills both teams, survives a leaver and seats a late joiner", {
   const { code } = a.joined;
   const team = (c) => c.state.players.find((p) => p.id === c.joined.id).team;
   const b = await join(code);
-  await a.until((c) => c.state?.players.length === 2);
+  await Promise.all([a, b].map((client) => client.until((peer) => peer.state?.players.length === 2)));
   assert.deepEqual([team(a), team(b)], [0, 1]);
   assert.equal(a.state.started, false);
   // Friends can move to the same side before the match starts.
@@ -4134,4 +4134,19 @@ test("Saturation markers stay private in a shared snapshot and clear on respawn"
   enemy.life++;
   snapshot(r, start + 1);
   assert.equal(art.ws.enemy.saturationStacks, undefined);
+});
+
+test("combat telemetry counts a damaging attack once and leaves gameplay totals intact", () => {
+  const { observeRound, attempt } = require("./combat-metrics.cjs");
+  const { applyDamage } = require("./combat.cjs");
+  const { r, a, b } = duel("artillery", "soldier");
+  r.metrics = observeRound();
+  const attack = attempt(r, a, "primary");
+  attempt(r, a, "primary");
+  applyDamage(r, b, 25, b.x, b.y, true, { by: a, source: "primary", attack });
+  applyDamage(r, b, 25, b.x, b.y, true, { by: a, source: "primary", attack });
+  applyDamage(r, b, 25, b.x, b.y, true, { by: a, source: "mine" });
+  const stats = r.metrics.seat(a);
+  assert.deepEqual(stats.accuracy.primary, { fired: 2, hit: 1 });
+  assert.equal(stats.damage.primary + stats.damage.mine, a.matchStats.dealt);
 });

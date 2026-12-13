@@ -239,3 +239,13 @@ Open **Scoreboard** during combat or hold **Tab** in the arena. The final report
 ## Font
 
 The game uses Black Ops One, Barlow and Barlow Condensed. The fonts and their SIL Open Font Licenses are stored in `duel/fonts/`.
+
+### Headless balance trials
+
+Run `node duel/simulate.cjs 16 20261213 > trials.jsonl` with Node 22, then run `node duel/summarize-sim.cjs trials.jsonl`. The arguments are an even number of trials per tank pairing and a seed. Optional third and fourth arguments select a zero-based shard and the total shard count. Pass every shard to the summarizer. Set `SIM_JSON=1` for the full tank, matchup, item, accuracy and damage tables.
+
+Each trial runs a no-item control and a replay with one randomly selected compatible standalone item given to one side. They share starting conditions and a seed. Once the item changes combat, bot decisions and random draws can diverge. Tanks alternate spawn sides, arena picks cycle across the competitive maps, and fights stop after 120 seconds. The report separates the playable roster from the full roster including reserve tanks.
+
+Accuracy counts logged projectiles, pellets or beam and flame updates that dealt enemy damage, including rocket splash. One damaging attack counts once even if it hits several tanks. Damage uses the existing post-mitigation combat totals and is attributed to its delivery source. Buffs that modify a shot contribute to that shot's source. The item results measure the change in win rate against an unequipped control and do not account for price or upgrade paths. Median time to destruction uses losses with a recorded destruction. Wins and timeouts are censored and the count of destructions is retained.
+
+For a future player comparison, collect the same round fields from opted-in matches without storing names, network addresses or room codes. Match on build, mode, map, matchup and starting items. Break out bot-filled rooms and compare accuracy and damage first. Player purchases are self-selected and need separate analysis from the randomized item trials.

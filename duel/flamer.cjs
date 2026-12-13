@@ -1,3 +1,4 @@
+const { attempt } = require("./combat-metrics.cjs");
 // Flamer: the flame stream and its Heat, Scorch, Heat Vent, Thermite Slug and
 // Meltdown.
 const { randomUUID } = require("node:crypto");
@@ -39,6 +40,7 @@ function scorch(o, by, now, stacks = 0) {
 
 // One flame tick, in place of a round. "gap" is the time since the last one.
 function flame(r, p, now, gap, hitBy, emit) {
+  const attack = r.metrics && attempt(r, p, "primary");
   if (p.overheatUntil > now) return;
   const melting = p.meltdownUntil > now;
   p.heat = Math.min(melting ? HEAT.max - 1 : HEAT.max, (p.heat || 0) + (HEAT.gain * gap) / 1000);
@@ -70,7 +72,7 @@ function flame(r, p, now, gap, hitBy, emit) {
       emit(r, { type: "thermalShock", id: o.id, x: o.x, y: o.y });
     }
     if (o.shockUntil > now && o.shockBy === p.id) k *= 1 + TWIST.shock;
-    const dealt = hitBy(p)(r, o, amount * k, o.x, o.y, false, { pen: Kit.penetration(p, now) });
+    const dealt = hitBy(p, "primary", attack)(r, o, amount * k, o.x, o.y, false, { pen: Kit.penetration(p, now) });
     if (dealt && Kit.has(p, "draining")) heal(p, p, Math.round(dealt * Kit.demo.draining.share));
     scorch(o, p, now);
   }
@@ -122,7 +124,7 @@ function vent(r, p, now, hitBy, emit) {
     if (d > VENT.radius + 30 || arena.hit(p.x, p.y, o.x, o.y)) continue;
     const a = d > 1 ? angleTo(p, o) : p.angle,
       slammed = push(o, a, VENT.push);
-    hitBy(p)(r, o, damage + (slammed ? VENT.slam : 0), o.x, o.y, true, { ult: false });
+    hitBy(p, "heatvent")(r, o, damage + (slammed ? VENT.slam : 0), o.x, o.y, true, { ult: false });
     if (slammed) emit(r, { type: "slammed", id: o.id, x: o.x, y: o.y });
   }
   Hive.zone(r, p, p.x, p.y, VENT.radius, damage, emit, now);
@@ -156,7 +158,7 @@ function stepSlug(r, k, owner, now, hitBy, emit) {
       if (now >= k.nextBurn) {
         k.nextBurn += SLUG.burn / SLUG.ticks;
         k.burns++;
-        hitBy(owner)(r, o, SLUG.damage / SLUG.ticks, o.x, o.y, false, { pen: Kit.penetration(owner, now) });
+        hitBy(owner, "thermite")(r, o, SLUG.damage / SLUG.ticks, o.x, o.y, false, { pen: Kit.penetration(owner, now) });
         o.scorchUntil = Math.max(o.scorchUntil || 0, now + SCORCH.time);
       }
       return k.burns < SLUG.ticks;
@@ -219,7 +221,7 @@ function stepPlayer(r, p, now, hitBy, emit) {
     if (now >= p.meltNext) {
       p.meltNext += 250;
       for (const o of foes(r, p))
-        if (Math.hypot(o.x - p.x, o.y - p.y) <= MELT.radius + 30) hitBy(p)(r, o, MELT.dps / 4, o.x, o.y, false, { ult: true });
+        if (Math.hypot(o.x - p.x, o.y - p.y) <= MELT.radius + 30) hitBy(p, "meltdown")(r, o, MELT.dps / 4, o.x, o.y, false, { ult: true });
       Hive.zone(r, p, p.x, p.y, MELT.radius, MELT.dps / 4, emit, now);
       if (Math.round((p.meltNext - p.meltdownUntil) / 250) % 2 === 0) Walls.melt(r, p, MELT.radius, MELT.wear);
     }
@@ -227,7 +229,7 @@ function stepPlayer(r, p, now, hitBy, emit) {
     p.meltdownUntil = 0;
     for (const o of foes(r, p)) {
       const d = Math.hypot(o.x - p.x, o.y - p.y);
-      if (d <= MELT.blast + 30 && !arena.hit(p.x, p.y, o.x, o.y)) hitBy(p)(r, o, MELT.damage, p.x, p.y, true, { ult: true });
+      if (d <= MELT.blast + 30 && !arena.hit(p.x, p.y, o.x, o.y)) hitBy(p, "meltdown")(r, o, MELT.damage, p.x, p.y, true, { ult: true });
     }
     Hive.zone(r, p, p.x, p.y, MELT.blast, MELT.damage, emit, now);
     Walls.crater(r, p, MELT.crater);

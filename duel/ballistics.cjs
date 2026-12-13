@@ -32,6 +32,7 @@ function primaryDamage(base, travel, cls = "soldier", kind = "shell") {
 }
 // "bonus" multiplies the damage, for a Mirage's Ambush and Opener.
 const Latency = require("./latency.cjs");
+const { attempt } = require("./combat-metrics.cjs");
 const rewinds = new WeakMap();
 function shoot(r, p, now, from = p, turret = false, bonus = 1) {
   const c = Kit.classes[p.classId],
@@ -102,6 +103,10 @@ function shoot(r, p, now, from = p, turret = false, bonus = 1) {
       pellet: !!pellets,
     });
     const b = r.bullets.at(-1);
+    if (r.metrics) {
+      b.metricSource = turret ? "turret" : from !== p ? "partner gun" : bounces ? "ricochet" : "primary";
+      attempt(r, p, b.metricSource, b);
+    }
     if (from === p && b.kind === "shell" && !b.breach && !b.seeking && !bounces) {
       const ms = Latency.lookback(p);
       if (ms >= 4) rewinds.set(b, ms);
@@ -128,6 +133,7 @@ function minigun(r, p, now) {
     life: 1300,
     miniGun: true,
   });
+  attempt(r, p, "firepower", r.bullets.at(-1));
 }
 // Living tanks on the other team. Nothing a tank does can hurt its own team.
 function enemies(r, p) {
@@ -178,6 +184,7 @@ function step(r, now, hit, emit) {
     const owner = r.players.get(b.owner);
     if (!owner?.alive || now - b.born >= b.life) continue;
     const foes = enemies(r, owner);
+    const source = b.metricSource || (b.miniGun ? "firepower" : b.kind === "turret" ? "turret" : "primary");
     const rocket = b.kind === "rocket",
       explosive = rocket || b.kind === "hesh" || b.breach;
     let speed = Math.hypot(b.vx, b.vy);
@@ -284,7 +291,7 @@ function step(r, now, hit, emit) {
           b.x,
           b.y,
           blast,
-          { pen: Kit.penetration(owner, now), by: owner, ult: b.breach || b.miniGun },
+          { pen: Kit.penetration(owner, now), by: owner, source, attack: b, ult: b.breach || b.miniGun },
         );
         if (dealt && marked) {
           foe.markBy = null;
