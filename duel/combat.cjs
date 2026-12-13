@@ -194,8 +194,9 @@ const near = (r, viewer, o) =>
 // Hive drones and a tripped Tripwire show a tank to the other team.
 const revealed = (r, viewer, p, now) =>
   Hive.spotted(r, viewer.team, p, r.fields, now) || (p.revealUntil > now && p.revealTeam === viewer.team);
-function seenBy(r, viewer, p, now) {
-  const state = playerPublic(p);
+// "pub" holds each tank's public state, built once per snapshot.
+function seenBy(r, viewer, p, now, pub) {
+  const state = pub?.get(p) || playerPublic(p);
   if (r.mode === "ffa" && p !== viewer) {
     if (p.alive && near(r, viewer, p) && (!unseen(p, viewer, r.fields, now) || revealed(r, viewer, p, now)))
       return state;
@@ -285,10 +286,13 @@ function snapshot(r, now = Date.now()) {
     ...[...r.players.values()].map((p) => [p, p.ws, null]),
     ...(r.spectators || []).map((s) => [r.players.get(s.follow), s.ws, { follow: s.follow }]),
   ];
+  // Build each tank's public state once, not once per viewer: in an 8-player
+  // free-for-all this was 64 large objects every snapshot.
+  const pub = new Map(tanks(r).map((q) => [q, playerPublic(q)]));
   for (const [p, ws, spectating] of views) {
     if (!p || ws?.readyState !== 1 || ws.bufferedAmount >= 65536) continue;
     const viewer = eyes(r, p),
-      players = tanks(r).map((q) => seenBy(r, viewer, q, now)),
+      players = tanks(r).map((q) => seenBy(r, viewer, q, now, pub)),
       ours = (id) => r.players.get(id)?.team === p.team;
     const fields = r.fields.filter(
       (f) =>
