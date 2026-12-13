@@ -1550,3 +1550,35 @@ body.watching #touch {
 }
 
 #enemyGear { margin: 8px 0; padding: 6px 10px; color: #ffddaa; background: #1f2528; border-left: 3px solid var(--brass); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+
+/* A transparent, non-interactive layer shared by hangar shots and dialogs. */
+.menu-shots, .menu-shots::backdrop, .menu-shots * { pointer-events: none !important; }
+.menu-shots::backdrop { background: transparent; }
+.menu-shots {
+  position: fixed; inset: 0; margin: 0; padding: 0; border: 0;
+  width: 100%; height: 100%; background: transparent; overflow: hidden; z-index: 9999;
+}
+.menu-shots span { position: absolute; display: block; }
+.menu-shots .shell {
+  height: 7px; width: 13px; margin: -3.5px 0 0 -13px; border-radius: 6px;
+  background: #fffce0; box-shadow: 0 0 5px 2px #ffbd51, 0 0 14px 4px #f64b09;
+  transform-origin: right center;
+}
+.menu-shots .shell::before {
+  content: ""; position: absolute; right: 9px; top: 1px; height: 5px; width: 55px;
+  background: linear-gradient(90deg, transparent, #ff761a, #fff6ad);
+  clip-path: polygon(0 50%,100% 0,100% 100%);
+}
+.menu-shots .flash {
+  margin: -35px; width: 70px; height: 70px; opacity: 0;
+  background: radial-gradient(circle, white 5%, #fff7b1 15%, #ffab30bf 33%, #ff551000 70%);
+}
+.menu-shots .shock {
+  width: 60px; height: 60px; margin: -30px; opacity: 0;
+  border: 2px solid #ffdc83; border-radius: 50%; box-shadow: 0 0 9px #ff751e;
+}
+.menu-shots .spark { width: 13px; height: 2px; background: linear-gradient(90deg,#ff681d,#fffbc9); box-shadow: 0 0 4px #ff972b; }
+.menu-shots .chip {
+  width: 7px; height: 5px; background: #474344; border-top: 2px solid #ffbd62;
+  clip-path: polygon(0 25%, 86% 0, 100% 58%, 32% 100%);
+}

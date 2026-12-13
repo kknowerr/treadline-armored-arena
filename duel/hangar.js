@@ -1,7 +1,8 @@
+import { fireRound, targetPoint, trajectory } from "./menu-shots.js";
 import { play } from "./sound.js";
 import { paintVista } from "./vista.js";
 import { setupSelection } from "./selection.js";
-import { size, survey, line, dot, ring, halo, drawTile, renderModel, TAU } from "./tank-art.js";
+import { size, survey, line, dot, ring, halo, drawTile, renderModel, scaleBy, TAU } from "./tank-art.js";
 import { keyName } from "./settings.js";
 
 const { sin, cos, PI, min, max } = Math;
@@ -250,7 +251,11 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
     if (e.button !== 0 || !ctx || !$("heroArt").getClientRects().length) return;
     const now = performance.now();
     const box = $("model").getBoundingClientRect();
-    fireAngle = Math.atan2(e.clientY - box.top - cy, e.clientX - box.left - cx);
+    const k = R / 75 * scaleBy(active);
+    const pivot = { x: box.left + cx - 7 * k * cos(-0.58), y: box.top + cy - 7 * k * sin(-0.58) };
+    const target = targetPoint(e), path = trajectory(pivot, 50 * k, target);
+    fireAngle = path.angle;
+    fireRound(path, target, e, reduced());
     firedAt = now;
     start = now - 2200;
     cancelAnimationFrame(frame);
