@@ -66,7 +66,7 @@ function makeBot(r, team) {
       const left = all.filter((v) => !bots.some((b) => b[key] === v));
       return pick(left.length ? left : all);
     },
-    bot = makePlayer(null, unused(Object.keys(Kit.classes), "classId"), team);
+    bot = makePlayer(null, unused(Kit.tankIds, "classId"), team);
   bot.bot = true;
   bot.botLevel = r.botLevel;
   bot.name = unused(NAMES.map((n) => "Bot " + n), "name");

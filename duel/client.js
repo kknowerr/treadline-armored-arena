@@ -875,6 +875,7 @@ function showWaiting(m, self) {
   $("fillBots").hidden = !seats || open < 1;
   $("startMatch").hidden = !isHost || m.mode !== "ffa";
   const picking = m.players.some((p) => p.choosing);
+  $("unlockTank").hidden = m.live || seat.spectator || m.mode === "training" || self.choosing;
   $("roomMode").textContent = menu.modeName(m);
   $("startMatch").disabled = m.players.length < 2 || picking;
   if (m.mode === "ffa") {
@@ -995,6 +996,8 @@ $("leaveWait").onclick =
     leave;
 $("leaveMatch").onclick = leave;
 $("switchTeam").onclick = () => send({ type: "team" });
+// Back to Tank Select until the match starts.
+$("unlockTank").onclick = () => send({ type: "unlockTank" });
 $("fillBots").onclick = () => send({ type: "bot", fill: true });
 $("startMatch").onclick = () => send({ type: "start" });
 const menu = setupHangar({ settings, enter, send, leave, modeUlt, resuming: !!seat });
@@ -1259,6 +1262,7 @@ const running = {
   plow: "plowReady",
   brace: "braceUntil",
   stampede: "stampedeUntil",
+  railgun: "railUntil",
 };
 function updateAbilities(local, kit, items, serverTime) {
   const unlock = DuelKit.ultLocked(latest.startsAt, serverTime)
@@ -1448,6 +1452,7 @@ function inputStep(now) {
     firing &&
     !busy &&
     !DuelKit.tooFast(predicted, time) &&
+    !(predicted.railUntil > time) &&
     now - lastShot >= DuelKit.interval(predicted, time) + (artillery ? 40 : 0)
   ) {
     const late = now - lastShot - DuelKit.interval(predicted, time);
@@ -1709,6 +1714,9 @@ function render(now, elapsed) {
         ? [local.ambushUntil > scene.serverTime ? "Ambush" : local.pace > DuelKit.classes.mirage.speed * demo.fade.shimmer ? "Shimmering" : "Faded"]
         : []),
       ...(local.ambushShots > 0 && local.ambushShotsUntil > scene.serverTime ? ["Shots +60% ×" + local.ambushShots] : []),
+      ...(local.railUntil > scene.serverTime
+        ? [local.railReadyAt > scene.serverTime ? "Railgun swapping in…" : "Railgun ready · click to fire " + Math.ceil((local.railUntil - scene.serverTime) / 1000) + "s"]
+        : []),
       ...(local.classId === "juggernaut"
         ? [
             "Speed " + Math.round(local.stampeding ? demo.momentum.max : DuelKit.drive(local)),

@@ -10,9 +10,9 @@ function el(tag, props = {}, ...kids) {
   e.append(...kids);
   return e;
 }
-for (const id of Object.keys(Kit.classes)) picker.add(new Option(name(id), id));
+for (const id of Kit.tankIds) picker.add(new Option(name(id), id));
 const wanted = location.hash.slice(1);
-if (Kit.classes[wanted]) picker.value = wanted;
+if (Kit.pickable(wanted)) picker.value = wanted;
 
 const KEYS = { first: "E", second: "R", ultimate: "Q", secondary: "Right click", mode: "Q" };
 const seconds = (ms) => +(ms / 1000).toFixed(2) + "s";
@@ -105,8 +105,8 @@ function simulation(id) {
   if (!sim) return [el("p", { className: "note", textContent: "No simulation data yet." })];
   const t = sim.tanks[id];
   if (!t) return [el("p", { className: "note", textContent: "This tank isn't in the latest simulation." })];
-  const ranks = Object.entries(sim.tanks).sort((a, b) => b[1].duel - a[1].duel).map(([k]) => k);
-  const vs = Object.entries(t.vs).sort((a, b) => b[1] - a[1]);
+  const ranks = Object.entries(sim.tanks).filter(([k]) => Kit.pickable(k)).sort((a, b) => b[1].duel - a[1].duel).map(([k]) => k);
+  const vs = Object.entries(t.vs).filter(([k]) => Kit.pickable(k)).sort((a, b) => b[1] - a[1]);
   const items = (title, list, bad) =>
     el(
       "div",

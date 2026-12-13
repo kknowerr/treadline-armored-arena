@@ -11,11 +11,11 @@ const DuelKit = (() => {
   ) => ({ hp, speed, fireRate, damage, bulletSpeed, traits, abilities });
   // The three traits are the descriptors shown under each tank in the lobby.
   const classes = {
-    soldier: chassis(500, 240, 198, 18, 1420, ["ALL-ROUNDED", "DEDICATED", "FLAGBEARER"], {
+    soldier: chassis(470, 240, 198, 18, 1420, ["ALL-ROUNDED", "DEDICATED", "FLAGBEARER"], {
       first: ["Devastating Cut", "cut", 5000],
       second: ["Aegis Shield", "shield", 9000],
     }),
-    tesla: chassis(500, 240, 110, 9, 1560, ["CHARGING", "GRENADES", "PARALLEL-PLATED"], {
+    tesla: chassis(470, 240, 110, 9, 1560, ["CHARGING", "GRENADES", "PARALLEL-PLATED"], {
       secondary: ["Charged Salvo", "grenade"],
       first: ["Capacitor Mode", "capacitor", 7000],
       second: ["Dielectric Breakdown", "breakdown", 24000],
@@ -43,7 +43,7 @@ const DuelKit = (() => {
       first: ["Incendiary Rounds", "incendiary", 9000],
       second: ["Field station", "station", 15000],
     }),
-    tracker: chassis(440, 255, 800, 62, 2300, ["HIGH CALIBER", "TRAPPING", "WELL-PREPARED"], {
+    tracker: chassis(440, 255, 800, 56, 2300, ["HIGH CALIBER", "TRAPPING", "WELL-PREPARED"], {
       first: ["Bouncing Round", "ricochet", 8000],
       second: ["Mark", "mark", 9000],
     }),
@@ -93,7 +93,7 @@ const DuelKit = (() => {
       mode: ["Prism Spread", "prism", 24000],
     }),
     // A scattergun: each shot is several pellets, "damage" apiece.
-    mirage: chassis(450, 275, 420, 9, 1500, ["ELUSIVE", "AMBUSHING", "DECEPTIVE"], {
+    mirage: chassis(490, 275, 420, 9, 1500, ["ELUSIVE", "AMBUSHING", "DECEPTIVE"], {
       first: ["Decoy", "decoy", 9000],
       second: ["Fade", "fade", 9000],
       mode: ["Ambush", "ambush", 22000],
@@ -247,7 +247,8 @@ const DuelKit = (() => {
     },
     // Ten Incendiary hits set a tank on fire: 20 damage per second for 4s.
     // Minigun rounds don't count.
-    burn: { hits: 10, time: 4000, tick: 500, damage: 10 },
+    // Built-up hits fade: after "fade" ms without one, a hit drops every "decay" ms.
+    burn: { hits: 10, time: 4000, tick: 500, damage: 10, fade: 1500, decay: 400 },
     // Ultimates unlock "ultLock" ms into a round. After "time" the storm starts.
     round: { ultLock: 5000, time: 180000 },
     // The circle shrinks from "start" to "hold", waits, then closes. Damage per
@@ -281,7 +282,8 @@ const DuelKit = (() => {
     // Share of gun damage healed during Frenzy, at full health and at 1 HP.
     lifesteal: { full: 0.15, low: 0.4 },
     // "steer" is how fast movement keys shift the landing point in the air.
-    wing: { range: 430, hold: 4000, damage: 0.55, cadence: 280, rear: 0.25 },
+    // "chase": ms the wing hunts enemies after a Pincer ends or a switch.
+    wing: { range: 860, hold: 4000, damage: 0.7, cadence: 280, rear: 0.25, chase: 5000 },
     hop: { range: 340, radius: 140, ticks: 48, steer: 150, damage: 85 },
     // Soldier leaps up to "range" and lands for "damage" within "radius". The
     // arena around the landing spot lasts "time". Inside it the Soldier gets
@@ -296,8 +298,9 @@ const DuelKit = (() => {
     volley: { windup: 500, interval: 75, recovery: 300 },
     rocket: { range: 760, muzzle: 52, radius: 92 },
     mine: { trigger: 76, radius: 118 },
-    // The loaded round bounces off cover for "time", with "bonus" more damage.
-    ricochet: { time: 4000, bonus: 0.25 },
+    // The loaded round bounces off cover for "time", with "bonus" more damage,
+    // flying at "speed" times the usual round speed.
+    ricochet: { time: 1000, bonus: 0.25, speed: 0.6 },
     // For "window" ms the next hit leaves a mark that lasts "time". The hit
     // after that adds "damage" and holds the target in place for "snare".
     mark: { window: 3000, time: 5000, damage: 40, snare: 800 },
@@ -332,7 +335,7 @@ const DuelKit = (() => {
     // Hive. Up to "max" drones with "hp" circle it "orbit" away and fire at
     // its target within "range": "damage" every "every" ms. Launch holds
     // "charges", one back every "recharge". Drones see within "sight".
-    drone: { max: 3, hp: 40, orbit: 160, spin: 1.1, speed: 380, range: 460, damage: 3, every: 500, charges: 3, recharge: 6000, sight: 360, radius: 24 },
+    drone: { max: 3, hp: 40, orbit: 160, spin: 1.1, speed: 380, range: 460, damage: 6, every: 500, charges: 3, recharge: 6000, sight: 360, radius: 24 },
     // Recall Screen: drones spin "orbit" away for "time" and block rounds.
     screen: { time: 3000, orbit: 50, spin: 5, radius: 22 },
     // Swarm: each drone still out becomes "perDrone" micro-drones that home on
@@ -388,7 +391,7 @@ const DuelKit = (() => {
     // within "range" by "pull". Repel pushes blue-marked tanks within "near" by
     // "push", and a tank driven into cover is stunned for "stun". Polar Flip
     // swaps with a marked enemy within "flip".
-    polarity: { time: 5000, range: 600, pull: 200, near: 300, push: 250, stun: 600, flip: 700 },
+    polarity: { time: 5000, range: 450, pull: 200, near: 380, push: 250, stun: 600, flip: 700 },
     // Lancer. The beam reaches "range" and its damage grows from the base to
     // "top" times it over "ramp" ms on one target. Focus Lens: "lensReach"
     // times the reach and no ramp loss for "lens". Prism Spread: "beams" beams
@@ -420,7 +423,8 @@ const DuelKit = (() => {
     // smashed "crater" wide. Turning more than "steer" radians at once lets go.
     plow: { ready: 5000, carry: 2000, stun: 800, crater: 60, steer: 0.6 },
     // Brace: rooted for "time", taking "cut" less damage.
-    brace: { time: 2000, cut: 0.3 },
+    // Brace also heals "heal" over its time, and gun damage is "gun" times.
+    brace: { time: 2000, cut: 0.3, heal: 40, gun: 1.5 },
     // Stampede: "time" at top speed through walls, "ram" damage per ram.
     stampede: { time: 4000, ram: 150, carve: 56 },
     // Opponents see a mine or remote charge fully, then watch it fade.
@@ -452,7 +456,9 @@ const DuelKit = (() => {
     // A tank within "reach" of a pad comes out "exit" units from its partner,
     // toward the middle, and can't use a pad again for "rest" ms.
     portal: { radius: 42, reach: 36, exit: 80, cycle: 15000, rest: 1200, colors: ["#9b5fd6", "#e3a21f"] },
-    rail: { range: 1800, width: 16, damage: 125 },
+    // Railgun: "swap" ms to bring it up, then "window" ms to take one shot,
+    // which fires "delay" ms after you click.
+    rail: { range: 1800, width: 16, damage: 125, swap: 1000, window: 5000, delay: 100 },
     // A dash started within "dodge" ms of the hit cancels it, and one started
     // within "graze" ms halves it.
     miniMissile: {
@@ -498,20 +504,20 @@ const DuelKit = (() => {
     hammer: "Press to ready, press again to swing for 70 damage and a 0.8s stun (1.4s when empowered)",
     frenzy: "Fire faster for 4s, cooldown starts after. Hits heal 15% of damage, up to 40% at low health",
     blitz: "Charge for 125 damage. Your next hammer stuns for longer. Locks on to a tank in range and chases it until it breaks line of sight",
-    relay: "Take control of your indestructible AI partner. You keep your HP and cooldowns. Only the piloted hull takes hits",
-    pincer: "Send your partner to a point up to 430 units away for 4s. It aims and fires on its own",
+    relay: "Take control of your indestructible AI partner. You keep your HP and cooldowns. Only the piloted hull takes hits. Afterwards the partner hunts enemies for 5s",
+    pincer: "Send your partner to a point up to 860 units away for 4s. It aims and fires on its own, then hunts enemies for 5s",
     flashover: "Sets all your oil on fire for 4s. 2s speed boost that lays more",
     rocket: "Slow rocket for 74 damage with splash",
-    mine: "Hidden mine for 82 damage. Up to 3 at once",
+    mine: "Hidden mine for 82 damage that can't be shot. Up to 3 at once",
     volley: "After 0.5s, fire four homing missiles 75ms apart for 27 damage each",
     siege: "Zooms out over the arena. Place 4 shots for 100 damage each",
     charge: "Sticks to a tank inside its circle, but not through walls. Press again: 115 damage, or destroys a tank below 20% health",
     blink: "Teleport up to 240 units, even through walls",
-    railgun: "Instantly fires a beam through walls for 125 damage",
+    railgun: "Swap to the railgun (1s), then take one shot within 5s: a beam through walls for 125 damage, 0.1s after you click",
     incendiary: "For 3.5s, every 10 hits set the target on fire. Minigun rounds don't count",
     station: "Area that heals you and speeds up your fire for 5s",
     firepower: "Minigun for 6.5s that tears through cover. Hold fire to spin it up",
-    ricochet: "Your next shot bounces off walls for 4s and deals 25% more damage",
+    ricochet: "Your next shot flies slower, bounces off walls for 1s and deals 25% more damage",
     mark: "For 3s, your next hit marks the target for 5s. The hit after that deals 40 more damage and stops it moving for 0.8s",
     supply: "Drops a crate that crushes cover and deals 140 damage. Drive over it for 75 extra health and 10% speed for 8s",
     seeking: "Your shots curve toward targets for 3s",
@@ -519,7 +525,7 @@ const DuelKit = (() => {
     rockwall: "Raise a wall of 6 boulders for 7s that blocks tanks and rounds. You can hop over your own",
     ice: "Three icicles orbit you for 6s. Right click fires one: 40 damage and a stack of Cold",
     icicle: "During Ice³, fire an icicle. Each Cold stack slows 10% and fire rate 6%, up to 3",
-    launch: "Launch a 40-health drone that circles 160 units out and fires for 3 damage every 0.5s within 460 units. Up to 3, 3 charges. Anything that hits tanks hurts drones",
+    launch: "Launch a 40-health drone that circles 160 units out and fires for 6 damage every 0.5s within 460 units. Up to 3, 3 charges. Anything that hits tanks hurts drones",
     recall: "For 3s your drones circle 50 units out and block rounds, taking the damage",
     swarm: "Each drone you have out splits into 3 homing micro-drones, 22 damage each. Needs at least one drone",
     heatvent: "Dump your Heat in a 190-unit ring: 40 damage plus 1.05 per Heat, and a push. More if it drives them into cover",
@@ -530,8 +536,8 @@ const DuelKit = (() => {
     overhaul: "Heal every teammate within 400 for 180 and clear burn, slows, stuns, Cold and Scorch",
     rampart: "Place a 300-health wall block ahead of you for 20s. Up to 3 at once",
     tripwire: "Two posts with a laser between them for 15s. An enemy crossing it is slowed 30% and seen for 2s",
-    attract: "Pull every enemy you've marked red within 600 up to 200 toward you",
-    repel: "Push every enemy you've marked blue within 300 up to 250 away. Into cover, it's stunned for 0.6s",
+    attract: "Pull every enemy you've marked red within 450 up to 200 toward you",
+    repel: "Push every enemy you've marked blue within 380 up to 250 away. Into cover, it's stunned for 0.6s",
     flip: "Swap places with a marked enemy within 700, then Attract and Repel every marked enemy at once",
     lens: "For 3s your beam reaches 50% farther and keeps its ramp when you switch targets or lose sight",
     ventdash: "A short dash toward your aim that leaves a heat trail burning enemies for 20 damage a second",
@@ -540,7 +546,7 @@ const DuelKit = (() => {
     fade: "Invisible for up to 4s, until you fire. Moving faster than half speed shows a shimmer",
     ambush: "Fully invisible for 3s, then your next 3 shots deal 60% more",
     plow: "Your next ram within 5s pins the tank and carries it until you stop. Driven into cover, it's stunned for 0.8s and the cover is smashed",
-    brace: "Stop dead for 2s: 30% less damage and nothing can push or pull you. You leave at full speed",
+    brace: "Stop dead for 2s: 30% less damage, heal 40, 50% more gun damage, and nothing can push or pull you. You leave at full speed",
     stampede: "4s at full speed through walls, immune to slows, pulls and stuns. Every ram deals 150",
     bunker: "Dig in for 8s: you can't move, you have 40% more armor class and your rivets reach twice as far",
     gatling: "Deploys a turret for 5s",
@@ -915,8 +921,14 @@ const DuelKit = (() => {
         (has(p, "bulwarkPlate") ? 1.1 : 1) *
         (has(p, "fortress") ? 1.22 : 1),
     );
+  // Tanks taken out of play for now. Their kits stay so they can come back.
+  const retired = ["mirage"];
+  const pickable = (id) => typeof id === "string" && Object.hasOwn(classes, id) && !retired.includes(id);
   return {
     classes,
+    retired,
+    pickable,
+    tankIds: Object.keys(classes).filter(pickable),
     ultimates,
     restriction,
     price,

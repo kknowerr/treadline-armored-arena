@@ -103,7 +103,7 @@ export function showArmory(state, self, send, destroyedBy) {
       ? "Return in this tank"
       : "Tank for the next round";
   document.getElementById("tanks").replaceChildren(
-    ...Object.entries(DuelKit.classes).map(([id, c]) => {
+    ...Object.entries(DuelKit.classes).filter(([id]) => DuelKit.pickable(id)).map(([id, c]) => {
       const b = document.createElement("button");
       const label = document.createElement("b"), hp = document.createElement("small");
       label.textContent = id[0].toUpperCase() + id.slice(1);
@@ -130,6 +130,7 @@ export function showArmory(state, self, send, destroyedBy) {
   $("showTanks").textContent = "Tank · " + self.classId[0].toUpperCase() + self.classId.slice(1);
   $("showTanks").prepend(insignia(tankMarks[self.classId]));
   $("showShop").textContent = "Shop · " + self.credits + " cr";
+  $("shopCredits").textContent = self.credits + (self.credits === 1 ? " credit" : " credits");
   $("showTanks").onclick = () => page("tank");
   $("showShop").onclick = () => page("shop");
   page(panel.dataset.page);

@@ -149,6 +149,9 @@ function playerPublic(p) {
     incendiaryUntil: p.incendiaryUntil,
     firepowerStart: p.firepowerStart,
     firepowerUntil: p.firepowerUntil,
+    railReadyAt: p.railReadyAt || 0,
+    railUntil: p.railUntil || 0,
+    railFireAt: p.railFireAt || 0,
     miniSpin: p.miniSpin || 0, miniAngle:p.miniAngle,
     burnUntil: p.burnUntil || 0,
     burnStacks: p.burnStacks || 0,
@@ -194,10 +197,31 @@ const near = (r, viewer, o) =>
 // Hive drones and a tripped Tripwire show a tank to the other team.
 const revealed = (r, viewer, p, now) =>
   Hive.spotted(r, viewer.team, p, r.fields, now) || (p.revealUntil > now && p.revealTeam === viewer.team);
+// Line of sight: a tank behind cover is hidden from a team unless one of its
+// tanks can see the target's middle or either side of its hull. A short grace
+// keeps a tank from flickering at a corner.
+const SIGHT_GRACE = 250;
+function inSight(r, viewer, p, now) {
+  const eyes = r.mode === "ffa" ? [viewer] : [...r.players.values()].filter((o) => o.alive && o.team === viewer.team);
+  const clear = eyes.some((o) => {
+    const a = Math.atan2(p.y - o.y, p.x - o.x),
+      sx = -Math.sin(a),
+      sy = Math.cos(a);
+    return [0, -24, 24].some((k) => !arena.hit(o.x, o.y, p.x + sx * k, p.y + sy * k));
+  });
+  r.sight ||= new Map();
+  const key = (r.mode === "ffa" ? viewer.id : viewer.team) + ":" + p.id;
+  if (clear) r.sight.set(key, now);
+  return clear || now - (r.sight.get(key) || 0) < SIGHT_GRACE;
+}
 function seenBy(r, viewer, p, now) {
   const state = playerPublic(p);
   if (r.mode === "ffa" && p !== viewer) {
-    if (p.alive && near(r, viewer, p) && (!unseen(p, viewer, r.fields, now) || revealed(r, viewer, p, now)))
+    if (
+      p.alive &&
+      near(r, viewer, p) &&
+      ((!unseen(p, viewer, r.fields, now) && inSight(r, viewer, p, now)) || revealed(r, viewer, p, now))
+    )
       return state;
     // Just enough for the scoreboard.
     const { id, name, bot, team, classId, kills, deaths, alive, life, ready } =
@@ -222,7 +246,7 @@ function seenBy(r, viewer, p, now) {
     p.team === viewer.team ||
     !p.alive ||
     (r.phase && r.phase !== "fight") ||
-    !unseen(p, viewer, r.fields, now) ||
+    (!unseen(p, viewer, r.fields, now) && inSight(r, viewer, p, now)) ||
     revealed(r, viewer, p, now)
   )
     return state;
@@ -475,6 +499,9 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1, map = "yard") {
     incendiaryUntil: 0,
     firepowerStart: 0,
     firepowerUntil: 0,
+    railReadyAt: 0,
+    railUntil: 0,
+    railFireAt: 0,
     miniSpin: 0, miniAngle:0,
     miniLastShot: 0,
     burnStacks: 0,
@@ -792,7 +819,7 @@ function shopAction(r, p, m) {
     p.items.push(m.item);
     if (p.ws?.readyState === 1) p.ws.send(JSON.stringify({ type: "purchased", item: m.item, credits: p.credits, paid }));
   }
-  if (m.type === "tank" && Object.hasOwn(CLASS, m.classId)) {
+  if (m.type === "tank" && Kit.pickable(m.classId)) {
     p.classId = m.classId;
     // Refund equipment the new tank cannot use.
     for (const id of p.items.filter((id) => !Kit.fits(p.classId, id))) {
@@ -899,7 +926,12 @@ function action(r, p, m, now = Date.now()) {
       if (m.type === "flashover") {
         Special.igniteOil(r, p, now);
         p.rushUntil = Math.max(p.rushUntil, now + 2000);
-      } else Special.fireRail(r, p, hitBy(p), broadcast, now);
+      } else {
+        // Swap to the railgun: it's ready after "swap", for one shot within "window".
+        const { swap, window } = Kit.demo.rail;
+        p.railReadyAt = now + swap;
+        p.railUntil = now + swap + window;
+      }
       broadcast(r, { type: "ability", name: m.type, id: p.id, x: p.x, y: p.y });
       return;
     }
@@ -909,6 +941,14 @@ function action(r, p, m, now = Date.now()) {
     return;
   }
 
+  // With the railgun up, a click fires it after a short delay; the gun is stowed.
+  if (m.type === "shoot" && p.railUntil > now) {
+    if (now >= p.railReadyAt && !p.railFireAt) {
+      p.railFireAt = now + Kit.demo.rail.delay;
+      broadcast(r, { type: "railCharge", id: p.id, x: p.x, y: p.y, angle: p.angle });
+    }
+    return;
+  }
   const gap = Kit.interval(p, now),
     late = now - p.lastShot - gap;
   if (
@@ -941,7 +981,10 @@ function action(r, p, m, now = Date.now()) {
     if (Kit.tooFast(p, now)) return;
     p.lastShot = late < 25 ? now - late : now;
     p.barrel *= -1;
-    Ballistics.shoot(r, p, now, p, false, p.classId === "mirage" ? Mirage.shotBonus(p, now) : 1);
+    Ballistics.shoot(
+      r, p, now, p, false,
+      p.classId === "mirage" ? Mirage.shotBonus(p, now) : p.braceUntil > now ? Kit.demo.brace.gun : 1,
+    );
     broadcast(r, { type: "shot", id: p.id });
     if (p.classId === "mountaineer") {
       p.burstLeft = DEMO.burst.rounds - 1;
@@ -1125,6 +1168,11 @@ function tick(r, now) {
     }
     const burn = DEMO.burn,
       burnAt = (p.burnTick || 0) + burn.tick;
+    // Built-up Incendiary hits dissipate when the hits stop.
+    if (p.burnStacks > 0 && now - (p.burnStackAt || 0) > burn.fade) {
+      p.burnStacks--;
+      p.burnStackAt = now - burn.fade + burn.decay;
+    }
     if (p.alive && burnAt <= Math.min(now, p.burnUntil || 0)) {
       // Stepping by the interval keeps the rate exact between simulation steps.
       p.burnTick = now - burnAt < 100 ? burnAt : now;
@@ -1196,6 +1244,11 @@ function tick(r, now) {
       hopStep(p, input || { x: 0, y: 0 }, others(r, p));
     }
     if (p.landing) p.airUntil = now + p.hopTicks * STEP * 1000;
+    if (p.railFireAt && now >= p.railFireAt) {
+      p.railFireAt = 0;
+      p.railUntil = 0;
+      if (p.alive) Special.fireRail(r, p, hitBy(p), broadcast, now);
+    }
     if (p.alive) Special.stepPlayer(r, p, now, hitBy(p), broadcast);
     Hive.stepPlayer(r, p, now);
     Warden.stepPlayer(r, p, now);

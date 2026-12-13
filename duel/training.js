@@ -16,7 +16,7 @@ export function setupTraining(send) {
     buttons.push({ b, pressed, disabled });
     return b;
   }
-  for (const id of Object.keys(DuelKit.classes)) {
+  for (const id of DuelKit.tankIds) {
     add("trainTank", title(id), (s) => s.self.classId === id, () => ({
       tank: id,
     })).dataset.trainTank = id;
