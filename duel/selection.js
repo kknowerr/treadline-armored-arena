@@ -16,7 +16,7 @@ import {
 const { max, min, PI, cos, sin } = Math;
 const $ = (id) => document.getElementById(id),
   kit = DuelKit;
-const modeIndex = (m) => ({ ffa: 3, relay: 4, training: 5 })[m.mode] ?? m.teamSize - 1;
+const modeIndex = (m) => ({ ffa: 3, relay: 4, training: 5, zones: 6 })[m.mode] ?? m.teamSize - 1;
 export function setupSelection({
   ids,
   card,
@@ -76,6 +76,7 @@ export function setupSelection({
     $("panel").close();
   }
   function modeName(m) {
+    if(m.mode==="zones")return "Control Zones · "+m.teamSize+"v"+m.teamSize+" · Switchyard";
     const name = modes[modeIndex(m)];
     return m.mode === "duel" && m.teamSize <= 2 ? name + " · " + DuelMap.arenas[m.map].title : name;
   }
@@ -365,8 +366,8 @@ export function setupSelection({
       if (!self) return false;
       close();
       open(m, true);
-      $("round").textContent = ffa ? "Free-for-all" : "Round 01";
-      $("objective").textContent = ffa
+      $("round").textContent = m.mode==="zones" ? "Switchyard" : ffa ? "Free-for-all" : "Round 01";
+      $("objective").textContent = m.mode==="zones" ? "Earn 50% on A and B" : ffa
         ? "First to " + kit.demo.ffa.kills + " kills"
         : currentMode === 4
           ? "Hunt the relay drones"

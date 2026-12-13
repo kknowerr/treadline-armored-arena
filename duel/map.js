@@ -79,6 +79,10 @@ const DuelMap = (() => {
   }
   const lanes = { 1: [0], 2: [-85, 85], 3: [-150, 0, 150] };
   function spawnPoint(name, team, teamSize, lane) {
+    if (name==="switchyard") {
+      const pad=control.west[lane], x=team?5000-pad.x:pad.x, y=pad.y;
+      return {x,y,spawnX:x,spawnY:y};
+    }
     const offset = (arenas[name] || arenas.yard).spawn;
     const x = 2500 + (team ? offset : -offset);
     const y = 2500 + lanes[teamSize][lane];
@@ -136,7 +140,48 @@ const DuelMap = (() => {
     { x: 1130, y: 3220 },
     { x: 3870, y: 3220 },
   ];
-  const maps = { ...arenas, range, field };
+  // Switchyard uses the same world origin as the other arenas.
+  const world = ([x,y,...size]) => [1300+x,1700+y,...size];
+  const points = coords => coords.map(world).map(([x,y]) => ({x,y}));
+  const control = {
+    bounds: {x:1300,y:1700,w:2400,h:1600},
+    radius:165, centerRadius:205, shopRadius:145,
+    points: points([[1200, 350], [1200, 1250]]),
+    shops: points([[175, 800], [1200, 800], [2225, 800]]),
+    vents: points([[530, 460], [530, 1140], [1870, 460], [1870, 1140]]),
+    gates: [[738.5, 318.5, 68, 235], [738.5, 1046.5, 68, 235], [1593.5, 318.5, 68, 235], [1593.5, 1046.5, 68, 235]].map(world),
+    walls: mirrored([
+      [125, 245, 265, 62],
+      [310, 307, 80, 130],
+      [495, 105, 74, 180],
+      [825, 170, 68, 115],
+      [430, 543, 76, 180],
+      [626, 640, 176, 60],
+      [927, 530, 60, 165],
+    ].map(world)),
+    grass: mirrored([
+      [713, 755, 155, 90],
+      [108, 445, 180, 122],
+      [553, 240, 170, 122],
+      [845, 478, 76, 150],
+      [495, 22, 238, 76],
+      [962, 59, 142, 88],
+    ].map(world)),
+    west:points([[108,731],[108,864],[278,800],[265,695],[265,905]]),
+  };
+  control.walls.unshift(...frame(control.bounds));
+  const maps = { ...arenas, range, field, switchyard: control };
+  function setGates(walls, levels) {
+    const mask = levels.map(v=>Number(v>0)).join("");
+    if (walls.mask === mask) return;
+    walls.mask = mask;
+    walls.gates = control.gates.filter((_,i)=>levels[i]>0);
+    collect(walls);
+  }
+  function atShop(p, overtime) {
+    return p.alive && control.shops.some(({x,y},i)=>
+      !(overtime && i===1) && Math.hypot(p.x-x,p.y-y)<=control.shopRadius);
+  }
   // Side to side, then up and down, then corner to corner.
   const PAIRINGS = [
     [[0, 1], [2, 3]],
@@ -181,6 +226,7 @@ const DuelMap = (() => {
     walls.groups = [
       ...border,
       ...walls.shapes.map(({ cover: { id, x, y, w, h }, rects }) => [x, y, w, h, id, rects]),
+      ...(walls.gates || []),
       ...(walls.rocks || []),
     ];
     walls.standing = walls.groups.flatMap((g) => g[5] || [g]);
@@ -371,6 +417,7 @@ const DuelMap = (() => {
     };
   }
   const map = {
+    control, setGates, atShop,
     arenas,
     nextArena,
     spawnPoint,

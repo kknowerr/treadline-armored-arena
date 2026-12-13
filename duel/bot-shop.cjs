@@ -96,14 +96,14 @@ function buy(r, p, habits) {
     // One more payday covers it, so it keeps its credits.
     if (habits.plan && price > p.credits && price <= p.credits + income && p.items.length >= 2)
       return;
-    if (price <= p.credits) shopAction(r, p, { type: "buy", item, round: r.round });
+    if (price <= p.credits) shopAction(r, p, { type: "buy", item, life:p.life, round: r.round });
   }
 }
 // Runs once each time the shop opens for a bot.
 function shop(r, p) {
   const habits = HABITS[p.botLevel] || HABITS.normal;
   if (r.phase !== "finished") {
-    if (wantsSwap(r, p, habits)) {
+    if (!r.control && wantsSwap(r, p, habits)) {
       const classId = chooseTank(r, p, habits);
       if (classId) shopAction(r, p, { type: "tank", classId, round: r.round });
       p.poorRun = 0;

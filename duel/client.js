@@ -1,3 +1,4 @@
+import {controlHud,drawControl} from "./control.js";
 import { networkClock } from "./network-clock.js";
 import { insignia, itemMarks } from "./armory-icons.js";
 import {
@@ -491,7 +492,13 @@ document.addEventListener("click",e => {
   const b=e.target.closest("button");
   if(b && !b.disabled && !b.dataset.item) play(b.closest("#track, #choicesGrid, #tanks") ? "chassis" : "menu");
 });
+$("zoneShop").onclick = () => {
+  stopInput();
+  if(document.pointerLockElement)document.exitPointerLock();
+  $("zoneShop").dataset.open="yes";
+};
 function showGame(active) {
+  if(!active)controlHud(null);
   if (active !== started) {
     scoreboard(false);
     $("receipt").hidden=true;
@@ -710,6 +717,7 @@ function simulate(p, input, others, serverTime) {
 // Rebuilds the walls when a piece breaks off, and throws debris from the spot.
 function updateCover(m, now) {
   rebuildCover(m, now);
+  if(m.control)DuelMap.setGates(cover.walls,m.control.levels);
   // Rock Wall boulders join the walls the browser predicts against.
   const key = (m.rocks || []).map((k) => k.id).join();
   if (cover.rocks !== key) {
@@ -739,6 +747,12 @@ function updateState(m, now) {
   document.body.classList.toggle("watching", !!seat.spectator);
   const self = m.players.find((p) => p.id === seat.id);
   if (!self) return;
+  // As in the tank art, the viewer's allies are always blue.
+  if (m.control && self.team === 1) {
+    m.control.scores.reverse();
+    m.control.states = m.control.states.map(side => side < 2 ? 1 - side : side);
+    m.control.east = true;
+  }
   const reset =
     !started ||
     !predicted ||
@@ -795,6 +809,7 @@ function updateState(m, now) {
   received++;
   latest = { ...m, arrival: now };
   if (m.phase === "fight" || now >= roundEndUntil) hideRoundEnd();
+  controlHud(m,self,settings.prefs.theme,seat.spectator,!touch.on && !settings.action("KeyB"));
   if ($("roundEnd").hidden && !seat.spectator) showArmory(m, self, send, destroyedBy);
   updateTraining(
     m,
@@ -945,6 +960,7 @@ function showRoundEnd(m, self, now) {
       "You destroyed " + self.kills + " and were destroyed " +
       (self.deaths === 1 ? "once" : self.deaths + " times");
   }
+  if(m.control)$("roundScore").textContent=m.control.ot?"Overtime · Center":m.control.scores.map(s=>Math.floor(s[0]+s[1])+"%").join(" – ");
   $("victoryHonors").hidden = !finished;
   if (finished) matchReport($("victoryHonors"),m.players,self,true);
   $("roundSkip").textContent = finished ? "Continue" : "Open shop";
@@ -969,6 +985,7 @@ function enter(type, classId) {
     choose: true,
     name: $("playerName").value,
     mode: $("mode").value,
+    teamSize: Number($("mode").dataset.size),
     map: $("mode").dataset.arena,
     winTarget: Number($("winTarget").value),
     botLevel: $("botLevel").value,
@@ -1022,6 +1039,7 @@ function act(type, extra = {}) {
 field.oncontextmenu = (e) => e.preventDefault();
 const press = (code) => pressSlot(settings.action(code), code);
 function pressSlot(slot, code) {
+  if(!$("armory").hidden)return;
   if (seat?.spectator || latest?.held || tools.typing()) return;
   if (
     !started ||
@@ -1225,7 +1243,7 @@ let stormSeen = false;
 function updateClock(local, serverTime, storm) {
   const { time } = ffa() ? demo.ffa : demo.round,
     { shrink, wait, close } = demo.storm,
-    show = latest.phase === "fight" && latest.startsAt > 0 && !latest.training,
+    show = latest.phase === "fight" && latest.startsAt > 0 && !latest.training && !latest.control,
     left = storm
       ? shrink + wait + close - storm.age
       : Math.min(time, latest.startsAt + time - serverTime),
@@ -1413,6 +1431,14 @@ document.addEventListener("pointerlockchange", () => {
   wasLocked = locked;
 });
 addEventListener("keydown", (e) => {
+  if (started && !$("zoneShop").hidden && e.code === "KeyB" &&
+      !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && !tools.typing() &&
+      !settings.dialog.open && !settings.action(e.code)) {
+    e.preventDefault();
+    if ($("armory").hidden) $("zoneShop").click();
+    else $("ready").click();
+    return;
+  }
   if (
     !started ||
     settings.dialog.open ||
@@ -1428,6 +1454,7 @@ addEventListener("keydown", (e) => {
 });
 addEventListener("keyup", (e) => release(e.code));
 function inputStep(now) {
+  if(!$("armory").hidden)return;
   if (
     seat?.spectator ||
     latest?.held ||
@@ -1550,6 +1577,7 @@ function render(now, elapsed) {
     local;
   frameCamera(watched, elapsed);
   drawYard(ctx, camera, viewWidth(), viewHeight(), settings.prefs.theme, $("motion").checked ? 0 : now);
+  drawControl(ctx,camera,latest.control,settings.prefs.theme);
   drawRocks(ctx, camera, end.rocks, serverNow(now));
   drawPortals(ctx, camera, serverNow(now) - latest.startsAt, now);
   // Shade the floor your team can't see, where enemies could be hiding.
@@ -1667,7 +1695,7 @@ function render(now, elapsed) {
   }
   drawGrass(ctx, camera, scene.reducedMotion ? 0 : now, viewWidth(), viewHeight(), settings.prefs.theme);
   drawSmoke(ctx, { ...scene, fields: end.fields });
-  const storm = latest.training || ffa()
+  const storm = latest.control || latest.training || ffa()
     ? null
     : DuelKit.storm(latest.phase === "fight" && latest.startsAt, scene.serverTime);
   if (storm) drawStorm(ctx, camera, storm, now, zoom);
@@ -1735,7 +1763,7 @@ function render(now, elapsed) {
   const foes = enemiesIn(latest.players);
   updateControls(
     [
-      ...(latest.training
+      ...(latest.control ? [latest.control.ot?"Overtime · Center":"Control Zones",local.credits+" credits"] : latest.training
         ? ["Training"]
         : [
             ffa()
@@ -1809,6 +1837,10 @@ function render(now, elapsed) {
   $("respawn").hidden = watched === local || latest.phase !== "fight";
   $("respawn").textContent =
     "Destroyed · watching " + watched.name + " until the next round";
+  if(latest.control){
+    $("respawn").hidden=local.alive || latest.phase!=="fight";
+    $("respawn").textContent="Respawn in "+Math.max(0,Math.ceil((local.respawnAt-latest.control.elapsed)/60))+"s";
+  }
   updateStrike(local, scene.serverTime);
   if (deployed())
     drawStrikeMarks(
@@ -1844,6 +1876,7 @@ function render(now, elapsed) {
     storm,
     (ffa() ? $("board").offsetHeight : barsHeight) + 36,
     wings.find(w => w.owner === watched.id),
+    latest.control,
   );
   ctx.restore();
 }

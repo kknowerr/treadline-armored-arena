@@ -3,10 +3,11 @@ import { matchReport, showBoard } from "./board.js";
 
 export function showArmory(state, self, send, destroyedBy) {
   const panel = document.getElementById("armory"),
+    zoneShop = state.control && state.phase==="fight" && document.getElementById("zoneShop").dataset.open==="yes",
     ffa = state.mode === "ffa",
     // Free-for-all opens the shop while your tank is out.
     out = ffa && state.phase === "fight" && !self.alive;
-  if (!state.started || (state.phase === "fight" && !out)) {
+  if (!state.started || (state.phase === "fight" && !out && !zoneShop)) {
     panel.hidden = true;
     panel.dataset.stamp = "";
     return;
@@ -137,7 +138,7 @@ export function showArmory(state, self, send, destroyedBy) {
     $("showShop").setAttribute("aria-pressed", shop);
     if (!shop) $("receipt").hidden = true;
   }
-  $("loadoutPages").hidden = finished;
+  $("loadoutPages").hidden = finished || zoneShop;
   $("showTanks").textContent = "Tank · " + self.classId[0].toUpperCase() + self.classId.slice(1);
   $("showTanks").prepend(insignia(tankMarks[self.classId]));
   $("showShop").textContent = "Shop · " + self.credits + " cr";
@@ -158,12 +159,20 @@ export function showArmory(state, self, send, destroyedBy) {
   if (out) ready.disabled = self.ready;
   if (ffa) countdown();
   ready.onclick = () => send({ type: "ready", round: state.round });
+  if(state.control){
+    $("balance").textContent=self.credits+" credits · +2 per kill · +1 per death";
+    if(zoneShop){
+      $("result").textContent="Switchyard shop";
+      ready.textContent="Back to battle";
+      ready.onclick=()=>{document.getElementById("zoneShop").dataset.open="";panel.hidden=true;};
+    }
+  }
 }
 
 function showShop(panel, state, self, send) {
   const $ = (id) => document.getElementById(id);
   const shelf = $("shelf"), buy = $("purchase"), refunds = $("refunds");
-  const purchases = state.purchases || {};
+  const purchases = state.control ? {} : state.purchases || {};
   const store = DuelKit.store;
   function select(id) {
     panel.dataset.selection = id;
@@ -183,7 +192,7 @@ function showShop(panel, state, self, send) {
       : (parent ? "Upgrade" : "Buy") + " · " + cost + " cr");
     buy.onclick = () => {
       buy.disabled = true;
-      send({ type: "buy", item: id, round: state.round });
+      send({ type: "buy", item: id, round: state.round, life:self.life });
     };
   }
   function browse(category) {

@@ -114,7 +114,7 @@ function waypoint(from, goal) {
   if (drivable(from, goal)) return goal;
   const { cols, rows, at, blockers, x, y } = gridOf(),
     // Only cells beside damaged walls need a real look.
-    free = (i) =>
+    free = (i) => arena.name==="switchyard" ? !!blockers[i] && arena.clear(at(i).x, at(i).y,32) :
       !!blockers[i] &&
       (!blockers[i].length ||
         (blockers[i].every((id) => arena.shapes[id].gone) &&
@@ -252,7 +252,7 @@ function hazard(r, p, now) {
 }
 function steer(r, p, mind, now) {
   const { target } = mind,
-    storm = r.mode === "ffa" ? null : Kit.storm(r.startsAt, now);
+    storm = r.control || r.mode === "ffa" ? null : Kit.storm(r.startsAt, now);
   const danger = hazard(r, p, now);
   if (danger) return toward(danger, p);
   if (storm && Math.hypot(p.x - storm.x, p.y - storm.y) > storm.r - 60)
@@ -542,7 +542,15 @@ function drive(r, p, now) {
     mind.y = p.y;
     chooseTarget(p, mind, visible, now);
     mind.heading = steer(r, p, mind, now);
-    if (mate && gap(p, mate) > 120) mind.heading = toward(p, waypoint(p, mate));
+    if (r.control) {
+      const scores = r.control.scores[p.team];
+      let index = p.lane % 2;
+      if (scores[index] >= 50) index = 1-index;
+      const goal = r.control.ot ? arena.control.shops[1] : arena.control.points[index];
+      const dest = {x:goal.x+(p.team?55:-55),y:goal.y+((p.lane>>1)-1)*78};
+      mind.heading = gap(p,dest)<32 ? null : toward(p,waypoint(p,dest));
+    }
+    else if (mate && gap(p, mate) > 120) mind.heading = toward(p, waypoint(p, mate));
     // With nobody to heal, a Warden keeps close to the nearest teammate.
     else if (p.classId === "warden" && !mate) {
       const buddy = [...r.players.values()]
@@ -564,7 +572,7 @@ function drive(r, p, now) {
     else if (Math.random() < kit) useKit(r, p, mind, now, aim);
   }
   // A hidden Mirage creeps in short bursts so it doesn't shimmer.
-  const creep = p.fadeUntil > now && (!t || d > 220) && (now / 150) % 5 >= 2;
+  const creep = (r.control && mind.heading===null) || p.fadeUntil > now && (!t || d > 220) && (now / 150) % 5 >= 2;
   p.queue = [
     {
       seq: p.lastProcessedInput + 1,
@@ -620,7 +628,14 @@ function step(r, now) {
   arena.use(r.map, r.walls);
   const bots = [...r.players.values()].filter((p) => p.bot);
   for (const p of bots) {
-    if (r.phase !== "fight" || !p.alive) {
+    if (r.control && r.phase==="fight") {
+      if (!p.alive || now<r.startsAt) continue;
+      if (p.credits && arena.atShop(p,r.control.ot) && p.lastShopLife!==p.life) {
+        shop(r,p);
+        p.lastShopLife=p.life;
+      }
+      drive(r,p,now);
+    } else if (r.phase !== "fight" || !p.alive) {
       if (!p.ready) shop(r, p);
     } else if (now >= r.startsAt) drive(r, p, now);
   }

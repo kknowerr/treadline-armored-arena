@@ -1971,6 +1971,7 @@ test("a 2v2 room fills both teams, survives a leaver and seats a late joiner", {
   const team = (c) => c.state.players.find((p) => p.id === c.joined.id).team;
   const b = await join(code);
   await a.until((c) => c.state?.players.length === 2);
+  await b.until((c) => c.state?.players.length === 2);
   assert.deepEqual([team(a), team(b)], [0, 1]);
   assert.equal(a.state.started, false);
   // Friends can move to the same side before the match starts.
@@ -4258,4 +4259,113 @@ test("match length controls normal wins and surrender, and Gunner uses the new c
   use(a, "firepower");
   assert.equal(a.cooldowns.station - start, 18000);
   assert.equal(a.cooldowns.firepower - start, 30000);
+});
+
+function switchyard() {
+  const {r,a,b}=duel("soldier","soldier");
+  Object.assign(r,{mode:"zones",teamSize:3,map:"switchyard",live:true});
+  resetRound(r,true);
+  r.startsAt=0;
+  const advance=n=>{for(let i=0;i<n;i++)tick(r,100000+r.control.elapsed*1000/60)};
+  return {r,a,b,z:r.control,advance};
+}
+
+test("Switchyard hosts 3 to 5 tanks per team with unique spawns", {timeout:15000},async t=>{
+  const {open}=await liveHost(t);
+  for(const size of [3,4,5,6]){
+    const c=await open();
+    c.send({type:"create",mode:"zones",teamSize:size,classId:"soldier"});
+    await c.until(x=>x.joined);
+    c.send({type:"bot",fill:true});
+    await c.until(x=>x.state?.started);
+    const m=c.state;
+    assert.equal(m.map,"switchyard");
+    assert.equal(m.teamSize,size===6?3:size);
+    assert.deepEqual(m.control.scores,[[0,0],[0,0]]);
+    assert.equal(m.players.length,2*m.teamSize);
+    for (const team of [0,1])assert.equal(m.players.filter(p=>p.team===team).length,m.teamSize);
+    assert.equal(new Set(m.players.filter(p=>p.team===0).map(p=>p.x+","+p.y)).size,m.teamSize);
+  }
+});
+test("Control Zones banks independent caps, freezes at 99 and rewards splitting",()=>{
+  const {r,a,b,z,advance}=switchyard();
+  const [north,south]=arena.control.points;
+  Object.assign(a,north);
+  const mate=makePlayer(null,"soldier",0);
+  r.players.set(mate.id,mate);
+  Object.assign(mate,north,{x:north.x+90});
+  advance(60);
+  assert.equal(z.scores[0][0],1.15);
+  Object.assign(mate,south);
+  advance(60);
+  assert.deepEqual(z.scores[0],[2.15,1]);
+  z.scores[0]=[50,49];
+  Object.assign(b,south,{x:south.x+90});
+  advance(120);
+  assert.deepEqual(z.scores[0],[50,49]);
+  assert.equal(z.states[1],2);
+  Object.assign(b,north);
+  Object.assign(a,arena.control.shops[0]);
+  advance(60);
+  assert.deepEqual(z.scores,[[50,50],[1,0]]);
+  advance(30);
+  assert.equal(r.winner,0);
+  assert.equal(r.phase,"finished");
+});
+test("Control Zones shared shops, kill pay, persistent gear and capped respawns",()=>{
+  const {r,a,b,z,advance}=switchyard();
+  const {applyDamage}=require("./combat.cjs");
+  advance(1);
+  a.credits=20;
+  const buy=()=>shopAction(r,a,{type:"buy",life:a.life,round:r.round,item:"treads"});
+  Object.assign(a,arena.control.points[0]);
+  buy();
+  assert.equal(a.items.length,0);
+  for(const pad of arena.control.shops)assert.ok(arena.atShop({...pad,alive:true},false));
+  Object.assign(a,arena.control.shops[1]);
+  buy();
+  assert.deepEqual(a.items,["treads"]);
+  const paid=a.credits;
+  applyDamage(r,a,10000,0,0,false,{by:b});
+  assert.equal(a.credits,paid+1);
+  assert.equal(b.credits,2);
+  advance(179);
+  assert.equal(a.alive,false);
+  advance(1);
+  assert.ok(a.alive);
+  assert.deepEqual(a.items,["treads"]);
+  assert.equal(a.deaths,1);
+  z.elapsed=60*60*14;
+  applyDamage(r,a,10000,0,0,false,{by:b});
+  assert.equal(a.respawnAt-z.elapsed,900);
+});
+test("Switchyard photo finish resets both teams and closes the middle shop",()=>{
+  const {r,a,b,z,advance}=switchyard();
+  z.scores=[[49.75,50],[50,49.5]];
+  Object.assign(a,arena.control.points[0]);
+  Object.assign(b,arena.control.points[1]);
+  a.items=["treads"];
+  advance(30);
+  assert.equal(z.ot,true);
+  assert.equal(a.x,a.spawnX);
+  assert.equal(b.x,b.spawnX);
+  assert.deepEqual(a.items,["treads"]);
+  assert.deepEqual(z.levels,[0,0,0,0]);
+  Object.assign(a,arena.control.shops[1]);
+  assert.equal(arena.atShop(a,true),false);
+  advance(600);
+  assert.equal(r.winner,0);
+});
+test("Switchyard lifts wait for tank clearance, cycle collision and emit smoke",()=>{
+  const {a,r,z,advance}=switchyard();
+  const [x,y,w,h]=arena.control.gates[1];
+  Object.assign(a,{x:x+w/2,y:y+h/2});
+  advance(500);
+  assert.equal(z.waiting[1],true);
+  assert.ok(arena.clear(a.x,a.y));
+  Object.assign(a,arena.control.shops[0]);
+  advance(70);
+  assert.equal(arena.clear(x+w/2,y+h/2),false);
+  assert.equal(r.fields.filter(f=>f.vent).length,2);
+  assert.equal(z.levels[0],0);
 });
