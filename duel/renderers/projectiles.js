@@ -111,6 +111,24 @@ function bullet(ctx, b, c, ally) {
     ctx.stroke();
     ctx.globalAlpha = 1;
   };
+  // Electric streak remains visible with special ammo equipped.
+  if (b.classId === "tesla") {
+    const electric = b.capacitor ? "#fff088" : "#71edff";
+    glow(ctx, 0, 0, b.capacitor ? 25 : 17, electric, 0.82);
+    ctx.beginPath();
+    ctx.moveTo(-36, 0);
+    ctx.lineTo(-23, -4);
+    ctx.lineTo(-25, 3);
+    ctx.lineTo(-12, -3);
+    ctx.lineTo(-14, 4);
+    ctx.lineTo(1, 0);
+    ctx.strokeStyle = b.capacitor ? "#ac5720" : "#2146a6";
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.strokeStyle = electric;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
   if (b.miniGun) {
     glow(ctx, 0, 0, 12, "#ffad18", 0.8);
     trail("#ffbe39", 4, -23, -3, 0.8);

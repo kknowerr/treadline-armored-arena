@@ -230,7 +230,7 @@ function drawScout(ctx, p, s, { body, dark, light }, rect) {
 function drawTracker(ctx, p, s, { body, dark, light }, rect) {
   const shot = lastShot(p, s, 420),
     back = 12 * kick(shot, s.time, 420),
-    loaded = p.bounceReady ? "#8ff0c4" : p.markReady ? "#ff7fb2" : null;
+    loaded = p.bounceReady ? "#8ff0c4" : null;
   ctx.strokeStyle = STEEL_DARK;
   ctx.lineWidth = 3;
   ctx.lineCap = "round";

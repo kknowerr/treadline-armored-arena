@@ -109,7 +109,7 @@ test(
       c = await connect();
     const host = await request(
       a,
-      { type: "create", classId: "soldier", name: "  Ace\u202e\n  of   tanks and more " },
+      { type: "create", classId: "soldier", winTarget: 30, name: "  Ace\u202e\n  of   tanks and more " },
       "joined",
     );
     const guest = await request(
@@ -117,7 +117,8 @@ test(
       { type: "join", code: host.code, classId: "tesla" },
       "joined",
     );
-    const { players } = await request(a, { type: "ping", sent: 1 }, "state");
+    const { players, winTarget } = await request(a, { type: "ping", sent: 1 }, "state");
+    assert.equal(winTarget, 30);
     assert.deepEqual(
       players.map((p) => p.name),
       ["Ace of tanks and", "Player"],
@@ -1008,7 +1009,7 @@ test("a remote charge sticks to a nearby tank and its fuse leaves time to react"
     p.ws = { readyState: 1, bufferedAmount: 0, send: (m) => (seen[p.id] = JSON.parse(m)) };
   require("./combat.cjs").snapshot(r, start + 9000);
   assert(seen[a.id].players.find((p) => p.id === b.id).hidden);
-  assert.equal(seen[a.id].fields.length, 0);
+  assert.equal(seen[a.id].fields[0].mode, "charge");
   assert.equal(seen[b.id].fields.length, 1);
 });
 
@@ -2522,7 +2523,7 @@ test("Tracker hits harder with distance, and the bouncing round turns corners", 
   assert.equal(r.bullets.length, 0);
 });
 
-test("Mark snares on the second hit, and only for the tank that placed it", () => {
+test("Mark immediately selects the nearest enemy and empowers the next shot", () => {
   const Kit = require("./loadouts.js"),
     { startDash } = require("./motion.js");
   const { a, b, r, use, advance, start } = duel("tracker", "soldier");
@@ -2536,9 +2537,7 @@ test("Mark snares on the second hit, and only for the tank that placed it", () =
   };
   const plain = shot(0);
   use(a, "mark", 900);
-  assert.equal(shot(900), plain);
-  assert.equal(b.markBy, a.id);
-  assert(!(b.snaredUntil > start + 900));
+  assert.equal(a.scan.id, b.id);
   assert.equal(shot(1800), Math.round((56 + 40) * 0.92));
   const now = start + 1900;
   assert(b.snaredUntil > now);
@@ -2548,16 +2547,10 @@ test("Mark snares on the second hit, and only for the tank that placed it", () =
   assert.equal(shot(2700), plain);
   // A mark runs out after 5s if nothing follows it up.
   use(a, "mark", 11000);
-  shot(11000);
-  assert.equal(b.markBy, a.id);
+  assert.equal(a.scan.id, b.id);
   assert.equal(shot(16100), plain);
-  // With no hit in the 3s window, there is no mark.
   use(a, "mark", 21000);
-  assert.equal(a.markReady, true);
-  advance(21000, 185);
-  assert.equal(a.markReady, false);
-  shot(24200);
-  assert.notEqual(b.markUntil > start + 24300, true);
+  assert.equal(a.scan.until, start + 26000);
   assert.equal(a.cooldowns.mark, start + 21000 + 10000);
 });
 
@@ -4134,4 +4127,103 @@ test("Saturation markers stay private in a shared snapshot and clear on respawn"
   enemy.life++;
   snapshot(r, start + 1);
   assert.equal(art.ws.enemy.saturationStacks, undefined);
+});
+
+test("private pilot keys restore callsigns and friends after restart without saving the key", t => {
+  const fs = require("node:fs"), path = require("node:path");
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "pilot-test-"));
+  const file = path.join(dir, "friends.json");
+  const prior = process.env.TREADLINE_FRIENDS_FILE;
+  process.env.TREADLINE_FRIENDS_FILE = file;
+  const mod = require.resolve("./contacts.cjs"), old = require.cache[mod];
+  const reload = () => { delete require.cache[mod]; return require(mod); };
+  t.after(() => {
+    if (prior == null) delete process.env.TREADLINE_FRIENDS_FILE;
+    else process.env.TREADLINE_FRIENDS_FILE = prior;
+    if (old) require.cache[mod] = old;
+    else delete require.cache[mod];
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const socket = () => ({ readyState: 1, send(raw) { this.last = JSON.parse(raw); } });
+  const one = socket(), two = socket(), key = "ab".repeat(16);
+  let accounts = reload();
+  accounts.handle(one, { type: "identify", secret: key });
+  accounts.handle(two, { type: "identify", secret: "cd".repeat(16) });
+  accounts.handle(one, { type: "friendRequest", id: two.contact.id });
+  accounts.handle(two, { type: "friendAccept", id: one.contact.id });
+  accounts.handle(one, { type: "accountCreate", name: "Pilot_1" });
+  accounts.handle(two, { type: "accountCreate", name: "pilot_1" });
+  assert.match(two.last.detail, /taken/);
+  assert(!fs.readFileSync(file, "utf8").includes(key));
+  accounts = reload();
+  const restored = socket();
+  accounts.handle(restored, { type: "accountRestore", key: one.contact.id });
+  assert.equal(restored.last.type, "accountStatus");
+  accounts.handle(restored, { type: "accountRestore", key });
+  assert.equal(restored.last.type, "accountRestored");
+  accounts.handle(restored, { type: "identify", secret: key });
+  assert.equal(restored.last.account, "Pilot_1");
+  assert.equal(accounts.callsign(restored, "Guest"), "Pilot_1");
+  assert.notEqual(accounts.callsign(socket(), "Pilot_1"), "Pilot_1");
+  assert.equal(restored.last.friends[0].id, two.contact.id);
+});
+
+test("a scan behind a wall sends only a private outline of the nearest tank", () => {
+  const { r, us, them, start } = teams(["tracker", "soldier"], ["soldier", "tesla"]);
+  const [p, mate] = us;
+  Object.assign(p, { x: 2170, y: 2220 });
+  Object.assign(mate, { x: 2180, y: 2150 });
+  Object.assign(them[0], { x: 2410, y: 2220 });
+  Object.assign(them[1], { x: 2900, y: 2490 });
+  for (const o of [...us, ...them]) o.ws = { readyState: 1, bufferedAmount: 0, send: raw => o.view = JSON.parse(raw) };
+  action(r, p, { type: "mark", life: p.life, angle: Math.PI }, start);
+  const { snapshot } = require("./combat.cjs");
+  snapshot(r, start + 1);
+  assert(p.view.players.find(o => o.id === them[0].id).hidden);
+  assert.equal(p.view.outline.x, 2410);
+  assert.equal(p.view.outline.hp, undefined);
+  assert(!mate.view.outline && !them[0].view.outline);
+  snapshot(r, start + 5000);
+  assert(!p.view.outline);
+});
+
+test("Scout auto-detonates once at recharge and cannot stack devices", () => {
+  for (const late of [false, true]) {
+    const { r, a, b, start, use, advance } = duel("scout", "soldier");
+    Object.assign(a, { x: 2400, y: 2500 });
+    Object.assign(b, { x: 2600, y: 2500 });
+    use(a, "charge");
+    const cd = a.cooldowns.charge - start;
+    if (late) use(a, "charge", cd - 100);
+    advance(cd - 1, 1);
+    assert.equal(b.hp, b.maxHp);
+    advance(cd, 2);
+    assert.equal(b.maxHp - b.hp, 106);
+    use(a, "charge", cd + 25);
+    assert.equal(r.fields.filter(f => f.mode === "charge").length, 1);
+  }
+});
+
+test("match length controls normal wins and surrender, and Gunner uses the new cooldowns", () => {
+  const { checkRound, resign } = require("./combat.cjs");
+  for (const winTarget of require("./loadouts.js").winTargets) {
+    const { a, b, r } = duel();
+    r.winTarget = winTarget;
+    a.wins = winTarget - 2;
+    b.alive = false;
+    checkRound(r);
+    assert.equal(r.phase, "buy");
+    r.phase = "fight";
+    checkRound(r);
+    assert.equal(r.phase, "finished");
+    r.phase = "fight";
+    r.live = true;
+    resign(r, a.team);
+    assert.equal(b.wins, winTarget);
+  }
+  const { a, use, start } = duel("gunner");
+  use(a, "station");
+  use(a, "firepower");
+  assert.equal(a.cooldowns.station - start, 18000);
+  assert.equal(a.cooldowns.firepower - start, 30000);
 });

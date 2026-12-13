@@ -268,7 +268,7 @@ function step(r, now, hit, emit) {
         const foe = entity,
           { mark } = Kit.demo,
           gun = !["fragment", "turret", "minigun"].includes(b.kind),
-          marked = gun && foe.markBy === owner.id && foe.markUntil > now;
+          marked = gun && owner.scan?.id === foe.id && owner.scan.life === foe.life && owner.scan.until > now;
         // A rear hit travels in the direction the victim is looking.
         if (gun && !blast && owner.classId === "flanker" && Math.cos(b.angle - foe.angle) > 1e-6)
           amount *= 1 + Kit.demo.wing.rear;
@@ -287,16 +287,10 @@ function step(r, now, hit, emit) {
           { pen: Kit.penetration(owner, now), by: owner, ult: b.breach || b.miniGun },
         );
         if (dealt && marked) {
-          foe.markBy = null;
-          foe.markUntil = 0;
+          owner.scan = null;
           foe.snaredUntil = now + mark.snare;
           foe.dashTicks = 0;
           emit(r, { type: "snare", id: foe.id, x: foe.x, y: foe.y });
-        } else if (dealt && gun && owner.markReady && owner.markReadyUntil > now) {
-          owner.markReady = false;
-          foe.markBy = owner.id;
-          foe.markUntil = now + mark.time;
-          emit(r, { type: "marked", id: foe.id, x: foe.x, y: foe.y });
         }
         if (dealt && owner.classId === "hive") owner.droneTarget = foe.id;
         if (dealt && b.pol) Lodestone.mark(foe, owner, b.pol, now);

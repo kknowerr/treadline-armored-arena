@@ -41,7 +41,7 @@ const DuelKit = (() => {
     }),
     gunner: chassis(510, 200, 133, 14, 1500, ["SELF-SUSTAINING", "FIREPOWER", "UNSTOPPABLE FORCE"], {
       first: ["Incendiary Rounds", "incendiary", 9000],
-      second: ["Field station", "station", 15000],
+      second: ["Field station", "station", 18000],
     }),
     tracker: chassis(440, 255, 800, 56, 2300, ["HIGH CALIBER", "TRAPPING", "WELL-PREPARED"], {
       first: ["Bouncing Round", "ricochet", 8000],
@@ -109,7 +109,7 @@ const DuelKit = (() => {
     soldier: ["Crushing Slam", "slam", 26000],
     flanker: ["Flashover", "flashover", 23000],
     scout: ["Railgun", "railgun", 14000],
-    gunner: ["Unnecessary Firepower", "firepower", 26000],
+    gunner: ["Unnecessary Firepower", "firepower", 30000],
     tracker: ["Supply Drop", "supply", 24000],
     tesla: classes.tesla.abilities.second,
     artillery: classes.artillery.abilities.mode,
@@ -306,7 +306,7 @@ const DuelKit = (() => {
     ricochet: { time: 2000, bonus: 0.25, speed: 0.6 },
     // For "window" ms the next hit leaves a mark that lasts "time". The hit
     // after that adds "damage" and holds the target in place for "snare".
-    mark: { window: 3000, time: 5000, damage: 40, snare: 800 },
+    mark: { time: 5000, damage: 40, snare: 800 },
     // The crate lands after "fall" and waits "stay" for a teammate to drive
     // within "pickup" of it. The health and speed last "boost".
     supply: {
@@ -514,14 +514,14 @@ const DuelKit = (() => {
     mine: "Hidden mine for 82 damage that can't be shot. Up to 3 at once",
     volley: "After 0.25s, fire four homing missiles 75ms apart for 27 damage each",
     siege: "Zooms out over the arena. Place 4 shots that land after 0.5s for 100 damage each",
-    charge: "Sticks to a tank inside its circle, but not through walls. Press again: 115 damage, or destroys a tank below 20% health",
+    charge: "Sticks in line of sight. Trigger again or wait 8.5s for auto-detonation. Deals 115 damage and finishes targets below 20% HP",
     blink: "Teleport up to 240 units, even through walls",
     railgun: "Swap to the railgun (1s), then take one shot within 5s: a beam through walls for 125 damage, 0.1s after you click",
     incendiary: "For 3.5s, every 10 hits set the target on fire. Stacks fade one by one after 1.5s without hits. Minigun rounds don’t count",
     station: "Allies inside heal 5.4 HP every 0.25s and fire faster for 5s",
     firepower: "Minigun for 6s that tears through cover. Hold fire to spin it up",
     ricochet: "Your next shot flies slower, bounces off walls for 2s and deals 25% more damage",
-    mark: "For 3s, your next hit marks the target for 5s. The hit after that deals 40 more damage and stops it moving for 0.8s",
+    mark: "Outline the nearest enemy through walls for 5s. Your next hit deals 40 more damage and stops it moving for 0.8s",
     supply: "Drops a crate that crushes cover and deals 140 damage. Drive over it for 75 extra health and 10% speed for 8s",
     seeking: "Your shots curve toward targets for 3s",
     icerang: "Throw a spinning ice pick that flies out and curves back. 70 damage out, 55 back, through Rock Walls",
@@ -929,6 +929,7 @@ const DuelKit = (() => {
   const retired = ["mirage", "sapper"];
   const pickable = (id) => typeof id === "string" && Object.hasOwn(classes, id) && !retired.includes(id);
   return {
+    winTargets: [5, 10, 15, 30, 50, 100],
     classes,
     retired,
     pickable,

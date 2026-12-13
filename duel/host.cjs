@@ -358,7 +358,7 @@ function takeOver(room, ws, m) {
   player.ws = ws;
   player.mind = null;
   player.ready = false;
-  player.name = playerName(m.name);
+  player.name = contacts.callsign(ws, playerName(m.name));
   if (Kit.pickable(m.classId) && !player.alive) {
     // Through the shop's own rules, so unusable equipment is refunded.
     shopAction(room, player, {
@@ -455,6 +455,7 @@ sockets.on("connection", (ws) => {
           mode: ["relay", "training", "ffa"].includes(m.mode) ? m.mode : "duel",
           botLevel: Object.hasOwn(Bots.LEVELS, m.botLevel) ? m.botLevel : "normal",
           map: m.mode === "training" ? "range" : m.mode === "ffa" ? "field" : "yard",
+          winTarget: Kit.winTargets.includes(m.winTarget) ? m.winTarget : 5,
           round: 1,
           phase: "fight",
           bullets: [],
@@ -503,7 +504,7 @@ sockets.on("connection", (ws) => {
         // Reserve a real seat while the hangar is open. Clients that already
         // picked a tank and players joining a live match enter as before.
         player.choosing = m.choose === true && !room.live && room.mode !== "training";
-        player.name = playerName(m.name);
+        player.name = contacts.callsign(ws, playerName(m.name));
         room.players.set(player.id, player);
         if (room.mode === "training") Training.start(room, player);
         if (room.live) joinLate(room, player);

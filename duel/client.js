@@ -877,7 +877,7 @@ function showWaiting(m, self) {
   $("startMatch").hidden = !isHost || m.mode !== "ffa";
   const picking = m.players.some((p) => p.choosing);
   $("unlockTank").hidden = m.live || seat.spectator || m.mode === "training" || self.choosing;
-  $("roomMode").textContent = menu.modeName(m);
+  $("roomMode").textContent = menu.modeName(m) + (["duel", "relay"].includes(m.mode) ? " · First to " + m.winTarget : "");
   $("startMatch").disabled = m.players.length < 2 || picking;
   if (m.mode === "ffa") {
     showLineup($("lineup"), m.players, seat.id, size, seats, m.botLevel);
@@ -963,6 +963,7 @@ function enter(type, classId) {
     name: $("playerName").value,
     mode: $("mode").value,
     map: $("mode").dataset.arena,
+    winTarget: Number($("winTarget").value),
     botLevel: $("botLevel").value,
   });
   buttons();
@@ -1281,7 +1282,7 @@ function updateAbilities(local, kit, items, serverTime) {
     active:
       (type === "hammer" && local.hammerReadied) ||
       (type === "ricochet" && local.bounceReady) ||
-      (type === "mark" && local.markReady) ||
+      (type === "mark" && latest.outline?.until > serverTime) ||
       (type === "siege" && local.siegeReadyAt > 0) ||
       local[running[type]] > serverTime,
     badge:
@@ -1661,6 +1662,38 @@ function render(now, elapsed) {
     ? null
     : DuelKit.storm(latest.phase === "fight" && latest.startsAt, scene.serverTime);
   if (storm) drawStorm(ctx, camera, storm, now, zoom);
+  // Private targeting cues sit above smoke, grass and the shadow pass.
+  const scan = latest.outline;
+  if (scan?.until > scene.serverTime) {
+    ctx.save();
+    ctx.translate(scan.x - camera.x, scan.y - camera.y);
+    ctx.rotate(scan.bodyAngle || 0);
+    ctx.beginPath();
+    ctx.roundRect(-32, -28, 64, 56, 9);
+    ctx.rotate(scan.angle - (scan.bodyAngle || 0));
+    ctx.moveTo(12, 0);
+    ctx.arc(0, 0, 12, 0, 2 * Math.PI);
+    ctx.moveTo(12, 0);
+    ctx.lineTo(48, 0);
+    for (const [width, color] of [[5, "#39152c"], [2.5, "#ff94cf"]]) {
+      ctx.lineWidth = width;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  for (const f of end.fields) if (f.mode === "charge" && f.owner === seat.id) {
+    ctx.save();
+    ctx.translate(f.x - camera.x, f.y - camera.y);
+    ctx.rotate(Math.PI / 4);
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = "#14232e";
+    ctx.strokeRect(-12, -12, 24, 24);
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = f.boomAt ? "#ff9853" : "#8cfff5";
+    ctx.strokeRect(-12, -12, 24, 24);
+    ctx.restore();
+  }
   drawCombatEvents(ctx, events, scene);
   events = events.filter((e) => now - e.start < 1500);
   drawSight(local, now);

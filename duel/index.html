@@ -22,7 +22,7 @@
             <div class="logo"><b>TREADLINE</b></div>
             <nav>
               <button class="active" id="home">Hangar</button><button id="intel">Tank Info</button
-              ><button id="friends">Friends</button>
+              ><button id="friends">Friends · Account</button>
             </nav>
             <div class="tools">
               <button
@@ -84,6 +84,7 @@
             <canvas id="vista" aria-hidden="true"></canvas>
             <canvas id="clouds" aria-hidden="true"></canvas>
             <canvas id="ridge" aria-hidden="true"></canvas>
+            <canvas id="weather" aria-hidden="true"></canvas>
             <div class="dust" aria-hidden="true"></div>
             <section class="launch" aria-label="Play">
               <div class="masthead">
@@ -112,6 +113,7 @@
                 </button>
                 <button id="openJoin" class="secondary" data-icon="join">Join room</button>
               </div>
+              <label id="matchLength">First to <select id="winTarget" aria-label="Wins to take the match"></select> wins</label>
               <p id="homeScreenTip" hidden>
                 To play full screen on iPhone, tap Share, then Add to Home Screen, and open Treadline from
                 there.
@@ -278,6 +280,24 @@
       </dialog>
       <dialog id="friendsDialog">
         <div id="social">
+          <section id="profileBox">
+            <h3 id="profileTitle">Guest pilot</h3>
+            <div id="profileGuest">
+              <p>Keep your callsign and friends on any device.</p>
+              <input id="profileName" maxlength="16" placeholder="Callsign" aria-label="Account callsign" autocomplete="off">
+              <button id="registerPilot">Create account</button>
+              <p>Already have a private sign-in key?</p>
+              <input type="password" id="restoreKey" autocomplete="off" placeholder="Private sign-in key" aria-label="Private sign-in key">
+              <button id="restorePilot">Sign in</button>
+            </div>
+            <div id="profileMember" hidden>
+              <p>This key grants full access. Save it privately before signing out. Lost keys cannot be recovered.</p>
+              <button id="showPilotKey">Show sign-in key</button>
+              <button id="logoutPilot">Sign out</button>
+              <input id="pilotKey" hidden readonly aria-label="Private account key">
+            </div>
+            <p role="status" id="accountStatus"></p>
+          </section>
           <h3>Friends</h3>
           <p>Your friend code <b id="ownCode"></b></p>
           <input id="friendCode" maxlength="12" placeholder="Friend code" aria-label="Friend code" /><button

@@ -10,7 +10,7 @@ const players = new Map(
   (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : []).map(
     (p) => [
       p.id,
-      { id: p.id, friends: new Set(p.friends), requests: new Set(p.requests) },
+      { id: p.id, account: p.account, verifier: p.verifier, friends: new Set(p.friends), requests: new Set(p.requests) },
     ],
   ),
 );
@@ -19,15 +19,17 @@ function save() {
     [...players.values()].flatMap((p) => [...p.requests]),
   );
   const data = [...players.values()]
-    .filter((p) => p.friends.size || p.requests.size || requestedBy.has(p.id))
+    .filter((p) => p.account || p.friends.size || p.requests.size || requestedBy.has(p.id))
     .map((p) => ({
       id: p.id,
+      account: p.account, verifier: p.verifier,
       friends: [...p.friends],
       requests: [...p.requests],
     }));
   try {
     fs.writeFileSync(file + ".tmp", JSON.stringify(data), { mode: 0o600 });
     fs.renameSync(file + ".tmp", file);
+    return true;
   } catch (e) {
     console.error("Could not save friends:", e.message);
   }
@@ -39,6 +41,7 @@ const send = (p, m) => {
 function sync(p) {
   send(p, {
     type: "contacts",
+    account: p.account,
     id: p.id,
     friends: [...p.friends].map((id) => ({
       id,
@@ -57,6 +60,45 @@ function canJoin(room) {
     : !room.started && seated.length < 2 * room.teamSize;
 }
 function handle(ws, m, room) {
+  // A private 128-bit key authenticates the account. The public friend code
+  // is only its prefix after hashing. Never write the key into the roster.
+  const reply = detail => ws.send(JSON.stringify({ type: "accountStatus", detail }));
+  if (m.type === "accountRestore") {
+    const digest = typeof m.key === "string" && /^[a-f0-9]{32}$/.test(m.key)
+      ? createHash("sha256").update(m.key).digest("hex") : "";
+    const found = players.get(digest.slice(0, 12));
+    if (!room && found?.account && found.verifier === digest)
+      ws.send(JSON.stringify({ type: "accountRestored" }));
+    else reply(room ? "Leave your room first." : "That sign-in key was not recognized.");
+    return true;
+  }
+  if (m.type === "accountCreate") {
+    const p = ws.contact;
+    if (!p || p.socket !== ws || room || p.account) {
+      reply("Return to the hangar and reconnect before creating an account.");
+      return true;
+    }
+    const name = typeof m.name === "string" ? m.name.trim() : "";
+    if (!/^[a-zA-Z0-9_-]{3,16}$/.test(name)) {
+      reply("Use 3–16 letters, digits, underscores or hyphens.");
+      return true;
+    }
+    if ([...players.values()].some(q => q.account?.toLowerCase() === name.toLowerCase())) {
+      reply("That callsign is taken.");
+      return true;
+    }
+    p.account = name;
+    p.verifier = ws.identityHash;
+    if (!save()) {
+      delete p.account;
+      delete p.verifier;
+      reply("Unable to save the account. Try again later.");
+    } else {
+      sync(p);
+      reply("Account created. Save your private sign-in key in a password manager.");
+    }
+    return true;
+  }
   if (m.type === "identify") {
     if (
       ws.contact ||
@@ -64,12 +106,14 @@ function handle(ws, m, room) {
       !/^[a-f0-9]{32}$/.test(m.secret)
     )
       return true;
-    const id = createHash("sha256").update(m.secret).digest("hex").slice(0, 12);
+    ws.identityHash = createHash("sha256").update(m.secret).digest("hex");
+    const id = ws.identityHash.slice(0, 12);
     let p = players.get(id);
     if (!p) {
       p = { id, friends: new Set(), requests: new Set() };
       players.set(id, p);
     }
+    if (p.verifier && p.verifier !== ws.identityHash) return true;
     ws.contact = p;
     p.socket = ws;
     sync(p);
@@ -126,4 +170,9 @@ function disconnect(ws) {
   p.socket = null;
   for (const f of p.friends) sync(players.get(f));
 }
-module.exports = { handle, disconnect };
+function callsign(ws, guest) {
+  if (ws.contact?.account) return ws.contact.account;
+  const taken = [...players.values()].some(p => p.account?.toLowerCase() === guest.toLowerCase());
+  return taken ? "Guest " + guest.slice(0, 10) : guest;
+}
+module.exports = { handle, disconnect, callsign };
