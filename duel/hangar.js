@@ -1,8 +1,6 @@
-import { fireRound, targetPoint, trajectory } from "./menu-shots.js";
-import { play } from "./sound.js";
 import { paintVista } from "./vista.js";
 import { setupSelection } from "./selection.js";
-import { size, survey, line, dot, ring, halo, drawTile, renderModel, scaleBy, TAU } from "./tank-art.js";
+import { size, survey, line, dot, ring, halo, drawTile, renderModel, TAU } from "./tank-art.js";
 import { keyName } from "./settings.js";
 
 const { sin, cos, PI, min, max } = Math;
@@ -216,52 +214,28 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
     }
     drawFrame(performance.now());
   }
-  let firedAt = -Infinity, fireAngle = 0;
   let start = 0,
     frame = 0,
     force = false;
   function intro(id, replay = false) {
     start = performance.now();
-    firedAt = -Infinity;
     force = replay;
     cancelAnimationFrame(frame);
     if (ctx) loop(start);
   }
   function loop(now) {
     drawFrame(now);
-    if (now - firedAt < 450 || ((!reduced() || force) && now - start < 2200))
+    if ((!reduced() || force) && now - start < 2200)
       frame = requestAnimationFrame(loop);
   }
 
   function drawFrame(now) {
     if (!ctx || !R) return;
     const u = reduced() && !force ? 2.2 : Math.max(0, Math.min((now - start) / 1000, 2.2));
-    if (Number.isFinite(firedAt)) {
-      const age = Math.max(0, now - firedAt);
-      renderModel({ id: active, c: ctx, W, H, R, cx, cy, u: 2.2, aim: fireAngle,
-        shotAge: reduced() ? Infinity : age });
-      if (age >= 450) firedAt = -Infinity;
-      return;
-    }
     drawTile(cards.get(active).querySelector("canvas"), active, u);
     renderModel({ id: active, c: ctx, W, H, R, cx, cy, u });
   }
   for (const n of DuelKit.winTargets) $("winTarget").add(new Option(n, n));
-  document.addEventListener("click", e => {
-    if (e.button !== 0 || !ctx || !$("heroArt").getClientRects().length) return;
-    const now = performance.now();
-    const box = $("model").getBoundingClientRect();
-    const k = R / 75 * scaleBy(active);
-    const pivot = { x: box.left + cx - 7 * k * cos(-0.58), y: box.top + cy - 7 * k * sin(-0.58) };
-    const target = targetPoint(e), path = trajectory(pivot, 50 * k, target);
-    fireAngle = path.angle;
-    fireRound(path, target, e, reduced());
-    firedAt = now;
-    start = now - 2200;
-    cancelAnimationFrame(frame);
-    play("cannon");
-    loop(now);
-  }, true);
   let aiming = 0;
   document.addEventListener("pointermove", e => {
     if (reduced() || e.pointerType === "touch" || $("library").hidden ||
@@ -269,7 +243,7 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
     aiming = requestAnimationFrame(() => {
       aiming = 0;
       const box = $("model").getBoundingClientRect();
-      if (!box.width || $("library").hidden || Number.isFinite(firedAt)) return;
+      if (!box.width || $("library").hidden) return;
       const aim = Math.atan2(e.clientY - box.top - cy, e.clientX - box.left - cx);
       renderModel({ id: active, c: ctx, W, H, R, cx, cy, u: 2.2, aim });
     });

@@ -432,7 +432,7 @@ const DuelKit = (() => {
     stampede: { time: 4000, ram: 150, carve: 56 },
     // Opponents see a mine or remote charge fully, then watch it fade.
     conceal: { shown: 1000, fade: 1000 },
-    smoke: { radius: 170, time: 3000, cooldown: 10000 },
+    smoke: { radius: 170, time: 3000, cooldown: 11200 },
     saboflage: { time: 4000, cooldown: 25000, reveal: 300 },
     hermes: { perHit: 0.01, max: 0.15, time: 3000 },
     // A Smash & Dash hit gives a "shield" that lasts "time".
@@ -449,7 +449,7 @@ const DuelKit = (() => {
     // HESH splash reaches tanks behind cover up to "thin" units thick, at "through" strength.
     heshBlast: { thin: 24, through: 0.5 },
     reserve: { shield: 50, time: 5000 },
-    patch: { share: 0.0125 },
+    patch: { share: 0.02 },
     draining: { share: 0.15, velocity: 0.08 },
     // The pulse grows to "radius" over "grow" ms.
     emp: { radius: 280, grow: 400, time: 2750, slow: 0.2, cooldown: 25000 },
@@ -564,7 +564,7 @@ const DuelKit = (() => {
       "Smoke Canisters",
       2,
       5,
-      "Active · 3s smoke cloud around you. Tanks outside can't see in · 10s cooldown",
+      "Active · 3s smoke cloud around you. Tanks outside can't see in · 11.2s cooldown",
       "Utility",
     ],
     hermes: [
@@ -578,7 +578,7 @@ const DuelKit = (() => {
     smash: [
       "Smash & Dash",
       3,
-      8,
+      7,
       "Dashes pass through tanks and deal 40 damage on contact. A hit gives a 25-health shield for 4s. Keeps Sprint Drive's bonuses and replaces it.",
       "Utility",
       "sprint",
@@ -638,7 +638,7 @@ const DuelKit = (() => {
     fortress: [
       "Fortress Hull",
       3,
-      10,
+      11,
       "+22% health. Increase armor class by 5%",
       "Sustain",
     ],
@@ -648,7 +648,7 @@ const DuelKit = (() => {
       "Enhanced Caliber",
       1,
       2,
-      "Shred 7% of the target's armor class",
+      "Adds 6 percentage points of armor penetration to gun hits",
       "Munitions",
     ],
     velocity: [
@@ -662,7 +662,7 @@ const DuelKit = (() => {
       "Shrapnel Rounds",
       2,
       4,
-      "+13% primary damage. Hits within 400 units slow the target 15% for 1s. Cannot combine with HESH.",
+      "+10% primary damage. Hits within 400 units slow the target 15% for 1s. Cannot combine with HESH.",
       "Munitions",
     ],
     feeder: [
@@ -714,7 +714,7 @@ const DuelKit = (() => {
       "Field Patch",
       1,
       2,
-      "Recover 1.25% of maximum health after using dash",
+      "Recover 2% of maximum health after using dash",
       "Ability",
     ],
     reserve: [
@@ -795,7 +795,7 @@ const DuelKit = (() => {
   // class, which can go negative and add damage.
   const penetration = (p, now = 0) =>
     combine([
-      has(p, "caliber") ? 0.07 : 0,
+      has(p, "caliber") ? 0.06 : 0,
       has(p, "apt") ? 0.15 : 0,
       p.assaultUntil > now ? demo.assault.pen : 0,
     ]);
@@ -917,7 +917,7 @@ const DuelKit = (() => {
   const damage = (p) =>
     classes[p.classId].damage *
     (has(p, "sleeve") ? 1.08 : 1) *
-    (has(p, "shrapnel") ? 1.13 : 1) *
+    (has(p, "shrapnel") ? 1.10 : 1) *
     (has(p, "core") ? 1.28 : 1);
   const health = (p) =>
     Math.round(

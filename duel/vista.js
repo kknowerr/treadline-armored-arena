@@ -1,12 +1,6 @@
-import { fireRound, targetPoint, trajectory } from "./menu-shots.js";
 // Cache the detailed terrain. Animate the sky and foreground independently.
 import { play } from "./sound.js";
-let animation, pointer, fireVista;
-// Capture before a menu control opens a dialog or switches screens.
-// Each resize replaces the drawing callback, never the event listener.
-document.addEventListener("click", event => {
-  if (event.button === 0 && $("scenery").getClientRects().length) fireVista?.(event);
-}, true);
+let animation, pointer;
 document.addEventListener("pointermove", e => {
   if (e.pointerType !== "touch") pointer = { x: e.clientX, y: e.clientY };
 });
@@ -220,31 +214,12 @@ export function paintVista() {
   const [front] = size($("weather"));
   let last = -Infinity, lastSky = -Infinity, tilt = -0.109, lastStrike = -1;
   const started = performance.now();
-  const shots = [];
   // Same pivot as gunFrame, transformed into viewport coordinates.
   const bearing = target => {
     const box = front.canvas.getBoundingClientRect();
     const x = box.left + w * anchor + (61 * Math.cos(0.092) - 109 * Math.sin(0.092)) * s;
     const y = box.top + base - (61 * Math.sin(0.092) + 109 * Math.cos(0.092)) * s;
-    return trajectory({ x, y }, 234 * s, target);
-  };
-  let barrelScale = 1;
-  // This illustration is a local toy. Never send a match input from the menu.
-  fireVista = event => {
-    const now = performance.now();
-    if (shots.length >= 12) shots.shift();
-    const calm = $("motion").checked;
-    const target = targetPoint(event), path = bearing(target);
-    if (!calm) {
-      tilt = path.angle + 0.092;
-      barrelScale = path.length / (234 * s);
-    }
-    shots.push({ at: now, angle: tilt, length: barrelScale * 234 });
-    fireRound(path, target, event, calm);
-    play("cannon");
-    cancelAnimationFrame(animation);
-    last = -Infinity;
-    animate(now);
+    return Math.atan2(target.y - y, target.x - x);
   };
   function animate(now) {
     if (!$("scenery").getClientRects().length) return;
@@ -292,19 +267,11 @@ export function paintVista() {
     }
     c = front;
     c.clearRect(0, 0, w, h);
-    while (shots.length && now - shots[0].at >= (calm ? 120 : 850)) shots.shift();
-    const age = shots.length ? max(0, now - shots.at(-1).at) : Infinity;
-    if (!calm && age > 120) {
-      if (pointer) {
-        const delta = bearing(pointer).angle + 0.092 - tilt;
-        tilt += Math.atan2(Math.sin(delta), Math.cos(delta)) * 0.24;
-      }
-      barrelScale += (1 - barrelScale) * 0.25;
+    if (!calm && pointer) {
+      const delta = bearing(pointer) + 0.092 - tilt;
+      tilt += Math.atan2(Math.sin(delta), Math.cos(delta)) * 0.24;
     }
-    const recoil = calm ? 0 : 17 * min(1, age / 30) * max(0, 1 - age / 280) ** 2;
-    drawBarrel(recoil);
-    for (const shot of shots) drawShot(shot, max(0, now - shot.at), calm);
-    if (calm && shots.length) animation = requestAnimationFrame(animate);
+    drawBarrel();
     if (night) rect(0, 0, w, h, "rgba(5,16,38," + night * 0.39 + ")");
     if (storm) {
       c.save();
@@ -330,35 +297,9 @@ export function paintVista() {
     c.translate(61, -109);
     c.rotate(angle);
   }
-  function drawShot(shot, age, calm) {
-    gunFrame(shot.angle);
-    c.translate(shot.length, 0);
-    const flash = max(0, 1 - age / 120);
-    if (flash) {
-      c.globalAlpha = flash;
-      halo(c, 10, 0, calm ? 19 : 86, "#ff9a36e6");
-      if (!calm) {
-        poly("#ffa22c", 0, -6, 30, -20, 23, -7, 75, 0, 26, 7, 34, 18, 0, 6);
-        poly("#fffac4", 0, -5, 19, -10, 48, 0, 19, 10, 0, 5);
-      }
-    }
-    if (!calm) {
-      // Leave smoke at the firing angle even as the turret follows the cursor.
-      const t = age / 850;
-      c.globalAlpha = (1 - t) ** 2;
-      for (let i = 1; i <= 10; i++) {
-        const dx = hash(i) * 110, dy = hash(i + 10) * 86 - 43;
-        dot(c, 6 + t * dx, t * dy - 30 * t, 5 + t * 22, "#e2d4bc5a");
-        dot(c, t * (dx + 52), dy * t * 2 + 42 * t * t, 2.2, "#ffb14e");
-      }
-    }
-    c.restore();
-  }
-  function drawBarrel(recoil) {
+  function drawBarrel() {
     const hull = "#0b1621";
     gunFrame(tilt);
-    c.scale(barrelScale, 1);
-    c.translate(-recoil, 0);
     poly(hull, 0, -9, 46, -9, 54, -6, 209, -6, 209, 6, 55, 6, 45, 10, 0, 10);
     rect(197, -9, 37, 18, hull);
     rect(109, -8, 20, 16, hull);
