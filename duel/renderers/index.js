@@ -126,6 +126,14 @@ export function drawPlayerTank(ctx, p, s) {
     ctx.stroke();
     ctx.restore();
   }
+  if (p.snaredUntil > s.serverTime)
+    drawMark(ctx, x, y, s.time, p.snaredUntil > s.serverTime);
+  ctx.save();
+  if (s.touch) {
+    ctx.translate(x, y - 42);
+    ctx.scale(0.86, 0.86);
+    ctx.translate(-x, 42 - y);
+  }
   ctx.fillStyle = "#0e1c2bed";
   ctx.beginPath();
   const burning = Math.max(0, (p.burnUntil || 0) - s.serverTime);
@@ -150,9 +158,6 @@ export function drawPlayerTank(ctx, p, s) {
     ctx.fillStyle = "#c9d3d6";
     ctx.fillRect(x - 35, y - 41, (70 * p.guardHp) / DuelKit.demo.slam.guard, 3);
   }
-  if (p.snaredUntil > s.serverTime)
-    drawMark(ctx, x, y, s.time, p.snaredUntil > s.serverTime);
-  ctx.save();
   ctx.textAlign = "center";
   ctx.font = "700 15px 'Barlow Condensed', system-ui";
   ctx.fillStyle = "#ffffff";

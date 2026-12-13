@@ -7,6 +7,8 @@ import {
   hatch,
   kick,
   muzzleFlash,
+  muzzleWake,
+  discharge,
   glow,
   plate,
   shape,
@@ -125,6 +127,7 @@ function drawEnforcer(ctx, p, s, { body, dark, light }, rect) {
     back = 9 * kick(shot, s.time, 340);
   barrel(ctx, 7 - back, 0, 50, 17);
   rect(48 - back, -11, 11, 22, 3, STEEL_DARK);
+  muzzleWake(ctx, shot, s, 60 - back, 24);
   muzzleFlash(ctx, shot, s.time, 60 - back, 0, 22);
   rect(-25, -24, 53, 48, 7, body);
   for (const side of [-1, 1]) rect(-20, side * 20 - 5, 36, 10, 3, dark);
@@ -135,10 +138,53 @@ function drawEnforcer(ctx, p, s, { body, dark, light }, rect) {
   hatch(ctx, -1, dark, light);
 }
 function drawFlanker(ctx, p, s, { body, dark, light }, rect) {
+  // Use only the visible hull and the pilot's own order, never an unseen partner.
+  const owner = p.owner ?? p.id;
+  const order = s.events.findLast(e => e.id === owner && e.type === "ability" &&
+    e.name === "relay" && s.time - e.start < 550);
+  if (order) {
+    const t = ease((s.time - order.start) / 550);
+    ctx.save();
+    ctx.globalAlpha *= 1 - t;
+    if (!s.reducedMotion) ctx.rotate((p.owner ? -1 : 1) * t * 2.6);
+    const color = p.owner ? "#ffe38d" : "#73faff";
+    for (let i = 0; i < 3; i++) {
+      ctx.rotate(2 * Math.PI / 3);
+      const r = p.owner ? 40 + t * 29 : 68 - t * 29;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, -1.3, 0);
+      ctx.stroke();
+      shape(ctx, [[r - 7, -2], [r + 7, -2], [r, 10]], color);
+    }
+    ctx.restore();
+  }
+  if ((p.goal && Math.hypot(p.goal.x - p.x, p.goal.y - p.y) > 24) || p.rushUntil > s.serverTime) {
+    ctx.save();
+    const heading = p.goal ? Math.atan2(p.goal.y - p.y, p.goal.x - p.x) : p.bodyAngle;
+    ctx.rotate((heading ?? p.angle) - p.angle);
+    const hot = !p.goal;
+    for (const side of [-1,1]) {
+      const y = side * 19;
+      const length = s.reducedMotion ? 22 : 22 + 8 * Math.sin(s.time / 47 + side);
+      glow(ctx, -31, y, 18, hot ? "#ff670d" : "#ffe38d", 0.85);
+      ctx.fillStyle = hot ? "#ff7528" : "#ffe38d";
+      ctx.beginPath();
+      ctx.moveTo(-23,y-5);
+      ctx.lineTo(-30-length,y);
+      ctx.lineTo(-23,y+5);
+      ctx.fill();
+      ctx.fillStyle = "#fffad6";
+      ctx.fillRect(-38,y-1.5,16,3);
+    }
+    ctx.restore();
+  }
   const shot = lastShot(p, s, 120),
     back = 4 * kick(shot, s.time, 120);
   for (const y of [-9, 9]) rect(-33, y - 3, 12, 6, 2, STEEL_DARK);
   barrel(ctx, 7 - back, 0, 38, 12);
+  muzzleWake(ctx, shot, s, 46 - back, 9);
   muzzleFlash(ctx, shot, s.time, 46 - back, 0, 12);
   shape(
     ctx,
@@ -386,7 +432,14 @@ function drawArtillery(ctx, p, s, { body, dark, light }, rect) {
       const launched = Math.floor((age - windup) / interval) + 1;
       [[15, -11], [15, 3], [29, -11], [29, 3]].forEach(([x, y], i) => {
         rect(x, y, 8, 8, 4, "#30383c");
-        if (i < launched) return;
+        if (i < launched) {
+          const dt = age - windup - interval * i;
+          if (dt < 115) {
+            glow(ctx, x + 4, y + 4, 15, "#ffbe52", 1 - dt / 115);
+            muzzleFlash(ctx, { start: s.time - dt }, s.time, 42, (i - 1.5) * 7, 10);
+          }
+          return;
+        }
         ctx.fillStyle = "#c96b43";
         ctx.beginPath();
         ctx.arc(x + 4, y + 4, 2.4, 0, Math.PI * 2);
@@ -399,13 +452,14 @@ function drawArtillery(ctx, p, s, { body, dark, light }, rect) {
     barrel(ctx, 4 - back, 0, 48, 16, "#59656a");
     rect(26 - back, -9, 6, 18, 2, "#c96b43");
     rect(44 - back, -10, 8, 20, 2, STEEL_DARK);
+    muzzleWake(ctx, shot, s, 53 - back, 29);
     muzzleFlash(ctx, shot, s.time, 53 - back, 0, 24);
   }
 }
 
 // The hammer winds up behind the tank, then sweeps the exact area it can hit.
 function drawHammer(ctx, p, s) {
-  const length = 320,
+  const length = 420,
     swing = s.events.findLast(
       (e) =>
         e.type === "ability" &&
@@ -433,6 +487,37 @@ function drawHammer(ctx, p, s) {
     ctx.rotate(swing.angle - p.angle);
     turn = -Math.PI / 2 + (Math.PI / 2 + halfAngle) * t;
     sweep(ctx, Math.max(-halfAngle, turn - 1.5), Math.max(-halfAngle, turn), 48, range, glow, 0.7 * fade);
+    // Ground fracture radiates at contact. Keep all marks inside the swing sector.
+    const hit = clamp((age - 18) / 380, 0, 1);
+    if (hit > 0 && !s.reducedMotion) {
+      ctx.save();
+      ctx.globalAlpha = (1 - hit) ** 1.4;
+      ctx.lineCap = "round";
+      ctx.strokeStyle = glow;
+      ctx.lineWidth = 8 * (1 - hit);
+      ctx.beginPath();
+      ctx.arc(0, 0, range * (1 - 0.7 * (1 - hit) ** 4), -halfAngle, halfAngle);
+      ctx.stroke();
+      for (let i = -3; i <= 3; i++) {
+        ctx.save();
+        ctx.rotate(i * 0.17);
+        ctx.beginPath();
+        ctx.moveTo(57, 0);
+        for (let j = 1; j <= 6; j++) {
+          ctx.lineTo(57 + j * 25 * (1 - (1 - hit) ** 4), Math.sin(i*9+j*4)*9);
+        }
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = "#323344";
+        ctx.stroke();
+        ctx.lineWidth = 1.7;
+        ctx.strokeStyle = powered ? "#ffb33c" : "#99eaff";
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.translate(range * 0.74, 0);
+      discharge(ctx, 16 + 65 * hit, swing.start, glow, 14);
+      ctx.restore();
+    }
     scale = powered ? 1.5 : 1.15;
     out = range - 32 * scale;
     ctx.globalAlpha = fade;
@@ -451,18 +536,52 @@ function drawHammer(ctx, p, s) {
   plate(ctx, -2, -18, 28, 36, 5, STEEL);
   for (const y of [-21, 14]) plate(ctx, -4, y, 32, 7, 2, STEEL_DARK);
   plate(ctx, 8, -11, 9, 22, 3, glow);
+  if (swing || p.hammerReadied) {
+    ctx.fillStyle = powered ? "#ffb733" : "#b8efff";
+    for (const side of [-1, 1]) ctx.fillRect(-2, side * 20 - 1.5, 28, 3);
+    ctx.fillStyle = "#fffdf0";
+    ctx.fillRect(11, -9, 3, 18);
+  }
   ctx.restore();
   if (p.blitzEnd > s.serverTime) {
     const charging = p.blitzStart > s.serverTime;
-    ctx.strokeStyle = "#c3eef9";
-    for (let i = 0; i < 3; i++) {
-      ctx.globalAlpha = 1 - i * 0.3;
-      ctx.lineWidth = 5 - i;
-      ctx.beginPath();
-      ctx.arc(-i * 11, 0, 42 + 6 * Math.sin(s.time / 55), -1.05, 1.05);
-      ctx.stroke();
-      if (charging) break;
+    const progress = clamp(1 - (p.blitzStart - s.serverTime) / DuelKit.demo.blitz.channel, 0, 1);
+    ctx.save();
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.scale(1, side);
+      for (let i = 0; i < 4; i++) {
+        const t = ((s.reducedMotion ? 0 : s.time / 180) + i / 4) % 1;
+        const x = charging ? 96 - t * 62 : 22 - 130 * t;
+        ctx.globalAlpha = Math.sin(t * Math.PI);
+        ctx.strokeStyle = i % 2 ? "#ffba55" : "#e4faff";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x, 24 + i * 5);
+        ctx.lineTo(x - (charging ? 15 : 65), 28 + i * 5);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
-    ctx.globalAlpha = 1;
+    ctx.strokeStyle = "#fff2bf";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 46 + 18 * (1 - progress), -1.15 * progress, 1.15 * progress);
+    ctx.stroke();
+    if (!charging) {
+      ctx.fillStyle = "#ffac3866";
+      ctx.beginPath();
+      ctx.moveTo(-67,-43);
+      ctx.lineTo(56,0);
+      ctx.lineTo(-67,43);
+      ctx.lineTo(12,0);
+      ctx.fill();
+      const elapsed = s.serverTime - p.blitzStart;
+      if (!s.reducedMotion && elapsed < 240) {
+        ctx.globalAlpha = 1 - elapsed / 240;
+        discharge(ctx, 44 + elapsed / 4, p.blitzStart, "#fff2bf", 16);
+      }
+    }
+    ctx.restore();
   }
 }

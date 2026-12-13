@@ -217,6 +217,10 @@ test("Relay drones pay once for rocket splash; a rematch resets both builds", ()
   r.phase = "buy";
   a.credits = 10;
   shopAction(r, a, { type: "buy", item: "fortress", round: r.round });
+  assert.equal(a.credits, 10);
+  assert(!a.items.includes("fortress"));
+  a.credits++;
+  shopAction(r, a, { type: "buy", item: "fortress", round: r.round });
   for (const p of [a, b]) shopAction(r, p, { type: "ready", round: r.round });
   assert.equal(a.hp, Math.round(480 * 1.22));
   r.startsAt = 0;
@@ -473,7 +477,7 @@ test("shrapnel hits harder and slows up close, HESH splashes, and both blast def
   a.items = ["shrapnel"];
   use(a, "shoot", 0);
   advance(0, 30);
-  assert.equal(b.maxHp - b.hp, Math.round(Math.round(18 * 1.13) * 0.85));
+  assert.equal(b.maxHp - b.hp, Math.round(Math.round(18 * 1.10) * 0.85));
   assert(Kit.speed(b, start + 500) < Kit.classes.gunner.speed);
   assert(!(Kit.speed(b, start + 1600) < Kit.classes.gunner.speed));
   b.hp = b.maxHp;
@@ -1400,6 +1404,21 @@ test("a player who keeps losing earns one extra credit a round", () => {
   assert.deepEqual(paid, [[2, 2], [4, 3], [5, 4], [6, 5], [6, 6], [7, 7]]);
 });
 
+test("item upgrades, primary modifiers and dash healing", () => {
+  const Kit = require("./loadouts.js");
+  const { a, r, start } = duel();
+  const base = Kit.damage(a);
+  a.items = ["caliber", "shrapnel"];
+  assert.equal(Kit.damage(a), base * 1.10);
+  assert(Math.abs(Kit.penetration(a) - 0.06) < 1e-12);
+  a.items = ["sprint", "patch"];
+  assert.equal(Kit.price(a, "smash"), 3);
+  a.hp -= 50;
+  a.queue.push({ seq: 1, x: 0, y: 0, angle: 0, fire: false, dash: 0 });
+  tick(r, start);
+  assert.equal(a.hp, a.maxHp - 50 + Math.round(a.maxHp * 0.02));
+});
+
 test("smoke and Saboflage hide a tank until the rules reveal it", () => {
   const { unseen } = require("./motion.js");
   const { snapshot } = require("./combat.cjs");
@@ -1434,7 +1453,9 @@ test("smoke and Saboflage hide a tank until the rules reveal it", () => {
   advance(400, 25);
   assert(b.hp < b.maxHp);
   assert(!hides(a, b, 3000));
+  assert.equal(a.cooldowns.smoke, start + 11200);
   use(a, "smoke", 9999);
+  use(a, "smoke", 11199);
   assert.equal(r.fields.filter((f) => f.born > start + 100).length, 0);
 
   use(a, "saboflage", 4000);

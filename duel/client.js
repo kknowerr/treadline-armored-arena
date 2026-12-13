@@ -455,6 +455,9 @@ function scoreboard(open) {
 }
 $("scoreToggle").onclick = () => scoreboard($("liveReport").hidden);
 $("closeBoard").onclick = () => scoreboard(false);
+$("matchMenu").onclick = (e) => {
+  if (e.target.closest("button")) scoreboard(false);
+};
 let peeking = false;
 addEventListener("keydown", e => {
   if (e.code !== "Tab" || !started || latest?.phase !== "fight" || settings.dialog.open ||
@@ -511,7 +514,7 @@ function showGame(active) {
     for (const dialog of document.querySelectorAll("#nightOps dialog[open]")) dialog.close();
   }
   $("menuScreens").hidden = active;
-  $("options").hidden = !active;
+  $("options").hidden = $("matchSettings").hidden = !active;
   if (!active && document.pointerLockElement === field)
     document.exitPointerLock();
   $("setup").hidden = !!seat;
@@ -835,16 +838,14 @@ function showBars(m, self) {
         document.createElement("b"),
         document.createElement("progress"),
       );
+      row.firstChild.append(document.createElement("span"), document.createElement("span"));
       box.append(row);
     }
     tanks.forEach((p, i) => {
       const [label, bar] = box.children[i].children;
       box.children[i].className = p.alive ? "" : "out";
-      label.textContent =
-        p.name +
-        " · " +
-        p.classId.toUpperCase() +
-        "   " +
+      label.firstChild.textContent = p.name + " · " + p.classId.toUpperCase();
+      label.lastChild.textContent =
         p.hp +
         (p.bonusHp + p.guardHp + p.barrierHp ? " +" + (p.bonusHp + p.guardHp + p.barrierHp) : "") +
         " / " +
@@ -992,6 +993,7 @@ $("copy").onclick = async () => {
   }
 };
 function leave() {
+  settings.dialog.close();
   send({ type: "leave" });
   forget();
   send({ type: "friendRefresh" });
@@ -1557,6 +1559,7 @@ function render(now, elapsed) {
       : players.filter((p) => p.alive && !p.decoy && p.team === watched.team));
   drawTrail(players, now);
   const scene = {
+    touch: touch.on,
     reducedMotion: $("motion").checked,
     camera,
     time: now,
