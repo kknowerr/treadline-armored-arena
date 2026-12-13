@@ -4,7 +4,7 @@
 
 Open **Friends · Account** to register a callsign and keep the current friend code and contacts. Save the private sign-in key in a password manager. Enter it on a second device to sign in. Anyone with that key can use the account. There is no email recovery. Sign out before leaving a shared browser. The host stores a verifier and callsign in the existing friends file. Back it up before updating, since older hosts may discard those fields on save. Settings remain local to each browser. Guests and the host's site password still work.
 
-The hangar cycles through sunset, thunderstorms and dawn. The side-view barrel tracks elevation and the Tank Info turret follows the cursor after the intro. Click the backdrop, tank or menu controls to fire at the pointer. The shell bursts into sparks and debris on impact, without delaying menu actions. Reduced motion limits the effect. Thunder and shots follow the sound volume control.
+The hangar cycles through sunset, thunderstorms and dawn. The side-view barrel tracks elevation and the Tank Info turret follows the cursor after the intro. Menu clicks no longer fire shots. Thunder follows the sound volume control.
 
 In the Night Ops hangar, enter your callsign and choose a game mode. Create a room or join with a four-character code. Share the invite link from Tank Select or the waiting room. Open **Tank Info** to preview all 15 tanks, review their abilities and compare simulation results.
 
@@ -206,7 +206,7 @@ Reactive Weave and Tracer Rounds are out of the shop for now.
 
 ### Controls and settings
 
-WASD moves and Space dashes as soon as you press it. **Settings → Dash direction** picks between your held movement keys (the default, using aim when you stand still) and your aim. Hold an ability to see its reach and affected area, then release to cast. On desktop, a row of buttons shows each ability with its key. A used ability goes dark, counts down the seconds and lights up again when it is ready. Primary weapons, including Artillery rockets, keep firing while held. Each round starts after a three-second countdown, and the first one shows both tanks beforehand. Press **T** or click **Autofire** to keep your primary weapon firing. The HUD lists the current tank's abilities, what they do and your bindings. You can hide the descriptions in Settings.
+WASD moves and Space dashes as soon as you press it. **Settings → Dash direction** picks between your held movement keys (the default, using aim when you stand still) and your aim. Hold an ability to see its reach and affected area, then release to cast. On desktop, a row of buttons shows each ability with its key. A used ability goes dark, counts down the seconds and lights up again when it is ready. Primary weapons, including Artillery rockets, keep firing while held. Each round starts after a three-second countdown, and the first one shows both tanks beforehand. Press **T** or use **Settings → Autofire** to keep your primary weapon firing. The HUD lists the current tank's abilities, what they do and your bindings. You can hide the descriptions in Settings.
 
 Press **Esc** or click **Settings** to remap keyboard and mouse buttons, switch aim mode or enable high-contrast sights and HUD. In trackpad mode, click the arena to capture the pointer and swipe to turn your turret. A reticle shows where it points. While aiming a grenade, remote charge or hop, scroll to change placement distance. In mouse mode, point at the target. **Sound effects** sets the volume of hits, kills and round results, and 0 turns them off. Settings persist in the same browser.
 
@@ -215,6 +215,8 @@ Press **Esc** or click **Settings** to remap keyboard and mouse buttons, switch 
 ### Chat, votes and spectating
 
 Press **Enter** in a match, or tap **Chat** on a phone, to type a message of up to 140 characters. **Tab** switches between team chat and all-chat in team matches, Enter sends and Esc closes. Messages fade after 10 seconds. Anyone who sends more than five messages in 10 seconds has to wait.
+
+Open **Scoreboard** to vote on a pause, resume play or resign. To leave, open **Settings**.
 
 **Vote to pause** stops the match for up to 60 seconds. The pause starts only when most of the human players on every team vote yes, so one side can't freeze the other. In a 1v1 the other player has to agree. **Vote to resume** ends a pause early by the same rule. Each team can call two pauses a match. Bots don't vote. A vote stays open for 15 seconds, and whoever called a vote that failed waits 20 seconds before calling another.
 
