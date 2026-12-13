@@ -36,7 +36,7 @@ function mark(o, by, color, now) {
 const marked = (o, p, now, color) => o.alive && o.polBy === p.id && o.polUntil > now && (!color || o.pol === color);
 const foes = (r, p) => [...r.players.values()].filter((t) => t.alive && t.team !== p.team);
 
-function attract(r, p, now, emit) {
+function attract(r, p, now, emit, hit) {
   let any = false;
   for (const o of foes(r, p)) {
     if (!marked(o, p, now, "red") || gap(p, o) > POL.range) continue;
@@ -44,6 +44,7 @@ function attract(r, p, now, emit) {
     any = true;
     const d = gap(p, o);
     shove(r, o, Math.atan2(p.y - o.y, p.x - o.x), Math.max(0, Math.min(POL.pull, d - 70)));
+    hit(r, o, POL.damage, o.x, o.y);
     emit(r, { type: "attracted", id: o.id, by: p.id, x: o.x, y: o.y });
   }
   return any;
@@ -59,17 +60,18 @@ function repel(r, p, now, emit) {
       o.stunnedUntil = Math.max(o.stunnedUntil || 0, now + POL.stun);
       emit(r, { type: "slammed", id: o.id, x: o.x, y: o.y });
     }
+    o.repelSlowUntil = now + POL.slowTime;
     emit(r, { type: "repelled", id: o.id, by: p.id, x: o.x, y: o.y });
   }
   return any;
 }
 
-function use(r, p, m, now, emit) {
+function use(r, p, m, now, emit, hit) {
   const spec = Object.values(Kit.classes.lodestone.abilities).find((a) => a[1] === m.type);
   if (!spec || (p.cooldowns[m.type] || 0) > now) return;
   const ult = m.type === Kit.ultimates.lodestone[1];
   if (m.type === "attract") {
-    if (!attract(r, p, now, emit)) return;
+    if (!attract(r, p, now, emit, hit)) return;
     emit(r, { type: "ability", name: "attract", id: p.id, x: p.x, y: p.y });
   } else if (m.type === "repel") {
     if (!repel(r, p, now, emit)) return;
@@ -90,7 +92,7 @@ function use(r, p, m, now, emit) {
       o.y = from.y;
       p.dashTicks = o.dashTicks = 0;
     }
-    attract(r, p, now, emit);
+    attract(r, p, now, emit, hit);
     repel(r, p, now, emit);
   } else return;
   p.cooldowns[m.type] = now + (ult ? Kit.ultCooldown(p, spec[2]) : spec[2]);

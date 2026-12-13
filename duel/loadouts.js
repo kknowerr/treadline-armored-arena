@@ -12,8 +12,8 @@ const DuelKit = (() => {
   // The three traits are the descriptors shown under each tank in the lobby.
   const classes = {
     soldier: chassis(470, 240, 198, 18, 1420, ["ALL-ROUNDED", "DEDICATED", "FLAGBEARER"], {
-      first: ["Devastating Cut", "cut", 5000],
-      second: ["Aegis Shield", "shield", 9000],
+      first: ["Devastating Cut", "cut", 6500],
+      second: ["Aegis Shield", "shield", 11000],
     }),
     tesla: chassis(470, 240, 110, 9, 1560, ["CHARGING", "GRENADES", "PARALLEL-PLATED"], {
       secondary: ["Charged Salvo", "grenade"],
@@ -30,9 +30,9 @@ const DuelKit = (() => {
       first: ["Switch", "relay", 3000],
       second: ["Pincer", "pincer", 6000],
     }),
-    artillery: chassis(450, 215, 760, 74, 408, ["EXPLOSIVE", "BOMBASTIC", "ATMOSPHERIC"], {
+    artillery: chassis(480, 225, 760, 74, 408, ["EXPLOSIVE", "BOMBASTIC", "ATMOSPHERIC"], {
       first: ["Proximity Mine", "mine", 4200],
-      second: ["Mini Missile Volley", "volley", 11000],
+      second: ["Mini Missile Volley", "volley", 9000],
       mode: ["Orbital Strike", "siege", 20000],
     }),
     scout: chassis(375, 310, 97, 10, 1900, ["C4", "ZIPPING", "LIGHT SPEED"], {
@@ -45,10 +45,10 @@ const DuelKit = (() => {
     }),
     tracker: chassis(440, 255, 800, 56, 2300, ["HIGH CALIBER", "TRAPPING", "WELL-PREPARED"], {
       first: ["Bouncing Round", "ricochet", 8000],
-      second: ["Mark", "mark", 9000],
+      second: ["Mark", "mark", 10000],
     }),
     // Fires three-round bursts: "fireRate" is the time between bursts.
-    mountaineer: chassis(465, 232, 600, 19, 1450, ["RUGGED", "CHILLING", "BURST"], {
+    mountaineer: chassis(465, 232, 600, 17.86, 1450, ["RUGGED", "CHILLING", "BURST"], {
       secondary: ["Icicle", "icicle"],
       first: ["Ice-a-Rang", "icerang", 7000],
       second: ["Rock Wall", "rockwall", 11000],
@@ -135,7 +135,7 @@ const DuelKit = (() => {
       "Last stand · 15% more armor class below one-third health",
     ],
     flanker: [340, "Crossfire · both hulls deal 25% more gun damage from behind the enemy turret"],
-    artillery: [330, "Splash payload · rockets damage everything near the blast"],
+    artillery: [330, "Saturation · each blast on the same enemy boosts the next by 8%, up to 24%. Stacks expire after 3s without a blast"],
     scout: [
       280,
       "Long-range ballistics · retain at least 60% shot damage",
@@ -144,7 +144,7 @@ const DuelKit = (() => {
     tracker: [330, "Long shot · up to 30% more damage with distance"],
     mountaineer: [330, "Climber · drives over its own Rock Wall in a short hop, 10% faster for 2s after"],
     hive: [330, "Relay · your drones see for you and your team"],
-    flamer: [330, "Running Hot · 10% more armor class above 60 Heat. Stores two dashes"],
+    flamer: [330, "Running Hot · Firing builds Heat, which cools after 0.4s idle. Above 60 grants +10% armor class and at 100 the stream locks for 1.5s. Scorch reduces healing by 12% per stack and fades one stack at a time. Stores two dashes"],
     warden: [330, "Field Medic · healing you give heals you for 25% of it"],
     sapper: [330, "Salvage · a wall destroyed near you takes 2s off Rampart"],
     lodestone: [330, "Grounded · nothing can push or pull you"],
@@ -246,7 +246,7 @@ const DuelKit = (() => {
       },
     },
     // Ten Incendiary hits set a tank on fire: 20 damage per second for 4s.
-    // Minigun rounds don't count.
+    // Stacks fade one by one after 1.5s without hits. Minigun rounds don’t count.
     // Built-up hits fade: after "fade" ms without one, a hit drops every "decay" ms.
     burn: { hits: 10, time: 4000, tick: 500, damage: 10, fade: 1500, decay: 400 },
     // Ultimates unlock "ultLock" ms into a round. After "time" the storm starts.
@@ -265,9 +265,9 @@ const DuelKit = (() => {
       ramp: 1,
       tick: 500,
     },
-    cut: { reach: 266, halfAngle: (105 * Math.PI) / 360 },
+    cut: { reach: 239.4, halfAngle: (105 * Math.PI) / 360 },
     // Each spent charge comes back after "recharge". A magnetic field lasts "magneticTime".
-    grenade: { electricDamage: 12, range: 620, electricRadius: 118, magneticRadius: 158, recharge: 6500, magneticTime: 1000 },
+    grenade: { electricDamage: 12, range: 620, electricRadius: 118, magneticRadius: 158, recharge: 8000, magneticTime: 1000 },
     // "prep" is how long the hammer takes to ready before it can swing.
     hammer: { reach: 216, halfAngle: (75 * Math.PI) / 360, prep: 560 },
     // Blitzkrieg locks on to a tank it can see within "lock". It follows the
@@ -279,6 +279,8 @@ const DuelKit = (() => {
     shield: { time: 3000, slow: 0.12 },
     // Incendiary Rounds last "time". Its cooldown starts when they end.
     incendiary: { time: 3500 },
+    station: { heal: 5.4 },
+    firepower: { time: 6000 },
     // Share of gun damage healed during Frenzy, at full health and at 1 HP.
     lifesteal: { full: 0.15, low: 0.4 },
     // "steer" is how fast movement keys shift the landing point in the air.
@@ -295,12 +297,13 @@ const DuelKit = (() => {
     // A charge attaches to a tank that is inside its blast circle when placed.
     // It destroys anyone below the "execute" share of health outright.
     charge: { range: 200, radius: 150, fuse: 700, damage: 115, execute: 0.2 },
-    volley: { windup: 500, interval: 75, recovery: 300 },
-    rocket: { range: 760, muzzle: 52, radius: 92 },
+    volley: { windup: 250, interval: 75, recovery: 300 },
+    saturation: { bonus: 0.08, cap: 3, duration: 3000 },
+    rocket: { range: 760, muzzle: 52, radius: 110.4 },
     mine: { trigger: 76, radius: 118 },
     // The loaded round bounces off cover for "time", with "bonus" more damage,
     // flying at "speed" times the usual round speed.
-    ricochet: { time: 1000, bonus: 0.25, speed: 0.6 },
+    ricochet: { time: 2000, bonus: 0.25, speed: 0.6 },
     // For "window" ms the next hit leaves a mark that lasts "time". The hit
     // after that adds "damage" and holds the target in place for "snare".
     mark: { window: 3000, time: 5000, damage: 40, snare: 800 },
@@ -391,7 +394,7 @@ const DuelKit = (() => {
     // within "range" by "pull". Repel pushes blue-marked tanks within "near" by
     // "push", and a tank driven into cover is stunned for "stun". Polar Flip
     // swaps with a marked enemy within "flip".
-    polarity: { time: 5000, range: 450, pull: 200, near: 380, push: 250, stun: 600, flip: 700 },
+    polarity: { time: 5000, range: 450, pull: 200, near: 450, damage: 25, slow: 0.25, slowTime: 700, push: 250, stun: 600, flip: 700 },
     // Lancer. The beam reaches "range" and its damage grows from the base to
     // "top" times it over "ramp" ms on one target. Focus Lens: "lensReach"
     // times the reach and no ramp loss for "lens". Prism Spread: "beams" beams
@@ -424,7 +427,7 @@ const DuelKit = (() => {
     plow: { ready: 5000, carry: 2000, stun: 800, crater: 60, steer: 0.6 },
     // Brace: rooted for "time", taking "cut" less damage.
     // Brace also heals "heal" over its time, and gun damage is "gun" times.
-    brace: { time: 2000, cut: 0.3, heal: 40, gun: 1.5 },
+    brace: { time: 2000, cut: 0.3, heal: 40, gun: 2 },
     // Stampede: "time" at top speed through walls, "ram" damage per ram.
     stampede: { time: 4000, ram: 150, carve: 56 },
     // Opponents see a mine or remote charge fully, then watch it fade.
@@ -478,7 +481,7 @@ const DuelKit = (() => {
       perPoint: 0.0019,
       // Dielectric Breakdown builds the bonus faster.
       breakdownPerPoint: 0.0025,
-      max: 0.5,
+      max: 0.25,
       linger: 2000,
     },
     // "guard" is the armor class Artillery gains while deployed.
@@ -488,17 +491,17 @@ const DuelKit = (() => {
       deploy: 900,
       window: 8000,
       spacing: 450,
-      impact: 650,
+      impact: 500,
       guard: 0.5,
     },
   };
   // One line per ability for the HUD, keyed by ability type.
   const describe = {
-    cut: "Close sword sweep for 120 damage after a 0.46s wind-up, within 266 units",
+    cut: "Close sword sweep for 120 damage after a 0.46s wind-up, within 239.4 units",
     shield: "Blocks rounds and missiles from the front for 3s. You can still fire, 12% slower",
     slam: "Leap up to 300 units, over cover too, for 110 damage. Makes a 5s arena where you are faster and tougher, and pulls back an enemy who leaves it once",
-    grenade: "Throw up to 620 units. Electric field: 118 radius, 12 damage every 0.25s for 3s. Magnetic field: 158 radius, pulls for 1s. Charge recharge 6.5s",
-    capacitor: "+25% armor class for 3s. Damage taken boosts your shots by up to 50%",
+    grenade: "Throw up to 620 units. Electric field: 118 radius, 12 damage every 0.25s for 3s. Magnetic field: 158 radius, pulls for 1s. Charge recharge 8s",
+    capacitor: "+25% armor class for 3s. Damage taken boosts your shots by up to 25%",
     breakdown: "5s of Capacitor Mode that builds shot damage faster, and faster movement",
     grenadeMode: "Switches fields between pulling and damaging",
     hammer: "Press to ready, press again to swing for 70 damage and a 0.8s stun (1.4s when empowered)",
@@ -507,17 +510,17 @@ const DuelKit = (() => {
     relay: "Take control of your indestructible AI partner. You keep your HP and cooldowns. Only the piloted hull takes hits. Afterwards the partner hunts enemies for 5s",
     pincer: "Send your partner to a point up to 860 units away for 4s. It aims and fires on its own, then hunts enemies for 5s",
     flashover: "Sets all your oil on fire for 4s. 2s speed boost that lays more",
-    rocket: "Slow rocket for 74 damage with splash",
+    rocket: "Rocket for 74 damage with a 110.4-unit splash radius",
     mine: "Hidden mine for 82 damage that can't be shot. Up to 3 at once",
-    volley: "After 0.5s, fire four homing missiles 75ms apart for 27 damage each",
-    siege: "Zooms out over the arena. Place 4 shots for 100 damage each",
+    volley: "After 0.25s, fire four homing missiles 75ms apart for 27 damage each",
+    siege: "Zooms out over the arena. Place 4 shots that land after 0.5s for 100 damage each",
     charge: "Sticks to a tank inside its circle, but not through walls. Press again: 115 damage, or destroys a tank below 20% health",
     blink: "Teleport up to 240 units, even through walls",
     railgun: "Swap to the railgun (1s), then take one shot within 5s: a beam through walls for 125 damage, 0.1s after you click",
-    incendiary: "For 3.5s, every 10 hits set the target on fire. Minigun rounds don't count",
-    station: "Area that heals you and speeds up your fire for 5s",
-    firepower: "Minigun for 6.5s that tears through cover. Hold fire to spin it up",
-    ricochet: "Your next shot flies slower, bounces off walls for 1s and deals 25% more damage",
+    incendiary: "For 3.5s, every 10 hits set the target on fire. Stacks fade one by one after 1.5s without hits. Minigun rounds don’t count",
+    station: "Allies inside heal 5.4 HP every 0.25s and fire faster for 5s",
+    firepower: "Minigun for 6s that tears through cover. Hold fire to spin it up",
+    ricochet: "Your next shot flies slower, bounces off walls for 2s and deals 25% more damage",
     mark: "For 3s, your next hit marks the target for 5s. The hit after that deals 40 more damage and stops it moving for 0.8s",
     supply: "Drops a crate that crushes cover and deals 140 damage. Drive over it for 75 extra health and 10% speed for 8s",
     seeking: "Your shots curve toward targets for 3s",
@@ -536,8 +539,8 @@ const DuelKit = (() => {
     overhaul: "Heal every teammate within 400 for 180 and clear burn, slows, stuns, Cold and Scorch",
     rampart: "Place a 300-health wall block ahead of you for 20s. Up to 3 at once",
     tripwire: "Two posts with a laser between them for 15s. An enemy crossing it is slowed 30% and seen for 2s",
-    attract: "Pull every enemy you've marked red within 450 up to 200 toward you",
-    repel: "Push every enemy you've marked blue within 380 up to 250 away. Into cover, it's stunned for 0.6s",
+    attract: "Deal 25 damage to red-marked enemies within 450 and pull them up to 200 toward you",
+    repel: "Push every enemy you've marked blue within 450 up to 250 away and slow them 25% for 0.7s. Into cover, it's stunned for 0.6s",
     flip: "Swap places with a marked enemy within 700, then Attract and Repel every marked enemy at once",
     lens: "For 3s your beam reaches 50% farther and keeps its ramp when you switch targets or lose sight",
     ventdash: "A short dash toward your aim that leaves a heat trail burning enemies for 20 damage a second",
@@ -546,7 +549,7 @@ const DuelKit = (() => {
     fade: "Invisible for up to 4s, until you fire. Moving faster than half speed shows a shimmer",
     ambush: "Fully invisible for 3s, then your next 3 shots deal 60% more",
     plow: "Your next ram within 5s pins the tank and carries it until you stop. Driven into cover, it's stunned for 0.8s and the cover is smashed",
-    brace: "Stop dead for 2s: 30% less damage, heal 40, 50% more gun damage, and nothing can push or pull you. You leave at full speed",
+    brace: "Stop dead for 2s: 30% less damage, heal 40, double gun damage, and nothing can push or pull you. You leave at full speed",
     stampede: "4s at full speed through walls, immune to slows, pulls and stuns. Every ram deals 150",
     bunker: "Dig in for 8s: you can't move, you have 40% more armor class and your rivets reach twice as far",
     gatling: "Deploys a turret for 5s",
@@ -896,6 +899,7 @@ const DuelKit = (() => {
       (p.coldUntil > now ? 1 - demo.cold.move * p.cold : 1) *
       (p.vaultBoostUntil > now ? 1 + demo.rock.boost : 1) *
       (p.meltdownUntil > now ? 1 - demo.meltdown.slow : 1) *
+      (p.repelSlowUntil > now ? 1 - demo.polarity.slow : 1) *
       (p.tripUntil > now ? 1 - demo.tripwire.slow : 1) *
       (now < p.slowUntil && !(now < p.airUntil) ? 0.48 : 1)
     );
@@ -922,7 +926,7 @@ const DuelKit = (() => {
         (has(p, "fortress") ? 1.22 : 1),
     );
   // Tanks taken out of play for now. Their kits stay so they can come back.
-  const retired = ["mirage"];
+  const retired = ["mirage", "sapper"];
   const pickable = (id) => typeof id === "string" && Object.hasOwn(classes, id) && !retired.includes(id);
   return {
     classes,

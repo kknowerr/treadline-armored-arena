@@ -230,13 +230,13 @@ function renderModel({ id, c, W, H, R, cx, cy, u }) {
   if (id === "sapper" && energy) extra.bunkerUntil = 30000;
   if (id === "tesla") {
     extra.ampUntil = 30000;
-    extra.capacitorAmp = energy * 0.5;
+    extra.capacitorAmp = energy * DuelKit.demo.capacitor.max;
   }
   if (id === "flamer") extra.heat = energy * 98;
   if (id === "juggernaut") extra.momentum = energy;
   if (id === "mirage" && energy > 0.4) Object.assign(extra, { ambushShots: 3, ambushShotsUntil: 1e12 });
   if (id === "artillery" && energy)
-    extra.siegeReadyAt = 20000 + 1000 * u + (1 - energy) * kit.demo.orbital.deploy;
+    extra.siegeReadyAt = 20000 + 1000 * u + (1 - energy) * DuelKit.demo.orbital.deploy;
   sprite(b, id, u * 1000, angle, base, travel, shots, extra);
   b.save();
   b.globalCompositeOperation = "source-atop";

@@ -416,7 +416,7 @@ function drawReticle(local) {
     y = local.y - camera.y + 190 * Math.sin(aim);
   ctx.save();
   ctx.lineCap = "round";
-  for (const [color, width] of [["#ffffffe0", 5], [settings.prefs.contrast ? "#111" : "#14597a", 2]]) {
+  for (const [color, width] of [["#050709", 6], ["#fff", 2.5]]) {
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
     ctx.beginPath();
@@ -1624,6 +1624,19 @@ function render(now, elapsed) {
   for (const p of players)
     if (p.alive)
       drawPlayerTank(ctx, p, { ...scene, isLocal: p.team === local.team });
+  // Show the local Artillery player's next blast bonus on visible targets.
+  for (const p of players) {
+    if (!p.alive || p.hidden || !p.saturationStacks) continue;
+    ctx.save();
+    ctx.translate(p.x - camera.x, p.y - camera.y + 49);
+    ctx.fillStyle = "#101923";
+    ctx.fillRect(-22, -5, 44, 10);
+    for (let i = 0; i < demo.saturation.cap; i++) {
+      ctx.fillStyle = i < p.saturationStacks ? "#ffac46" : "#516273";
+      ctx.fillRect(-19 + i * 13, -3, 11, 6);
+    }
+    ctx.restore();
+  }
   drawStuckCharges(ctx, { ...scene, fields: end.fields });
   drawHighEffects(ctx, scene);
   for (const p of players) {

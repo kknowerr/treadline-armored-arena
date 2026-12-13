@@ -136,7 +136,7 @@ input {
   width: 100vw;
   height: 100vh;
   height: 100dvh;
-  cursor: crosshair;
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='-16 -16 32 32'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath stroke='black' stroke-width='6' d='M-13 0h8M5 0h8M0 -13v8M0 5v8M0 0h0.1'/%3E%3Cpath stroke='white' stroke-width='2.5' d='M-13 0h8M5 0h8M0 -13v8M0 5v8M0 0h0.1'/%3E%3C/g%3E%3C/svg%3E") 16 16, crosshair;
 }
 #hud {
   position: fixed;
@@ -364,9 +364,6 @@ summary {
 #strikeClose {
   padding: 7px 12px;
   pointer-events: auto;
-}
-.deployed #field {
-  cursor: crosshair;
 }
 .deployed :is(#controls, #stats, #options, #hud > button) {
   display: none;
@@ -1551,3 +1548,5 @@ body.watching #touch {
   border-radius: 4px;
   font: 600 12px/1.55 ui-monospace, monospace;
 }
+
+#enemyGear { margin: 8px 0; padding: 6px 10px; color: #ffddaa; background: #1f2528; border-left: 3px solid var(--brass); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
