@@ -87,7 +87,7 @@ function stencil(c, t, x, y, size, col) {
 function landscape(c, p, id, mini = false) {
   const layout = DuelMap.arenas[id] ?? DuelMap;
   const sector =
-    id === "range"
+    id === "switchyard" ? "CZ" : id === "range"
       ? "TR"
       : id === "field"
         ? "FA"
@@ -398,3 +398,5 @@ export function drawTheme(
   }
   ctx.restore();
 }
+
+export {box, line, ring, mist, stencil};

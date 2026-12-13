@@ -532,13 +532,22 @@ function drawMap(ctx, w, local, players, drones) {
   return scale;
 }
 // "between" puts the map between the two health bars, clear of touch buttons.
-export function drawRadar(ctx, local, players, drones, ping, now, between, storm, top, wing) {
+export function drawRadar(ctx, local, players, drones, ping, now, between, storm, top, wing, control) {
   const bounds = DuelMap.bounds,
     w = between ? Math.max(68, Math.min(86, innerHeight * 0.2)) : Math.min(170, innerWidth * 0.29);
   ctx.save();
-  if (between) ctx.translate((innerWidth - w) / 2, 14);
+  if (between) ctx.translate((innerWidth - w) / 2, DuelMap.name==="switchyard"?20:14);
   else ctx.translate(innerWidth - w - 15, top);
   const scale = drawMap(ctx, w, local, players, drones);
+  if(control){
+    const map=DuelMap.control;
+    const ot=control.ot;
+    for(const p of ot?[map.shops[1]]:map.points){
+      const x=(p.x-bounds.x)*scale,y=(p.y-bounds.y)*scale;
+      ctx.beginPath();ctx.arc(x,y,(ot?map.centerRadius:map.radius)*scale,0,2*Math.PI);
+      ctx.strokeStyle="#ffcd6c";ctx.lineWidth=1.5;ctx.stroke();
+    }
+  }
   if (storm) {
     ctx.save();
     ctx.beginPath();

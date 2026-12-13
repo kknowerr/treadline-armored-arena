@@ -37,13 +37,14 @@ const svg = (n) =>
 document
   .querySelectorAll("#nightOps [data-icon]")
   .forEach((e) => e.insertAdjacentHTML("afterbegin", svg(e.dataset.icon)));
-const modes = ["1v1 Duel", "2v2 Team Duel", "3v3 Team Duel", "Free-for-all", "Relay Hunt", "Training"];
+const modes = ["1v1 Duel", "2v2 Team Duel", "3v3 Team Duel", "Free-for-all", "Relay Hunt", "Training", "Control Zones"];
 function modeBadge(n) {
   const wrap = (art) =>
     '<svg viewBox="0 0 64 52" aria-hidden="true" fill="currentColor" stroke-linejoin="round" stroke-linecap="round">' +
     art +
     "</svg>";
   const mirror = (art) => '<g transform="translate(64 0) scale(-1 1)">' + art + "</g>";
+  if (n === 6) return wrap('<path d="M32 3v46M11 26h42" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="26" r="16" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="32" cy="26" r="7"/>');
   if (n < 3) {
     const sword =
       '<path d="M2-2.65H24L31 0 24 2.65H2ZM-2-6H1V6H-2ZM-10-1.7H-3V1.7H-10Z"/><circle cx="-10" r="2.45"/>';
@@ -98,7 +99,7 @@ function modeBadge(n) {
   );
 }
 
-const rules = ["duel", "2v2", "3v3", "ffa", "relay", "training"];
+const rules = ["duel", "2v2", "3v3", "ffa", "relay", "training", "zones"];
 const roles = {
   soldier: "Frontline",
   tesla: "Area control",
@@ -250,12 +251,12 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
     });
   });
   function selectMode(n) {
-    $("matchLength").hidden = n === 3 || n === 5;
+    $("matchLength").hidden = n === 3 || n >= 5;
     const b = $("mode");
     b.value = rules[n];
     b.innerHTML = modeBadge(n) + "<span>" + modes[n] + "</span>" + svg("down");
     b.setAttribute("aria-label", "Game mode, " + modes[n]);
-    $("action").textContent = n === 5 ? "Start training" : n < 2 ? "Choose arena" : "Create room";
+    $("action").textContent = n === 6 ? "Choose team size" : n === 5 ? "Start training" : n < 2 ? "Choose arena" : "Create room";
   }
   // Preview the same collision boxes the server uses, without changing the
   // active map. The room host chooses once, before sending the create request.
@@ -579,7 +580,15 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
     },
   });
   $("create").onclick = () => {
-    if ($("mode").value === "training") selection.train(selected);
+    if ($("mode").value === "zones") {
+      modal("Control Zones","Switchyard",'<p>Earn 50% at each point. Contest to stop the other team. Buy at spawn or in the center.</p><div id="choices"></div>');
+      for (const n of [3,4,5]) {
+        const b=document.createElement("button");
+        b.innerHTML=modeBadge(6)+"<span>"+n+"v"+n+"</span>";
+        b.onclick=()=>{ $("mode").dataset.size=n; panel.close();enter("create",selected); };
+        $("choices").append(b);
+      }
+    } else if ($("mode").value === "training") selection.train(selected);
     else if (["duel", "2v2"].includes($("mode").value)) arenaPicker();
     else enter("create", selected);
   };

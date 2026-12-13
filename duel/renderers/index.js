@@ -375,6 +375,8 @@ function drawBlink(ctx, e, t, s) {
 export function drawCombatEvents(ctx, events, s) {
   for (const e of events) {
     const age = s.time - e.start;
+    // A socket event can arrive after the browser stamped this animation frame.
+    if (age < 0) continue;
     if (age < 600 && (e.type === "vent" || e.melt)) {
       const q = age / 600;
       ctx.save();

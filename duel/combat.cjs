@@ -3,6 +3,7 @@ const Latency = require("./latency.cjs");
 const Flanker = require("./flanker.cjs");
 const Ballistics = require("./ballistics.cjs");
 const arena = require("./map.js");
+const Control = require("./control.cjs");
 const crypto = require("node:crypto");
 const { move, startDash, dashStep, hopStep, unseen, obstacles, STEP } = require("./motion.js");
 const Kit = require("./loadouts.js"),
@@ -294,6 +295,7 @@ function snapshot(r, now = Date.now()) {
 
     drones: r.drones || [],
     mode: r.mode,
+    control: r.control,
     teamSize: r.teamSize || 1,
     live: !!r.live,
     host: hostOf(r)?.id,
@@ -642,7 +644,8 @@ function applyDamage(
     // Dielectric Breakdown deals no damage itself, so any kill during it counts.
     if (by && by.team !== p.team && (ult || by.breakdownUntil > now))
       by.matchStats.ultKills++;
-    if (r.mode === "ffa") scoreKill(r, p, by, now);
+    if (r.control) Control.death(r,p,by);
+    else if (r.mode === "ffa") scoreKill(r, p, by, now);
     else {
       p.deaths++;
       if (by && by.team !== p.team) by.kills++;
@@ -724,6 +727,7 @@ function stepFfa(r, now) {
 }
 // A round lasts until one team has no tanks left.
 function checkRound(r) {
+  if (r.control) return;
   if (r.phase && r.phase !== "fight") return;
   const alive = new Set(tanks(r).filter((p) => p.alive).map((p) => p.team));
   if (alive.size !== 1) return;
@@ -774,6 +778,7 @@ function resetRound(r, fresh = false) {
   r.winner = null;
   for (const key of ["fields", "grenades", "missiles", "bullets", "picks", "rocks", "hive", "trips", "trails", "decoys"]) r[key] = [];
   r.walls = null;
+  if (r.mode === "zones") Control.start(r);
   if (r.mode === "ffa") {
     r.rematchAt = 0;
     for (const p of tanks(r)) p.alive = false;
@@ -807,8 +812,11 @@ function respawn(p, keep, map) {
 }
 // Free-for-all players shop while their tank is out.
 const shopping = (r, p) =>
+  (r.control && r.phase === "fight" && arena.atShop(p,r.control.ot)) ||
   r.phase === "buy" || (r.mode === "ffa" && r.phase === "fight" && !p.alive);
 function shopAction(r, p, m) {
+  if (r.control && r.phase==="fight" &&
+      (m.type!=="buy" || m.life!==p.life || !r.control.elapsed)) return;
   if (
     !r.started ||
     m.round !== r.round ||
@@ -836,6 +844,11 @@ function shopAction(r, p, m) {
     const parent = Kit.store[m.item][5];
     if (parent) p.items = p.items.filter((id) => id !== parent);
     p.items.push(m.item);
+    if (r.control) {
+      const before=p.maxHp;
+      p.maxHp=Kit.health(p);
+      p.hp=Math.min(p.maxHp,p.hp+Math.max(0,p.maxHp-before));
+    }
     if (p.ws?.readyState === 1) p.ws.send(JSON.stringify({ type: "purchased", item: m.item, credits: p.credits, paid }));
   }
   if (m.type === "tank" && Kit.pickable(m.classId)) {
@@ -1123,7 +1136,7 @@ const shielded = (p, m, now) =>
 // Every tank takes the same storm damage, ignoring armor. If it would destroy
 // several at once, the one with the smallest share of its health left goes first.
 function stepStorm(r, now) {
-  const storm = r.training || r.mode === "ffa" ? null : Kit.storm(r.startsAt, now),
+  const storm = r.training || r.control || r.mode === "ffa" ? null : Kit.storm(r.startsAt, now),
     { tick } = DEMO.storm;
   if (!storm || now - (r.stormTick || 0) < tick) return;
   r.stormTick = now;
@@ -1149,6 +1162,7 @@ function tick(r, now) {
   if (r.mode === "ffa") stepFfa(r, now);
   if ((r.phase && r.phase !== "fight") || now < r.startsAt) return;
   arena.use(r.map, r.walls);
+  if(r.control) Control.environment(r,now);
   Walls.regrow(r, now);
   const dt = STEP;
   for (const p of tanks(r)) if (p.alive) p.matchStats.ticks++;
@@ -1457,6 +1471,7 @@ function tick(r, now) {
   }
   for (let i = r.fields.length - 1; i >= 0; i--) {
     const f = r.fields[i];
+    if (f.vent) continue;
     if (f.mode === "orbital" && now >= f.end) {
       const owner = r.players.get(f.owner);
       for (const target of owner ? enemies(r, owner) : []) {
@@ -1517,6 +1532,7 @@ function tick(r, now) {
       }
     }
   }
+  if (r.control) Control.step(r,respawn);
 }
 module.exports = {
   snapshot,

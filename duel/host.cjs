@@ -43,6 +43,7 @@ const assets = new Set([
   "loadouts.js",
   "settings.js",
   "armory.js",
+  "control.js",
   "armory-icons.js",
   "training.js",
   "tanks.html",
@@ -290,7 +291,7 @@ function seat(room, player, team) {
   const taken = teamOf(room, team).map((p) => p.lane);
   player.team = team;
   player.teamSize = room.teamSize;
-  player.lane = [0, 1, 2].find((lane) => !taken.includes(lane));
+  player.lane = [0, 1, 2, 3, 4].find((lane) => !taken.includes(lane));
 }
 // Someone who fills a seat during a match plays from the next round, with the
 // credits their team has been paid so far.
@@ -452,10 +453,10 @@ sockets.on("connection", (ws) => {
           players: new Map(),
           started: false,
           live: false,
-          teamSize: m.mode === "2v2" ? 2 : m.mode === "3v3" ? 3 : 1,
-          mode: ["relay", "training", "ffa"].includes(m.mode) ? m.mode : "duel",
+          teamSize: m.mode === "zones" ? ([3,4,5].includes(m.teamSize) ? m.teamSize : 3) : m.mode === "2v2" ? 2 : m.mode === "3v3" ? 3 : 1,
+          mode: ["zones", "relay", "training", "ffa"].includes(m.mode) ? m.mode : "duel",
           botLevel: Object.hasOwn(Bots.LEVELS, m.botLevel) ? m.botLevel : "normal",
-          map: m.mode === "training" ? "range" : m.mode === "ffa" ? "field" : "yard",
+          map: m.mode === "zones" ? "switchyard" : m.mode === "training" ? "range" : m.mode === "ffa" ? "field" : "yard",
           winTarget: Kit.winTargets.includes(m.winTarget) ? m.winTarget : 5,
           round: 1,
           phase: "fight",

@@ -1583,3 +1583,39 @@ body.watching #touch {
 #settings details { border-top:1px solid #314356; margin-top:16px; }
 #settings summary { cursor:pointer; padding-top:14px; }
 #settings summary:hover { color:#ffab68; }
+
+/* Control Zones */
+#zoneRail[hidden],#zoneShop[hidden]{display:none}
+#zoneRail{z-index:4}
+#zoneRail .blue{color:#61ddff}
+#zoneRail .red{color:#ff7970}
+#zoneRail .watch{color:white}
+#zoneShop{position:fixed;top:13%;left:50%;transform:translateX(-50%);z-index:4;pointer-events:auto;padding:6px 15px;color:#ffc165;background:#0a1b25ee;border:1px solid #ffc165;border-radius:5px}
+.zones #hud .health{top:23px}
+.zones #hud .health>div:not(:first-child),.zones #theirs{display:none}
+.zones #hud #clock{display:none}
+.touch.zones #zoneShop{top:27%}
+#zoneRail{position:fixed;isolation:isolate;inset:5px 10px auto;pointer-events:none;user-select:none;display:grid;grid-template-columns:min(34%,184px) 1fr 54px 1fr min(34%,184px);height:10px;align-items:center;gap:9px;text-shadow:0 1px 3px #000;--track:3px}
+#zoneRail:before{content:"";position:absolute;z-index:-1;inset:-5px -10px -13px;border-radius:5px 5px 0 0;background:linear-gradient(#040c16dd, #06131d99 44%,transparent)}
+#zoneRail article{display:flex;align-items:center;gap:9px;padding:0;border:0}
+#zoneRail b{font:16px/10px "Barlow Condensed",sans-serif;min-width:2em;letter-spacing:.3px}
+#zoneRail .red{flex-direction:row-reverse;text-align:right}
+#zoneRail .tracks,#zoneRail .track{display:flex;align-items:center;flex:1;gap:9px}
+#zoneRail .track{gap:4px;position:relative;font:12px/10px "Barlow Condensed",sans-serif}
+#zoneRail .track strong{font-weight:400;color:#e1edf2}
+#zoneRail .track i{display:block;flex:1;height:var(--track);background:#c1dbe344;margin:0;transform:skew(-20deg)}
+#zoneRail .track em{display:block;height:100%;background:currentColor;box-shadow:0 0 4px currentColor}
+#zoneRail .track[aria-valuenow="50"][aria-valuemax="50"] i:after{content:"";position:absolute;right:1px;top:50%;width:6px;height:3px;border-left:2px solid white;border-bottom:2px solid white;transform:translateY(-80%) skew(20deg) rotate(-45deg);filter:drop-shadow(0 1px 1px #03121e)}
+#zoneRail .track.full strong{color:inherit}
+#zoneRail .track.full i{height:calc(var(--track) + 1px)}
+#zoneRail .track.contested strong{color:#ffbf62}
+#zoneRail .track.capturing em{border-right:1px solid white}
+#zoneRail .wire{height:1px;background:linear-gradient(90deg,var(--link),transparent 50%,var(--link));opacity:.6}
+#zoneRail .watch{display:flex;justify-content:center;align-items:center;gap:6px;color:#eff7fb;font:14px/10px "Barlow Condensed",sans-serif;letter-spacing:.8px}
+#zoneRail .watch:before,#zoneRail .watch:after{content:"";height:4px;width:4px;transform:rotate(45deg);background:var(--link);opacity:.8}
+
+@media(max-width:560px){
+#zoneRail{inset:4px 6px auto;height:8px;grid-template-columns:35% 1fr 36px 1fr 35%;gap:4px;--track:2px}
+#zoneRail:before{inset:-4px -6px -9px}
+#zoneRail article,#zoneRail .tracks{gap:5px}#zoneRail b{font:13px/8px "Barlow Condensed",sans-serif}#zoneRail .track{font:11px/8px "Barlow Condensed",sans-serif;gap:2px}#zoneRail .watch{font:12px/8px "Barlow Condensed",sans-serif;gap:3px;letter-spacing:0}#zoneRail .watch:before,#zoneRail .watch:after{width:3px;height:3px}
+}
