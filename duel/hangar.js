@@ -224,7 +224,7 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
   }
   function loop(now) {
     drawFrame(now);
-    if ((!reduced || force) && now - start < 2200) frame = requestAnimationFrame(loop);
+    if ((!reduced() || force) && now - start < 2200) frame = requestAnimationFrame(loop);
   }
 
   function drawFrame(now) {
@@ -466,8 +466,7 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
     if (
       e.pointerType === "mouse" &&
       $("hover").checked &&
-      !reduced() &&
-      performance.now() - start > 2000
+      !reduced()
     )
       intro(active);
   };
