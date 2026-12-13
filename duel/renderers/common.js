@@ -278,3 +278,19 @@ export function discharge(ctx, radius, phase, color, count, electric = false) {
   }
   ctx.restore();
 }
+
+// A short pressure ripple follows the flash. Anchor it to the recoiling muzzle.
+export function muzzleWake(ctx, shot, s, x, size) {
+  if (!shot || s.reducedMotion) return;
+  const t = (s.time - shot.start) / 165;
+  if (t < 0 || t >= 1) return;
+  ctx.save();
+  ctx.translate(x + size * t, 0);
+  ctx.globalAlpha *= (1 - t) ** 2;
+  ctx.strokeStyle = "#ffdf93";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, size * (0.2 + t / 2), size * (0.45 + t), 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
