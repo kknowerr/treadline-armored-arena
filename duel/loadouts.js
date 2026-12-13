@@ -394,7 +394,7 @@ const DuelKit = (() => {
     // within "range" by "pull". Repel pushes blue-marked tanks within "near" by
     // "push", and a tank driven into cover is stunned for "stun". Polar Flip
     // swaps with a marked enemy within "flip".
-    polarity: { time: 5000, range: 450, pull: 200, near: 450, damage: 25, slow: 0.25, slowTime: 700, push: 250, stun: 600, flip: 700 },
+    polarity: { windup: 250, time: 5000, range: 450, pull: 200, near: 450, damage: 25, slow: 0.25, slowTime: 700, push: 250, stun: 600, flip: 700 },
     // Lancer. The beam reaches "range" and its damage grows from the base to
     // "top" times it over "ramp" ms on one target. Focus Lens: "lensReach"
     // times the reach and no ramp loss for "lens". Prism Spread: "beams" beams
@@ -539,9 +539,9 @@ const DuelKit = (() => {
     overhaul: "Heal every teammate within 400 for 180 and clear burn, slows, stuns, Cold and Scorch",
     rampart: "Place a 300-health wall block ahead of you for 20s. Up to 3 at once",
     tripwire: "Two posts with a laser between them for 15s. An enemy crossing it is slowed 30% and seen for 2s",
-    attract: "Deal 25 damage to red-marked enemies within 450 and pull them up to 200 toward you",
-    repel: "Push every enemy you've marked blue within 450 up to 250 away and slow them 25% for 0.7s. Into cover, it's stunned for 0.6s",
-    flip: "Swap places with a marked enemy within 700, then Attract and Repel every marked enemy at once",
+    attract: "After 250 ms, deal 25 damage to red-marked enemies within 450 and pull them up to 200 toward you",
+    repel: "After 250 ms, push every enemy you've marked blue within 450 up to 250 away and slow them 25% for 0.7s. Into cover, it's stunned for 0.6s",
+    flip: "After 250 ms, swap places with a marked enemy within 700, then Attract and Repel every marked enemy at once",
     lens: "For 3s your beam reaches 50% farther and keeps its ramp when you switch targets or lose sight",
     ventdash: "A short dash toward your aim that leaves a heat trail burning enemies for 20 damage a second",
     prism: "For 4s your beam splits into 3, each at full ramp",

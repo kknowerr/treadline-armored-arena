@@ -440,9 +440,13 @@ test("each chassis has an ultimate; the new class effects change actual combat",
     // Polar Flip needs a marked enemy.
     if (id === "lodestone") Object.assign(b, { pol: "red", polBy: a.id, polUntil: start + 9000 });
     use(a, type);
+    if (id === "lodestone") {
+      assert(!a.barrierHp);
+      tick(r, start + Kit.demo.polarity.windup);
+    }
     const hp = a.hp;
     assert.equal(a.barrierHp, Kit.demo.reserve.shield);
-    use(a, type, 1);
+    use(a, type, id === "lodestone" ? Kit.demo.polarity.windup + 1 : 1);
     assert.equal(a.hp, hp);
     if (id === "artillery") {
       assert.equal(a.siegeRounds, 4);
@@ -3432,6 +3436,30 @@ function holdFire(r, p, start, from, steps) {
   }
 }
 
+test("Lodestone: invalid targets, EMP and death interrupt charging", () => {
+  const { a, b, r, use, start } = duel("lodestone", "soldier");
+  Object.assign(a, { x: 2000, y: 2500 });
+  Object.assign(b, { x: 2400, y: 2500, pol: "red", polBy: a.id, polUntil: start + 5000 });
+  use(a, "flip", 100);
+  assert(a.polarCast);
+  b.x = 2800;
+  tick(r, start + 350);
+  assert(!a.polarCast && !a.cooldowns.flip);
+  assert.equal(a.x, 2000);
+  b.x = 2400;
+  use(a, "attract", 400);
+  assert(a.polarCast);
+  a.empUntil = start + 600;
+  tick(r, start + 500);
+  assert(!a.polarCast);
+  use(a, "attract", 700);
+  assert(a.polarCast);
+  require("./combat.cjs").applyDamage(r, a, 9999, 0, 0, false, { pierce: true, by: b });
+  assert(!a.polarCast);
+  tick(r, start + 950);
+  assert.equal(b.x, 2400);
+});
+
 test("Lodestone: rounds mark red and blue, Attract pulls, Repel pushes, Polar Flip swaps, Grounded holds", () => {
   const { a, b, r, use, start } = duel("lodestone", "soldier");
   Object.assign(a, { x: 2000, y: 2500, angle: 0 });
@@ -3441,21 +3469,36 @@ test("Lodestone: rounds mark red and blue, Attract pulls, Repel pushes, Polar Fl
   assert(["red", "blue"].includes(b.pol));
   assert.equal(b.polBy, a.id);
   Object.assign(b, { pol: "red", polUntil: start + 5000 });
+  // Isolate the pull from the last round still in flight.
+  r.bullets = [];
   const beforePull = b.hp;
   use(a, "attract", 1000);
+  use(a, "flip", 1100);
+  use(a, "attract", 1200);
+  tick(r, start + 1249);
+  assert.equal(b.hp, beforePull);
+  assert.equal(b.x, 2400);
+  tick(r, start + 1250);
   assert.equal(beforePull - b.hp, 23);
   assert.equal(Math.round(b.x), 2200);
   Object.assign(b, { pol: "blue", polUntil: start + 5000 });
-  use(a, "repel", 1100);
-  assert.equal(b.repelSlowUntil, start + 1800);
+  use(a, "repel", 1300);
+  tick(r, start + 1549);
+  assert.equal(Math.round(b.x), 2200);
+  tick(r, start + 1550);
+  assert.equal(b.repelSlowUntil, start + 2250);
   assert.equal(Math.round(b.x), 2450);
   // Unmarked, Attract does nothing and keeps its cooldown.
   a.cooldowns = {};
   b.polUntil = 0;
-  use(a, "attract", 1200);
+  use(a, "attract", 1600);
+  assert(!a.polarCast);
   assert(!(a.cooldowns.attract > start));
   Object.assign(b, { x: 2500, pol: "red", polUntil: start + 9000 });
-  use(a, "flip", 1300);
+  use(a, "flip", 1700);
+  tick(r, start + 1949);
+  assert.equal(a.x, 2000);
+  tick(r, start + 1950);
   assert.equal(Math.round(a.x), 2500);
   // Polar Flip's follow-up Attract reaches 450, so at 500 apart it stays put.
   assert.equal(Math.round(b.x), 2000);
@@ -4384,4 +4427,31 @@ test("combat events received after the frame timestamp wait for the next frame",
   s.time = 1100;
   drawCombatEvents(ctx, events, s);
   assert.deepEqual(radii, [8]);
+});
+
+test("Each active tank has a distinct, finite wreck animation that expires", async () => {
+  const { drawWreck } = await import("./renderers/effects.js");
+  const ids = require("./loadouts.js").tankIds;
+  const paths = new Set();
+  for (const classId of ids) {
+    const calls = [];
+    const ctx = new Proxy({}, {
+      get(_, key) {
+        return (...args) => {
+          assert(args.every(Number.isFinite), classId + " " + String(key));
+          calls.push([key, ...args]);
+          if (key === "createRadialGradient") return { addColorStop() {} };
+        };
+      },
+    });
+    const event = { classId, x: 90, y: 60, angle: 0 };
+    const scene = { camera: { x: 10, y: 20 } };
+    drawWreck(ctx, event, 400, scene);
+    assert(calls.length > 0, classId);
+    paths.add(JSON.stringify(calls));
+    calls.length = 0;
+    drawWreck(ctx, event, 950, scene);
+    assert.equal(calls.length, 0);
+  }
+  assert.equal(paths.size, ids.length);
 });

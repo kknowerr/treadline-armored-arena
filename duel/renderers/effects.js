@@ -1,6 +1,6 @@
 // Short-lived smoke, flames, sparks and shell casings. All of it is cosmetic
 // and drawn only for tanks this browser can see.
-import { clamp } from "./common.js";
+import { clamp, glow } from "./common.js";
 
 const LIMIT = 420;
 // Where each gun ejects casings and ends, measured from the tank's centre.
@@ -345,3 +345,257 @@ function paint(ctx, s, kinds) {
 }
 export const drawLowEffects = (ctx, s) => paint(ctx, s, ["smoke", "casing"]);
 export const drawHighEffects = (ctx, s) => paint(ctx, s, ["flame", "spark", "beam"]);
+
+// A short silhouette break, then a class-specific afterimage. The event owns
+// its last visible position so the effect cannot follow a respawned tank.
+export const wreckColors = {
+  soldier: "#68d9ff",
+  tesla: "#a8a0ff",
+  enforcer: "#ff9b44",
+  flanker: "#ffc66a",
+  artillery: "#ff9258",
+  scout: "#63ffe4",
+  gunner: "#ffd267",
+  tracker: "#7cf4ae",
+  mountaineer: "#b2edff",
+  hive: "#ffce52",
+  flamer: "#ff642c",
+  warden: "#67ffae",
+  lodestone: "#78b4ff",
+  lancer: "#ef92ff",
+  juggernaut: "#ff8265",
+};
+export function drawWreck(c, e, age, s) {
+  const color = wreckColors[e.classId];
+  if (!color || age < 0 || age >= 950) return;
+  const t = age / 950,
+    q = 1 - (1 - t) ** 3,
+    tau = Math.PI * 2;
+  const arc = (r, ink, w, a = 0, b = tau) => {
+    c.beginPath();
+    c.arc(0, 0, r, a, b);
+    c.strokeStyle = ink;
+    c.lineWidth = w;
+    c.stroke();
+  };
+  const stroke = (ink, w, ...xy) => {
+    c.strokeStyle = ink;
+    c.lineWidth = w;
+    c.beginPath();
+    for (let i = 0; i < xy.length; i += 2) c.lineTo(xy[i], xy[i + 1]);
+    c.stroke();
+  };
+  function repeat(n, fn, offset = 0) {
+    for (let i = 0; i < n; i++) {
+      c.save();
+      c.rotate(offset + (i * tau) / n);
+      fn(i);
+      c.restore();
+    }
+  }
+  const plate = (x, y, w, h, ink) => {
+    c.fillStyle = ink;
+    c.fillRect(x - w / 2, y - h / 2, w, h);
+  };
+  c.save();
+  c.translate(e.x - s.camera.x, e.y - s.camera.y);
+  c.rotate(e.angle || 0);
+  c.globalAlpha = 1 - t * t;
+  c.lineCap = "round";
+  if (s.reducedMotion) {
+    arc(31, color, 2);
+    stroke(color, 4, -11, -11, 11, 11);
+    stroke(color, 4, 11, -11, -11, 11);
+    c.restore();
+    return;
+  }
+  const light = (x, y, r, ink, strength) => glow(c, x, y, r, ink, strength);
+  light(0, 0, 40 + q * 74, color, 0.6 * (1 - t));
+  // The tread assemblies separate and settle while the smaller fragments spin.
+  repeat(2, () => {
+    c.translate(-8 * q, 25 + q * 18);
+    c.rotate(q * 0.35);
+    plate(0, 0, 49, 12, "#101c28");
+    for (let j = -2; j <= 2; j++) plate(9 * j, 0, 6, 8, "#455260");
+  });
+  repeat(
+    13,
+    (i) => {
+      const f = ((i * 7) % 13) / 13,
+        d = (41 + f * 65) * q;
+      c.translate(d, Math.sin(i * 5) * q * 11);
+      c.rotate((i % 2 ? 1 : -1) * t * ((i % 5) + 2));
+      plate(0, 0, 13 - 6 * f, 7 - 3 * f, "#18212d");
+      plate(0, -2, 10 - 5 * f, 2, color);
+    },
+    0.14,
+  );
+  switch (e.classId) {
+    case "soldier": // a six-piece Aegis
+      repeat(6, () => {
+        const d = 31 + q * 38;
+        c.translate(d, 0);
+        c.rotate(t * 0.36);
+        stroke(color, 5, -9, -24, 4, -14, 4, 14, -9, 24);
+        stroke("#e8fcff", 2, 0, -11, 0, 11);
+      });
+      break;
+    case "tesla":
+      repeat(
+        7,
+        (i) => {
+          const j = Math.sin(i * 47 + t * 29) * 11;
+          stroke(color, 5, 0, 0, 28, j, 42, -j, 55, j, 90 * q + 16, -3);
+          stroke("#fff", 1.6, 0, 0, 28, j, 42, -j, 55, j, 90 * q + 16, -3);
+        },
+        t * 0.5,
+      );
+      break;
+    case "enforcer":
+      repeat(5, () => stroke(color, 4, 22, 0, 41, 6, 46, -2, 56 + 48 * q, 7), 0.5);
+      arc(32 + q * 55, color, 8 * (1 - t));
+      break;
+    case "flanker":
+      repeat(
+        2,
+        () => {
+          c.translate(q * 78, 0);
+          c.rotate(t * 2);
+          arc(18, color, 3);
+          repeat(3, () => plate(0, 15, 12, 5, "#fff1ad"));
+        },
+        0.42,
+      );
+      break;
+    case "artillery":
+      repeat(3, (i) => {
+        const u = clamp((t - i * 0.15) * 1.65, 0, 1);
+        if (!u) return;
+        c.translate(16 + 24 * i, 0);
+        light(0, 0, 46, color, 1 - u);
+        arc(6 + u * 40, "#ffcc83", 6 * (1 - u) + 0.1);
+      });
+      break;
+    case "scout":
+      repeat(
+        5,
+        (i) => {
+          const r = 95 * (1 - q) + 6;
+          stroke("#d9ffff", 3, r, 0, r + 28, 0);
+          arc(r, color, 4, i * 0.1, i * 0.1 + 0.71);
+        },
+        q * 2,
+      );
+      break;
+    case "gunner":
+      repeat(
+        10,
+        (i) => {
+          const d = (i % 2 ? 50 : 78) * q;
+          c.translate(d, 0);
+          c.rotate(t * 5);
+          plate(0, 0, 18, 6, "#ac6320");
+          plate(0, -1, 16, 3, color);
+          plate(8, 0, 3, 8, "#ffe7ae");
+        },
+        q * 0.8,
+      );
+      break;
+    case "tracker":
+      arc(26 + 45 * q, color, 2);
+      repeat(4, () => stroke(color, 3, 22 + q * 42, 0, 42 + q * 52, 0), q * 0.78);
+      stroke("#eafffa", 2, -124 * q, 0, 124 * q, 0);
+      break;
+    case "mountaineer":
+      repeat(
+        9,
+        (i) => {
+          c.translate(q * (i % 2 ? 66 : 87), 0);
+          c.rotate(t * 0.85);
+          c.fillStyle = color;
+          c.beginPath();
+          c.moveTo(-18, 0);
+          c.lineTo(15, -6);
+          c.lineTo(4, 7);
+          c.fill();
+          stroke("#508bc0", 2, -13, 0, 8, 2);
+        },
+        0.12,
+      );
+      break;
+    case "hive":
+      repeat(
+        6,
+        () => {
+          c.translate(23 + 48 * q, 0);
+          c.rotate(t * 2);
+          repeat(6, () => stroke(color, 2.5, 12, -7, 12, 7));
+          light(0, 0, 10, color, 0.85);
+        },
+        q * 0.94,
+      );
+      break;
+    case "flamer":
+      repeat(
+        12,
+        (i) => {
+          const d = ((i % 3) + 2) * q * 23;
+          light(d, 0, 35, color, 1);
+          light(d - 6, 0, 18, "#ffeb77", 1 - t);
+        },
+        t * 2,
+      );
+      break;
+    case "warden":
+      repeat(
+        5,
+        () => {
+          c.translate(22 + q * 52, 0);
+          c.rotate(-t * 2);
+          plate(0, 0, 21, 7, color);
+          plate(0, 0, 7, 21, color);
+        },
+        t * 2,
+      );
+      break;
+    case "lodestone":
+      repeat(
+        2,
+        (i) => {
+          const ink = i ? "#ff6f74" : color,
+            r = 18 + 65 * Math.sin(t * Math.PI);
+          arc(r, ink, 5, -1.24, 1.24);
+          light(r, 0, 24, ink, 0.96);
+          plate(r, 0, 9, 9, "#fff");
+        },
+        t * 5,
+      );
+      break;
+    case "lancer":
+      repeat(
+        3,
+        () => {
+          stroke(color, 6 * (1 - t), 8, 0, 118 * q, 0);
+          stroke("#fff", 1.6, 8, 0, 118 * q, 0);
+          arc(41 * q, color, 2, -0.5, 0.5);
+        },
+        q * 0.7,
+      );
+      break;
+    case "juggernaut":
+      repeat(
+        4,
+        () => {
+          c.translate(30 + 42 * q, 0);
+          c.rotate(0.55 * q);
+          plate(0, 0, 23, 44, "#202b3e");
+          plate(0, 0, 18, 38, "#67545a");
+          for (let j = -1; j <= 1; j++) stroke(color, 3, -6, j * 10, 6, j * 10 - 4);
+        },
+        0.76,
+      );
+      break;
+  }
+  light(0, 0, 55, "#fff5ce", Math.max(0, 1 - 4 * t));
+  c.restore();
+}

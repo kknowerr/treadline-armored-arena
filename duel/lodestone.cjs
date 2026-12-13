@@ -66,9 +66,34 @@ function repel(r, p, now, emit) {
   return any;
 }
 
-function use(r, p, m, now, emit, hit) {
+const canFlip = (o, p, now, r) =>
+  o && o.team !== p.team && marked(o, p, now) && gap(p, o) <= POL.flip && !unseen(o, p, r.fields, now);
+
+function use(r, p, { type }, now) {
+  if (p.polarCast || (p.cooldowns[type] || 0) > now) return;
+  let target;
+  if (type === "flip") {
+    // Lock the aimed tank, then check it again at release.
+    const aim = (o) => off(Math.atan2(o.y - p.y, o.x - p.x), p.angle);
+    target = foes(r, p).filter(o => canFlip(o, p, now, r)).sort((a,b) => aim(a) - aim(b))[0];
+    if (!target) return;
+  } else {
+    if (type !== "attract" && type !== "repel") return;
+    const pull = type === "attract";
+    if (!foes(r,p).some(o => marked(o,p,now,pull ? "red" : "blue") && gap(p,o) <= (pull ? POL.range : POL.near))) return;
+  }
+  p.polarCast = { type, target: target?.id, until: now + POL.windup };
+}
+
+function step(r, p, now, emit, hit) {
+  const m = p.polarCast;
+  if (!p.alive || p.stunnedUntil > now || p.empUntil > now) {
+    p.polarCast = null;
+    return;
+  }
+  if (now < m.until) return;
+  p.polarCast = null;
   const spec = Object.values(Kit.classes.lodestone.abilities).find((a) => a[1] === m.type);
-  if (!spec || (p.cooldowns[m.type] || 0) > now) return;
   const ult = m.type === Kit.ultimates.lodestone[1];
   if (m.type === "attract") {
     if (!attract(r, p, now, emit, hit)) return;
@@ -77,11 +102,8 @@ function use(r, p, m, now, emit, hit) {
     if (!repel(r, p, now, emit)) return;
     emit(r, { type: "ability", name: "repel", id: p.id, x: p.x, y: p.y });
   } else if (ult) {
-    // The marked enemy in sight nearest the aim.
-    const o = foes(r, p)
-      .filter((t) => marked(t, p, now) && gap(p, t) <= POL.flip && !unseen(t, p, r.fields, now))
-      .sort((a, b) => off(Math.atan2(a.y - p.y, a.x - p.x), p.angle) - off(Math.atan2(b.y - p.y, b.x - p.x), p.angle))[0];
-    if (!o) return;
+    const o = r.players.get(m.target);
+    if (!canFlip(o, p, now, r)) return;
     p.matchStats.ultimates++;
     const from = { x: p.x, y: p.y };
     emit(r, { type: "ability", name: "flip", id: p.id, x: p.x, y: p.y, tx: o.x, ty: o.y });
@@ -95,7 +117,9 @@ function use(r, p, m, now, emit, hit) {
     attract(r, p, now, emit, hit);
     repel(r, p, now, emit);
   } else return;
-  p.cooldowns[m.type] = now + (ult ? Kit.ultCooldown(p, spec[2]) : spec[2]);
+  // Preserve the normal interval between button presses.
+  p.cooldowns[m.type] = m.until - POL.windup + (ult ? Kit.ultCooldown(p, spec[2]) : spec[2]);
+  return m.type;
 }
 
-module.exports = { use, mark, shove, grounded, marked };
+module.exports = { use, step, mark, shove, grounded, marked };
