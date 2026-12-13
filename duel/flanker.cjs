@@ -30,6 +30,7 @@ function order(r, p, m, now) {
     const y = Number.isFinite(m.y) ? m.y : p.y + d * Math.sin(p.angle);
     w.goal = hopTarget(p, x, y, [], spec.range);
     w.until = now + spec.hold;
+    w.chaseUntil = w.until + spec.chase;
   } else {
     if (p.dashTicks || !arena.clear(w.x, w.y, 30, p.id) ||
         [...r.players.values()].some(t => t !== p && t.alive && gap(t, w) < 60)) return false;
@@ -37,6 +38,7 @@ function order(r, p, m, now) {
     p.wingSide ^= 1;
     w.until = 0;
     w.target = null;
+    w.chaseUntil = now + spec.chase;
   }
   w.thinkAt = 0;
   return true;
@@ -47,7 +49,9 @@ function step(r, p, now) {
   if (!w || p.spawnProtectedUntil > now || p.empUntil > now || p.stunnedUntil > now || p.cloakUntil > now) return;
   // Bots import combat for action handling. Resolve their navigation at runtime.
   const { LEVELS: { easy }, waypoint } = require("./bots.cjs");
-  const visible = t => t?.alive && t.team !== p.team && gap(w, t) < 550 &&
+  // After a Pincer or a switch the wing hunts for a while, and looks farther.
+  const chasing = !(w.until > now) && w.chaseUntil > now;
+  const visible = t => t?.alive && t.team !== p.team && gap(w, t) < (chasing ? 900 : 550) &&
     !(t.spawnProtectedUntil > now) && !unseen(t, w, r.fields, now) && !arena.hit(w.x, w.y, t.x, t.y);
   if (now >= w.thinkAt) {
     w.thinkAt = now + easy.think;
@@ -57,7 +61,11 @@ function step(r, p, now) {
     w.error = (Math.random() * 2 - 1) * easy.sway[0];
     // Split off perpendicular to the pilot's attack unless explicitly ordered.
     let goal = w.goal;
-    if (!(w.until > now)) {
+    if (chasing && t) {
+      // Drive at the target and hold about 170 units off it.
+      const d = gap(w, t), keep = Math.min(d, 170);
+      goal = { x: t.x + (w.x - t.x) * keep / Math.max(d, 1), y: t.y + (w.y - t.y) * keep / Math.max(d, 1) };
+    } else if (!(w.until > now)) {
       const split = t && gap(w, p) < 480 && gap(t, p) < 510;
       const a = split ? Math.atan2(t.y - p.y, t.x - p.x) : p.angle;
       const side = (w.y - p.y) * Math.cos(a) - (w.x - p.x) * Math.sin(a) < 0 ? -1 : 1;

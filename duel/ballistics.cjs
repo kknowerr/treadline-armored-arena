@@ -71,8 +71,8 @@ function shoot(r, p, now, from = p, turret = false, bonus = 1) {
       muzzle: { x: from.x, y: from.y },
       angle: pa,
       travel: 0,
-      vx: pcos * speed,
-      vy: psin * speed,
+      vx: pcos * speed * (bounces ? ricochet.speed : 1),
+      vy: psin * speed * (bounces ? ricochet.speed : 1),
       damage: Kit.damage(p) * (turret ? 0.3 : 1 + amp) * (bounces ? 1 + ricochet.bonus : 1) * bonus,
       kind: turret
         ? "turret"
@@ -228,9 +228,7 @@ function step(r, now, hit, emit) {
     }
     for (const d of r.drones || []) consider(d, 18);
     for (const d of Hive.targets(r, owner)) consider(d, Hive.size(r, d, now));
-    for (const f of r.fields)
-      if (f.mode === "mine" && hostile(r, f, owner) && f.end > now)
-        consider(f, 16);
+    // Mines can't be shot: rounds pass over them.
     const t = Math.min(1, first);
     b.x = x + dx * t;
     b.y = y + dy * t;
@@ -263,7 +261,7 @@ function step(r, now, hit, emit) {
     const ping = b.tracer && target && target.mode !== "mine";
     if (ping) owner.ping = { x: target.x, y: target.y, until: now + 2500 };
     function damage(entity, amount, blast = false) {
-      // Rivets tear through drones and mines.
+      // Rivets tear through drones.
       if (owner.classId === "sapper" && !foes.includes(entity)) amount *= Kit.demo.rivet.deployables;
       if (entity.kind === "drone" || entity.kind === "decoy") return Hive.hurt(r, entity, amount, emit, now);
       if (foes.includes(entity)) {
@@ -310,6 +308,7 @@ function step(r, now, hit, emit) {
           heal(owner,owner,Math.round(dealt * Kit.lifesteal(owner)));
         if (dealt && b.incendiary) {
           foe.burnStacks = (foe.burnStacks || 0) + 1;
+          foe.burnStackAt = now;
           const { hits, time } = Kit.demo.burn;
           if (foe.burnStacks >= hits) {
             foe.burnStacks = 0;
@@ -363,7 +362,6 @@ function step(r, now, hit, emit) {
         ...foes,
         ...(r.drones || []),
         ...Hive.targets(r, owner),
-        ...r.fields.filter((f) => f.mode === "mine" && hostile(r, f, owner)),
       ]) {
         const d = Math.max(
           0,
