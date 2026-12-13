@@ -2407,6 +2407,8 @@ body.inFlow {
     background: #101c27;
   }
   #vista,
+  #clouds,
+  #ridge,
   .dust {
     position: absolute;
     inset: 0;
@@ -2415,6 +2417,14 @@ body.inFlow {
     pointer-events: none;
     z-index: -2;
   }
+  #clouds {
+    left: -12%;
+    width: 124%;
+    height: 62%;
+    animation: hangar-skyline 52s ease-in-out infinite alternate;
+    animation-delay: -22s;
+  }
+  &.calm #clouds { animation: none; }
   .dust {
     z-index: -1;
     overflow: hidden;
@@ -2424,20 +2434,7 @@ body.inFlow {
     background: #ffad62;
     border-radius: 60%;
     box-shadow: 0 0 6px #ff862a;
-    animation: float linear infinite;
-  }
-  @keyframes float {
-    0% {
-      transform: translate(0, 10px);
-      opacity: 0;
-    }
-    34% {
-      opacity: 0.85;
-    }
-    100% {
-      transform: translate(74px, -120px);
-      opacity: 0;
-    }
+    animation: hangar-float linear infinite;
   }
   &.calm .dust {
     display: none;
@@ -2560,6 +2557,38 @@ body.inFlow {
   .launch .secondary svg {
     width: 21px;
     height: 21px;
+  }
+  .launch label:is(:hover, :focus-within) > span,
+  .note:hover h3 { color: var(--accent); }
+  .launchRow :is(.entry, .major, .secondary) {
+    position: relative;
+    isolation: isolate;
+  }
+  .launchRow :is(.entry, .major, .secondary)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: -1;
+    background: radial-gradient(ellipse 145px 86px at var(--pointer, 50% 50%), #ffdfac38, transparent);
+    opacity: 0;
+    transition: opacity 180ms;
+  }
+  .launchRow :is(.entry, .major, .secondary):is(:hover, :focus-within):not(:disabled)::before {
+    opacity: 1;
+  }
+  &:not(.calm) {
+    :is(.launchRow, .tools, #notes, .note) :is(svg, canvas) {
+      transition: translate 200ms, scale 200ms, rotate 320ms;
+    }
+    :is(#create, #openJoin, #notes):is(:hover, :focus-visible):not(:disabled) svg {
+      translate: 4px 0;
+    }
+    .entry:is(:hover, :focus-within) svg:first-child,
+    .note:hover :is(svg, canvas) { scale: 1.1; }
+    #menuSettings:is(:hover, :focus-visible) svg { rotate: 45deg; }
+    header nav button:is(:hover, :focus-visible) { transform: translateY(-2px); }
   }
   #patches {
     position: absolute;
@@ -3421,4 +3450,29 @@ body.inFlow {
   #nightOps #arenaCards {grid-template-columns:repeat(4,minmax(0,1fr));}
   #nightOps #panel:has(#arenaCards) h3 {font-size:26px;margin:5px 0;}
   #nightOps #arenaCards button {padding:5px;}
+}
+
+@keyframes hangar-skyline {
+  from { translate: -9% 0; }
+  to { translate: 9% 0; }
+}
+
+@keyframes hangar-float {
+  0% {
+    transform: translate(0, 10px);
+    opacity: 0;
+  }
+  28% {
+    transform: translate(12px, -28px);
+    opacity: 0.85;
+  }
+  55% {
+    transform: translate(5px, -61px);
+    opacity: 0.45;
+  }
+  74% { opacity: 0.8; }
+  100% {
+    transform: translate(var(--drift), -120px);
+    opacity: 0;
+  }
 }
