@@ -71,7 +71,7 @@ function chooseTank(r, p, { plan }) {
       .sort((a, b) => threat(b) - threat(a)),
     fresh = (ids) => ids.filter((id) => id !== p.classId && !mates.includes(id)),
     counters = plan && worst ? fresh(COUNTERS[worst.classId]) : [];
-  return pick(counters.length ? counters : fresh(Object.keys(Kit.classes)));
+  return pick(counters.length ? counters : fresh(Kit.tankIds));
 }
 function wishlist(r, p, { plan }) {
   const foes = [...r.players.values()].filter((t) => t.team !== p.team),

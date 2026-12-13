@@ -4007,3 +4007,26 @@ test("Pincer reaches 860, and the partner hunts for 5s after a Pincer or a switc
   if (Flanker.order(r, a, { type: "relay" }, start + 6000))
     assert.equal(a.wing.chaseUntil, start + 6000 + Kit.demo.wing.chase);
 });
+
+test("retired tanks can't be picked, switched to or given to bots", () => {
+  const Kit = require("./loadouts.js"),
+    Bots = require("./bots.cjs"),
+    { shopAction } = require("./combat.cjs");
+  assert.deepEqual(Kit.retired, ["mirage"]);
+  assert(!Kit.pickable("mirage") && Kit.pickable("soldier") && !Kit.pickable("toString"));
+  assert(!Kit.tankIds.includes("mirage"));
+  assert.equal(Kit.tankIds.length, Object.keys(Kit.classes).length - 1);
+  const r = { players: new Map(), botLevel: "hard" };
+  for (let i = 0; i < 40; i++) {
+    const bot = Bots.makeBot(r, i % 2);
+    assert.notEqual(bot.classId, "mirage");
+    if (r.players.size < 16) r.players.set(bot.id, bot);
+  }
+  const { a, r: room } = duel("soldier", "scout");
+  room.phase = "finished";
+  a.ready = false;
+  shopAction(room, a, { type: "tank", classId: "mirage", round: room.round });
+  assert.equal(a.classId, "soldier");
+  shopAction(room, a, { type: "tank", classId: "scout", round: room.round });
+  assert.equal(a.classId, "scout");
+});

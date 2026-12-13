@@ -103,7 +103,7 @@ export function showArmory(state, self, send, destroyedBy) {
       ? "Return in this tank"
       : "Tank for the next round";
   document.getElementById("tanks").replaceChildren(
-    ...Object.entries(DuelKit.classes).map(([id, c]) => {
+    ...Object.entries(DuelKit.classes).filter(([id]) => DuelKit.pickable(id)).map(([id, c]) => {
       const b = document.createElement("button");
       const label = document.createElement("b"), hp = document.createElement("small");
       label.textContent = id[0].toUpperCase() + id.slice(1);

@@ -6,7 +6,7 @@ const { makePlayer, respawn, action, killOwned } = require("./combat.cjs");
 const { unseen } = require("./motion.js");
 const BURST = 3000;
 const meter = () => ({ total: 0, opening: 0, hits: 0, first: 0, last: 0 });
-const isTank = (id) => Object.hasOwn(Kit.classes, id);
+const isTank = (id) => Kit.pickable(id);
 
 function start(r, player) {
   const target = makePlayer(null, "soldier", 1);

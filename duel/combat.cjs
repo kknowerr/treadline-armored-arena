@@ -819,7 +819,7 @@ function shopAction(r, p, m) {
     p.items.push(m.item);
     if (p.ws?.readyState === 1) p.ws.send(JSON.stringify({ type: "purchased", item: m.item, credits: p.credits, paid }));
   }
-  if (m.type === "tank" && Object.hasOwn(CLASS, m.classId)) {
+  if (m.type === "tank" && Kit.pickable(m.classId)) {
     p.classId = m.classId;
     // Refund equipment the new tank cannot use.
     for (const id of p.items.filter((id) => !Kit.fits(p.classId, id))) {

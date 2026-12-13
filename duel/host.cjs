@@ -359,7 +359,7 @@ function takeOver(room, ws, m) {
   player.mind = null;
   player.ready = false;
   player.name = playerName(m.name);
-  if (Object.hasOwn(Kit.classes, m.classId) && !player.alive) {
+  if (Kit.pickable(m.classId) && !player.alive) {
     // Through the shop's own rules, so unusable equipment is refunded.
     shopAction(room, player, {
       type: "tank",
@@ -493,7 +493,7 @@ sockets.on("connection", (ws) => {
         const team = openTeam(room);
         player = makePlayer(
           ws,
-          Object.hasOwn(Kit.classes, m.classId)
+          Kit.pickable(m.classId)
             ? m.classId
             : "soldier",
           team,
@@ -530,7 +530,7 @@ sockets.on("connection", (ws) => {
     }
     if (m.type === "selectTank") {
       if (room.live || room.mode === "training" || !player.choosing) return;
-      if (typeof m.classId !== "string" || !Object.hasOwn(Kit.classes, m.classId)) return;
+      if (!Kit.pickable(m.classId)) return;
       player.classId = m.classId;
       player.choosing = false;
       respawn(player, {}, room.map);

@@ -117,7 +117,7 @@ const roles = {
   mirage: "Infiltrator",
   juggernaut: "Shock assault",
 };
-const ids = Object.keys(roles),
+const ids = Object.keys(roles).filter((id) => DuelKit.pickable(id)),
   title = (id) => id[0].toUpperCase() + id.slice(1);
 const panel = $("panel"),
   track = $("track"),
@@ -401,7 +401,8 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
       "12 December 2026",
       "Patch notes",
       `
- <div class="row"><b>Kai's balance list</b><p>Railgun swaps in over 1s, then gives you 5s for one shot that fires 0.1s after you click. Hive drones hit twice as hard and stay out of walls. Mines can't be shot. Bouncing Round is slower and lasts 1s. Pincer reaches twice as far, and the partner hunts for 5s afterwards and hits harder. Brace heals 40 and adds 50% gun damage. Attract reaches 450 and Repel 380. Burn build-up fades. Tracker hits for 56, Soldier and Tesla have 470 health and Mirage has 490.</p></div>
+ <div class="row"><b>Kai's balance list</b><p>Railgun swaps in over 1s, then gives you 5s for one shot that fires 0.1s after you click. Hive drones hit twice as hard and stay out of walls. Mines can't be shot. Bouncing Round is slower and lasts 1s. Pincer reaches twice as far, and the partner hunts for 5s afterwards and hits harder. Brace heals 40 and adds 50% gun damage. Attract reaches 450 and Repel 380. Burn build-up fades. Tracker hits for 56, and Soldier and Tesla have 470 health.</p></div>
+ <div class="row"><b>Mirage is resting</b><p>Mirage is out of tank select for now while we rework it. It will be back.</p></div>
  <div class="row"><b>Line of sight</b><p>Enemies behind cover disappear from your screen and minimap until you or a teammate can see them.</p></div>
  <div class="row"><b>Cancel lock-in</b><p>Changed your mind before the match starts? Cancel lock-in in the waiting room and pick again. Your credits now show at the top right of the shop.</p></div>
  <div class="row"><b>New tanks: Mirage and Juggernaut</b><p>Mirage hides with Fade, sends out a Decoy that looks just like it and hits hard out of Ambush. Juggernaut builds speed driving straight, rams for damage, Plows tanks into cover and Stampedes through walls.</p></div>
@@ -410,7 +411,7 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
  <div class="row"><b>Tank animations</b><p>Tanks have new motion effects. Dashes look smoother, and Flamer, Gunner and Soldier have new animations for their abilities.</p></div>
  <div class="row"><b>Tesla grenades</b><p>Magnetic and electric fields have different effects so you can tell the two modes apart at a glance.</p></div>
  <div class="row"><b>Match honors</b><p>The final scoreboard highlights players for damage, healing, speed and more. Players can earn several honors, and tied players share an award.</p></div>
- <div class="row"><b>Tank Info</b><p>Browse all 17 tanks, compare their base stats and review each ability before you enter a room.</p></div>
+ <div class="row"><b>Tank Info</b><p>Browse all 16 tanks, compare their base stats and review each ability before you enter a room.</p></div>
  <button class="secondary" id="seeTanks">Tank Info</button>`,
     );
     $("seeTanks").onclick = () => {

@@ -921,8 +921,14 @@ const DuelKit = (() => {
         (has(p, "bulwarkPlate") ? 1.1 : 1) *
         (has(p, "fortress") ? 1.22 : 1),
     );
+  // Tanks taken out of play for now. Their kits stay so they can come back.
+  const retired = ["mirage"];
+  const pickable = (id) => typeof id === "string" && Object.hasOwn(classes, id) && !retired.includes(id);
   return {
     classes,
+    retired,
+    pickable,
+    tankIds: Object.keys(classes).filter(pickable),
     ultimates,
     restriction,
     price,
