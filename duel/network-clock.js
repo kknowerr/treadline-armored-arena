@@ -1,12 +1,18 @@
 // Interpolate on server timestamps. A slow packet should not change tank speed.
 export function networkClock() {
   let last, origin, drawnAt, cursor = -Infinity;
+  // Time needed to keep the previous snapshot playable until its successor
+  // arrives. The second largest in 48 ignores an isolated late delivery.
+  const needs = new Float64Array(48);
+  let slot = 0;
   const clock = {
     delay: 50, jitter: 0,
     sample(arrival, stamp) {
       const offset = arrival - stamp;
       const gap = last && stamp - last.stamp;
       if (!last || gap < 0 || gap > 300 || arrival - last.arrival > 300) {
+        needs.fill(0);
+        slot = 0;
         origin = offset;
         cursor = -Infinity;
         clock.delay = 50;
@@ -16,7 +22,16 @@ export function networkClock() {
         clock.jitter += (Math.min(variation, 100) - clock.jitter) / 10;
         // Follow the fastest recent delivery, letting the baseline drift slowly.
         origin = Math.min(origin + 0.15, offset);
-        const target = Math.min(85, 35 + 2 * clock.jitter);
+        needs[slot] = arrival - origin - last.stamp;
+        slot = (slot + 1) % needs.length;
+        let peak = 0, tail = 0;
+        for (const need of needs) {
+          if (need >= peak) {
+            tail = peak;
+            peak = need;
+          } else if (need > tail) tail = need;
+        }
+        const target = Math.min(85, Math.max(35 + 2 * clock.jitter, tail + 1));
         clock.delay += (target - clock.delay) * (target > clock.delay ? 0.45 : 0.08);
       }
       last = { arrival, stamp };
