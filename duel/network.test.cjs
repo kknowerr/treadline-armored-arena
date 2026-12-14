@@ -4584,3 +4584,17 @@ test("Polar Flip keeps both moving hitboxes inside the arena beside the top edge
   assert.equal(Math.round(a.x), 2550);
   assert.equal(Math.round(b.x), 2050);
 });
+
+test("driving and dashing pass through allies but stop at enemy hulls", () => {
+  for (const dash of [false, true]) for (const ally of [true, false]) {
+    const { a, b, r, start } = duel();
+    Object.assign(a, { x: 2000, y: 2500 });
+    Object.assign(b, { x: 2080, y: 2500 });
+    if (ally) b.team = a.team;
+    for (let i = 0; i < 42; i++) {
+      a.queue.push({ seq: i + 1, angle: 0, dash: dash && !i ? 0 : undefined, x: dash ? 0 : 1, y: 0 });
+      tick(r, start + i * 1000 / 60);
+    }
+    assert(ally ? a.x > b.x : a.x <= b.x - 60);
+  }
+});

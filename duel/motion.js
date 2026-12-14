@@ -40,7 +40,7 @@ const RUSH_GRACE = 400;
 function obstacles(p, others, now) {
   const rushing = (t) => t.rushUntil + RUSH_GRACE > now;
   // A Juggernaut drives on behind the tank its Plow carries.
-  return rushing(p) ? [] : tankList(others).filter((t) => !rushing(t) && t.id !== p.plowTarget);
+  return rushing(p) ? [] : tankList(others).filter((t) => (p.team == null || t.team !== p.team) && !rushing(t) && t.id !== p.plowTarget);
 }
 // Whether Blitzkrieg has a clear, visible line to the other tank.
 function blitzClear(p, other, fields, now) {
