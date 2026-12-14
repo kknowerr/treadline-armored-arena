@@ -35,7 +35,8 @@ import {
 import { play, purchaseSound } from "./sound.js";
 import { showMatchup, showLineup } from "./matchup.js";
 import { showSkills } from "./skills.js";
-import { matchReport, showBoard } from "./board.js";
+import { renderModel } from "./tank-art.js";
+import { matchReport, showBoard, matchMvp, mvpSummary } from "./board.js";
 
 const $ = (id) => document.getElementById(id),
   field = $("field"),
@@ -946,7 +947,56 @@ function showWaiting(m, self) {
 }
 // Says how the round went before the shop opens over the arena.
 let roundEndUntil = 0;
+let ceremonyFrame = 0;
+function clearCeremony() {
+  cancelAnimationFrame(ceremonyFrame);
+  ceremonyFrame = 0;
+  $("mvpStage").hidden = true;
+  $("roundEnd").classList.remove("spotlight", "toMvp");
+}
+function matchCeremony(m, now) {
+  const player = matchMvp(m);
+  if (!player) return;
+  const cards = [...$("victoryHonors").querySelectorAll("article")];
+  const reduced = $("motion").checked || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const first = 2200, spacing = 480;
+  $("victoryHonors").scrollTop = 0;
+  cards.forEach((card, i) => card.style.setProperty("--reveal", first + i * spacing + "ms"));
+  const reveal = first + cards.length * spacing + 1450;
+  roundEndUntil = now + reveal + 4500;
+  const stage = $("mvpStage"), end = $("roundEnd");
+  const canvas = $("mvpModel"), c = canvas.getContext("2d");
+  $("mvpName").textContent = player.name;
+  $("mvpClass").textContent = player.classId;
+  $("mvpStats").textContent = mvpSummary(player, m.mode);
+  let shown = -1;
+  function frame(t) {
+    const age = t - now;
+    if (end.hidden) return;
+    if (age < reveal) {
+      const index = Math.floor((age - first) / spacing);
+      if (index > shown && cards[index]) {
+        shown = index;
+        const box = $("victoryHonors");
+        const delta = cards[index].getBoundingClientRect().bottom - box.getBoundingClientRect().bottom;
+        if (delta > 0) box.scrollBy({ top: delta, behavior: reduced ? "instant" : "smooth" });
+      }
+      if (!reduced && age >= reveal - 340) end.classList.add("toMvp");
+    } else {
+      if (stage.hidden) {
+        end.classList.add("spotlight");
+        stage.hidden = false;
+      }
+      const u = reduced ? 2.2 : (age - reveal) / 1000;
+      renderModel({ id: player.classId, c, W: canvas.width, H: canvas.height, R: 322, cx: 550, cy: 295, u });
+      if (u >= 2.2) return;
+    }
+    ceremonyFrame = requestAnimationFrame(frame);
+  }
+  ceremonyFrame = requestAnimationFrame(frame);
+}
 function showRoundEnd(m, self, now) {
+  clearCeremony();
   const won = m.winner === self.team,
     other = m.players.find((p) => p.team !== self.team),
     finished = m.phase === "finished";
@@ -956,7 +1006,7 @@ function showRoundEnd(m, self, now) {
   // Free-for-all can end while the shop is open.
   $("armory").hidden = true;
   $("roundEnd").className = won ? "won" : "lost";
-  $("roundEnd").classList.toggle("zoneFinal", !!m.control && finished);
+  $("roundEnd").classList.toggle("zoneFinal", finished && !m.training);
   $("roundResult").textContent =
     (finished ? "Match" : "Round") + (won ? " won" : " lost");
   $("roundScore").textContent =
@@ -982,12 +1032,18 @@ function showRoundEnd(m, self, now) {
     $("roundResult").textContent = won ? "Victory" : "Defeat";
     $("roundPay").textContent = "Control Zones  /  Switchyard";
   }
+  if (finished && !m.control) {
+    $("roundPay").textContent = m.mode === "ffa" ? "Free-for-all" :
+      m.mode === "relay" ? "Relay" : "Duel  /  " + m.teamSize + "v" + m.teamSize;
+  }
   $("victoryHonors").hidden = !finished;
   if (finished) matchReport($("victoryHonors"),m.players,self,true);
+  if (finished && !m.training) matchCeremony(m, now);
   $("roundSkip").textContent = finished ? "Continue" : "Open shop";
   play(won ? "win" : "lose");
 }
 function hideRoundEnd() {
+  if (!$("roundEnd").hidden) clearCeremony();
   $("roundEnd").hidden = true;
   roundEndUntil = 0;
 }

@@ -107,19 +107,22 @@ function step(r, respawn) {
   const sites = z.ot ? [map.shops[1]] : map.points;
   const goal = z.ot ? 10 : 50;
   for (const [i, point] of sites.entries()) {
-    const count = [0, 0];
+    const count = [0, 0], occupants = [];
     for (const p of r.players.values()) {
       if (
         p.alive &&
         Math.hypot(p.x - point.x, p.y - point.y) <=
           (z.ot ? map.centerRadius : map.radius)
-      )
+      ) {
         count[p.team]++;
+        occupants.push(p);
+      }
     }
     const side = count[0] ? (count[1] ? 2 : 0) : count[1] ? 1 : 3;
     z.states[i] = side;
     z.rates[i] = 0;
     if (side > 1 || z.scores[side][i] >= goal) continue;
+    for (const p of occupants) p.matchStats.scoringTicks++;
     const gain = 20 + 3 * (count[side] - 1);
     z.rates[i] = gain / 20;
     z.scores[side][i] = Math.min(

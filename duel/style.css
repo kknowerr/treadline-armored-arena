@@ -1740,11 +1740,13 @@ body.watching #touch {
     animation:zoneFade .48s ease-out both;
     #roundResult {animation:zoneTitle 1.45s cubic-bezier(.2,.7,.2,1) both,zoneLift 1.55s ease both}
     #roundScore,#roundPay {animation:zoneFade .42s .34s both,zoneLift 1.55s ease both}
-    #victoryHonors {animation:zoneRise .5s 1.15s both}
-    .honors article {animation:zoneRise .42s 1.28s both}
-    .honors article:nth-child(3n+2) {animation-delay:1.38s}
-    .honors article:nth-child(3n) {animation-delay:1.48s}
-    .honors article:nth-child(n+4) {animation-delay:1.58s}
+    #victoryHonors {animation:zoneRise .4s 1.9s both}
+    .honors article {animation:zoneRise .42s var(--reveal) both}
+    #mvpStage {animation:zoneFade .38s both}
+    .mvpTitle {animation:zoneTitle .8s both}
+    #mvpName {animation:zoneRise .52s .4s both}
+    #mvpClass,#mvpStats {animation:zoneRise .5s .72s both}
+    &.toMvp > :not(#mvpStage,#roundSkip) {transition:filter .32s;filter:opacity(0)}
   }
 }
 @keyframes zoneSweep {from{scale:1 1}to{scale:0 1}}
@@ -1756,3 +1758,22 @@ body.watching #touch {
   100%{transform:none}
 }
 @keyframes zoneLift {0%,60%{translate:0 12dvh}100%{translate:0 0}}
+#roundEnd.zoneFinal.spotlight > :not(#mvpStage,#roundSkip) {display:none}
+#mvpStage {
+  display:grid;justify-items:center;align-content:center;
+  background:radial-gradient(ellipse at center,#ffad3424,transparent 65%);
+  width:100%;color:#fff5da;text-transform:uppercase;
+}
+.mvpMedal {color:#ffcb70;font-size:clamp(18px,4vh,40px);line-height:1}
+.mvpTitle,#mvpName {font:400 clamp(28px,min(8vw,7vh),78px)/1 "Black Ops One",sans-serif;letter-spacing:.055em}
+.mvpTitle {color:#ffca70;display:flex;align-items:center;gap:.4em}
+.mvpTitle::before,.mvpTitle::after {content:"";width:min(13vw,150px);height:3px;background:linear-gradient(90deg,transparent,#ffbd52)}
+.mvpTitle::after {transform:rotate(180deg)}
+#mvpModel {width:min(94vw,78dvh,740px);height:auto;display:block}
+#mvpName {font-size:clamp(22px,min(7vw,6vh),64px);max-width:94vw;overflow-wrap:anywhere;text-shadow:0 4px #101620}
+#mvpClass {color:#ffc673;font-size:clamp(16px,3vh,30px);letter-spacing:.32em;margin:.25em 0}
+#mvpStats {font:700 clamp(12px,2.4vh,19px) "Barlow Condensed",sans-serif;letter-spacing:.07em;color:#bbd1e4}
+@media (max-height:500px) {
+  #mvpModel {width:60dvh}
+  .mvpMedal {display:none}
+}

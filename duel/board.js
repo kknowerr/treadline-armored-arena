@@ -84,3 +84,27 @@ export function matchReport(box, players, self, finished) {
   if (rest.length) card("Garbage Can on Wheels",rest.map(p=>p.name),"No category leads");
   box.append(cards);
 }
+
+// Nonzero categories scale to the leader of this match. No extra credit for
+// an empty category. Keep the raw fractions until the final comparison.
+const weights = {
+  duel: { dealt: 40, kills: 25, healed: 15, win: 20 },
+  ffa: { kills: 50, dealt: 30, win: 20 },
+  zones: { scoringTicks: 40, dealt: 20, healed: 15, kills: 10, win: 15 },
+};
+export function matchMvp({ players, mode, winner }) {
+  const { win, ...metrics } = weights[mode] || weights.duel;
+  const columns = Object.entries(metrics).map(([key, points]) =>
+    [key, points, Math.max(0, ...players.map(p => value(p, key)))]);
+  const score = p => columns.reduce((sum, [key, points, max]) =>
+    sum + (max ? points * value(p, key) / max : 0), p.team === winner ? win : 0);
+  return [...players].sort((a, b) => score(b) - score(a) ||
+    Number(b.team === winner) - Number(a.team === winner) ||
+    a.deaths - b.deaths || String(a.id).localeCompare(String(b.id), "en"))[0];
+}
+export function mvpSummary(p, mode) {
+  const stats = [p.kills + " K", Math.round(value(p, "dealt")) + " damage"];
+  if (mode === "zones") stats.unshift(Math.round(value(p, "scoringTicks") / 60) + "s scoring");
+  if (mode !== "ffa") stats.push(Math.round(value(p, "healed")) + " healed");
+  return stats.join("  ·  ");
+}
