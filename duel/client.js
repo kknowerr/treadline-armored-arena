@@ -763,7 +763,7 @@ function updateState(m, now) {
     !predicted ||
     self.life !== predicted.life ||
     self.alive !== predicted.alive;
-  showGame(m.started || !!m.held);
+  if (!started || !(m.started || m.held)) showGame(m.started || !!m.held);
   if (!m.started && !m.held) {
     if (self.choosing && !seat.spectator) menu.draft(m, self);
     else {
@@ -788,7 +788,10 @@ function updateState(m, now) {
   pending = pending.filter((i) => i.seq > self.lastProcessedInput);
   const next = { ...self, cooldowns: { ...self.cooldowns } },
     others = tanksAround(m.players);
-  for (const i of pending) simulate(next, i, others, m.serverTime);
+  // Replay each unacknowledged step at its own simulation time. This lets
+  // slows and stuns end mid-replay on a higher-latency connection.
+  for (let i = 0; i < pending.length; i++)
+    simulate(next, pending[i], others, m.serverTime + (i + 1) * (1000 / 60));
   if (!reset && self.wingSide !== predicted.wingSide) {
     smoothX = smoothY = 0;
     lastPrint.delete(self.id);
@@ -821,20 +824,24 @@ function updateState(m, now) {
     self,
     m.players.find((p) => p.team !== self.team),
   );
-  $("leaveGame").textContent = seat.spectator
+  setText($("leaveGame"), seat.spectator
     ? "Stop watching"
     : m.training
       ? "Leave training"
-      : "Leave duel";
+      : "Leave duel");
   tools.update(m, m.serverTime);
-  $("trainingToggle").textContent =
+  setText($("trainingToggle"),
     "Training panel" +
-    (touch.on ? "" : " · " + keyName(settings.prefs.binds.training));
+    (touch.on ? "" : " · " + keyName(settings.prefs.binds.training)));
   frames.push(latest);
   if (frames.length > 10) frames.shift();
   if (m.started) showBars(m, self);
   if (m.phase !== "fight") scoreboard(false);
   else if (!$("liveReport").hidden) matchReport($("liveRows"),m.players,self,false);
+}
+// Do not invalidate the HUD layout on every snapshot.
+function setText(node, value) {
+  if (node.textContent !== value) node.textContent = value;
 }
 // One health bar per tank, yours first.
 let barsHeight = 36;
@@ -863,15 +870,15 @@ function showBars(m, self) {
     }
     tanks.forEach((p, i) => {
       const [label, bar] = box.children[i].children;
-      box.children[i].className = p.alive ? "" : "out";
-      label.firstChild.textContent = p.name + " · " + p.classId.toUpperCase();
-      label.lastChild.textContent =
+      box.children[i].classList.toggle("out", !p.alive);
+      setText(label.firstChild, p.name + " · " + p.classId.toUpperCase());
+      setText(label.lastChild,
         p.hp +
         (p.bonusHp + p.guardHp + p.barrierHp ? " +" + (p.bonusHp + p.guardHp + p.barrierHp) : "") +
         " / " +
-        p.maxHp;
-      bar.max = p.maxHp;
-      bar.value = p.hp;
+        p.maxHp);
+      if (bar.max !== p.maxHp) bar.max = p.maxHp;
+      if (bar.value !== p.hp) bar.value = p.hp;
     });
     if (!resized) continue;
     document.body.classList.toggle("teams", m.teamSize > 1);
@@ -1269,13 +1276,13 @@ function updateClock(local, serverTime, storm) {
   stormSeen = !!storm && show;
   if (!show) return;
   $("clock").className = danger ? "danger" : storm ? "storm" : left <= 30000 ? "soon" : "";
-  big.textContent =
-    Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
-  small.textContent = !storm
+  setText(big,
+    Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0"));
+  setText(small, !storm
     ? ""
     : danger
       ? "Get inside the circle! " + Math.round(storm.dps) + " damage a second"
-      : "Sudden death · stay inside the circle";
+      : "Sudden death · stay inside the circle");
 }
 // Abilities that show as running, and when each one ends.
 const running = {
@@ -1467,6 +1474,10 @@ addEventListener("keydown", (e) => {
   press(e.code);
 });
 addEventListener("keyup", (e) => release(e.code));
+function flushInputs() {
+  if (outbox.length && send({ type: "inputs", samples: outbox.slice(-8), life: predicted.life }))
+    outbox = [];
+}
 function inputStep(now) {
   if(!$("armory").hidden)return;
   if (
@@ -1491,11 +1502,10 @@ function inputStep(now) {
   };
   if (dashQueued !== null) i.dash = dashQueued;
   dashQueued = null;
-  simulate(predicted, i, tanksAround(latest.players), serverNow(now));
+  const stepTime = latest.serverTime + (pending.length + 1) * (1000 / 60);
+  simulate(predicted, i, tanksAround(latest.players), Math.max(serverNow(now), stepTime));
   pending.push(i);
   outbox.push(i);
-  if (send({ type: "inputs", samples: outbox.slice(-8), life: predicted.life }))
-    outbox = [];
   const time = serverNow(now);
   // Rockets are sent one by one. The margin keeps jitter from wasting a shot.
   const busy = artillery && (predicted.siegeReadyAt || predicted.volleyEnd > time);
@@ -1508,7 +1518,10 @@ function inputStep(now) {
   ) {
     const late = now - lastShot - DuelKit.interval(predicted, time);
     lastShot = late < 25 ? now - late : now;
-    if (artillery) act("rocket");
+    if (artillery) {
+      flushInputs();
+      act("rocket");
+    }
     events.push({ type: "shot", id: seat.id, start: now });
   }
 }
@@ -1933,6 +1946,9 @@ function frame(now) {
         : null;
       debt -= 1000 / 60;
     }
+    // Flush once per frame, even when the pending limit stopped a catch-up
+    // batch early. The host still processes at most one sample per tick.
+    flushInputs();
     // iPhones can report the old size while the phone is still turning.
     if (sizedFor !== innerWidth + "x" + innerHeight) resize();
     render(now, elapsed);

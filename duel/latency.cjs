@@ -5,6 +5,23 @@ const history = new WeakMap();
 const probes = new WeakMap();
 const MAX_MS = 65;
 
+// A render hitch can deliver several samples together. Consuming one per
+// tick at exactly the producer rate otherwise keeps that backlog forever.
+function enqueue(queue, input, batchSize = 1) {
+  queue.push(input);
+  // A slow frame can legitimately contain several fixed steps.
+  if (queue.length > Math.max(3, batchSize)) {
+    // Keep a dash and the first sample of a fire press with its original aim.
+    const stale = queue.findIndex((s, i) => {
+      const next = queue[i + 1];
+      return next && !Number.isFinite(s.dash) && (!s.fire || queue[i - 1]?.fire) &&
+        s.x === next.x && s.y === next.y && s.fire === next.fire;
+    });
+    if (stale >= 0) queue.splice(stale, 1);
+  }
+  if (queue.length > 12) queue.shift();
+}
+
 function probe(ws) {
   const nonce = randomBytes(8);
   probes.set(ws, { nonce, at: performance.now() });
@@ -59,4 +76,4 @@ function position(p, now, ms) {
   }
   return p;
 }
-module.exports = { probe, acknowledge, record, lookback, position };
+module.exports = { enqueue, probe, acknowledge, record, lookback, position };

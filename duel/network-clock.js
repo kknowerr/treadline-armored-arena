@@ -1,6 +1,6 @@
 // Interpolate on server timestamps. A slow packet should not change tank speed.
 export function networkClock() {
-  let last, origin, cursor = -Infinity;
+  let last, origin, drawnAt, cursor = -Infinity;
   const clock = {
     delay: 50, jitter: 0,
     sample(arrival, stamp) {
@@ -22,7 +22,18 @@ export function networkClock() {
       last = { arrival, stamp };
     },
     drawTime(now) {
-      cursor = Math.max(cursor, Math.min(last.stamp, now - origin - clock.delay));
+      const target = Math.min(last.stamp, now - origin - clock.delay);
+      const elapsed = now - drawnAt;
+      // Ease small changes in buffer depth into the playback speed. A late
+      // packet should not freeze the next frame or make a tank leap ahead.
+      // After a long stall, resync immediately. Never predict unseen positions.
+      if (Number.isFinite(cursor) && elapsed >= 0 && elapsed < 100 && target - cursor < 100) {
+        const step = Math.max(elapsed * 0.9, Math.min(elapsed * 1.1, target - cursor));
+        cursor = Math.min(last.stamp, cursor + step);
+      } else {
+        cursor = Math.max(cursor, target);
+      }
+      drawnAt = now;
       return cursor;
     },
   };

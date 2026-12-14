@@ -358,7 +358,9 @@ function castFrom(eye) {
 }
 export function drawCoverShadows(ctx, camera, eyes) {
   if (!eyes.length || typeof document === "undefined") return;
-  const { width, height } = ctx.canvas;
+  // Each teammate composites a full mask. Rasterize only that translucent
+  // layer at half resolution, leaving the playfield and hit geometry intact.
+  const width = Math.ceil(ctx.canvas.width / 2), height = Math.ceil(ctx.canvas.height / 2);
   shade ||= document.createElement("canvas");
   if (shade.width !== width || shade.height !== height) {
     shade.width = width;
@@ -368,7 +370,9 @@ export function drawCoverShadows(ctx, camera, eyes) {
   s.setTransform(1, 0, 0, 1, 0, 0);
   s.globalCompositeOperation = "source-over";
   s.clearRect(0, 0, width, height);
-  s.setTransform(ctx.getTransform());
+  const m = ctx.getTransform();
+  s.scale(width / ctx.canvas.width, height / ctx.canvas.height);
+  s.transform(m.a, m.b, m.c, m.d, m.e, m.f);
   s.translate(-camera.x, -camera.y);
   s.fillStyle = "#0b1520";
   eyes.forEach((eye, i) => {
@@ -379,7 +383,7 @@ export function drawCoverShadows(ctx, camera, eyes) {
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 0.34;
-  ctx.drawImage(shade, 0, 0);
+  ctx.drawImage(shade, 0, 0, ctx.canvas.width, ctx.canvas.height);
   ctx.restore();
 }
 // Teleporter pads. Each pair shares a colour, a dotted line joins them on the
