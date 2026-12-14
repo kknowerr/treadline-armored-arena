@@ -272,7 +272,7 @@ const DuelMap = (() => {
   // or crumble. Each is a box whose wall number is "r" and its id, and which
   // its owner can drive over.
   function setRocks(walls, rocks) {
-    walls.rocks = rocks.map((k) => [k.x - k.s / 2, k.y - k.s / 2, k.s, k.s, "r" + k.id, null, k.owner]);
+    walls.rocks = rocks.map((k) => [k.x - k.s / 2, k.y - k.s / 2, k.s, k.s, "r" + k.id, null, k.owner, !k.kind]);
     return collect(walls);
   }
   const isRock = (block) => typeof block === "string";
@@ -381,7 +381,7 @@ const DuelMap = (() => {
   function hit(x, y, ex, ey, rocks = true) {
     let best = null;
     for (const group of map.groups) {
-      if (!rocks && group[6]) continue;
+      if ((rocks === "sight" && group[7]) || (!rocks && group[6])) continue;
       const found = touch(group, x, y, ex, ey);
       if (!found || (best && found.t >= best.t)) continue;
       if (!group[5]) best = found;

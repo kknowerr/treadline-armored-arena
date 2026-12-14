@@ -3045,6 +3045,13 @@ test("Mountaineer: bursts, the Ice-a-Rang both ways, Rock Wall and Ice³ Cold", 
   action(r, a, { type: "rockwall", life: a.life, angle: 0, range: 150 }, start + 3000);
   assert.equal(r.rocks.length, Kit.demo.rock.count);
   assert(r.rocks.every((k) => Math.abs(k.x - 2300) < 1));
+  assert(arena.hit(a.x, a.y, b.x, b.y));
+  assert(!arena.hit(a.x, a.y, b.x, b.y, "sight"));
+  let view;
+  a.ws = { readyState: 1, bufferedAmount: 0, send(raw) { view = JSON.parse(raw); } };
+  require("./combat.cjs").snapshot(r, start + 3000);
+  assert(!view.players.find(p => p.id === b.id).hidden);
+  a.ws = null;
   use(a, "shoot", 3100);
   advance(3100, 30);
   assert.equal(b.hp, b.maxHp);
