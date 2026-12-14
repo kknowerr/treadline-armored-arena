@@ -31,7 +31,7 @@ function use(r, p, m, now, emit) {
   if (m.type === "launch") {
     if (!(p.launchCharges > 0) || mine(r, p).length >= DRONE.max) return;
     p.launchCharges--;
-    if (!p.launchRechargeAt) p.launchRechargeAt = now + DRONE.recharge;
+    if (!p.launchRechargeAt) p.launchRechargeAt = now + Kit.abilityCooldown(p, DRONE.recharge);
     p.cooldowns.launch = p.launchCharges ? 0 : p.launchRechargeAt;
     (r.hive ||= []).push({
       id: randomUUID().slice(0, 8),
@@ -52,7 +52,7 @@ function use(r, p, m, now, emit) {
   if ((p.cooldowns[m.type] || 0) > now) return;
   if (m.type === "recall") {
     if (!mine(r, p).length) return;
-    p.screenUntil = now + SCREEN.time;
+    p.screenUntil = now + (SCREEN.time * Kit.duration(p));
     emit(r, { type: "ability", name: "recall", id: p.id, x: p.x, y: p.y });
   } else if (ult) {
     // Three micro-drones for each drone still out, and none without one.
@@ -79,7 +79,7 @@ function use(r, p, m, now, emit) {
     p.screenUntil = 0;
     emit(r, { type: "ability", name: "swarm", id: p.id, x: p.x, y: p.y });
   } else return;
-  p.cooldowns[m.type] = now + (ult ? Kit.ultCooldown(p, spec[2]) : spec[2]);
+  p.cooldowns[m.type] = now + Kit.abilityCooldown(p, spec[2]);
 }
 
 // Charges come back one at a time.
@@ -87,7 +87,7 @@ function stepPlayer(r, p, now) {
   if (p.classId !== "hive") return;
   if (p.launchCharges < DRONE.charges && p.launchRechargeAt && now >= p.launchRechargeAt) {
     p.launchCharges++;
-    p.launchRechargeAt = p.launchCharges < DRONE.charges ? now + DRONE.recharge : 0;
+    p.launchRechargeAt = p.launchCharges < DRONE.charges ? now + Kit.abilityCooldown(p, DRONE.recharge) : 0;
   }
   p.cooldowns.launch = p.launchCharges ? 0 : p.launchRechargeAt;
 }
@@ -120,7 +120,7 @@ function stepDrone(r, d, owner, slot, now, hitBy, emit) {
   const screen = owner.screenUntil > now,
     spec = screen ? SCREEN : DRONE,
     a = (now / 1000) * spec.spin + (slot * Math.PI * 2) / DRONE.max,
-    { x: gx, y: gy } = perch(owner, a, spec.orbit),
+    { x: gx, y: gy } = perch(owner, a, (spec.orbit * Kit.reach(owner))),
     dist = Math.hypot(gx - d.x, gy - d.y),
     reach = (screen ? 900 : DRONE.speed + Kit.speed(owner, now)) * STEP;
   if (dist <= reach) {
@@ -149,9 +149,9 @@ function stepDrone(r, d, owner, slot, now, hitBy, emit) {
   return true;
 }
 function stepMicro(r, d, owner, now, hitBy, emit) {
-  if (now - d.born > SWARM.life) return false;
+  if (now - d.born > (SWARM.life * Kit.duration(owner))) return false;
   const target = foes(r, owner)
-    .filter((t) => Math.hypot(t.x - d.x, t.y - d.y) < SWARM.range && teamSees(r, owner.team, t, now))
+    .filter((t) => Math.hypot(t.x - d.x, t.y - d.y) < (SWARM.range * Kit.reach(owner)) && teamSees(r, owner.team, t, now))
     .sort((x, y) => Math.hypot(x.x - d.x, x.y - d.y) - Math.hypot(y.x - d.x, y.y - d.y))[0];
   if (target) {
     const want = Math.atan2(target.y - d.y, target.x - d.x),
@@ -201,18 +201,18 @@ const size = (r, d, now = Date.now()) =>
 
 // Hurts the enemy drones a blast, swing or beam from "p" reaches. "inside"
 // says whether a drone, allowing for its size, is in the area.
-function area(r, p, amount, inside, emit, now = Date.now()) {
+function area(r, p, amount, inside, emit, now = Date.now(), ability = true) {
   let hit = 0;
   for (const d of targets(r, p))
     if (inside(d, size(r, d, now))) {
-      hurt(r, d, amount, emit, now);
+      hurt(r, d, amount * (ability ? Kit.abilityPower(p) : 1), emit, now);
       hit++;
     }
   return hit;
 }
 const zone = (r, p, x, y, radius, amount, emit, now) =>
   area(r, p, amount, (d, s) => Math.hypot(d.x - x, d.y - y) <= radius + s, emit, now);
-const arc = (r, p, angle, reach, half, amount, emit, now) =>
+const arc = (r, p, angle, reach, half, amount, emit, now, ability = true) =>
   area(
     r,
     p,
@@ -227,7 +227,7 @@ const arc = (r, p, angle, reach, half, amount, emit, now) =>
       );
     },
     emit,
-    now,
+    now, ability,
   );
 const line = (r, p, angle, range, width, amount, emit, now) =>
   area(

@@ -13,23 +13,23 @@ function use(r, p, m, now, emit) {
   const spec = Object.values(Kit.classes.juggernaut.abilities).find((a) => a[1] === m.type);
   if (!spec || (p.cooldowns[m.type] || 0) > now) return;
   const ult = m.type === Kit.ultimates.juggernaut[1];
-  if (m.type === "plow") p.plowReady = now + PLOW.ready;
+  if (m.type === "plow") p.plowReady = now + (PLOW.ready * Kit.duration(p));
   else if (m.type === "brace") {
     if (p.stampeding) return;
-    p.braceUntil = now + BRACE.time;
+    p.braceUntil = now + BRACE.time * Kit.duration(p);
     p.braceRelease = true;
     p.momentum = 0;
     p.dashTicks = 0;
   } else if (ult) {
     p.matchStats.ultimates++;
-    p.stampedeUntil = now + STAMPEDE.time;
+    p.stampedeUntil = now + (STAMPEDE.time * Kit.duration(p));
     p.stampeding = true;
     p.braceUntil = 0;
     p.braceRelease = false;
     p.momentum = 1;
   } else return;
   emit(r, { type: "ability", name: m.type, id: p.id, x: p.x, y: p.y, angle: p.bodyAngle });
-  p.cooldowns[m.type] = now + (ult ? Kit.ultCooldown(p, spec[2]) : spec[2]);
+  p.cooldowns[m.type] = now + Kit.abilityCooldown(p, spec[2]);
 }
 
 // Before a Juggernaut moves: a Stampede shakes off stuns and snares, and a
@@ -91,7 +91,7 @@ function carve(r, p, now, cos, sin) {
 // Driving into an enemy tank deals damage by speed and knocks it back.
 function ram(r, p, now, cos, sin, hitBy, emit) {
   p.rams = p.rams || {};
-  const reach = MOM.reach;
+  const reach = MOM.reach * (p.stampeding || p.plowReady > now ? Kit.reach(p) : 1);
   // A Decoy bursts when rammed.
   for (const d of [...(r.decoys || [])])
     if (d.team !== p.team && gap(p, d) < reach) {
@@ -105,13 +105,13 @@ function ram(r, p, now, cos, sin, hitBy, emit) {
     if (now - (p.rams[o.id] || 0) < MOM.rest) continue;
     p.rams[o.id] = now;
     const damage = p.stampeding ? STAMPEDE.ram : Math.round(MOM.ram * p.driveSpeed);
-    hitBy(p)(r, o, damage, o.x, o.y);
+    hitBy(p, p.stampeding || p.plowReady > now)(r, o, damage, o.x, o.y);
     emit(r, { type: "ram", id: o.id, by: p.id, x: (p.x + o.x) / 2, y: (p.y + o.y) / 2, angle: p.bodyAngle });
     if (!p.stampeding) p.momentum = Math.max(p.momentum || 0, p.momentumBefore * 0.5);
     if (p.plowReady > now && !grounded(o, now) && o.alive) {
       p.plowReady = 0;
       p.plowTarget = o.id;
-      p.plowUntil = now + PLOW.carry;
+      p.plowUntil = now + (PLOW.carry * Kit.duration(p));
       p.plowAngle = p.bodyAngle;
       emit(r, { type: "plowed", id: o.id, by: p.id, x: o.x, y: o.y });
       continue;
@@ -131,7 +131,7 @@ function carry(r, p, now, cos, sin, driving, emit) {
   const x = p.x + cos * (MOM.reach + 6),
     y = p.y + sin * (MOM.reach + 6);
   if (!arena.clear(x, y, 30, o.id) || !arena.inside(x, y)) {
-    o.stunnedUntil = Math.max(o.stunnedUntil || 0, now + PLOW.stun);
+    o.stunnedUntil = Math.max(o.stunnedUntil || 0, now + (PLOW.stun * Kit.duration(p)));
     o.dashTicks = 0;
     Walls.crater(r, { x: x + cos * 30, y: y + sin * 30 }, PLOW.crater);
     emit(r, { type: "slammed", id: o.id, x: o.x, y: o.y });

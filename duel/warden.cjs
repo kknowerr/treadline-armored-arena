@@ -67,8 +67,8 @@ function beam(r, p, now, hitBy, emit) {
   }
   // Aegis Shield blocks it from the front.
   const a = Math.atan2(o.y - p.y, o.x - p.x);
-  if (o.shieldUntil > now && Math.cos(o.angle - a - Math.PI) > 0.4) return;
-  const dealt = hitBy(p)(r, o, amount, o.x, o.y, false, { pen: Kit.penetration(p, now) });
+  if (o.shieldUntil > now && Math.cos(o.angle - a - Math.PI) > Kit.shieldCos(o)) return;
+  const dealt = hitBy(p, false)(r, o, amount, o.x, o.y, false, { pen: Kit.penetration(p, now) });
   if (dealt && Kit.has(p, "draining")) heal(p, p, Math.round(dealt * Kit.demo.draining.share));
 }
 
@@ -78,11 +78,11 @@ function use(r, p, m, now, emit) {
   const ult = m.type === Kit.ultimates.warden[1];
   if (m.type === "tether") {
     const mate = [...r.players.values()]
-      .filter((t) => t.alive && t !== p && t.team === p.team && gap(p, t) <= TETHER.range && !arena.hit(p.x, p.y, t.x, t.y))
+      .filter((t) => t.alive && t !== p && t.team === p.team && gap(p, t) <= (TETHER.range * Kit.reach(p)) && !arena.hit(p.x, p.y, t.x, t.y))
       .sort((a, b) => off(Math.atan2(a.y - p.y, a.x - p.x), p.angle) - off(Math.atan2(b.y - p.y, b.x - p.x), p.angle))[0];
     if (!mate) return;
     p.tetherTo = mate.id;
-    p.tetherUntil = now + TETHER.time;
+    p.tetherUntil = now + (TETHER.time * Kit.duration(p));
     emit(r, { type: "ability", name: "tether", id: p.id, x: p.x, y: p.y, to: mate.id });
   } else if (m.type === "bulkhead") {
     if (!plates(r, p, now)) return;
@@ -90,14 +90,14 @@ function use(r, p, m, now, emit) {
   } else if (ult) {
     p.matchStats.ultimates++;
     for (const t of r.players.values()) {
-      if (!t.alive || t.team !== p.team || gap(p, t) > OVERHAUL.radius) continue;
+      if (!t.alive || t.team !== p.team || gap(p, t) > (OVERHAUL.radius * Kit.reach(p))) continue;
       cleanse(t);
       mend(p, t, OVERHAUL.heal);
       emit(r, { type: "overhauled", id: t.id, x: t.x, y: t.y });
     }
     emit(r, { type: "ability", name: "overhaul", id: p.id, x: p.x, y: p.y });
   } else return;
-  p.cooldowns[m.type] = now + (ult ? Kit.ultCooldown(p, spec[2]) : spec[2]);
+  p.cooldowns[m.type] = now + Kit.abilityCooldown(p, spec[2]);
 }
 
 // Overhaul clears burn, slows, stuns, Cold and Scorch.
@@ -111,8 +111,8 @@ function cleanse(t) {
 
 // Three plates in a line across the aim, skipping any spot already taken.
 function plates(r, p, now) {
-  const cx = p.x + Math.cos(p.angle) * PLATE.range,
-    cy = p.y + Math.sin(p.angle) * PLATE.range,
+  const cx = p.x + Math.cos(p.angle) * (PLATE.range * Kit.reach(p)),
+    cy = p.y + Math.sin(p.angle) * (PLATE.range * Kit.reach(p)),
     across = p.angle + Math.PI / 2,
     half = PLATE.size / 2,
     tanks = [...r.players.values()].filter((t) => t.alive),
@@ -122,7 +122,7 @@ function plates(r, p, now) {
       x = cx + Math.cos(across) * o,
       y = cy + Math.sin(across) * o;
     if (!arena.clear(x, y, half) || tanks.some((t) => Math.abs(t.x - x) < half + 30 && Math.abs(t.y - y) < half + 30)) continue;
-    placed.push({ id: randomUUID().slice(0, 8), kind: "bulkhead", owner: p.id, team: p.team, x, y, s: PLATE.size, hp: PLATE.hp, maxHp: PLATE.hp, born: now, end: now + PLATE.time });
+    placed.push({ id: randomUUID().slice(0, 8), kind: "bulkhead", owner: p.id, team: p.team, x, y, s: PLATE.size, hp: PLATE.hp, maxHp: PLATE.hp, born: now, end: now + (PLATE.time * Kit.duration(p)) });
   }
   if (!placed.length) return false;
   r.rocks = [...(r.rocks || []), ...placed];
@@ -141,7 +141,7 @@ function tetheredBy(r, p, now) {
 function stepPlayer(r, p, now) {
   if (p.classId !== "warden" || !(p.tetherUntil > now)) return;
   const mate = r.players.get(p.tetherTo);
-  if (!p.alive || !mate?.alive || gap(p, mate) > TETHER.snap) p.tetherUntil = 0;
+  if (!p.alive || !mate?.alive || gap(p, mate) > TETHER.snap * Kit.reach(p)) p.tetherUntil = 0;
 }
 
 module.exports = { beam, use, stepPlayer, tetheredBy, cleanse, mend };

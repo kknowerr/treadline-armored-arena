@@ -93,10 +93,10 @@ function beam(r, p, now, gap, hitBy, emit) {
     if (!o) continue;
     // Aegis Shield blocks it from the front.
     const a = Math.atan2(o.y - p.y, o.x - p.x);
-    if (o.shieldUntil > now && Math.cos(o.angle - a - Math.PI) > 0.4) continue;
+    if (o.shieldUntil > now && Math.cos(o.angle - a - Math.PI) > Kit.shieldCos(o)) continue;
     const top = LANCE.top * (h.enhanced ? PANE.peak : 1);
     const amount = base * (1 + (top - 1) * ramp);
-    const dealt = hitBy(p)(r, o, amount, o.x, o.y, false, { pen: Kit.penetration(p, now) });
+    const dealt = hitBy(p, p.prismUntil > now)(r, o, amount, o.x, o.y, false, { pen: Kit.penetration(p, now) });
     if (dealt && Kit.has(p, "draining")) heal(p, p, Math.round(dealt * Kit.demo.draining.share));
   }
   p.lanceRamp = ramp;
@@ -106,19 +106,19 @@ function use(r, p, m, now, emit) {
   const spec = Object.values(Kit.classes.lancer.abilities).find((a) => a[1] === m.type);
   if (!spec || (p.cooldowns[m.type] || 0) > now) return;
   const ult = m.type === Kit.ultimates.lancer[1];
-  if (m.type === "lens") p.lensUntil = now + LANCE.lens;
+  if (m.type === "lens") p.lensUntil = now + (LANCE.lens * Kit.duration(p));
   else if (m.type === "pane") {
     const d = Number.isFinite(m.range) ? Math.max(0, Math.min(PANE.range, m.range)) : PANE.range;
     (r.panes ||= []).push({
-      owner: p.id, angle: p.angle, end: now + PANE.time,
+      owner: p.id, angle: p.angle, end: now + (PANE.time * Kit.duration(p)),
       x: p.x + d * Math.cos(p.angle), y: p.y + d * Math.sin(p.angle),
     });
   } else if (ult) {
     p.matchStats.ultimates++;
-    p.prismUntil = now + LANCE.prism;
+    p.prismUntil = now + (LANCE.prism * Kit.duration(p));
   } else return;
   emit(r, { type: "ability", name: m.type, id: p.id, x: p.x, y: p.y });
-  p.cooldowns[m.type] = now + (ult ? Kit.ultCooldown(p, spec[2]) : spec[2]);
+  p.cooldowns[m.type] = now + Kit.abilityCooldown(p, spec[2]);
 }
 
 function step(r, now) {

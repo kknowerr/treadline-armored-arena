@@ -275,10 +275,10 @@ function step(r, now, hit, emit) {
         // A rear hit travels in the direction the victim is looking.
         if (gun && !blast && owner.classId === "flanker" && Math.cos(b.angle - foe.angle) > 1e-6)
           amount *= 1 + Kit.demo.wing.rear;
-        if (marked) amount += mark.damage;
+        if (marked) amount += mark.damage * Kit.abilityPower(owner);
         // A weak spot from Advanced Plate Targeting, on the side facing this round.
         const { apt } = Kit.demo;
-        if (gun && foe.weakUntil > now && Math.cos(b.angle - foe.weakAngle) > Math.cos(apt.cone))
+        if (gun && entity === target && foe.weakUntil > now && Math.cos(b.angle - foe.weakAngle) > Math.cos(apt.cone))
           amount *= 1 + apt.bonus;
         const dealt = hit(
           r,
@@ -287,11 +287,12 @@ function step(r, now, hit, emit) {
           b.x,
           b.y,
           blast,
-          { pen: Kit.penetration(owner, now), by: owner, incoming: !blast && ["shell", "minigun", "turret"].includes(b.kind) ? b.angle : undefined, ult: b.breach || b.miniGun },
+          { now, ability: b.miniGun, pen: Kit.penetration(owner, now), by: owner, incoming: !blast && ["shell", "minigun", "turret"].includes(b.kind) ? b.angle : undefined, ult: b.breach || b.miniGun },
         );
         if (dealt && marked) {
-          owner.scan = { id: foe.id, life: foe.life, until: now + mark.time };
-          foe.snaredUntil = now + mark.snare;
+          require("./ability-items.cjs").contact(owner, foe, now, Math.min(dealt, mark.damage * Kit.abilityPower(owner)));
+          owner.scan = { id: foe.id, life: foe.life, until: now + mark.time * Kit.duration(owner) };
+          foe.snaredUntil = now + mark.snare * Kit.duration(owner);
           foe.dashTicks = 0;
           emit(r, { type: "snare", id: foe.id, x: foe.x, y: foe.y });
         }
@@ -311,7 +312,7 @@ function step(r, now, hit, emit) {
             foe.burnStacks = 0;
             // Hitting a burning tank extends the fire without skipping a tick.
             if (!(foe.burnUntil > now)) foe.burnTick = now;
-            foe.burnUntil = now + time;
+            foe.burnUntil = now + time * Kit.duration(owner);
             foe.burnBy = owner.id;
             emit(r, { type: "ignite", id: foe.id, x: foe.x, y: foe.y });
           }
@@ -322,8 +323,17 @@ function step(r, now, hit, emit) {
             owner.hermesUntil > now ? owner.hermesStacks + 1 : 1;
           owner.hermesUntil = now + Kit.demo.hermes.time;
         }
-        if (direct && Kit.has(owner, "apt")) {
-          owner.plateHits = (owner.plateHits || 0) + 1;
+        if (direct && gun && entity === target && Kit.has(owner, "apt")) {
+          if (owner.plateTarget !== foe.id || owner.plateLife !== foe.life ||
+              Math.cos(owner.plateAngle - b.angle) <= Math.cos(Kit.demo.apt.cone)) {
+            owner.plateHits = 0;
+          }
+          if (!owner.plateHits) {
+            owner.plateTarget = foe.id;
+            owner.plateLife = foe.life;
+            owner.plateAngle = b.angle;
+          }
+          owner.plateHits++;
           if (
             owner.plateHits >=
             Math.max(2, Math.round(900 / Kit.classes[owner.classId].fireRate))
@@ -399,7 +409,7 @@ function step(r, now, hit, emit) {
     if (
       foes.includes(target) &&
       target.shieldUntil > now &&
-      Math.cos(target.angle - b.angle - Math.PI) > 0.4
+      Math.cos(target.angle - b.angle - Math.PI) > Kit.shieldCos(target)
     )
       continue;
     if (target) damage(target, amount);

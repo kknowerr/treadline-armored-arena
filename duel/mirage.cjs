@@ -41,7 +41,7 @@ function use(r, p, m, now, emit) {
     p.ambushShotsUntil = now + AMBUSH.time + AMBUSH.window;
     p.openerSpent = false;
   } else return;
-  p.cooldowns[m.type] = now + (ult ? Kit.ultCooldown(p, spec[2]) : spec[2]);
+  p.cooldowns[m.type] = now + Kit.abilityCooldown(p, spec[2]);
 }
 
 // The damage multiplier for the shot a Mirage is firing now. Firing ends

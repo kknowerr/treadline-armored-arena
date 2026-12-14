@@ -13,6 +13,7 @@ const { enemies, nearest } = Ballistics;
 const CLASS = Kit.classes,
   COUNTDOWN = 3000,
   INTRO = 3000;
+const AbilityItems = require("./ability-items.cjs");
 const DEMO = Kit.demo;
 const Mountain = require("./mountaineer.cjs");
 const Hive = require("./hive.cjs");
@@ -123,6 +124,7 @@ function playerPublic(p) {
     fixUntil: p.fixUntil,
     assaultUntil: p.assaultUntil,
     shrapnelSlowUntil: p.shrapnelSlowUntil,
+    goopUntil: p.goopUntil, feedbackUntil: p.feedbackUntil, naniteUntil: p.naniteUntil,
     weakUntil: p.weakUntil,
     weakAngle: p.weakAngle,
     slamUntil: p.slamUntil,
@@ -388,6 +390,7 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1, map = "yard") {
     ready: false,
     items: [],
     purchases: {},
+    replacedItems: {},
     cooldowns: {},
     airUntil: 0,
     hopTicks: 0,
@@ -408,7 +411,9 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1, map = "yard") {
     dashTicks: 0,
     dashAngle: 0,
     seekingUntil: 0,
-    plateHits: 0,
+    plateHits: 0, plateTarget: null, abilityRemainders: null,
+    goopUntil: 0, feedbackUntil: 0, feedbackReady: 0,
+    naniteUntil: 0, naniteReady: 0, naniteTick: Infinity, naniteProgress: null,
     tracerAt: 0,
     ping: null,
     hammerReadied: false,
@@ -571,9 +576,8 @@ function applyDamage(
   x,
   y,
   blast = false,
-  { pen = 0, pierce = false, by = null, incoming, ult = false } = {},
+  { pen = 0, pierce = false, by = null, incoming, ult = false, ability = false, nanite = false, now = Date.now() } = {},
 ) {
-  const now = Date.now();
   if (
     !p.alive ||
     r.phase === "buy" ||
@@ -581,6 +585,14 @@ function applyDamage(
     now < p.spawnProtectedUntil
   )
     return;
+  // Preserve fractional bonuses across rapid hits without changing default rounding.
+  const power = ability && by ? Kit.abilityPower(by) : 1;
+  if (power !== 1) {
+    const carry = p.abilityRemainders ??= new Map();
+    const boosted = amount * power + (carry.get(by.id) || 0);
+    amount = Math.round(boosted);
+    carry.set(by.id, boosted - amount);
+  }
   // Count one blast on the original target, before any Tether redistribution.
   if (blast && by?.saturation && by.team !== p.team && !p.sharing) {
     const { bonus, cap, duration } = DEMO.saturation;
@@ -610,7 +622,7 @@ function applyDamage(
       without = Kit.armor({ ...p, capacitorUntil: 0 }, now);
     p.capacitorAmp = Math.min(max, p.capacitorAmp + taken(without) * (p.breakdownUntil > now ? breakdownPerPoint : perPoint));
   }
-  amount = Math.max(1, Math.round(taken(Kit.armor(p, now))));
+  if (!nanite) amount = Math.max(1, Math.round(taken(Kit.armor(p, now))));
   // Arena guard goes first, then item shields, then supply health, then the hull.
   const guarded = Math.min(p.guardHp, amount),
     shielded = Math.min(p.barrierHp, amount - guarded),
@@ -634,6 +646,7 @@ function applyDamage(
   }
   p.hp -= damage - absorbed;
   p.matchStats.taken += damage;
+  if (ability && damage) AbilityItems.contact(by, p, now, damage);
   if (by && by.team !== p.team) by.matchStats.dealt += damage;
   p.cloakUntil = 0;
   broadcast(r, { type: "damage", id: p.id, shield: guarded + shielded > 0, amount, x: x ?? p.x, y: y ?? p.y },
@@ -664,9 +677,9 @@ function applyDamage(
 }
 // Damage dealt by this tank, so free-for-all can credit the kill.
 const hitBy =
-  (owner) =>
+  (owner, ability = true) =>
   (r, p, amount, x, y, blast, options) =>
-    applyDamage(r, p, amount, x, y, blast, { ...options, by: owner });
+    applyDamage(r, p, amount, x, y, blast, { ability, now: r.combatTime, ...options, by: owner });
 function scoreKill(r, p, by, now) {
   const { kills, killPay, deathPay } = DEMO.ffa;
   p.deaths++;
@@ -837,7 +850,8 @@ function shopAction(r, p, m) {
   if (m.type === "refund" && shopping(r, p)) {
     const id = m.item;
     if (!p.items.includes(id) || !Object.hasOwn(p.purchases, id)) return;
-    const parent = Kit.store[id][5];
+    const parent = p.replacedItems[id] || Kit.store[id][5];
+    delete p.replacedItems[id];
     p.items = p.items.filter((item) => item !== id);
     if (parent) p.items.push(parent);
     p.credits += p.purchases[id];
@@ -849,8 +863,11 @@ function shopAction(r, p, m) {
     if (p.credits < paid) return;
     p.credits -= paid;
     p.purchases[m.item] = paid;
-    const parent = Kit.store[m.item][5];
-    if (parent) p.items = p.items.filter((id) => id !== parent);
+    const parent = Kit.parentItem(p, m.item);
+    if (parent) {
+      p.replacedItems[m.item] = parent;
+      p.items = p.items.filter((id) => id !== parent);
+    }
     p.items.push(m.item);
     if (r.control) {
       const before=p.maxHp;
@@ -898,6 +915,7 @@ function dash(p, angle, now) {
   if (Kit.has(p, "patch")) heal(p, p, Math.round(p.maxHp * DEMO.patch.share));
 }
 function action(r, p, m, now = Date.now()) {
+  r.combatTime = now;
   arena.use(r.map, r.walls);
   if (
     !r.started ||
@@ -967,12 +985,12 @@ function action(r, p, m, now = Date.now()) {
       p.cooldowns[m.type] = now + Kit.ultCooldown(p, ult[2]);
       if (m.type === "flashover") {
         Special.igniteOil(r, p, now);
-        p.rushUntil = Math.max(p.rushUntil, now + 2000);
+        p.rushUntil = Math.max(p.rushUntil, now + 2000 * Kit.duration(p));
       } else {
         // Swap to the railgun: it's ready after "swap", for one shot within "window".
         const { swap, window } = Kit.demo.rail;
         p.railReadyAt = now + swap;
-        p.railUntil = now + swap + window;
+        p.railUntil = now + swap + window * Kit.duration(p);
       }
       broadcast(r, { type: "ability", name: m.type, id: p.id, x: p.x, y: p.y });
       return;
@@ -1035,7 +1053,7 @@ function action(r, p, m, now = Date.now()) {
     return;
   }
   if (p.classId === "soldier") {
-    const cooldown = (slot) => CLASS.soldier.abilities[slot][2];
+    const cooldown = (slot) => Kit.abilityCooldown(p, CLASS.soldier.abilities[slot][2]);
     if (m.type === "cut" && now - p.lastCut >= cooldown("first")) {
       p.lastCut = now;
       p.cooldowns.cut = now + cooldown("first");
@@ -1047,8 +1065,8 @@ function action(r, p, m, now = Date.now()) {
     if (m.type === "shield" && now - p.lastShield >= cooldown("second")) {
       p.lastShield = now;
       p.cooldowns.shield = now + cooldown("second");
-      p.shieldUntil = now + DEMO.shield.time;
-      broadcast(r, { type: "shield", id: p.id, duration: DEMO.shield.time });
+      p.shieldUntil = now + DEMO.shield.time * Kit.duration(p);
+      broadcast(r, { type: "shield", id: p.id, duration: DEMO.shield.time * Kit.duration(p) });
       return;
     }
     if (m.type === "slam") Special.use(r, p, m, now, hitBy(p), broadcast);
@@ -1066,14 +1084,14 @@ function action(r, p, m, now = Date.now()) {
       Math.abs(m.y) < 10000
     ) {
       p.grenadeCharges--;
-      if (!p.grenadeRechargeAt) p.grenadeRechargeAt = now + DEMO.grenade.recharge;
+      if (!p.grenadeRechargeAt) p.grenadeRechargeAt = now + Kit.abilityCooldown(p, DEMO.grenade.recharge);
       const tx = Number(m.x),
         ty = Number(m.y),
         dx = tx - p.x,
         dy = ty - p.y,
         dist = Math.max(1, Math.hypot(dx, dy)),
-        d = Math.min(DEMO.grenade.range, dist),
-        flight = 330 + 290 * (d / DEMO.grenade.range);
+        d = Math.min((DEMO.grenade.range * Kit.reach(p)), dist),
+        flight = 330 + 290 * (d / (DEMO.grenade.range * Kit.reach(p)));
       r.grenades.push({
         id: crypto.randomUUID(),
         owner: p.id,
@@ -1091,10 +1109,10 @@ function action(r, p, m, now = Date.now()) {
       broadcast(r, { type: "grenade_launch", id: p.id, mode: p.grenadeMode });
       return;
     }
-    if (m.type === "capacitor" && now - p.lastCapacitor >= 7000) {
+    if (m.type === "capacitor" && now - p.lastCapacitor >= Kit.abilityCooldown(p, 7000)) {
       p.lastCapacitor = now;
-      p.cooldowns.capacitor = now + 7000;
-      chargeCapacitor(p, DEMO.capacitor.time, now);
+      p.cooldowns.capacitor = now + Kit.abilityCooldown(p, 7000);
+      chargeCapacitor(p, DEMO.capacitor.time * Kit.duration(p), now);
       broadcast(r, { type: "capacitor", id: p.id, until: p.capacitorUntil });
       return;
     }
@@ -1105,8 +1123,8 @@ function action(r, p, m, now = Date.now()) {
       p.matchStats.ultimates++;
       p.lastBreakdown = now;
       p.cooldowns.breakdown = now + Kit.ultCooldown(p, 24000);
-      p.breakdownUntil = now + DEMO.capacitor.breakdown;
-      chargeCapacitor(p, DEMO.capacitor.breakdown, now);
+      p.breakdownUntil = now + DEMO.capacitor.breakdown * Kit.duration(p);
+      chargeCapacitor(p, DEMO.capacitor.breakdown * Kit.duration(p), now);
       p.cooldowns.capacitor = p.capacitorUntil;
       broadcast(r, { type: "breakdown", id: p.id, until: p.breakdownUntil });
       return;
@@ -1142,7 +1160,7 @@ function teleport(r, p, now) {
 // Aegis Shield stops missiles that arrive from the front.
 const shielded = (p, m, now) =>
   p.shieldUntil > now &&
-  Math.cos(Math.atan2(m.y - p.y, m.x - p.x) - p.angle) > 0.4;
+  Math.cos(Math.atan2(m.y - p.y, m.x - p.x) - p.angle) > Kit.shieldCos(p);
 // Every tank takes the same storm damage, ignoring armor. If it would destroy
 // several at once, the one with the smallest share of its health left goes first.
 function stepStorm(r, now) {
@@ -1169,6 +1187,7 @@ function unpause(r, now) {
   r.pausedAt = 0;
 }
 function tick(r, now) {
+  r.combatTime = now;
   if (r.mode === "ffa") stepFfa(r, now);
   if ((r.phase && r.phase !== "fight") || now < r.startsAt) return;
   arena.use(r.map, r.walls);
@@ -1201,6 +1220,7 @@ function tick(r, now) {
     }
   }
 
+  for (const p of tanks(r)) if (p.naniteTick <= now) AbilityItems.step(r, p, now, applyDamage);
   Lodestone.advance(r, now, broadcast, hitBy);
   for (const p of r.players.values()) {
     if (p.polarCast) {
@@ -1231,7 +1251,9 @@ function tick(r, now) {
     if (p.alive && burnAt <= Math.min(now, p.burnUntil || 0)) {
       // Stepping by the interval keeps the rate exact between simulation steps.
       p.burnTick = now - burnAt < 100 ? burnAt : now;
-      hitBy(r.players.get(p.burnBy))(r, p, burn.damage, p.x, p.y);
+      const burner = r.players.get(p.burnBy);
+      const dealt = hitBy(burner, false)(r, p, burn.damage, p.x, p.y);
+      if (dealt) AbilityItems.contact(burner, p, now, dealt);
     }
     if (p.alive && p.classId === "gunner") {
       // Stop firing while stunned or when inputs stop arriving.
@@ -1259,19 +1281,19 @@ function tick(r, now) {
       for (const o of p.alive ? enemies(r, p) : []) {
         const a = Math.atan2(o.y - p.y, o.x - p.x) - p.cutAngle;
         if (
-          Math.hypot(o.x - p.x, o.y - p.y) <= DEMO.cut.reach &&
-          Math.cos(a) >= Math.cos(DEMO.cut.halfAngle)
+          Math.hypot(o.x - p.x, o.y - p.y) <= DEMO.cut.reach * Kit.reach(p) &&
+          Math.cos(a) >= Math.cos(DEMO.cut.halfAngle * Kit.reach(p))
         )
           hitBy(p)(r, o, 120);
       }
-      if (p.alive) Hive.arc(r, p, p.cutAngle, DEMO.cut.reach, DEMO.cut.halfAngle, 120, broadcast, now);
+      if (p.alive) Hive.arc(r, p, p.cutAngle, DEMO.cut.reach * Kit.reach(p), DEMO.cut.halfAngle * Kit.reach(p), 120, broadcast, now);
       if (p.alive)
         Walls.slash(
           r,
           p,
           p.cutAngle,
-          DEMO.cut.reach,
-          DEMO.cut.halfAngle,
+          DEMO.cut.reach * Kit.reach(p),
+          DEMO.cut.halfAngle * Kit.reach(p),
           CRATERS.cut,
         );
     }
@@ -1292,7 +1314,7 @@ function tick(r, now) {
       for (const t of p.dashTouch)
         if (t.team !== p.team && !p.dashHits.has(t)) {
           p.dashHits.add(t);
-          hitBy(p)(r, t, DEMO.smash.damage);
+          hitBy(p, false)(r, t, DEMO.smash.damage);
           shieldUp(p, DEMO.smash.shield, DEMO.smash.time, now);
         }
       p.dashTouch.clear();
@@ -1333,7 +1355,7 @@ function tick(r, now) {
     if (p.classId === "tesla") {
       if (p.grenadeCharges < 2 && p.grenadeRechargeAt && now >= p.grenadeRechargeAt) {
         p.grenadeCharges++;
-        p.grenadeRechargeAt = p.grenadeCharges < 2 ? now + DEMO.grenade.recharge : 0;
+        p.grenadeRechargeAt = p.grenadeCharges < 2 ? now + Kit.abilityCooldown(p, DEMO.grenade.recharge) : 0;
       }
     }
   }
@@ -1442,7 +1464,7 @@ function tick(r, now) {
       r.missiles.splice(i, 1);
       continue;
     }
-    if (now - m.born >= DEMO.miniMissile.life) {
+    if (now - m.born >= DEMO.miniMissile.life * Kit.reach(owner)) {
       broadcast(r, {
         type: "explosion",
         x: m.x,
@@ -1454,7 +1476,8 @@ function tick(r, now) {
   }
   for (let i = r.grenades.length - 1; i >= 0; i--) {
     const g = r.grenades[i];
-    if (!r.players.get(g.owner)?.alive) {
+    const thrower = r.players.get(g.owner);
+    if (!thrower?.alive) {
       r.grenades.splice(i, 1);
       continue;
     }
@@ -1471,10 +1494,10 @@ function tick(r, now) {
         y: g.targetY,
         radius:
           g.mode === "magnetic"
-            ? DEMO.grenade.magneticRadius
-            : DEMO.grenade.electricRadius,
+            ? DEMO.grenade.magneticRadius * Kit.reach(thrower)
+            : DEMO.grenade.electricRadius * Kit.reach(thrower),
         born: now,
-        end: now + (g.mode === "magnetic" ? DEMO.grenade.magneticTime : 3000),
+        end: now + (g.mode === "magnetic" ? DEMO.grenade.magneticTime : 3000) * Kit.duration(thrower),
         lastTick: 0,
       });
       broadcast(r, {
@@ -1529,6 +1552,7 @@ function tick(r, now) {
         dist = Math.hypot(dx, dy);
       if (dist > f.radius + 30) continue;
       if (f.mode === "magnetic") {
+        AbilityItems.contact(owner, o, now);
         o.magneticUntil = now + 40;
         o.dashTicks = 0;
         const nx = dist > 1 ? dx / dist : 1,

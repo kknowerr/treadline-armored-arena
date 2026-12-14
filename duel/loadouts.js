@@ -715,7 +715,7 @@ const DuelKit = (() => {
       1,
       2,
       "Recover 2% of maximum health after using dash",
-      "Ability",
+      "Sustain",
     ],
     reserve: [
       "Reserve Cell",
@@ -724,7 +724,16 @@ const DuelKit = (() => {
       "A 50-health shield for 5s when you activate your ultimate",
       "Ability",
     ],
-    vent: ["Cycle Vent", 3, 6, "Ultimate cooldown is 24% shorter", "Ability"],
+    rearm: ["Rearmament", 1, 2, "+10% direct ability and ultimate damage. Excludes gun enhancements.", "Ability"],
+    rangeBoost: ["Range Booster", 1, 2, "+12% direct ability reach and area. Excludes gunfire.", "Ability"],
+    goop: ["Goop Arsenal", 1, 2, "Ability effects slow movement 8% and shorten dashes 5% for 2s.", "Ability"],
+    hydro: ["Hydro Cooling", 2, 5, "14% shorter ability and ultimate cooldowns.", "Ability"],
+    dynamic: ["Dynamic Systems", 2, 5, "16% longer beneficial ability durations. No added windup or return time.", "Ability"],
+    feedback: ["Booster Feedback", 2, 4, "Ability hits grant 20% speed for 1.5s, once every 4s.", "Ability"],
+    logistics: ["Modern Logistics", 2, 5, "+23% direct ability and ultimate damage. Replaces Rearmament.", "Ability", "rearm"],
+    domination: ["Mutually Assured Domination", 3, 8, "+41% direct ability and ultimate damage. Replaces Rearmament or Modern Logistics.", "Ability", "rearm"],
+    nanites: ["Nanite Infestation", 3, 7, "Over 100 ability damage on a tank infests it for 3.5s. 9 DPS, 50% less healing and 10% slow. Progress resets after 5s idle. Reapply 9s after expiry.", "Ability"],
+    immersion: ["Immersion Cooling", 3, 8, "24% shorter ability and ultimate cooldowns. Replaces Hydro Cooling.", "Ability", "hydro"],
     emp: [
       "EMP",
       2,
@@ -743,8 +752,10 @@ const DuelKit = (() => {
   // Shop items with their own key.
   const actives = ["seeking", "gatling", "smoke", "saboflage", "emp", "fixer"];
   // An upgrade costs its price minus what the item it replaces cost.
+  const parentItem = (p, id) =>
+    id === "domination" && has(p, "logistics") ? "logistics" : store[id][5];
   const price = (p, id) => {
-    const parent = store[id][5];
+    const parent = parentItem(p, id);
     return Math.max(0, store[id][2] - (parent && has(p, parent) ? store[parent][2] : 0));
   };
   // Later rounds pay more. Losing two or more rounds in a row adds a credit.
@@ -759,7 +770,7 @@ const DuelKit = (() => {
     !(shotgun(classId) && id === "hesh");
   function restriction(p, id) {
     if (has(p, id)) return "Equipped";
-    const parent = store[id][5];
+    const parent = parentItem(p, id);
     if (parent && !has(p, parent)) return "Requires " + store[parent][0];
     if (
       Object.entries(store).some(
@@ -803,7 +814,12 @@ const DuelKit = (() => {
     const { full, low } = demo.lifesteal;
     return full + ((low - full) * (p.maxHp - p.hp)) / Math.max(1, p.maxHp - 1);
   };
-  const ultCooldown = (p, ms) => Math.round(ms * (has(p, "vent") ? 0.76 : 1));
+  const abilityCooldown = (p, ms) => Math.round(ms * (has(p, "immersion") ? 0.76 : has(p, "hydro") ? 0.86 : 1));
+  const ultCooldown = abilityCooldown;
+  const reach = p => has(p, "rangeBoost") ? 1.12 : 1;
+  const duration = p => has(p, "dynamic") ? 1.16 : 1;
+  const abilityPower = p => has(p, "domination") ? 1.41 : has(p, "logistics") ? 1.23 : has(p, "rearm") ? 1.10 : 1;
+  const shieldCos = p => Math.cos(Math.acos(0.4) * reach(p));
   const dashCooldown = (p) =>
     classes[p.classId].dash.cooldown *
     (has(p, "double") ? 0.87 : has(p, "drive") ? 0.9 : 1) *
@@ -853,7 +869,7 @@ const DuelKit = (() => {
   const has = (p, id) => p.items?.includes(id);
   // Whether a Soldier stands inside its own Crushing Slam arena.
   const inArena = (p, now) =>
-    p.slamUntil > now && Math.hypot(p.x - p.slamX, p.y - p.slamY) <= demo.slam.arena;
+    p.slamUntil > now && Math.hypot(p.x - p.slamX, p.y - p.slamY) <= demo.slam.arena * reach(p);
   // Juggernaut's speed from its momentum, before anything else changes it.
   const drive = (p) => {
     const { min, max } = demo.momentum;
@@ -885,6 +901,9 @@ const DuelKit = (() => {
       (p.classId === "gunner" && now < p.firepowerUntil ? 0.85 : 1) *
       (has(p, "bulwarkPlate") ? 0.95 : 1) *
       (p.shieldUntil > now ? 1 - demo.shield.slow : 1) *
+      (p.goopUntil > now ? 0.92 : 1) *
+      (p.naniteUntil > now ? 0.90 : 1) *
+      (p.feedbackUntil > now ? 1.20 : 1) *
       (p.electricUntil > now ? 0.62 : 1) *
       (p.empUntil > now ? 1 - demo.emp.slow : 1) *
       (p.shrapnelSlowUntil > now ? 1 - demo.shrapnel.slow : 1) *
@@ -969,6 +988,7 @@ const DuelKit = (() => {
     inArena,
     armor,
     penetration,
+    parentItem, abilityCooldown, reach, duration, abilityPower, shieldCos,
     ultCooldown,
     lifesteal,
     store,

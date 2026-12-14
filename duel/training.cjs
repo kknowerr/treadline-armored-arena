@@ -63,6 +63,7 @@ function toggleItem(p, id) {
   const replaced = [
     id,
     Kit.store[id][5],
+    ...(["logistics", "domination"].includes(id) ? ["logistics", "domination"] : []),
     ...Object.keys(Kit.store).filter((other) => Kit.store[other][5] === id),
     { hesh: "shrapnel", shrapnel: "hesh" }[id],
   ];

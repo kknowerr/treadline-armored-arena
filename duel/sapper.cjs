@@ -23,7 +23,7 @@ function use(r, p, m, now, emit) {
     p.bunkerUntil = now + BUNKER.time;
     emit(r, { type: "ability", name: "bunker", id: p.id, x: p.x, y: p.y });
   } else return;
-  p.cooldowns[m.type] = now + (ult ? Kit.ultCooldown(p, spec[2]) : spec[2]);
+  p.cooldowns[m.type] = now + Kit.abilityCooldown(p, spec[2]);
 }
 
 // One block ahead. A fourth takes the place of the oldest.

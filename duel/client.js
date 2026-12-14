@@ -160,14 +160,14 @@ const touch = setupTouch({
   aimAt(angle, reach) {
     if (reach !== undefined && preview?.type === "icicle") {
       preview.angle = angle;
-      aimRange = reach * castRanges.icicle[0];
+      aimRange = reach * castSize("icicle")[0];
       return;
     }
     aim = angle;
     aimX = 36 * Math.cos(aim);
     aimY = 36 * Math.sin(aim);
     if (reach !== undefined && targeted.includes(preview?.type))
-      aimRange = reach * castRanges[preview.type][0];
+      aimRange = reach * castSize(preview.type)[0];
   },
 });
 // Phones see about as much of the arena as a computer does.
@@ -238,8 +238,13 @@ const castRanges = {
   mark: [0, 50],
   supply: [demo.supply.range, demo.supply.radius],
 };
+function castSize(type) {
+  const size = castRanges[type] || [60, 0];
+  if (!predicted || ["rocket", "prism", "pane", "lens", "ricochet", "seeking", "smoke", "emp", "gatling"].includes(type)) return size;
+  return size.map(n => n * DuelKit.reach(predicted));
+}
 function sight(type) {
-  const [reach, radius] = castRanges[type] || [60, 0];
+  const [reach, radius] = castSize(type);
   const charge =
     type === "charge" &&
     latest?.fields.find((f) => f.mode === "charge" && f.owner === seat.id);
@@ -252,8 +257,8 @@ function sight(type) {
     r:
       type === "grenade"
         ? predicted.grenadeMode === "magnetic"
-          ? demo.grenade.magneticRadius
-          : demo.grenade.electricRadius
+          ? demo.grenade.magneticRadius * DuelKit.reach(predicted)
+          : demo.grenade.electricRadius * DuelKit.reach(predicted)
         : radius,
     charge,
   };
@@ -357,11 +362,12 @@ function drawSight(local, now) {
   } else if (type === "cut" || type === "hammer") {
     ctx.moveTo(0, 0);
     const halfAngle =
-      type === "hammer" ? demo.hammer.halfAngle : demo.cut.halfAngle;
+      (type === "hammer" ? demo.hammer.halfAngle : demo.cut.halfAngle) * DuelKit.reach(predicted);
     ctx.arc(0, 0, end, -halfAngle, halfAngle);
     ctx.closePath();
   } else if (type === "bulwark" || type === "shield") {
-    ctx.arc(0, 0, r, -Math.acos(0.4), Math.acos(0.4));
+    const arc = Math.acos(DuelKit.shieldCos(predicted));
+    ctx.arc(0, 0, r, -arc, arc);
   } else ctx.arc(end, 0, r || 7, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
@@ -1274,7 +1280,7 @@ field.addEventListener(
     if (settings.prefs.aim !== "trackpad" || !targeted.includes(preview?.type))
       return;
     event.preventDefault();
-    const max = castRanges[preview.type][0];
+    const max = castSize(preview.type)[0];
     aimRange = Math.max(0, Math.min(max, aimRange - event.deltaY));
   },
   { passive: false },
@@ -1896,6 +1902,25 @@ function render(now, elapsed) {
   for (const p of players)
     if (p.alive)
       drawPlayerTank(ctx, p, { ...scene, isLocal: p.team === local.team });
+  // The stored angle is the incoming round's heading. Show the entry side.
+  for (const p of players) {
+    if (!p.alive || p.hidden || !(p.weakUntil > scene.serverTime)) continue;
+    ctx.save();
+    ctx.translate(p.x - camera.x, p.y - camera.y);
+    ctx.rotate(p.weakAngle + Math.PI);
+    ctx.globalAlpha = Math.min(1, (p.weakUntil - scene.serverTime) / 250);
+    ctx.beginPath();
+    ctx.arc(0, 0, 39, -demo.apt.cone, demo.apt.cone);
+    ctx.strokeStyle = "#25151c";
+    ctx.lineWidth = 8;
+    ctx.stroke();
+    ctx.strokeStyle = "#ff633b";
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.fillStyle = "#fff7bc";
+    ctx.fillRect(35, -3, 8, 6);
+    ctx.restore();
+  }
   // Show the local Artillery player's next blast bonus on visible targets.
   for (const p of players) {
     if (!p.alive || p.hidden || !p.saturationStacks) continue;

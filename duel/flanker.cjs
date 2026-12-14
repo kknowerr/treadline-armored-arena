@@ -25,11 +25,11 @@ function order(r, p, m, now) {
   const w = ensure(r, p);
   if (!w) return false;
   if (m.type === "pincer") {
-    const d = Number.isFinite(m.range) ? Math.max(0, Math.min(m.range, spec.range)) : spec.range;
+    const d = Number.isFinite(m.range) ? Math.max(0, Math.min(m.range, (spec.range * Kit.reach(p)))) : (spec.range * Kit.reach(p));
     const x = Number.isFinite(m.x) ? m.x : p.x + d * Math.cos(p.angle);
     const y = Number.isFinite(m.y) ? m.y : p.y + d * Math.sin(p.angle);
-    w.goal = hopTarget(p, x, y, [], spec.range);
-    w.until = now + spec.hold;
+    w.goal = hopTarget(p, x, y, [], (spec.range * Kit.reach(p)));
+    w.until = now + (spec.hold * Kit.duration(p));
     w.chaseUntil = w.until + spec.chase;
   } else {
     if (p.dashTicks || !arena.clear(w.x, w.y, 30, p.id) ||

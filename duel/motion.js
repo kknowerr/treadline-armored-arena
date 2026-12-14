@@ -97,7 +97,7 @@ function startDash(p, angle, now) {
 function dashStep(p, others, now) {
   if (!p.alive || !(p.dashTicks > 0) || p.stunnedUntil > now) return;
   const { ticks } = dashKit.classes[p.classId].dash,
-    distance = dashKit.dashDistance(p),
+    distance = dashKit.dashDistance(p) * (p.goopUntil > p.dashAt ? 0.95 : 1),
     smash = dashKit.has(p, "smash"),
     wall = smash ? null : obstacles(p, others, now);
   const left = p.dashTicks / ticks,

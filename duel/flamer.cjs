@@ -59,7 +59,7 @@ function flame(r, p, now, gap, hitBy, emit) {
     if (d > FLAME.range + 30 || !inCone(p, a, d, 30) || arena.hit(p.x, p.y, o.x, o.y)) continue;
     o.litUntil = now + TWIST.reveal;
     // Aegis Shield blocks it from the front.
-    if (o.shieldUntil > now && Math.cos(o.angle - a - Math.PI) > 0.4) continue;
+    if (o.shieldUntil > now && Math.cos(o.angle - a - Math.PI) > Kit.shieldCos(o)) continue;
     let k = d <= FLAME.full ? 1 : 1 - (1 - FLAME.far) * Math.min(1, (d - FLAME.full) / (FLAME.range - FLAME.full));
     // Thermal shock: flame on a tank at full Cold clears it for a burst of damage.
     if (o.cold >= Kit.demo.cold.max && o.coldUntil > now) {
@@ -70,11 +70,11 @@ function flame(r, p, now, gap, hitBy, emit) {
       emit(r, { type: "thermalShock", id: o.id, x: o.x, y: o.y });
     }
     if (o.shockUntil > now && o.shockBy === p.id) k *= 1 + TWIST.shock;
-    const dealt = hitBy(p)(r, o, amount * k, o.x, o.y, false, { pen: Kit.penetration(p, now) });
+    const dealt = hitBy(p, false)(r, o, amount * k, o.x, o.y, false, { pen: Kit.penetration(p, now) });
     if (dealt && Kit.has(p, "draining")) heal(p, p, Math.round(dealt * Kit.demo.draining.share));
     scorch(o, p, now);
   }
-  Hive.arc(r, p, p.angle, FLAME.range, FLAME.half, amount, emit, now);
+  Hive.arc(r, p, p.angle, FLAME.range, FLAME.half, amount, emit, now, false);
   // Enemy oil catches fire and burns whoever is on it, its Flanker too.
   for (const f of r.fields) {
     if (f.mode !== "oil" || r.players.get(f.owner)?.team === p.team || f.litBy === p.id) continue;
@@ -106,12 +106,12 @@ function use(r, p, m, now, hitBy, emit) {
     emit(r, { type: "ability", name: "thermite", id: p.id, x: p.x, y: p.y });
   } else if (ult) {
     p.matchStats.ultimates++;
-    p.meltdownUntil = now + MELT.time;
+    p.meltdownUntil = now + (MELT.time * Kit.duration(p));
     p.meltNext = now;
     p.overheatUntil = 0;
     emit(r, { type: "ability", name: "meltdown", id: p.id, x: p.x, y: p.y });
   } else return;
-  p.cooldowns[m.type] = now + (ult ? Kit.ultCooldown(p, spec[2]) : spec[2]);
+  p.cooldowns[m.type] = now + Kit.abilityCooldown(p, spec[2]);
 }
 
 // Heat Vent: a ring of fire that scales with Heat and pushes tanks away.
@@ -119,16 +119,16 @@ function vent(r, p, now, hitBy, emit) {
   const damage = VENT.base + VENT.perHeat * (p.heat || 0);
   for (const o of foes(r, p)) {
     const d = Math.hypot(o.x - p.x, o.y - p.y);
-    if (d > VENT.radius + 30 || arena.hit(p.x, p.y, o.x, o.y)) continue;
+    if (d > (VENT.radius * Kit.reach(p)) + 30 || arena.hit(p.x, p.y, o.x, o.y)) continue;
     const a = d > 1 ? angleTo(p, o) : p.angle,
-      slammed = push(o, a, VENT.push);
+      slammed = push(o, a, (VENT.push * Kit.reach(p)));
     hitBy(p)(r, o, damage + (slammed ? VENT.slam : 0), o.x, o.y, true, { ult: false });
     if (slammed) emit(r, { type: "slammed", id: o.id, x: o.x, y: o.y });
   }
-  Hive.zone(r, p, p.x, p.y, VENT.radius, damage, emit, now);
+  Hive.zone(r, p, p.x, p.y, (VENT.radius * Kit.reach(p)), damage, emit, now);
   p.heat = 0;
   p.overheatUntil = 0;
-  emit(r, { type: "vent", id: p.id, x: p.x, y: p.y, radius: VENT.radius });
+  emit(r, { type: "vent", id: p.id, x: p.x, y: p.y, radius: (VENT.radius * Kit.reach(p)) });
 }
 // Moves a tank up to "distance" along "a". True when cover stops it early.
 function push(o, a, distance) {
@@ -176,7 +176,7 @@ function stepSlug(r, k, owner, now, hitBy, emit) {
   for (const o of foes(r, owner)) {
     const t = Math.max(0, Math.min(1, ((o.x - k.x) * (ex - k.x) + (o.y - k.y) * (ey - k.y)) / (d * d))),
       gap = Math.hypot(k.x + (ex - k.x) * t - o.x, k.y + (ey - k.y) * t - o.y);
-    if (gap < SLUG.radius + 30 && t < first) {
+    if (gap < (SLUG.radius * Kit.reach(owner)) + 30 && t < first) {
       first = t;
       target = o;
     }
@@ -203,7 +203,7 @@ function stepSlug(r, k, owner, now, hitBy, emit) {
   k.y = ey;
   k.travel += d;
   // Spent at full reach without touching anything.
-  if (k.travel >= SLUG.range) {
+  if (k.travel >= (SLUG.range * Kit.reach(owner))) {
     emit(r, { type: "fizzle", x: k.x, y: k.y });
     return false;
   }
@@ -219,19 +219,19 @@ function stepPlayer(r, p, now, hitBy, emit) {
     if (now >= p.meltNext) {
       p.meltNext += 250;
       for (const o of foes(r, p))
-        if (Math.hypot(o.x - p.x, o.y - p.y) <= MELT.radius + 30) hitBy(p)(r, o, MELT.dps / 4, o.x, o.y, false, { ult: true });
-      Hive.zone(r, p, p.x, p.y, MELT.radius, MELT.dps / 4, emit, now);
-      if (Math.round((p.meltNext - p.meltdownUntil) / 250) % 2 === 0) Walls.melt(r, p, MELT.radius, MELT.wear, MELT.rockWear);
+        if (Math.hypot(o.x - p.x, o.y - p.y) <= (MELT.radius * Kit.reach(p)) + 30) hitBy(p)(r, o, MELT.dps / 4, o.x, o.y, false, { ult: true });
+      Hive.zone(r, p, p.x, p.y, (MELT.radius * Kit.reach(p)), MELT.dps / 4, emit, now);
+      if (Math.round((p.meltNext - p.meltdownUntil) / 250) % 2 === 0) Walls.melt(r, p, (MELT.radius * Kit.reach(p)), MELT.wear, MELT.rockWear);
     }
   } else if (p.meltdownUntil && now >= p.meltdownUntil) {
     p.meltdownUntil = 0;
     for (const o of foes(r, p)) {
       const d = Math.hypot(o.x - p.x, o.y - p.y);
-      if (d <= MELT.blast + 30 && !arena.hit(p.x, p.y, o.x, o.y)) hitBy(p)(r, o, MELT.damage, p.x, p.y, true, { ult: true });
+      if (d <= (MELT.blast * Kit.reach(p)) + 30 && !arena.hit(p.x, p.y, o.x, o.y)) hitBy(p)(r, o, MELT.damage, p.x, p.y, true, { ult: true });
     }
-    Hive.zone(r, p, p.x, p.y, MELT.blast, MELT.damage, emit, now);
+    Hive.zone(r, p, p.x, p.y, (MELT.blast * Kit.reach(p)), MELT.damage, emit, now);
     Walls.crater(r, p, MELT.crater);
-    emit(r, { type: "explosion", x: p.x, y: p.y, radius: MELT.blast, melt: true });
+    emit(r, { type: "explosion", x: p.x, y: p.y, radius: (MELT.blast * Kit.reach(p)), melt: true });
   }
 }
 
