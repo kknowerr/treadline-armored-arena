@@ -73,7 +73,8 @@ function icicle(r, p, m, now, emit) {
   const slot = ICE.count - p.icicles,
     orbit = orbitAngle(p, slot, now),
     from = { x: p.x + Math.cos(orbit) * ICE.orbit, y: p.y + Math.sin(orbit) * ICE.orbit },
-    aim = Number.isFinite(m.x) && Number.isFinite(m.y) ? Math.atan2(m.y - from.y, m.x - from.x) : p.angle;
+    aim = Number.isFinite(m.x) && Number.isFinite(m.y) ? Math.atan2(m.y - from.y, m.x - from.x) :
+      Number.isFinite(m.angle) ? m.angle : p.angle;
   p.icicles--;
   if (!p.icicles) p.iceUntil = now;
   (r.picks ||= []).push({ id: randomUUID(), kind: "icicle", owner: p.id, x: from.x, y: from.y, angle: aim, speed: ICE.speed, born: now });

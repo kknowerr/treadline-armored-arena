@@ -158,6 +158,11 @@ const touch = setupTouch({
   press: (slot, token) => pressSlot(slot, token),
   release: (slot, token, cancel) => releaseSlot(slot, token, cancel),
   aimAt(angle, reach) {
+    if (reach !== undefined && preview?.type === "icicle") {
+      preview.angle = angle;
+      aimRange = reach * castRanges.icicle[0];
+      return;
+    }
     aim = angle;
     aimX = 36 * Math.cos(aim);
     aimY = 36 * Math.sin(aim);
@@ -325,7 +330,8 @@ function drawSight(local, now) {
   const spot = type === "pincer"
     ? hopTarget(local, local.x + d * Math.cos(aim), local.y + d * Math.sin(aim), [], demo.wing.range)
     : charge;
-  ctx.rotate(spot ? Math.atan2(spot.y - local.y, spot.x - local.x) : aim);
+  const castAngle = type === "icicle" ? (preview ? preview.angle ?? aim : aimTrace?.angle ?? aim) : aim;
+  ctx.rotate(spot ? Math.atan2(spot.y - local.y, spot.x - local.x) : castAngle);
   let end = spot ? Math.hypot(spot.x - local.x, spot.y - local.y) : d;
   if (type === "rocket") {
     const block = DuelMap.hit(
@@ -1185,6 +1191,14 @@ function pressSlot(slot, code) {
   if (!type) return;
   if ((touch.on || settings.prefs.aim === "trackpad") && targeted.includes(type))
     aimRange = 360;
+  // Weave on press without borrowing the primary button or cancelling
+  // a held ability. Outside bursts retain the hold-to-aim controls.
+  if (type === "icicle" && !touch.on &&
+      (fire || settings.prefs.autofire ||
+       performance.now() - lastShot <= (demo.burst.rounds - 1) * demo.burst.gap)) {
+    castAimed(type);
+    return;
+  }
   if (type === "grenadeMode") {
     act(type, {
       value: predicted.grenadeMode === "magnetic" ? "electric" : "magnetic",
@@ -1198,7 +1212,7 @@ function releaseSlot(slot, code, cancel = false) {
   delete keys[slot];
   if (slot === "fire") fire = false;
   if (preview?.code !== code) return;
-  const type = preview.type;
+  const { type, angle } = preview;
   preview = null;
   if (
     cancel ||
@@ -1208,14 +1222,17 @@ function releaseSlot(slot, code, cancel = false) {
     !predicted?.alive
   )
     return;
+  castAimed(type, angle);
+}
+function castAimed(type, direction) {
   aimAtMouse();
-  const d = sight(type).d;
+  const d = sight(type).d, angle = direction ?? aim;
   act(type, {
-    range: d,
-    x: predicted.x + d * Math.cos(aim),
-    y: predicted.y + d * Math.sin(aim),
+    angle, range: d,
+    x: predicted.x + d * Math.cos(angle),
+    y: predicted.y + d * Math.sin(angle),
   });
-  aimTrace = { type, until: performance.now() + 220 };
+  aimTrace = { type, angle, until: performance.now() + 220 };
 }
 field.onmousedown = (e) => {
   if (deployed()) {

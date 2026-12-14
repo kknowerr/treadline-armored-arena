@@ -528,7 +528,7 @@ const DuelKit = (() => {
     icerang: "Throw a spinning ice pick that flies out and curves back. 70 damage out, 55 back, through Rock Walls",
     rockwall: "Raise a wall of 6 boulders for 7s that blocks tanks and rounds but allows sight. You can hop over your own",
     ice: "Three icicles orbit you for 6s. Right click fires one: 40 damage and a stack of Cold",
-    icicle: "During Ice³, fire an icicle. Each Cold stack slows 10% and fire rate 6%, up to 3",
+    icicle: "During Ice³, fire an icicle even mid-burst. Each Cold stack slows 10% and fire rate 6%, up to 3",
     launch: "Launch a 40-health drone that circles 160 units out and fires for 6 damage every 0.5s within 460 units. Up to 3, 3 charges. Anything that hits tanks hurts drones",
     recall: "For 3s your drones circle 50 units out and block rounds, taking the damage",
     swarm: "Each drone you have out splits into 3 homing micro-drones, 22 damage each. Needs at least one drone",

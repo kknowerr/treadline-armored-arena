@@ -3022,6 +3022,27 @@ test("Blitzkrieg chases a locked target out of range until it loses sight of it"
   assert(b.hp < b.maxHp);
 });
 
+test("Mountaineer weaves independently aimed icicles through all three burst shots", () => {
+  const { a, b, r, start, use } = duel("mountaineer", "soldier");
+  Object.assign(a, { x: 2000, y: 2500, angle: 0 });
+  Object.assign(b, { x: 2900, y: 2500 });
+  use(a, "ice");
+  use(a, "shoot");
+  const { gap } = require("./loadouts.js").demo.burst;
+  for (let i = 0; i < 3; i++) {
+    const angle = (i % 2 ? -1 : 1) * Math.PI / 2;
+    use(a, "icicle", i * gap + 1, angle);
+    assert.equal(a.icicles, 2 - i);
+    assert.equal(r.picks.at(-1).angle, angle);
+    assert.equal(a.angle, 0);
+    tick(r, start + (i + 1) * gap);
+  }
+  use(a, "icicle", 3 * gap + 1);
+  assert.equal(r.picks.length, 3);
+  assert.deepEqual(r.bullets.map(b => b.angle), [0, 0, 0]);
+  assert.equal(a.lastShot, start);
+});
+
 test("Mountaineer: bursts, the Ice-a-Rang both ways, Rock Wall and Ice³ Cold", () => {
   const Kit = require("./loadouts.js"),
     arena = require("./map.js");
