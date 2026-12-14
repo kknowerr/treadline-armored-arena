@@ -596,15 +596,14 @@ sockets.on("connection", (ws) => {
           ![i.x, i.y].every((n) => Number.isFinite(n) && Math.abs(n) <= 1)
         )
           continue;
-        if (player.queue.length >= 12) player.queue.shift();
-        player.queue.push({
+        Latency.enqueue(player.queue, {
           seq: i.seq,
           x: i.x,
           y: i.y,
           angle: i.angle,
           fire: i.fire === true,
           dash: Number.isFinite(i.dash) ? i.dash : undefined,
-        });
+        }, m.samples.length);
       }
     } else if (m.type !== "shoot") action(room, player, m);
   });

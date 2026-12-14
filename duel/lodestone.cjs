@@ -52,8 +52,10 @@ function advance(r, now, emit, hitBy) {
     if (!m || !o.alive) continue;
     const next = Kit.polarPoint(m, now);
     if (m.type === "flip") {
-      o.x = next.x;
-      o.y = next.y;
+      // A curved swap can bow outside the map even with two legal endpoints.
+      const { x, y, w, h } = arena.bounds;
+      o.x = Math.max(x + 30, Math.min(x + w - 30, next.x));
+      o.y = Math.max(y + 30, Math.min(y + h - 30, next.y));
       if (next.done) landed.push(o);
     } else {
       const stopped = grounded(o, now) || o.airUntil > now;
