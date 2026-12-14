@@ -7,7 +7,7 @@ const empty = () => [
   [0, 0],
   [0, 0],
 ];
-const spawnDelay = (ticks) => Math.min(15, 3 + Math.floor(ticks / 3600)) * 60;
+const spawnDelay = (ticks) => Math.min(15, 5 + Math.floor(ticks / 3600)) * 60;
 function start(r) {
   r.control = {
     elapsed: 0,

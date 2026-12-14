@@ -956,6 +956,7 @@ function showRoundEnd(m, self, now) {
   // Free-for-all can end while the shop is open.
   $("armory").hidden = true;
   $("roundEnd").className = won ? "won" : "lost";
+  $("roundEnd").classList.toggle("zoneFinal", !!m.control && finished);
   $("roundResult").textContent =
     (finished ? "Match" : "Round") + (won ? " won" : " lost");
   $("roundScore").textContent =
@@ -977,6 +978,10 @@ function showRoundEnd(m, self, now) {
       (self.deaths === 1 ? "once" : self.deaths + " times");
   }
   if(m.control)$("roundScore").textContent=m.control.ot?"Overtime · Center":m.control.scores.map(s=>Math.floor(s[0]+s[1])+"%").join(" – ");
+  if (m.control && finished) {
+    $("roundResult").textContent = won ? "Victory" : "Defeat";
+    $("roundPay").textContent = "Control Zones  /  Switchyard";
+  }
   $("victoryHonors").hidden = !finished;
   if (finished) matchReport($("victoryHonors"),m.players,self,true);
   $("roundSkip").textContent = finished ? "Continue" : "Open shop";
@@ -1251,12 +1256,15 @@ function updateCountdown(serverTime) {
     show = latest.phase === "fight" && latest.startsAt > 0 && wait > -700,
     intro = menu.countdown(latest, seat, wait);
   $("countdown").hidden = !show || intro;
+  $("countdown").classList.toggle("zoneStart", !!latest.control && wait <= 3000);
+  $("countdown").classList.toggle("go", wait <= 0);
   if (show) {
-    const label = wait > 3000 ? "Get ready" : wait > 0 ? String(Math.ceil(wait / 1000)) : "Fight";
+    const label = wait > 3000 ? "Get ready" : wait > 0 ? String(Math.ceil(wait / 1000)) : latest.control ? "Capture" : "Fight";
     const el = $("countdown");
     if (el.textContent !== label) {
       el.textContent = label;
-      if (!$("motion").checked) el.animate(
+      if (latest.control && wait > 0 && wait <= 3000) play("matchTick");
+      if (!$("motion").checked && !matchMedia("(prefers-reduced-motion: reduce)").matches) el.animate(
         [{opacity: .25, scale: "1.1"}, {opacity: 1, scale: "1"}],
         { duration: 210, easing: "ease-out" },
       );

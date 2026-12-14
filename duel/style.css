@@ -1674,3 +1674,85 @@ body.watching #touch {
   body:not(:has(#motion:checked)) #roundEnd:not([hidden]) {animation:showResult .82s ease-out both}
 }
 @keyframes showResult {0%,48%{opacity:0}100%{opacity:1}}
+
+/* Switchyard opening and match honors */
+#hud #countdown.zoneStart {
+  top:38%;padding:.18em .55em .1em;min-width:3.8em;
+  background:linear-gradient(90deg,transparent,#091521ea 22% 78%,transparent);
+  border-block:1px solid #ffbf7066;
+  color:#fff7e7;
+}
+#hud #countdown.zoneStart::before {
+  content:"A  /  B     CONTROL ZONES";position:absolute;bottom:100%;left:50%;
+  transform:translateX(-50%);margin:0;background:#091521eb;color:#ffbf70;
+  width:max-content;height:auto;padding:5px 16px;
+  font:700 clamp(13px,2.2vh,18px) "Barlow Condensed",sans-serif;
+  letter-spacing:.16em;-webkit-text-stroke:0;
+}
+#hud #countdown.zoneStart::after {
+  position:absolute;inset:auto 0 0;margin:0;width:100%;height:3px;
+  transform:none;background:linear-gradient(90deg,transparent,#ffba61,transparent);
+}
+#hud #countdown.zoneStart.go {color:#89efff;font-size:clamp(30px,min(8vw,11vh),68px)}
+#roundEnd.zoneFinal {
+  --tint:#78dfff;z-index:8;gap:clamp(4px,1.2vh,14px);
+  background:radial-gradient(ellipse,#101f2ef5, #050c17e8);
+  font:700 18px "Barlow Condensed",sans-serif;
+}
+#roundEnd.zoneFinal.lost {--tint:#ff947f}
+#roundEnd.zoneFinal #roundResult {
+  color:var(--tint);border-color:var(--tint);min-width:min(86vw,530px);
+  animation:none;letter-spacing:.08em;
+}
+#roundEnd.zoneFinal #roundScore {font-size:clamp(20px,4vh,36px);letter-spacing:.09em}
+#roundEnd.zoneFinal #roundPay {order:-1;color:#ffbe69;text-transform:uppercase;letter-spacing:.23em}
+.zoneFinal #victoryHonors {width:min(860px,92vw);margin-top:1vh}
+.zoneFinal #victoryHonors::before {
+  display:block;content:"Match honors";text-align:center;text-transform:uppercase;
+  letter-spacing:.22em;color:#c5d9e8;margin-bottom:1vh;font-size:14px;
+}
+.zoneFinal #victoryHonors .honors {grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.zoneFinal #victoryHonors .honors article {
+  background:linear-gradient(110deg,#223546,#101f2e);border:1px solid #96bdd330;
+  border-left:3px solid #ffbe69;align-content:start;overflow-wrap:anywhere;
+  padding:clamp(6px,1.3vh,14px);gap:2px;
+}
+.zoneFinal .honors small {text-transform:uppercase;letter-spacing:.09em;font-size:13px}
+.zoneFinal .honors b {color:white;font-size:clamp(16px,2.7vh,24px)}
+.zoneFinal .honors span {color:#b5cada;font-size:14px}
+#roundEnd.zoneFinal #roundSkip {
+  background:#ffbe69;color:#0c1928;border:0;border-radius:2px;
+  font:700 16px "Barlow Condensed",sans-serif;letter-spacing:.1em;text-transform:uppercase;
+  padding:9px 28px;margin:0;
+}
+@media(max-width:570px) {
+  .zoneFinal #victoryHonors .honors {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-height:480px) {
+  #roundEnd.zoneFinal {gap:2px}
+  #roundEnd.zoneFinal #roundPay {display:none}
+  #roundEnd.zoneFinal #roundResult {font-size:28px}
+  #roundEnd.zoneFinal #victoryHonors {max-height:48dvh}
+}
+@media(prefers-reduced-motion:no-preference) {
+  body:not(:has(#motion:checked)) #countdown.zoneStart::after {animation:zoneSweep 1s linear 3}
+  body:not(:has(#motion:checked)) #roundEnd.zoneFinal:not([hidden]) {
+    animation:zoneFade .48s ease-out both;
+    #roundResult {animation:zoneTitle 1.45s cubic-bezier(.2,.7,.2,1) both,zoneLift 1.55s ease both}
+    #roundScore,#roundPay {animation:zoneFade .42s .34s both,zoneLift 1.55s ease both}
+    #victoryHonors {animation:zoneRise .5s 1.15s both}
+    .honors article {animation:zoneRise .42s 1.28s both}
+    .honors article:nth-child(3n+2) {animation-delay:1.38s}
+    .honors article:nth-child(3n) {animation-delay:1.48s}
+    .honors article:nth-child(n+4) {animation-delay:1.58s}
+  }
+}
+@keyframes zoneSweep {from{scale:1 1}to{scale:0 1}}
+@keyframes zoneFade {from{opacity:0}to{opacity:1}}
+@keyframes zoneRise {from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes zoneTitle {
+  0%{opacity:0;clip-path:inset(0 50%)}
+  35%,65%{opacity:1;clip-path:inset(0);transform:scale(1.05)}
+  100%{transform:none}
+}
+@keyframes zoneLift {0%,60%{translate:0 12dvh}100%{translate:0 0}}

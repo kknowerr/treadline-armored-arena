@@ -4465,7 +4465,10 @@ test("Control Zones shared shops, kill pay, persistent gear and capped respawns"
   applyDamage(r,a,10000,0,0,false,{by:b});
   assert.equal(a.credits,paid+1);
   assert.equal(b.credits,2);
+  assert.equal(a.respawnAt-z.elapsed,300);
   advance(179);
+  assert.equal(a.alive,false);
+  advance(120);
   assert.equal(a.alive,false);
   advance(1);
   assert.ok(a.alive);

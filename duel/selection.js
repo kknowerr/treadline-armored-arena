@@ -353,7 +353,7 @@ export function setupSelection({
   // The server owns the clock. Reconnects and spectators use the remaining
   // interval, never a second local countdown. Leave time to see the arena.
   function countdown(m, seat, wait) {
-    if (m.phase !== "fight" || m.training || m.round !== 1 || wait <= 1000) {
+    if (m.phase !== "fight" || m.training || m.round !== 1 || wait <= (m.control ? 3000 : 1000)) {
       if (!reveal.hidden) close();
       if (wait <= 0 || m.phase !== "fight") skip = false;
       return false;
