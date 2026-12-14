@@ -23,6 +23,7 @@ import {
   drawRocks,
   drawProjectilesAndFields,
   drawCombatEvents,
+  drawSparkFan,
   drawScan,
   drawBouncePoint,
   drawDashes,
@@ -1869,6 +1870,12 @@ function render(now, elapsed) {
   for (const p of players)
     if (p.alive && p.hopTicks > 0)
       landingMark({ x: p.hopX, y: p.hopY }, p.team === local.team ? "#147697" : "#c2403a");
+  // Paint behind the sprite so no spark can overdraw the hull or barrel.
+  for (const e of events) {
+    if (e.type !== "damage" || !e.confirmed || !Number.isFinite(e.incoming) || now - e.start >= 145) continue;
+    const target = players.find(p => !p.decoy && p.id === e.id);
+    drawSparkFan(ctx, e, now - e.start, camera, scene.reducedMotion, target);
+  }
   for (const p of players)
     if (p.alive)
       drawPlayerTank(ctx, p, { ...scene, isLocal: p.team === local.team });

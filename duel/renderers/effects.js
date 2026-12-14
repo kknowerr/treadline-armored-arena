@@ -4,7 +4,7 @@ import { clamp, glow } from "./common.js";
 
 const LIMIT = 420;
 // Where each gun ejects casings and ends, measured from the tank's centre.
-const GUNS = {
+export const GUNS = {
   soldier: { casing: 8, smoke: 2, muzzle: 60 },
   enforcer: { casing: 10, smoke: 4, muzzle: 62 },
   flanker: { casing: 5, smoke: 1, muzzle: 48 },
@@ -120,7 +120,7 @@ function ignite(p, color) {
 }
 function react(e, s) {
   const p = s.players.find((p) => p.id === e.id && p.alive);
-  if (e.type === "damage" && !s.reducedMotion && p) {
+  if (e.type === "damage" && !e.confirmed && !s.reducedMotion && p) {
     const angle = Math.atan2(e.y - p.y, e.x - p.x);
     const count = e.amount >= 40 ? 9 : 4;
     for (let i = 0; i < count; i++)
