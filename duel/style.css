@@ -1745,7 +1745,11 @@ body.watching #touch {
     #mvpStage {animation:zoneFade .38s both}
     .mvpTitle {animation:zoneTitle .8s both}
     #mvpName {animation:zoneRise .52s .4s both}
-    #mvpClass,#mvpStats {animation:zoneRise .5s .72s both}
+    #mvpClass {animation:zoneRise .5s .72s both}
+    #mvpStats {animation:zoneRise .5s .95s both}
+    .mvpOrbit::before {animation:mvpSpin 24s linear infinite}
+    #mvpStage::before {animation:mvpSweep 2.6s ease-out both}
+    .mvpMedal {animation:mvpStamp .55s ease-out both}
     &.toMvp > :not(#mvpStage,#roundSkip) {transition:filter .32s;filter:opacity(0)}
   }
 }
@@ -1777,3 +1781,33 @@ body.watching #touch {
   #mvpModel {width:60dvh}
   .mvpMedal {display:none}
 }
+
+#mvpStage {
+  position:relative;isolation:isolate;overflow:hidden;
+  background:radial-gradient(ellipse at center,color-mix(in srgb,var(--aura) 28%,transparent),transparent 62%);
+}
+#mvpStage::before {
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(115deg,transparent 36%,#fff4cf12 49%,#fff5d620 50%,transparent 60%);
+}
+.mvpOrbit {position:relative;isolation:isolate}
+.mvpOrbit::before,.mvpOrbit::after {
+  content:"";position:absolute;z-index:-1;top:50%;left:50%;translate:-50% -50%;
+  height:98%;aspect-ratio:1;border-radius:50%;color:var(--aura);
+}
+.mvpOrbit::before {
+  background:repeating-conic-gradient(currentColor 0deg 1deg,transparent 1deg 5deg);
+  mask:radial-gradient(closest-side,transparent 94%,black 95%);opacity:.6;
+}
+.mvpOrbit::after {
+  height:88%;border:1px solid color-mix(in srgb,currentColor 55%,transparent);
+  box-shadow:0 0 36px color-mix(in srgb,currentColor 22%,transparent),inset 0 0 28px #ffffff10;
+}
+.mvpMedal {text-shadow:0 0 18px #ffad38}
+.mvpMedal::before,.mvpMedal::after {content:"★";font-size:.55em;vertical-align:middle;margin:0 .65em}
+.mvpTitle {text-shadow:0 3px #805125,0 0 26px #ffb33b54}
+#mvpName {text-shadow:0 4px #101620,0 0 24px color-mix(in srgb,var(--aura) 60%,transparent)}
+#mvpClass {color:color-mix(in srgb,var(--aura) 72%,white)}
+@keyframes mvpSpin {to{rotate:1turn}}
+@keyframes mvpStamp {from{opacity:0;transform:scale(2.2)}70%{transform:scale(.9)}}
+@keyframes mvpSweep {from{translate:-70% 0}to{translate:70% 0}}

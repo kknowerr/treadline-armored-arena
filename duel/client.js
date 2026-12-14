@@ -966,6 +966,13 @@ function matchCeremony(m, now) {
   roundEndUntil = now + reveal + 4500;
   const stage = $("mvpStage"), end = $("roundEnd");
   const canvas = $("mvpModel"), c = canvas.getContext("2d");
+  const accent = {
+    mountaineer:"#79e5ff", flamer:"#ff4936", soldier:"#ffcc61", gunner:"#aab9c7",
+    scout:"#70ffbe", tracker:"#ff9960", lancer:"#e997ff", enforcer:"#ff686c",
+    hive:"#ffda48", artillery:"#ff8844", warden:"#57ffbb", flanker:"#aa93ff",
+    lodestone:"#549aff", tesla:"#7d9aff", juggernaut:"#ff9265",
+  }[player.classId] || "#ffcb70";
+  stage.style.setProperty("--aura", accent);
   $("mvpName").textContent = player.name;
   $("mvpClass").textContent = player.classId;
   $("mvpStats").textContent = mvpSummary(player, m.mode);
@@ -988,8 +995,24 @@ function matchCeremony(m, now) {
         stage.hidden = false;
       }
       const u = reduced ? 2.2 : (age - reveal) / 1000;
-      renderModel({ id: player.classId, c, W: canvas.width, H: canvas.height, R: 322, cx: 550, cy: 295, u });
-      if (u >= 2.2) return;
+      renderModel({ id: player.classId, c, W: canvas.width, H: canvas.height, R: 322, cx: 550, cy: 295, u: Math.min(u, 2.2) });
+      if (reduced) return;
+      // A short burst resolves into drifting embers behind the sprite.
+      c.save();
+      c.globalCompositeOperation = "destination-over";
+      c.translate(550, 295);
+      for (let i = 0; i < 74; i++) {
+        const age = u - (i % 9) * .15;
+        if (age < 0 || age > 3.2) continue;
+        const angle = i * 2.4;
+        const distance = 130 + (90 + i % 13 * 23) * (1 - Math.exp(-age * 3));
+        c.fillStyle = i % 3 ? accent : "#ffda80";
+        c.globalAlpha = Math.min(1, age * 5, 3.2 - age);
+        c.fillRect(Math.cos(angle) * distance, Math.sin(angle) * distance * .55 - age * 35,
+          2 + i % 4, 4 + 24 * Math.exp(-age * 5));
+      }
+      c.restore();
+      if (u >= 4.5) return;
     }
     ceremonyFrame = requestAnimationFrame(frame);
   }
