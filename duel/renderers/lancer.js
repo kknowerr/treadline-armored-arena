@@ -1,4 +1,4 @@
-// Lancer's emitter hull, its ramping beam, Prism Spread and the Vent Dash trail.
+// Lancer's emitter hull, its ramping beam, Prism Spread and Light Pane.
 import { clamp, hatch, shape, STEEL, STEEL_DARK } from "./common.js";
 
 const CORE = "#d9f6ff",
@@ -51,7 +51,7 @@ export function drawLance(ctx, p, s) {
       d = Math.max(0, Math.hypot(h.x - p.x, h.y - p.y) - 50),
       tx = sx + Math.cos(a) * d,
       ty = sy + Math.sin(a) * d;
-    ctx.strokeStyle = prism ? "#c58bff" : GLOW;
+    ctx.strokeStyle = h.enhanced ? "#ffda72" : prism ? "#c58bff" : GLOW;
     ctx.globalAlpha = 0.3;
     ctx.lineWidth = 6 + 8 * ramp;
     ctx.beginPath();
@@ -88,20 +88,31 @@ export function drawLens(ctx, p, s) {
   ctx.restore();
 }
 
-// The Vent Dash trail: glowing scorch marks that fade.
-export function drawTrails(ctx, s) {
-  const r = DuelKit.demo.ventDash.radius;
-  for (const t of s.trails || []) {
-    const left = clamp((t.end - s.serverTime) / DuelKit.demo.ventDash.time, 0, 1);
+export function drawPanes(ctx, s) {
+  const { width, time } = DuelKit.demo.pane;
+  for (const pane of s.panes || []) {
+    const left = pane.end - s.serverTime;
+    if (left <= 0) continue;
     ctx.save();
-    ctx.globalAlpha = 0.5 * left;
-    const g = ctx.createRadialGradient(t.x - s.camera.x, t.y - s.camera.y, 2, t.x - s.camera.x, t.y - s.camera.y, r);
-    g.addColorStop(0, "rgba(255,200,90,.9)");
-    g.addColorStop(1, "rgba(255,90,40,0)");
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(t.x - s.camera.x, t.y - s.camera.y, r, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.translate(pane.x - s.camera.x, pane.y - s.camera.y);
+    ctx.rotate(pane.angle);
+    ctx.globalAlpha = Math.min(1, left / 350);
+    const half = width / 2 * (s.reducedMotion ? 1 : clamp((time - left) / 140, 0, 1));
+    const glass = ctx.createLinearGradient(-7, 0, 7, 0);
+    glass.addColorStop(0, "#60edff");
+    glass.addColorStop(0.5, "#d8faff66");
+    glass.addColorStop(1, "#aa8cff");
+    ctx.fillStyle = glass;
+    ctx.fillRect(-7, -half, 14, half * 2);
+    ctx.fillStyle = "#faffff";
+    ctx.fillRect(-1, -half, 2, half * 2);
+    for (const y of [-half, half]) {
+      ctx.save();
+      ctx.translate(0, y);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillRect(-4, -4, 8, 8);
+      ctx.restore();
+    }
     ctx.restore();
   }
 }

@@ -457,7 +457,7 @@ function useKit(r, p, mind, now, aim) {
       if (can("prism") && clear && d < Kit.demo.lance.range - 60 && t.hp < t.maxHp * 0.6) return use("prism");
       if (can("lens") && clear && d > Kit.demo.lance.range - 40 && d < Kit.demo.lance.range * Kit.demo.lance.lensReach)
         return use("lens");
-      if (can("ventdash") && clear && d < 260) return use("ventdash", { angle: toward(t, p) + 0.8 * mind.strafe });
+      if (can("pane") && clear && d < Kit.demo.lance.range) return use("pane", { angle: toward(p, t), range: d / 2 });
       break;
     case "mirage":
       if (can("ambush") && clear && d > 260 && d < 750 && !low) return use("ambush");
