@@ -639,6 +639,10 @@ function announceDeath(m, now) {
   const tank = (id) => latest?.players.find((p) => p.id === id),
     out = tank(m.id),
     by = tank(m.by);
+  // A hidden enemy's death notice carries no usable location. Never look up
+  // a later snapshot to backfill it, even if that tank becomes visible.
+  if (out?.alive && !out.hidden && Number.isFinite(out.x) && Number.isFinite(out.y))
+    Object.assign(m, { x: out.x, y: out.y, angle: out.bodyAngle, classId: out.classId });
   if (!ffa()) return play(out?.team === myTeam() ? "death" : "kill");
   if (m.id === seat.id) play("death");
   else if (m.by === seat.id) play("kill");
@@ -708,6 +712,7 @@ function speed(p, serverTime) {
 }
 // Mirrors how the host applies one input, including dashes.
 function simulate(p, input, others, serverTime) {
+  if (p.polarMove) return;
   if (Number.isFinite(input.dash)) startDash(p, input.dash, serverTime);
   dashStep(p, others, serverTime);
   hopStep(p, input, others);
@@ -1235,8 +1240,17 @@ function updateCountdown(serverTime) {
     show = latest.phase === "fight" && latest.startsAt > 0 && wait > -700,
     intro = menu.countdown(latest, seat, wait);
   $("countdown").hidden = !show || intro;
-  if (show)
-    $("countdown").textContent = wait > 3000 ? "Get ready" : wait > 0 ? Math.ceil(wait / 1000) : "Fight!";
+  if (show) {
+    const label = wait > 3000 ? "Get ready" : wait > 0 ? String(Math.ceil(wait / 1000)) : "Fight";
+    const el = $("countdown");
+    if (el.textContent !== label) {
+      el.textContent = label;
+      if (!$("motion").checked) el.animate(
+        [{opacity: .25, scale: "1.1"}, {opacity: 1, scale: "1"}],
+        { duration: 210, easing: "ease-out" },
+      );
+    }
+  }
 }
 // Time left in the round, then how long until the storm closes.
 let stormSeen = false;
@@ -1551,6 +1565,14 @@ function render(now, elapsed) {
     .filter((p) => !p.hidden)
     .map((p) => {
       if (p.id !== seat.id) return p;
+      // Both halves of a swap must use the same interpolation clock.
+      if (p.life === local.life && p.alive && local.alive &&
+          (p.polarMove || local.polarMove || begin.players.find(a => a.id === p.id)?.polarMove)) {
+        local.x = p.x;
+        local.y = p.y;
+        local.polarMove = p.polarMove;
+        smoothX = smoothY = 0;
+      }
       local.miniAngle = p.miniAngle;
       return local;
     });
@@ -1571,8 +1593,10 @@ function render(now, elapsed) {
       });
   }
   // Once your tank is destroyed, you watch a teammate until the round ends.
+  const wreck = !local.alive && !$("motion").checked && events.findLast(
+    e => e.type === "death" && e.id === local.id && now - e.start < 650);
   const watched =
-    (!local.alive &&
+    (!local.alive && !wreck &&
       players.find((p) => p.alive && !p.decoy && p.team === local.team)) ||
     local;
   frameCamera(watched, elapsed);
@@ -1834,12 +1858,13 @@ function render(now, elapsed) {
   showFeed(now);
   updateClock(local, scene.serverTime, storm);
   updateAbilities(local, kit, activeItems, scene.serverTime);
-  $("respawn").hidden = watched === local || latest.phase !== "fight";
-  $("respawn").textContent =
-    "Destroyed · watching " + watched.name + " until the next round";
-  if(latest.control){
-    $("respawn").hidden=local.alive || latest.phase!=="fight";
-    $("respawn").textContent="Respawn in "+Math.max(0,Math.ceil((local.respawnAt-latest.control.elapsed)/60))+"s";
+  const down = !local.alive && latest.phase === "fight" && !latest.training && !ffa();
+  $("respawn").hidden = !down;
+  if (down) {
+    const remaining = latest.control && Math.max(0, Math.ceil((local.respawnAt-latest.control.elapsed)/60));
+    const status = latest.control ? "Respawn in " + remaining + "s"
+      : watched === local ? "Out this round" : "Watching " + watched.name;
+    if ($("respawn").textContent !== status) $("respawn").textContent = status;
   }
   updateStrike(local, scene.serverTime);
   if (deployed())

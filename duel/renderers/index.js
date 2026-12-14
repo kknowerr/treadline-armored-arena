@@ -1,3 +1,4 @@
+import { drawWreck } from "./effects.js";
 import { glow, eventFor, ease, discharge } from "./common.js";
 import { drawSpecial } from "./special.js";
 import { drawSoldier } from "./soldier.js";
@@ -8,7 +9,7 @@ import { drawDrones, drawScreen } from "./hive.js";
 import { drawStream, drawHeatState, drawSlug } from "./flamer.js";
 import { drawBeam, drawTether, drawOverhaul } from "./warden.js";
 import { drawBunker, drawTrips } from "./sapper.js";
-import { drawPolarityMark, drawPolarity } from "./lodestone.js";
+import { drawMagneticWake, drawPolarityMark, drawPolarity, pulseDuration } from "./lodestone.js";
 import { drawLance, drawLens, drawTrails } from "./lancer.js";
 import { veil, drawMirageEvent, drawDecoyTag } from "./mirage.js";
 import { drawJuggernautState, drawRam } from "./juggernaut.js";
@@ -44,6 +45,7 @@ export function drawPlayerTank(ctx, p, s) {
       ctx.fill();
       ctx.restore();
     }
+    drawMagneticWake(ctx, p, s);
     drawWake(ctx, p, s);
   }
   (p.classId === "tesla"
@@ -377,6 +379,7 @@ export function drawCombatEvents(ctx, events, s) {
     const age = s.time - e.start;
     // A socket event can arrive after the browser stamped this animation frame.
     if (age < 0) continue;
+    if (e.type === "death" && Number.isFinite(e.x)) drawWreck(ctx, e, age, s);
     if (age < 600 && (e.type === "vent" || e.melt)) {
       const q = age / 600;
       ctx.save();
@@ -437,8 +440,8 @@ export function drawCombatEvents(ctx, events, s) {
     }
     if (e.type === "ability" && e.name === "blink" && age < 800)
       drawBlink(ctx, e, age / 800, s);
-    if (e.type === "ability" && ["attract", "repel", "flip"].includes(e.name) && age < 500)
-      drawPolarity(ctx, e, age / 500, s);
+    if (e.type === "ability" && ["attract", "repel", "flip"].includes(e.name) && age < pulseDuration(e.name))
+      drawPolarity(ctx, e, age / pulseDuration(e.name), s);
     if (e.type === "decoyPop") drawMirageEvent(ctx, e, age, s);
     if (e.type === "ram" || e.type === "plowed") drawRam(ctx, e, age, s);
     if (e.type === "ability" && e.name === "overhaul" && age < 700)

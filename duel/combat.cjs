@@ -97,6 +97,8 @@ function playerPublic(p) {
     repelSlowUntil: p.repelSlowUntil,
     tripUntil: p.tripUntil,
     pol: p.polUntil > Date.now() ? p.pol : null,
+    polarMove: p.polarMove || undefined,
+    polarCast: p.polarCast ? { type: p.polarCast.type, until: p.polarCast.until } : undefined,
     polarity: p.classId === "lodestone" ? p.polarity : undefined,
     polBy: p.polBy,
     polUntil: p.polUntil,
@@ -459,6 +461,8 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1, map = "yard") {
     tripUntil: 0,
     revealUntil: 0,
     revealTeam: null,
+    polarMove: null,
+    polarCast: null,
     polarity: "blue",
     pol: null,
     polBy: null,
@@ -638,6 +642,8 @@ function applyDamage(
   }
   if (p.hp <= 0) {
     p.alive = false;
+    p.polarMove = null;
+    p.polarCast = null;
     p.cutAt = 0;
     p.queue.length = 0;
     broadcast(r, { type: "death", id: p.id, by: by?.id });
@@ -951,7 +957,8 @@ function action(r, p, m, now = Date.now()) {
     if (p.cooldowns[m.type] > now || Kit.ultLocked(r.startsAt, now)) return;
     // Swarm needs a drone out.
     if (m.type === "swarm" && !Hive.mine(r, p).length) return;
-    if (Kit.has(p, "reserve")) shieldUp(p, DEMO.reserve.shield, DEMO.reserve.time, now);
+    // Polar Flip grants Reserve only when its delayed swap resolves.
+    if (m.type !== "flip" && Kit.has(p, "reserve")) shieldUp(p, DEMO.reserve.shield, DEMO.reserve.time, now);
     if (["flashover", "railgun"].includes(m.type)) {
       p.matchStats.ultimates++;
       p.cooldowns[m.type] = now + Kit.ultCooldown(p, ult[2]);
@@ -1104,7 +1111,7 @@ function action(r, p, m, now = Date.now()) {
   } else if (p.classId === "mountaineer") Mountain.use(r, p, m, now, broadcast);
   else if (p.classId === "warden") Warden.use(r, p, m, now, broadcast);
   else if (p.classId === "sapper") Sapper.use(r, p, m, now, broadcast);
-  else if (p.classId === "lodestone") Lodestone.use(r, p, m, now, broadcast, hitBy(p));
+  else if (p.classId === "lodestone") Lodestone.use(r, p, m, now);
   else if (p.classId === "lancer") Lancer.use(r, p, m, now, broadcast);
   else if (p.classId === "mirage") Mirage.use(r, p, m, now, broadcast);
   else if (p.classId === "juggernaut") Juggernaut.use(r, p, m, now, broadcast);
@@ -1191,7 +1198,13 @@ function tick(r, now) {
     }
   }
 
+  Lodestone.advance(r, now, broadcast, hitBy);
   for (const p of r.players.values()) {
+    if (p.polarCast) {
+      const released = Lodestone.step(r, p, now, broadcast, hitBy(p));
+      if (released === "flip" && Kit.has(p, "reserve"))
+        shieldUp(p, DEMO.reserve.shield, DEMO.reserve.time, now);
+    }
     if (p.bonusHp && now >= p.supplyUntil) p.bonusHp = 0;
     if (p.barrierHp && now >= p.barrierUntil) p.barrierHp = 0;
     // Fix Er' Up repairs in steps of a quarter second.
@@ -1303,7 +1316,8 @@ function tick(r, now) {
       Juggernaut.beforeMove(p, now);
       if (p.blitzEnd > now || p.stunnedUntil > now) continue;
       // A hop moves the tank by itself, toward its landing point.
-      if (!p.hopTicks) {
+      if (p.polarMove) p.angle = input.angle;
+      else if (!p.hopTicks) {
         const previousTravel = p.trackTravel || 0;
         move(p, input, obstacles(p, others(r, p), now), Kit.speed(p, now));
         const speed = Math.round(((p.trackTravel || 0) - previousTravel) / STEP);
@@ -1312,7 +1326,7 @@ function tick(r, now) {
       if (input.fire && p.classId !== "artillery")
         action(r, p, { type: "shoot", life: p.life, angle: input.angle }, now);
     }
-    if (p.alive) teleport(r, p, now);
+    if (p.alive && !p.polarMove) teleport(r, p, now);
     if (p.classId === "tesla") {
       if (p.grenadeCharges < 2 && p.grenadeRechargeAt && now >= p.grenadeRechargeAt) {
         p.grenadeCharges++;

@@ -82,6 +82,7 @@ export function showArmory(state, self, send, destroyedBy) {
     $("receipt").hidden = true;
     panel.querySelector(".card").scrollTop = 0;
   }
+  panel.classList.toggle("knockedOut", out);
   panel.hidden = false;
   panel.dataset.stamp = stamp;
   const won = self.team === state.winner;

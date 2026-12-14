@@ -72,6 +72,7 @@ function blocked(p, x, y, others) {
 function startDash(p, angle, now) {
   if (
     !p.alive ||
+    p.polarMove ||
     p.dashTicks > 0 ||
     (p.cooldowns.dash || 0) > now ||
     [p.stunnedUntil, p.snaredUntil, p.blitzEnd, p.magneticUntil, p.hammerSwingUntil].some(
@@ -209,6 +210,7 @@ if (typeof module !== "undefined")
     dashStep,
     startHop,
     hopStep,
+    openSpot,
     hopTarget,
     unseen,
     obstacles,

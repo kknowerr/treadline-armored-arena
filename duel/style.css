@@ -1619,3 +1619,58 @@ body.watching #touch {
 #zoneRail:before{inset:-4px -6px -9px}
 #zoneRail article,#zoneRail .tracks{gap:5px}#zoneRail b{font:13px/8px "Barlow Condensed",sans-serif}#zoneRail .track{font:11px/8px "Barlow Condensed",sans-serif;gap:2px}#zoneRail .watch{font:12px/8px "Barlow Condensed",sans-serif;gap:3px;letter-spacing:0}#zoneRail .watch:before,#zoneRail .watch:after{width:3px;height:3px}
 }
+
+/* Night Ops match cues */
+#flow #call, #hud #countdown, #roundEnd #roundResult, #armory #result {
+  font-family: "Black Ops One", system-ui, sans-serif;
+  font-weight: 400;
+  letter-spacing: .045em;
+  line-height: 1.08;
+  text-transform: uppercase;
+  font-synthesis: none;
+}
+#flow #call.tick, #hud #countdown {
+  color:#fff1d9;
+  text-shadow:0 3px 0 #09141f,0 6px 20px #081018a6;
+  -webkit-text-stroke: 1px #09141f;
+}
+#hud #countdown {
+  font-size:clamp(33px,min(9vw,12vh),80px);
+  pointer-events:none;
+}
+#hud #countdown::before, #hud #countdown::after {
+  content:"";display:inline-block;vertical-align:middle;
+  height:.12em;width:.55em;margin:0 .22em .14em;
+  background:repeating-linear-gradient(90deg,#ffb565 0 20%,transparent 20% 36%);
+  transform:skewX(-23deg);filter:drop-shadow(0 2px 1px #131e28);
+}
+#hud #respawn {
+  max-width:92vw;overflow:hidden;text-overflow:ellipsis;
+  padding:7px 14px;background:linear-gradient(100deg,#12212ef7,#07131eed);
+  border:1px solid #86aabe59;border-left:3px solid #ff985f;border-radius:2px;
+  font:700 clamp(14px,2.4vh,19px)/1.15 "Barlow Condensed",sans-serif;
+  letter-spacing:.06em;text-transform:uppercase;color:#edf7ff;pointer-events:none;
+}
+#hud #respawn::before {
+  content:"Destroyed";font:400 .87em "Black Ops One",sans-serif;
+  color:#ffaf79;padding-right:.75em;margin-right:.75em;border-right:1px solid #63798a;
+}
+#roundEnd #roundResult {
+  padding:.16em .52em .1em;color:#d7f4ff;
+  font-size:clamp(27px,min(7vw,11vh),70px);
+  background:linear-gradient(90deg,transparent,#091926ee 14% 86%,transparent);
+  text-shadow:0 3px 0 #0c1a25;
+  border-block:1px solid #7bdbfc66;
+}
+#roundEnd.lost #roundResult {color:#ffc09c;border-color:#ff905b77}
+#roundEnd :is(#roundScore,#roundPay),#armory.knockedOut #ready {
+  font:700 clamp(15px,2.6vh,22px)/1.15 "Barlow Condensed",sans-serif;
+  letter-spacing:.05em;text-transform:uppercase;
+}
+#armory.knockedOut #result {
+  color:#7f3723;font-size:clamp(18px,3vw,32px);overflow-wrap:anywhere;
+}
+@media (prefers-reduced-motion:no-preference) {
+  body:not(:has(#motion:checked)) #roundEnd:not([hidden]) {animation:showResult .82s ease-out both}
+}
+@keyframes showResult {0%,48%{opacity:0}100%{opacity:1}}
