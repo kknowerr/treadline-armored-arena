@@ -120,7 +120,13 @@ function ignite(p, color) {
 }
 function react(e, s) {
   const p = s.players.find((p) => p.id === e.id && p.alive);
-  if (e.type === "explosion") burst(e);
+  if (e.type === "damage" && !s.reducedMotion && p) {
+    const angle = Math.atan2(e.y - p.y, e.x - p.x);
+    const count = e.amount >= 40 ? 9 : 4;
+    for (let i = 0; i < count; i++)
+      spark(e.x, e.y, angle + spread(1.6), 185 + spread(90),
+        e.shield ? "#68eaff" : i % 2 ? "#fff2ce" : "#ff9f43", 190);
+  } else if (e.type === "explosion") burst(e);
   else if (e.type === "wall") crumble(e);
   else if (e.type === "rockBreak") crumble({ spots: Array.from({ length: 8 }, () => [e.x + spread(16), e.y + spread(16)]) });
   else if (e.type === "shatter" || e.type === "pickHit" || e.type === "chilled")

@@ -228,7 +228,9 @@ const DuelKit = (() => {
         artillery: 3,
       },
       // These replace the gun's share.
-      rounds: { minigun: 2.4, fragment: 0.6, hesh: 1.3 },
+      shellWear: 1.35,
+      minigunRock: 2.4,
+      rounds: { minigun: 3.2, fragment: 0.6, hesh: 1.3 },
       // How far from the blast these carve a hole at once. The sword peels this
       // much off along its swing, and the Railgun bores this far to each side.
       craters: {
@@ -365,7 +367,7 @@ const DuelKit = (() => {
     thermite: { speed: 520, range: 380, radius: 12, fuse: 1200, crater: 90, damage: 90, burn: 1500, ticks: 6 },
     // Meltdown: "time" of aura within "radius" for "dps", wearing cover by
     // "wear" every half second. 10% slower. Ends in a "blast" for "damage".
-    meltdown: { time: 6000, radius: 220, dps: 30, wear: 10, slow: 0.1, blast: 200, damage: 100, crater: 70 },
+    meltdown: { time: 6000, radius: 220, dps: 30, wear: 15, rockWear: 10, slow: 0.1, blast: 200, damage: 100, crater: 70 },
     // Warden. The beam reaches "range" and locks on to the tank nearest the aim
     // within "cone" radians. It heals a teammate "heal" a second. Field Medic
     // heals the Warden "medic" of the healing it gives.
@@ -401,7 +403,7 @@ const DuelKit = (() => {
     // "spread" radians apart at full ramp for "prism". Overheat: after "hold"
     // ms of firing, the beam stops for "cool".
     lance: { range: 520, top: 2.75, ramp: 2500, lens: 3000, lensReach: 1.5, prism: 4000, beams: 3, spread: 0.2, hold: 6000, cool: 1000 },
-    pane: { width: 100, range: 150, time: 4000, peak: 1.25, wall: 1.3 },
+    pane: { width: 100, range: 150, time: 4000, peak: 1.25, wall: 1.6, rock: 1.3 },
     // Shotguns fire "count" pellets across "spread" radians that drop after "range".
     pellets: {
       mirage: { count: 5, spread: 0.16, range: 380 },
@@ -518,7 +520,7 @@ const DuelKit = (() => {
     railgun: "Swap to the railgun (1s), then take one shot within 5s: a beam through walls for 125 damage, 0.1s after you click",
     incendiary: "For 3.5s, every 10 hits set the target on fire. Stacks fade one by one after 1.5s without hits. Minigun rounds don’t count",
     station: "Allies inside heal 5.4 HP every 0.25s and fire faster for 5s",
-    firepower: "Minigun for 6s that tears through cover. Hold fire to spin it up",
+    firepower: "Minigun for 6s that deals 3.2× damage to map cover. Hold fire to spin it up",
     ricochet: "Your next shot flies slower, bounces off walls for 2s and deals 25% more damage",
     mark: "Outline the nearest enemy through walls for 5s. Your next hit deals 40 more damage and stops it moving for 0.8s",
     supply: "Drops a crate that crushes cover and deals 140 damage. Drive over it for 75 extra health and 10% speed for 8s",
@@ -532,7 +534,7 @@ const DuelKit = (() => {
     swarm: "Each drone you have out splits into 3 homing micro-drones, 22 damage each. Needs at least one drone",
     heatvent: "Dump your Heat in a 190-unit ring: 40 damage plus 1.05 per Heat, and a push. More if it drives them into cover",
     thermite: "A slow slug that sticks. On cover it melts a hole after 1.2s, on a tank it burns for 90 and adds 4 Scorch",
-    meltdown: "6s aura that burns 30 damage a second and melts cover. The stream never overheats. Ends in a 100-damage blast",
+    meltdown: "6s aura that burns 30 damage a second and melts map cover for 15 every 0.5s. The stream never overheats. Ends in a 100-damage blast",
     tether: "Link to the teammate nearest your aim for 5s. You take 30% of the damage they take",
     bulkhead: "Drop a wall of 3 plates ahead of you, 250 health each, for 8s",
     overhaul: "Heal every teammate within 400 for 180 and clear burn, slows, stuns, Cold and Scorch",
@@ -542,7 +544,7 @@ const DuelKit = (() => {
     repel: "After 250 ms, push every enemy you've marked blue within 450 up to 250 away over 300 ms and slow them 25% for 0.7s. Into cover, it's stunned for 0.6s",
     flip: "After 250 ms, swap places over 400 ms with a marked enemy within 700, then Attract and Repel every marked enemy at once",
     lens: "For 3s your beam reaches 50% farther and keeps its ramp when you switch targets or lose sight",
-    pane: "Place a 100-wide light pane within 150 for 4s. Your beams through it reach +25% peak damage in the same 2.5s, including Prism at full power, and deal +30% to walls",
+    pane: "Place a 100-wide light pane within 150 for 4s. Your beams through it reach +25% peak damage in the same 2.5s, including Prism at full power, and deal +60% to map cover (+30% to deployed walls)",
     prism: "For 4s your beam splits into 3, each at full ramp",
     decoy: "Send out a copy of your tank that drives forward for 3s. Enemies can't tell which is real until it's hit",
     fade: "Invisible for up to 4s, until you fire. Moving faster than half speed shows a shimmer",

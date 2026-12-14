@@ -117,8 +117,8 @@ function crater(r, { x, y }, radius, rockDamage = ROCK.crater) {
   }
 }
 // Meltdown wears every piece of cover within "radius" by "amount".
-function melt(r, { x, y }, radius, amount) {
-  blastRocks(r, { x, y }, radius, amount);
+function melt(r, { x, y }, radius, amount, rockWear = amount) {
+  blastRocks(r, { x, y }, radius, rockWear);
   for (const { cover } of arena.shapes) {
     const dx = Math.max(cover.x - x, 0, x - cover.x - cover.w),
       dy = Math.max(cover.y - y, 0, y - cover.y - cover.h);
@@ -172,9 +172,10 @@ function round(r, b, wall) {
     const explosive = type === "hesh" || type === "breach";
     // Sapper's rivets do double damage to rocks, plates and Ramparts.
     const rivet = b.classId === "sapper" ? RIVET.deployables : 1;
-    return hurtRock(r, wall.block, b.damage * rivet * (explosive ? ROCK.blast : rounds[type] === undefined ? 1 : Math.max(1, rounds[type])));
+    const scale = explosive ? ROCK.blast : type === "minigun" ? SPEC.minigunRock : Math.max(1, rounds[type] ?? 1);
+    return hurtRock(r, wall.block, b.damage * rivet * scale);
   }
-  const amount = b.damage * (rounds[type] ?? guns[b.classId]);
+  const amount = b.damage * (rounds[type] ?? guns[b.classId]) * (type === "shell" ? SPEC.shellWear : 1);
   wear(r, wall.block, wall.x, wall.y, chip, (d) =>
     d < 8 ? amount : Math.max(0, (amount * (chip - d)) / (chip - 8)),
   );
