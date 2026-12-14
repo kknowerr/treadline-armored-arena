@@ -208,7 +208,7 @@ function inSight(r, viewer, p, now) {
     const a = Math.atan2(p.y - o.y, p.x - o.x),
       sx = -Math.sin(a),
       sy = Math.cos(a);
-    return [0, -24, 24].some((k) => !arena.hit(o.x, o.y, p.x + sx * k, p.y + sy * k));
+    return [0, -24, 24].some((k) => !arena.hit(o.x, o.y, p.x + sx * k, p.y + sy * k, "sight"));
   });
   r.sight ||= new Map();
   const key = (r.mode === "ffa" ? viewer.id : viewer.team) + ":" + p.id;

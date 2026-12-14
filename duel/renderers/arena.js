@@ -333,7 +333,9 @@ const REACH = 6000;
 let shade = null;
 function castFrom(eye) {
   const path = new Path2D();
-  for (const [a, b, w, h] of DuelMap.walls) {
+  for (const wall of DuelMap.walls) {
+    if (wall[7]) continue; // Mountaineer boulders block movement only, not sight.
+    const [a, b, w, h] = wall;
     if (eye.x > a && eye.x < a + w && eye.y > b && eye.y < b + h) continue;
     const c = [[a, b], [a + w, b], [a + w, b + h], [a, b + h]];
     // Outward normals of the edges c0-c1, c1-c2, c2-c3, c3-c0.
