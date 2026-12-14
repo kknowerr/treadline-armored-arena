@@ -2368,8 +2368,7 @@ test("guns chip at cover, explosives carve holes, and the border holds", () => {
   }
   assert(dug.artillery > 20, JSON.stringify(dug));
   assert(dug.enforcer > dug.soldier && dug.soldier > 0, JSON.stringify(dug));
-  for (const id of ["scout", "tesla", "gunner", "flanker"])
-    assert(dug[id] <= 3, JSON.stringify(dug));
+  assert.deepEqual([dug.scout, dug.tesla, dug.gunner, dug.flanker], [2, 2, 0, 4]);
 
   const r = { map: "yard", players: new Map() };
   arena.use("yard");
@@ -4588,6 +4587,33 @@ test("queued input compression never advances combat more than once per tick", (
   assert.equal(a.x, 2012);
 });
 
+test("remote playback learns repeated bursts, drains after recovery and forgets stalls", async () => {
+  const { networkClock } = await import("./network-clock.js");
+  const clock = networkClock();
+  let i = 0, arrival = 0, previous = -Infinity;
+  // Ordered WebSocket delivery. Every twelfth snapshot is 40ms late,
+  // holding the following packet with it. Render at 120 Hz.
+  for (let frame = 0; frame < 1200; frame++) {
+    const now = frame * 1000 / 120;
+    while (true) {
+      const stamp = i * 1000 / 30;
+      const next = Math.max(arrival, stamp + (i < 150 && i % 12 === 6 ? 40 : 0));
+      if (next > now) break;
+      clock.sample(next, stamp);
+      arrival = next;
+      i++;
+    }
+    const cursor = clock.drawTime(now);
+    assert(cursor >= previous && cursor <= (i - 1) * 1000 / 30);
+    if (frame >= 240 && frame < 600) assert(cursor - previous > 4);
+    previous = cursor;
+  }
+  assert(clock.delay >= 35 && clock.delay < 36);
+  clock.sample(12000, 12000);
+  clock.sample(12033, 12033);
+  assert(clock.delay < 50);
+});
+
 test("remote playback eases jitter corrections without extrapolating past the last update", async () => {
   const { networkClock } = await import("./network-clock.js");
   const clock = networkClock();
@@ -4656,4 +4682,39 @@ test("MVP rewards each mode's priorities and breaks ties consistently", async ()
   const c = {...a,id:"c",deaths:1};
   assert.equal(pick("duel",0,[a,c]),c);
   assert.equal(pick("duel",0,[{...a,id:"z"},a]),a);
+});
+
+test("map cover buffs leave HESH and deployed cover damage intact", () => {
+  const Walls = require("./walls.cjs"), { meltdown, pane } = require("./loadouts.js").demo;
+  arena.use("yard");
+  const cover = arena.shapes.find(s => s.cover.h > 200).cover;
+  const [x, y] = arena.middle(cover, 0);
+  const hit = (kind, classId = "gunner") => {
+    const r = { map: "yard" };
+    Walls.round(r, { kind, classId, damage: 10 }, { x, y, block: cover.id });
+    return r.walls.worn[cover.id][0];
+  };
+  assert(Math.abs(hit("shell") - 4.05) < 1e-5);
+  assert(Math.abs(hit("shell", "soldier") - 8.1) < 1e-5);
+  assert.equal(hit("minigun"), 32);
+  assert.equal(hit("hesh"), 13);
+  assert.equal(pane.wall, 1.6);
+  const rock = { id: "one", x, y, s: 30, hp: 100 };
+  const r = { map: "yard", rocks: [rock] };
+  Walls.round(r, { kind: "minigun", damage: 10 }, { block: "rone" });
+  assert.equal(rock.hp, 76);
+  Walls.melt(r, { x, y }, meltdown.radius, meltdown.wear, meltdown.rockWear);
+  assert.equal(rock.hp, 66);
+  assert.equal(r.walls.worn[cover.id][0], 15);
+});
+
+test("only the attacker gets a confirmed hit and shield feedback reflects absorption", () => {
+  const { a, b, r } = duel();
+  const messages = [];
+  for (const p of [a,b]) p.ws = { readyState: 1, bufferedAmount: 0, send: json => messages.push(JSON.parse(json)) };
+  b.barrierHp = 10;
+  for (let i = 0; i < 2; i++)
+    require("./combat.cjs").applyDamage(r, b, 20, b.x, b.y, false, { by: a, pierce: true });
+  assert.deepEqual(messages.filter(m => m.type === "damage").map(m => [!!m.confirmed, m.shield]),
+    [[true,true],[false,true],[true,false],[false,false]]);
 });
