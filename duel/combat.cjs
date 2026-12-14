@@ -433,6 +433,7 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1, map = "yard") {
     cold: 0,
     coldUntil: 0,
     vaultUntil: 0,
+    onRockWall: false,
     vaultBoostUntil: 0,
     burstLeft: 0,
     burstAt: 0,

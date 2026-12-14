@@ -3065,10 +3065,13 @@ test("Mountaineer: bursts, the Ice-a-Rang both ways, Rock Wall and Ice³ Cold", 
   assert(b.x < from);
   // Its own wall: Mountaineer hops over it and speeds up.
   Object.assign(b, { x: 2450, y: 2700 });
+  const vaults = new Set();
   for (let i = 0; i < 70; i++) {
     a.queue.push({ seq: 100 + i, x: 1, y: 0, angle: 0 });
     tick(r, start + 4800 + (i * 1000) / 60);
+    if (a.vaultUntil) vaults.add(a.vaultUntil);
   }
+  assert.equal(vaults.size, 1);
   assert(a.x > 2340);
   assert(a.vaultBoostUntil > start + 4800);
   // The pick flies straight through a Rock Wall.

@@ -204,11 +204,15 @@ function stepPlayer(r, p, now, shoot) {
     }
   }
   if (p.icicles && !(p.iceUntil > now)) p.icicles = 0;
-  if (p.alive && !(p.vaultUntil > now) && arena.onOwnRock(p)) {
+  // Treat adjacent boulders as one crossing. Slows or a pause on top
+  // of the wall must not restart the action lock when the vault expires.
+  const touching = p.alive && !!arena.onOwnRock(p);
+  if (touching && !p.onRockWall && !(p.vaultUntil > now)) {
     p.vaultUntil = now + ROCK.vault;
     p.vaultBoostUntil = now + ROCK.vault + ROCK.boostTime;
     p.burstLeft = 0;
   }
+  p.onRockWall = touching;
 }
 
 module.exports = { use, step, stepPlayer, addCold, orbitAngle };
