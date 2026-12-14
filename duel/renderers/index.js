@@ -534,7 +534,7 @@ export function drawCombatEvents(ctx, events, s) {
 export const accents = {
   soldier: "#ffbb25", tesla: "#a376ff", enforcer: "#ff3e91",
   flanker: "#00f5ce", artillery: "#ff641b", scout: "#bbff29",
-  gunner: "#f4faff", tracker: "#22ed56", mountaineer: "#83e6ff",
+  gunner: "#585d64", tracker: "#22ed56", mountaineer: "#83e6ff",
   hive: "#fcff00", flamer: "#e40a27", warden: "#6effaa",
   lodestone: "#ff384e", lancer: "#336dff", juggernaut: "#ed54ff",
   sapper: "#d58e48", mirage: "#b28cff",
