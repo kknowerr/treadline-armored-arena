@@ -1,5 +1,6 @@
 import {controlHud,drawControl} from "./control.js";
-import { networkClock } from "./network-clock.js";
+import { drawFlightTrail } from "./renderers/projectiles.js";
+import { networkClock, snapshotGate, firstFlight, movementShare, launchLength } from "./network-clock.js";
 import { insignia, itemMarks } from "./armory-icons.js";
 import {
   drawYard,
@@ -71,7 +72,7 @@ let previous = performance.now(),
   smoothY = 0,
   ping = 0,
   retry = 400;
-const netClock = networkClock();
+let netClock = networkClock(), acceptSnapshot = snapshotGate();
 let hostHz = 0, tickPeak = 0, lastMeter = 0, painted = 0, received = 0;
 function networkMeter(now) {
   if ($("networkMeter").hidden) return;
@@ -601,6 +602,8 @@ function connect() {
       return;
     }
     if (m.type === "joined") {
+      acceptSnapshot = snapshotGate();
+      netClock = networkClock();
       seat = m.spectator
         ? { id: m.id, code: m.code, spectator: true }
         : { id: m.id, code: m.code, token: m.token };
@@ -749,6 +752,7 @@ function rebuildCover(m, now) {
   }
 }
 function updateState(m, now) {
+  if (!acceptSnapshot(m.seq)) return;
   // A spectator sees through whichever tank it follows.
   if (seat.spectator && m.spectating && m.spectating.follow !== seat.id) {
     seat.id = m.spectating.follow;
@@ -1613,7 +1617,22 @@ function inputStep(now) {
       flushInputs();
       act("rocket");
     }
-    events.push({ type: "shot", id: seat.id, start: now });
+    const shot = { type: "shot", id: seat.id, start: now };
+    events.push(shot);
+    const cls = predicted.classId, speed = DuelKit.classes[cls].bulletSpeed;
+    if (!$("motion").checked && speed && !DuelKit.demo.pellets[cls] && !predicted.bounceReady &&
+        !(predicted.stunnedUntil > time || predicted.vaultUntil > time ||
+          predicted.blitzEnd > time || predicted.hammerSwingUntil > time)) {
+      const reach = artillery ? DuelKit.demo.rocket.muzzle : 60;
+      const x = predicted.x + smoothX, y = predicted.y + smoothY;
+      const dx = Math.cos(aim), dy = Math.sin(aim);
+      const side = cls === "gunner" ? -(predicted.barrel || 1) * 12 : 0;
+      const mx = x + dx * reach - dy * side, my = y + dy * reach + dx * side;
+      const wall = DuelMap.hit(x, y, mx + dx * speed / 60, my + dy * speed / 60);
+      const clearance = wall ? wall.t * (reach + speed / 60) - reach : speed / 60;
+      if (clearance > 0) shot.launch = { mx, my, angle: aim, speed, clearance,
+        seq: i.seq, life: predicted.life, cls };
+    }
   }
 }
 function blended(a, b, q) {
@@ -1633,6 +1652,7 @@ function blended(a, b, q) {
 // Immutable snapshots are reused across display frames. Index busy volleys
 // once, keeping the tiny-list path allocation-free.
 const bulletIndexes = new WeakMap();
+const nextSample = new WeakMap();
 function previousBullet(list, id) {
   if (list.length < 12) return list.find(b => b.id === id);
   let index = bulletIndexes.get(list);
@@ -1645,8 +1665,13 @@ function previousBullet(list, id) {
 }
 function render(now, elapsed) {
   const drawTime = netClock.drawTime(now);
-  const end = frames.find((f) => f.serverTime >= drawTime) || latest,
-    begin = frames[Math.max(0, frames.indexOf(end) - 1)] || end;
+  const found = frames.findIndex(f => f.serverTime >= drawTime);
+  const index = found < 0 ? frames.length - 1 : found;
+  const end = frames[index] || latest, begin = frames[index - 1] || end;
+  // Freeze the curve on first use. A packet arriving halfway through a
+  // segment must not retroactively change its tangent.
+  if (!nextSample.has(end)) nextSample.set(end, frames[index + 1]);
+  const before = frames[index - 2], after = nextSample.get(end);
   const q = Math.max(
     0,
     Math.min(
@@ -1678,7 +1703,15 @@ function render(now, elapsed) {
     local.y -= dashFrame.dy * remaining;
   }
   // The host sends no position for a hidden tank.
-  const players = interp("players")
+  const players = end.players.map(b => {
+    const a = begin.players.find(p => p.id === b.id);
+    if (!a || b.id === seat.id || a.hidden || b.hidden || a.polarMove || b.polarMove ||
+        a.dashTicks || b.dashTicks || !a.alive || !b.alive) return blended(a, b, q);
+    const share = movementShare(before?.players.find(p => p.id === b.id), a, b,
+      after?.players.find(p => p.id === b.id), q, end.serverTime - begin.serverTime,
+      begin.serverTime - before?.serverTime, after?.serverTime - end.serverTime);
+    return blended(a, b, share);
+  })
     .filter((p) => !p.hidden)
     .map((p) => {
       if (p.id !== seat.id) return p;
@@ -1740,11 +1773,41 @@ function render(now, elapsed) {
     ally: (id) =>
       latest.players.find((p) => p.id === id)?.team === local.team,
   };
-  const bullets = end.bullets.map((b) => {
-      const a = previousBullet(begin.bullets, b.id);
-      return a && b.turn && a.bounces !== b.bounces ? bounced(a, b, q) : blended(a, b, q);
-    }),
-    missiles = interp("missiles"),
+  const bullets = [];
+  for (const b of end.bullets) {
+    const a = previousBullet(begin.bullets, b.id);
+    if (!a) {
+      const fresh = firstFlight(b, begin.serverTime, end.serverTime, drawTime);
+      if (fresh) bullets.push(fresh);
+    } else if (b.turn && a.bounces !== b.bounces) {
+      bullets.push(bounced(a, b, q));
+    } else {
+      const sample = blended(a, b, q);
+      if (Number.isFinite(a.travel) && Number.isFinite(b.travel))
+        sample.travel = a.travel + (b.travel - a.travel) * q;
+      bullets.push(sample);
+    }
+  }
+  // Let the last illuminated trail die away at the last known location.
+  // No reconstructed projectile can fly through a wall or signal damage.
+  if (!scene.reducedMotion && begin !== end && q < 1 && end.serverTime - begin.serverTime <= 100) {
+    for (const a of begin.bullets) {
+      if (!previousBullet(end.bullets, a.id)) drawFlightTrail(ctx, camera, a, 1 - q, scene.ally(a.owner));
+    }
+  }
+  if (!scene.reducedMotion && local.alive && !seat.spectator && !latest.held && latest.phase === "fight") {
+    const ack = end.players.find(p => p.id === seat.id)?.lastProcessedInput;
+    for (const e of events) {
+      const shot = e.launch, age = now - e.start;
+      if (!shot || shot.seq <= ack || shot.life !== local.life || shot.cls !== local.classId) continue;
+      const length = launchLength(age, shot.speed, shot.clearance);
+      if (length > 0) drawFlightTrail(ctx, camera, {
+        x: shot.mx + length * Math.cos(shot.angle), y: shot.my + length * Math.sin(shot.angle),
+        angle: shot.angle, travel: length, kind: shot.cls === "artillery" ? "rocket" : "shell",
+      }, 1 - age / 100);
+    }
+  }
+  const missiles = interp("missiles"),
     picks = end.picks ? interp("picks") : [];
   scene.picks = picks;
   scene.hive = end.hive ? interp("hive") : [];

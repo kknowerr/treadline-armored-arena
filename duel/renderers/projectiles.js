@@ -5,9 +5,12 @@ export function drawProjectileSet(ctx, s) {
   const { bullets, missiles, grenades, fields, camera, time } = s;
   for (const f of fields)
     if (f.mode !== "smoke") field(ctx, carried(f, s), s, fading(f, s));
-  for (const b of bullets)
+  for (const b of bullets) {
+    if (!s.reducedMotion && b.classId !== "tracker" && !b.pellet && !b.miniGun)
+      drawFlightTrail(ctx, camera, b, 0.72, s.ally(b.owner));
     if (b.kind === "rocket") missile(ctx, b, camera, s.ally(b.owner));
     else bullet(ctx, b, camera, s.ally(b.owner));
+  }
   for (const m of missiles) missile(ctx, m, camera, s.ally(m.owner));
   for (const g of grenades) grenade(ctx, g, camera);
 }
@@ -85,6 +88,31 @@ const TEAM = {
   ally: { fill: "#2aa7df", edge: "#17739b", glow: "#9fdcf5" },
   foe: { fill: "#d95f59", edge: "#8f3430", glow: "#f5b0a8" },
 };
+// Draw in unit coordinates so all rounds on a team share one gradient.
+// The trail never extends behind the muzzle or across a ricochet.
+const wakes = new Map();
+export function drawFlightTrail(ctx, camera, b, opacity, ally = true) {
+  const distance = b.turn ? Math.hypot(b.x - b.turn.x, b.y - b.turn.y) : b.travel;
+  const length = Math.min(distance, 110, b.vx == null ? distance : Math.hypot(b.vx, b.vy) * 0.049);
+  if (!(length > 1)) return;
+  const color = b.kind === "rocket" ? "#ffbc57" : ally ? TEAM.ally.glow : TEAM.foe.glow;
+  if (!wakes.has(color)) {
+    const wake = ctx.createLinearGradient(-1, 0, 0, 0);
+    wake.addColorStop(0, color + "00");
+    wake.addColorStop(1, color);
+    wakes.set(color, wake);
+  }
+  ctx.save();
+  ctx.translate(b.x - camera.x, b.y - camera.y);
+  ctx.rotate(b.angle);
+  ctx.scale(length, 1);
+  ctx.fillStyle = wakes.get(color);
+  ctx.globalAlpha *= opacity;
+  ctx.fillRect(-1, -1, 1, 2);
+  ctx.globalAlpha *= 0.22;
+  ctx.fillRect(-1, -4, 1, 8);
+  ctx.restore();
+}
 function bullet(ctx, b, c, ally) {
   const t = ally ? TEAM.ally : TEAM.foe;
   const x = b.x - c.x,

@@ -4587,6 +4587,51 @@ test("queued input compression never advances combat more than once per tick", (
   assert.equal(a.x, 2012);
 });
 
+test("snapshot gate rejects duplicates and late states and resets on rejoin", async () => {
+  const { snapshotGate } = await import("./network-clock.js");
+  const accept = snapshotGate();
+  assert.deepEqual([1, 2, 4, 3, 4, NaN, 5].map(accept), [true, true, true, false, false, false, true]);
+  assert(snapshotGate()(1));
+});
+
+test("first visible flight starts at the muzzle and never rewinds a previously hidden or turning shot", async () => {
+  const { firstFlight, launchLength } = await import("./network-clock.js");
+  const b = Object.freeze({ x: 150, y: 20, angle: 0, born: 1030, travel: 50 });
+  assert.equal(firstFlight(b, 1000, 1040, 1005), null);
+  const start = b.born - 1000 / 60;
+  for (let i = 0; i <= 12; i++) {
+    const shot = firstFlight(b, 1000, 1040, start + (1040 - start) * i / 12);
+    assert(Math.abs(shot.x - (100 + 50 * i / 12)) < 1e-8);
+    assert.equal(shot.y, 20);
+  }
+  for (const other of [{...b, born: 999}, {...b, turn: {x:120,y:20}}, {...b, seeking:true}])
+    assert.equal(firstFlight(other, 1000, 1040, 1015), other);
+  assert.equal(firstFlight(b, 1000, 1200, 1030), b);
+  assert(launchLength(0, 1500, 25) > 0);
+  assert.equal(launchLength(20, 1500, 3), 3);
+  assert(launchLength(95, 1500, 1000) <= 25);
+  assert.equal(launchLength(100, 1500, 25), 0);
+});
+
+test("remote movement eases reversals within the server segment and ignores hidden history", async () => {
+  const { movementShare } = await import("./network-clock.js");
+  const tank = x => ({ x, y: 0, life: 1, alive: true });
+  const share = (l, r, q) => movementShare(l, tank(0), tank(10), r, q, 33, 33, 33);
+  assert.equal(share(tank(-10), tank(20), .3), .3);
+  assert(share(tank(0), tank(20), .3) < .3);
+  assert(share(tank(-10), tank(0), .7) > .7);
+  assert.equal(share({hidden:true}, {...tank(0), life:2}, .3), .3);
+  for (const l of [-80, -10, 0, 10]) for (const r of [-10, 0, 10, 90]) {
+    let last = 0;
+    for (let i = 0; i <= 100; i++) {
+      const value = share(tank(l), tank(r), i / 100);
+      assert(value >= last && value <= 1);
+      last = value;
+    }
+    assert.equal(last, 1);
+  }
+});
+
 test("remote playback learns repeated bursts, drains after recovery and forgets stalls", async () => {
   const { networkClock } = await import("./network-clock.js");
   const clock = networkClock();

@@ -54,3 +54,51 @@ export function networkClock() {
   };
   return clock;
 }
+
+// Pure playback helpers. All timestamps below are on the simulation timeline.
+// Stay on the straight segment accepted by the server, easing starts, stops
+// and reversals without rounding a corner through cover.
+export function movementShare(before, a, b, after, q, span, left, right) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const d2 = dx * dx + dy * dy;
+  if (!(d2 > 0) || d2 > 80 ** 2 || span <= 0 || span > 100) return q;
+  function tangent(p, base, dt, sign) {
+    if (!p || p.hidden || p.life !== base.life || p.wingSide !== base.wingSide ||
+        !p.alive || !(dt > 0 && dt <= 100)) return 1;
+    const ratio = sign * ((p.x - base.x) * dx + (p.y - base.y) * dy) * span / (dt * d2);
+    return ratio > 0 ? 2 * ratio / (1 + ratio) : 0;
+  }
+  const start = tangent(before, a, left, -1), end = tangent(after, b, right, 1);
+  return q + q * (1 - q) * ((1 - q) * (start - 1) - q * (end - 1));
+}
+
+// A fresh round has already travelled one or more fixed steps when first seen.
+// Reconstruct just that first segment. Never rewind an old round entering view
+// or trace backwards through a turn. The first step happens on the birth tick.
+export function firstFlight(b, begin, end, time) {
+  if (!(b.born >= begin && b.born <= end && end > begin && end - begin <= 100) ||
+      b.turn || b.seeking || !(b.travel > 0) || time >= end) return b;
+  const start = Math.max(begin, b.born - 1000 / 60);
+  if (time < start) return null;
+  const travel = b.travel * ((time - start) / (end - start));
+  const back = b.travel - travel;
+  return { ...b, travel, x: b.x - Math.cos(b.angle) * back, y: b.y - Math.sin(b.angle) * back };
+}
+
+// A short-lived local streak joins the muzzle to the first server sample.
+// It never creates a predicted entity, generates a hit or survives its input ack.
+export function launchLength(age, speed, clearance) {
+  if (age < 0 || age >= 100 || !(speed > 0)) return 0;
+  return Math.min(clearance, speed / 60 * (1 - Math.exp(-(age + 4) / 18)));
+}
+
+// Each join starts a fresh sequence. A future unordered snapshot transport
+// can pass complete states through the same gate before applying any changes.
+export function snapshotGate() {
+  let highest = -1;
+  return seq => {
+    if (!Number.isSafeInteger(seq) || seq <= highest) return false;
+    highest = seq;
+    return true;
+  };
+}
