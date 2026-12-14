@@ -25,10 +25,10 @@ const Mirage = require("./mirage.cjs");
 const Juggernaut = require("./juggernaut.cjs");
 const CRATERS = DEMO.wall.craters;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const broadcast = (r, o) => {
+const broadcast = (r, o, confirmTo) => {
   const msg = JSON.stringify(o);
   for (const p of r.players.values())
-    if (p.ws?.readyState === 1 && p.ws.bufferedAmount < 65536) p.ws.send(msg);
+    if (p.ws?.readyState === 1 && p.ws.bufferedAmount < 65536) p.ws.send(p === confirmTo ? JSON.stringify({ ...o, confirmed: true }) : msg);
 };
 function roomCode() {
   const c = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -634,7 +634,8 @@ function applyDamage(
   p.matchStats.taken += damage;
   if (by && by.team !== p.team) by.matchStats.dealt += damage;
   p.cloakUntil = 0;
-  broadcast(r, { type: "damage", id: p.id, amount, x: x ?? p.x, y: y ?? p.y });
+  broadcast(r, { type: "damage", id: p.id, shield: guarded + shielded > 0, amount, x: x ?? p.x, y: y ?? p.y },
+    by?.team !== p.team ? by : undefined);
   if (r.training) {
     r.training.record(p, damage, now);
     return damage;

@@ -72,7 +72,7 @@ function beam(r, p, now, gap, hitBy, emit) {
     }
     const enhanced = r.panes?.some(k => k.owner === p.id && k.end > now && crosses(p, end, k));
     hits.push({ enhanced, id: o?.id || null, x: Math.round(end.x), y: Math.round(end.y) });
-    if (wall) Walls.round(r, { classId: "lancer", kind: "lance", damage: base * (enhanced ? PANE.wall : 1), x: wall.x, y: wall.y }, wall);
+    if (wall) Walls.round(r, { classId: "lancer", kind: "lance", damage: base * (enhanced ? (arena.isRock(wall.block) ? PANE.rock : PANE.wall) : 1), x: wall.x, y: wall.y }, wall);
     if (prism || !o) continue;
     // The ramp starts over on a new target or once the beam lost it, unless
     // Focus Lens is on.

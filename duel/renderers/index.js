@@ -411,6 +411,25 @@ export function drawCombatEvents(ctx, events, s) {
     }
     if (e.type === "damage" && age < 620) {
       ctx.save();
+      // Only confirmed hits by the local player get the four corner ticks.
+      if (age < 185 && e.confirmed) {
+        ctx.save();
+        ctx.translate(e.x - s.camera.x, e.y - s.camera.y);
+        ctx.globalAlpha = Math.min(1, (185 - age) / 80);
+        const gap = s.reducedMotion ? 9 : 6 + age * .04;
+        ctx.beginPath();
+        for (const x of [-1, 1]) for (const y of [-1, 1]) {
+          ctx.moveTo(x * gap, y * gap);
+          ctx.lineTo(x * (gap + 7), y * (gap + 7));
+        }
+        ctx.strokeStyle = "#101823";
+        ctx.lineWidth = 5;
+        ctx.stroke();
+        ctx.strokeStyle = e.shield ? "#68eaff" : e.amount >= 40 ? "#ffc05a" : "#ffffff";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.globalAlpha = Math.min(1, (620 - age) / 200);
       ctx.font = "15px 'Black Ops One', system-ui";
       ctx.textAlign = "center";

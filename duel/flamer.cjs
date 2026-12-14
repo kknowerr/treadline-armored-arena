@@ -221,7 +221,7 @@ function stepPlayer(r, p, now, hitBy, emit) {
       for (const o of foes(r, p))
         if (Math.hypot(o.x - p.x, o.y - p.y) <= MELT.radius + 30) hitBy(p)(r, o, MELT.dps / 4, o.x, o.y, false, { ult: true });
       Hive.zone(r, p, p.x, p.y, MELT.radius, MELT.dps / 4, emit, now);
-      if (Math.round((p.meltNext - p.meltdownUntil) / 250) % 2 === 0) Walls.melt(r, p, MELT.radius, MELT.wear);
+      if (Math.round((p.meltNext - p.meltdownUntil) / 250) % 2 === 0) Walls.melt(r, p, MELT.radius, MELT.wear, MELT.rockWear);
     }
   } else if (p.meltdownUntil && now >= p.meltdownUntil) {
     p.meltdownUntil = 0;
