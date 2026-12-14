@@ -4510,3 +4510,77 @@ test("Each active tank has a distinct, finite wreck animation that expires", asy
   }
   assert.equal(paths.size, ids.length);
 });
+
+test("input bursts shed stale repeats, preserving turns, fire taps, dash and the newest aim", () => {
+  const { enqueue } = require("./latency.cjs");
+  const queue = [];
+  const add = (seq, extra) => enqueue(queue, { seq, x: 1, y: 0, fire: false, angle: seq / 10, ...extra });
+  for (let i = 1; i <= 8; i++) add(i);
+  assert.deepEqual(queue.map(i => i.seq), [6, 7, 8]);
+  add(9, { fire: true });
+  add(10, { dash: 0 });
+  add(11, { x: -1 });
+  assert.deepEqual(queue.map(i => i.seq), [8, 9, 10, 11]);
+  assert.equal(queue[1].angle, 0.9);
+  assert.equal(queue[2].dash, 0);
+  for (let i = 12; i <= 40; i++) add(i, { x: i % 2 ? -1 : 1 });
+  assert.equal(queue.length, 12);
+  assert.equal(queue.at(-1).seq, 40);
+});
+
+test("queued input compression never advances combat more than once per tick", () => {
+  const { enqueue } = require("./latency.cjs");
+  const { r, a, start } = duel();
+  Object.assign(a, { x: 2000, y: 2500 });
+  for (let seq = 1; seq <= 8; seq++) enqueue(a.queue, { seq, x: 1, y: 0, angle: 0 });
+  tick(r, start);
+  assert.equal(a.x, 2004);
+  assert.equal(a.lastProcessedInput, 6);
+  tick(r, start + 17);
+  tick(r, start + 34);
+  assert.equal(a.lastProcessedInput, 8);
+  assert.equal(a.x, 2012);
+});
+
+test("remote playback eases jitter corrections without extrapolating past the last update", async () => {
+  const { networkClock } = await import("./network-clock.js");
+  const clock = networkClock();
+  clock.sample(0, 10000);
+  clock.sample(33, 10033);
+  const first = clock.drawTime(48);
+  clock.sample(64, 10066);
+  const second = clock.drawTime(64);
+  assert(second - first >= 14.39 && second - first <= 17.61);
+  assert.equal(clock.drawTime(64), second);
+  assert.equal(clock.drawTime(300), 10066);
+  clock.sample(700, 10700);
+  assert.equal(clock.drawTime(700), 10650);
+});
+
+test("a slow frame retains all its fixed steps without accelerating the tank", () => {
+  const { enqueue } = require("./latency.cjs");
+  const { r, a, start } = duel();
+  Object.assign(a, { x: 2000, y: 2500 });
+  for (let frame = 0; frame < 5; frame++) {
+    for (let i = 0; i < 4; i++)
+      enqueue(a.queue, { seq: frame * 4 + i + 1, x: 1, y: 0, angle: 0 }, 4);
+    assert.equal(a.queue.length, 4);
+    for (let i = 0; i < 4; i++) tick(r, start + (frame * 4 + i) * 1000 / 60);
+  }
+  assert.equal(a.x, 2080);
+  assert.equal(a.lastProcessedInput, 20);
+});
+
+test("Polar Flip keeps both moving hitboxes inside the arena beside the top edge", () => {
+  const { a, b, r, start, use } = duel("lodestone", "soldier");
+  const y = arena.bounds.y + 30;
+  Object.assign(a, { x: 2050, y });
+  Object.assign(b, { x: 2550, y, pol: "red", polBy: a.id, polUntil: start + 5000 });
+  use(a, "flip");
+  for (let ms = 250; ms <= 650; ms += 20) {
+    tick(r, start + ms);
+    for (const p of [a, b]) assert(arena.inside(p.x, p.y, 30), p.classId + " at " + ms);
+  }
+  assert.equal(Math.round(a.x), 2550);
+  assert.equal(Math.round(b.x), 2050);
+});
