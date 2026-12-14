@@ -1543,6 +1543,19 @@ function blended(a, b, q) {
         a[k] + Math.atan2(Math.sin(b[k] - a[k]), Math.cos(b[k] - a[k])) * q;
   return result;
 }
+// Immutable snapshots are reused across display frames. Index busy volleys
+// once, keeping the tiny-list path allocation-free.
+const bulletIndexes = new WeakMap();
+function previousBullet(list, id) {
+  if (list.length < 12) return list.find(b => b.id === id);
+  let index = bulletIndexes.get(list);
+  if (!index) {
+    index = new Map();
+    for (const bullet of list) index.set(bullet.id, bullet);
+    bulletIndexes.set(list, index);
+  }
+  return index.get(id);
+}
 function render(now, elapsed) {
   const drawTime = netClock.drawTime(now);
   const end = frames.find((f) => f.serverTime >= drawTime) || latest,
@@ -1641,7 +1654,7 @@ function render(now, elapsed) {
       latest.players.find((p) => p.id === id)?.team === local.team,
   };
   const bullets = end.bullets.map((b) => {
-      const a = begin.bullets.find((a) => a.id === b.id);
+      const a = previousBullet(begin.bullets, b.id);
       return a && b.turn && a.bounces !== b.bounces ? bounced(a, b, q) : blended(a, b, q);
     }),
     missiles = interp("missiles"),

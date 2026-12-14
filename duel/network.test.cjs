@@ -4580,6 +4580,33 @@ test("queued input compression never advances combat more than once per tick", (
   assert.equal(a.x, 2012);
 });
 
+test("remote playback learns repeated bursts, drains after recovery and forgets stalls", async () => {
+  const { networkClock } = await import("./network-clock.js");
+  const clock = networkClock();
+  let i = 0, arrival = 0, previous = -Infinity;
+  // Ordered WebSocket delivery. Every twelfth snapshot is 40ms late,
+  // holding the following packet with it. Render at 120 Hz.
+  for (let frame = 0; frame < 1200; frame++) {
+    const now = frame * 1000 / 120;
+    while (true) {
+      const stamp = i * 1000 / 30;
+      const next = Math.max(arrival, stamp + (i < 150 && i % 12 === 6 ? 40 : 0));
+      if (next > now) break;
+      clock.sample(next, stamp);
+      arrival = next;
+      i++;
+    }
+    const cursor = clock.drawTime(now);
+    assert(cursor >= previous && cursor <= (i - 1) * 1000 / 30);
+    if (frame >= 240 && frame < 600) assert(cursor - previous > 4);
+    previous = cursor;
+  }
+  assert(clock.delay >= 35 && clock.delay < 36);
+  clock.sample(12000, 12000);
+  clock.sample(12033, 12033);
+  assert(clock.delay < 50);
+});
+
 test("remote playback eases jitter corrections without extrapolating past the last update", async () => {
   const { networkClock } = await import("./network-clock.js");
   const clock = networkClock();
