@@ -3564,7 +3564,7 @@ test("Lodestone: rounds mark red and blue, Attract pulls, Repel pushes, Polar Fl
   assert.equal(a.x, x);
 });
 
-test("Lancer: the beam ramps up, overheats, Focus Lens reaches farther, Vent Dash leaves a burning trail", () => {
+test("Lancer: the beam ramps up, overheats, Focus Lens reaches farther, Light Pane stays at the cursor", () => {
   const { a, b, r, use, start } = duel("lancer", "soldier");
   Object.assign(a, { x: 2000, y: 2500, angle: 0 });
   Object.assign(b, { x: 2400, y: 2500 });
@@ -3587,12 +3587,47 @@ test("Lancer: the beam ramps up, overheats, Focus Lens reaches farther, Vent Das
   holdFire(r, a, start, 9000, 30);
   assert(b.hp < b.maxHp);
   a.cooldowns = {};
-  use(a, "ventdash", 15000, Math.PI / 2);
-  const y = a.y;
-  holdFire(r, a, start, 15000, 0);
-  for (let i = 0; i < 40; i++) tick(r, start + 15000 + (i * 1000) / 60);
-  assert(a.y - y > 100);
-  assert(r.trails.length > 0);
+  action(r, a, { type: "pane", range: 90, angle: Math.PI / 2, life: a.life }, start + 15000);
+  assert.equal(a.cooldowns.pane, start + 25000);
+  assert.equal(r.panes[0].y, a.y + 90);
+  assert(!a.dashTicks);
+  assert(arena.clear(r.panes[0].x, r.panes[0].y));
+  tick(r, start + 19000);
+  assert.equal(r.panes.length, 0);
+});
+
+test("Light Pane keeps the ramp time, boosts crossing Prism rays and increases wall damage", () => {
+  const { a, b, r, start } = duel("lancer", "soldier");
+  const L = require("./lancer.cjs");
+  Object.assign(a, { x: 2000, y: 2500, angle: 0 });
+  Object.assign(b, { x: 2400, y: 2500 });
+  action(r, a, { type: "pane", range: 900, angle: 0, life: a.life }, start);
+  const pane = r.panes[0];
+  assert.equal(pane.x, 2150);
+  let amount;
+  const fire = ms => L.beam(r, a, start + ms, 100, () => (room, target, damage) => { amount = damage; }, () => {});
+  fire(0);
+  assert.equal(amount, 4);
+  for (let i = 100; i <= 2500; i += 100) fire(i);
+  assert.equal(amount, 13.75);
+  pane.y += 51;
+  fire(2600);
+  assert.equal(amount, 11);
+  pane.y -= 51;
+  a.prismUntil = start + 2800;
+  fire(2700);
+  assert.equal(amount, 13.75);
+  assert(a.lanceHits.every(h => h.enhanced));
+  b.x = 2100;
+  fire(2800);
+  assert(!a.lanceHits[0].enhanced);
+  b.x = 2400;
+  r.rocks = [{ id: "test", x: 2300, y: 2500, owner: b.id, s: 50, hp: 100 }];
+  require("./walls.cjs").syncRocks(r);
+  fire(2900);
+  assert.equal(r.rocks[0].hp, 94.8);
+  fire(4000);
+  assert.equal(r.rocks[0].hp, 90.8);
 });
 
 test("Hive drones orbit wide and anything hurts them, Recall Screen included", () => {

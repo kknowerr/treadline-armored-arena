@@ -10,7 +10,7 @@ import { drawStream, drawHeatState, drawSlug } from "./flamer.js";
 import { drawBeam, drawTether, drawOverhaul } from "./warden.js";
 import { drawBunker, drawTrips } from "./sapper.js";
 import { drawMagneticWake, drawPolarityMark, drawPolarity, pulseDuration } from "./lodestone.js";
-import { drawLance, drawLens, drawTrails } from "./lancer.js";
+import { drawLance, drawLens, drawPanes } from "./lancer.js";
 import { veil, drawMirageEvent, drawDecoyTag } from "./mirage.js";
 import { drawJuggernautState, drawRam } from "./juggernaut.js";
 export { drawRocks } from "./mountaineer.js";
@@ -315,7 +315,7 @@ export function drawProjectilesAndFields(ctx, s) {
   for (const k of picks) if (k.kind === "slug") drawSlug(ctx, k, s);
   drawDrones(ctx, s);
   drawTrips(ctx, s);
-  drawTrails(ctx, s);
+  drawPanes(ctx, s);
 }
 // Both players see where a Scout left, the path it took and where it landed.
 function drawBlink(ctx, e, t, s) {

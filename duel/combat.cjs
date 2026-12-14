@@ -108,7 +108,6 @@ function playerPublic(p) {
     lanceOffUntil: p.lanceOffUntil,
     lensUntil: p.lensUntil,
     prismUntil: p.prismUntil,
-    ventUntil: p.ventUntil,
     fadeUntil: p.fadeUntil,
     ambushUntil: p.ambushUntil,
     ambushShots: p.ambushShotsUntil > Date.now() ? p.ambushShots : 0,
@@ -291,7 +290,7 @@ function snapshot(r, now = Date.now()) {
     picks: r.picks || [],
     hive: (r.hive || []).map(({ id, kind, owner, team, x, y, hp, maxHp, angle, screen }) => ({ id, kind, owner, team, x, y, hp, maxHp, angle, screen })),
     rocks: (r.rocks || []).map(({ id, kind, owner, x, y, s, hp, maxHp, born, end }) => ({ id, kind, owner, x, y, s, hp: Math.round(hp), maxHp, born, end })),
-    trails: r.trails || [],
+    panes: r.panes || [],
     decoys: (r.decoys || []).map(decoyPublic),
     trips: (r.trips || []).map(({ id, owner, team, ax, ay, bx, by, born, end }) => ({ id, owner, team, ax, ay, bx, by, born, end })),
 
@@ -477,7 +476,6 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1, map = "yard") {
     lanceOffUntil: 0,
     lensUntil: 0,
     prismUntil: 0,
-    ventUntil: 0,
     fadeUntil: 0,
     ambushUntil: 0,
     ambushShots: 0,
@@ -782,7 +780,7 @@ function resetRound(r, fresh = false) {
   r.resigned = null;
   r.round = fresh ? 1 : (r.round || 1) + 1;
   r.winner = null;
-  for (const key of ["fields", "grenades", "missiles", "bullets", "picks", "rocks", "hive", "trips", "trails", "decoys"]) r[key] = [];
+  for (const key of ["fields", "grenades", "missiles", "bullets", "picks", "rocks", "hive", "trips", "panes", "decoys"]) r[key] = [];
   r.walls = null;
   if (r.mode === "zones") Control.start(r);
   if (r.mode === "ffa") {
@@ -1350,7 +1348,7 @@ function tick(r, now) {
   Mountain.step(r, now, hitBy, broadcast);
   Hive.step(r, now, hitBy, broadcast);
   Sapper.step(r, now, broadcast);
-  Lancer.step(r, now, hitBy);
+  Lancer.step(r, now);
   Walls.expireRocks(r, now);
   for (const e of r.rockEvents?.splice(0) || []) {
     Sapper.salvage(r, e, now);

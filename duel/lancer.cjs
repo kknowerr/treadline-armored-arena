@@ -1,10 +1,10 @@
-// Lancer: the ramping beam, Focus Lens, Vent Dash, Prism Spread and Overheat.
+// Lancer: the ramping beam, Focus Lens, Light Pane, Prism Spread and Overheat.
 const Kit = require("./loadouts.js");
 const arena = require("./map.js");
 const Walls = require("./walls.cjs");
 const { heal } = require("./match-stats.cjs");
 const Hive = require("./hive.cjs");
-const { lance: LANCE, ventDash: VENT } = Kit.demo;
+const { lance: LANCE, pane: PANE } = Kit.demo;
 
 const foes = (r, p) => [...r.players.values()].filter((t) => t.alive && t.team !== p.team);
 const reach = (p, now) => LANCE.range * (p.lensUntil > now ? LANCE.lensReach : 1);
@@ -33,6 +33,17 @@ function trace(r, p, angle, now) {
   return { o: best, wall: best ? null : wall, end: { x: p.x + cos * first, y: p.y + sin * first } };
 }
 
+// Intersect the finite, unobstructed beam with the pane in its local axes.
+function crosses(p, end, pane) {
+  const c = Math.cos(pane.angle), s = Math.sin(pane.angle);
+  const x = p.x - pane.x, y = p.y - pane.y;
+  const dx = end.x - p.x, dy = end.y - p.y;
+  const normal = dx * c + dy * s;
+  if (Math.abs(normal) < 1e-8) return false;
+  const t = -(x * c + y * s) / normal;
+  return t >= 0 && t <= 1 && Math.abs((y + t * dy) * c - (x + t * dx) * s) <= PANE.width / 2;
+}
+
 // One beam tick, in place of a round.
 function beam(r, p, now, gap, hitBy, emit) {
   if (p.lanceOffUntil > now) return;
@@ -59,8 +70,9 @@ function beam(r, p, now, gap, hitBy, emit) {
       hits.push({ id: null, drone: true, x: Math.round(end.x), y: Math.round(end.y) });
       continue;
     }
-    hits.push({ id: o?.id || null, x: Math.round(end.x), y: Math.round(end.y) });
-    if (wall) Walls.round(r, { classId: "lancer", kind: "lance", damage: base, x: wall.x, y: wall.y }, wall);
+    const enhanced = r.panes?.some(k => k.owner === p.id && k.end > now && crosses(p, end, k));
+    hits.push({ enhanced, id: o?.id || null, x: Math.round(end.x), y: Math.round(end.y) });
+    if (wall) Walls.round(r, { classId: "lancer", kind: "lance", damage: base * (enhanced ? PANE.wall : 1), x: wall.x, y: wall.y }, wall);
     if (prism || !o) continue;
     // The ramp starts over on a new target or once the beam lost it, unless
     // Focus Lens is on.
@@ -75,14 +87,15 @@ function beam(r, p, now, gap, hitBy, emit) {
     p.lanceTarget = null;
     p.rampFrom = now;
   }
-  const ramp = prism ? 1 : Math.min(1, (now - (p.rampFrom ?? now)) / LANCE.ramp),
-    amount = base * (1 + (LANCE.top - 1) * ramp);
+  const ramp = prism ? 1 : Math.min(1, (now - (p.rampFrom ?? now)) / LANCE.ramp);
   for (const h of hits) {
     const o = h.id && r.players.get(h.id);
     if (!o) continue;
     // Aegis Shield blocks it from the front.
     const a = Math.atan2(o.y - p.y, o.x - p.x);
     if (o.shieldUntil > now && Math.cos(o.angle - a - Math.PI) > 0.4) continue;
+    const top = LANCE.top * (h.enhanced ? PANE.peak : 1);
+    const amount = base * (1 + (top - 1) * ramp);
     const dealt = hitBy(p)(r, o, amount, o.x, o.y, false, { pen: Kit.penetration(p, now) });
     if (dealt && Kit.has(p, "draining")) heal(p, p, Math.round(dealt * Kit.demo.draining.share));
   }
@@ -94,13 +107,12 @@ function use(r, p, m, now, emit) {
   if (!spec || (p.cooldowns[m.type] || 0) > now) return;
   const ult = m.type === Kit.ultimates.lancer[1];
   if (m.type === "lens") p.lensUntil = now + LANCE.lens;
-  else if (m.type === "ventdash") {
-    if (p.dashTicks > 0 || p.stunnedUntil > now || p.snaredUntil > now) return;
-    // A short dash: the last part of a full one.
-    p.dashTicks = Math.round(Kit.classes.lancer.dash.ticks * VENT.share);
-    p.dashAngle = p.angle;
-    p.dashAt = now;
-    p.ventUntil = now + (p.dashTicks * 1000) / 60;
+  else if (m.type === "pane") {
+    const d = Number.isFinite(m.range) ? Math.max(0, Math.min(PANE.range, m.range)) : PANE.range;
+    (r.panes ||= []).push({
+      owner: p.id, angle: p.angle, end: now + PANE.time,
+      x: p.x + d * Math.cos(p.angle), y: p.y + d * Math.sin(p.angle),
+    });
   } else if (ult) {
     p.matchStats.ultimates++;
     p.prismUntil = now + LANCE.prism;
@@ -109,25 +121,8 @@ function use(r, p, m, now, emit) {
   p.cooldowns[m.type] = now + (ult ? Kit.ultCooldown(p, spec[2]) : spec[2]);
 }
 
-// Lays the Vent Dash trail and burns enemies on it.
-function step(r, now, hitBy) {
-  for (const p of r.players.values())
-    if (p.classId === "lancer" && p.alive && p.ventUntil > now)
-      (r.trails ||= []).push({ owner: p.id, team: p.team, x: Math.round(p.x), y: Math.round(p.y), end: now + VENT.time });
-  if (!r.trails?.length) return;
-  r.trails = r.trails.filter((t) => t.end > now);
-  if (now - (r.trailTick || 0) < 250) return;
-  r.trailTick = now;
-  const burnt = new Set();
-  for (const t of r.trails) {
-    const owner = r.players.get(t.owner);
-    if (!owner) continue;
-    for (const o of foes(r, owner))
-      if (!burnt.has(o.id) && Math.hypot(o.x - t.x, o.y - t.y) < VENT.radius + 30) {
-        burnt.add(o.id);
-        hitBy(owner)(r, o, VENT.dps / 4, o.x, o.y);
-      }
-  }
+function step(r, now) {
+  if (r.panes?.length) r.panes = r.panes.filter(k => k.end > now);
 }
 
 module.exports = { beam, use, step, trace, reach };

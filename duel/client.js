@@ -169,7 +169,7 @@ const viewWidth = () => innerWidth / zoom,
   viewHeight = () => innerHeight / zoom;
 // Tanks whose ultimate sits on the weapon-mode key, Q by default.
 const modeUlt = (p) => ["mountaineer", "hive", "flamer", "warden", "sapper", "lodestone", "lancer", "mirage", "juggernaut"].includes(p.classId);
-const targeted = ["grenade", "charge", "pincer", "supply", "slam", "rockwall", "icicle", "tripwire"];
+const targeted = ["grenade", "charge", "pincer", "supply", "slam", "rockwall", "pane", "icicle", "tripwire"];
 const castRanges = {
   cut: [demo.cut.reach, 0],
   shield: [0, 50],
@@ -217,7 +217,7 @@ const castRanges = {
   repel: [0, demo.polarity.near],
   flip: [0, demo.polarity.flip],
   lens: [demo.lance.range * demo.lance.lensReach, 0],
-  ventdash: [160, 0],
+  pane: [demo.pane.range, 0],
   prism: [demo.lance.range, 0],
   decoy: [0, 50],
   fade: [0, 50],
@@ -341,7 +341,11 @@ function drawSight(local, now) {
   ctx.lineTo(end, 0);
   ctx.stroke();
   ctx.beginPath();
-  if (type === "cut" || type === "hammer") {
+  if (type === "pane") {
+    ctx.setLineDash([]);
+    ctx.moveTo(end, -demo.pane.width / 2);
+    ctx.lineTo(end, demo.pane.width / 2);
+  } else if (type === "cut" || type === "hammer") {
     ctx.moveTo(0, 0);
     const halfAngle =
       type === "hammer" ? demo.hammer.halfAngle : demo.cut.halfAngle;
@@ -1645,7 +1649,7 @@ function render(now, elapsed) {
   scene.picks = picks;
   scene.hive = end.hive ? interp("hive") : [];
   scene.trips = end.trips || [];
-  scene.trails = end.trails || [];
+  scene.panes = end.panes || [];
   scene.bullets = bullets;
   scene.missiles = missiles;
   stepEffects(scene);

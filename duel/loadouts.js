@@ -89,7 +89,7 @@ const DuelKit = (() => {
     // each tick before the ramp.
     lancer: chassis(480, 235, 100, 4, 0, ["LASER-FOCUSED", "WAVE", "PARTICLE"], {
       first: ["Focus Lens", "lens", 9000],
-      second: ["Vent Dash", "ventdash", 7000],
+      second: ["Light Pane", "pane", 10000],
       mode: ["Prism Spread", "prism", 24000],
     }),
     // A scattergun: each shot is several pellets, "damage" apiece.
@@ -401,8 +401,7 @@ const DuelKit = (() => {
     // "spread" radians apart at full ramp for "prism". Overheat: after "hold"
     // ms of firing, the beam stops for "cool".
     lance: { range: 520, top: 2.75, ramp: 2500, lens: 3000, lensReach: 1.5, prism: 4000, beams: 3, spread: 0.2, hold: 6000, cool: 1000 },
-    // Vent Dash: a short dash with a heat trail that burns "dps" for "time".
-    ventDash: { share: 0.7, dps: 20, time: 2500, radius: 26 },
+    pane: { width: 100, range: 150, time: 4000, peak: 1.25, wall: 1.3 },
     // Shotguns fire "count" pellets across "spread" radians that drop after "range".
     pellets: {
       mirage: { count: 5, spread: 0.16, range: 380 },
@@ -543,7 +542,7 @@ const DuelKit = (() => {
     repel: "After 250 ms, push every enemy you've marked blue within 450 up to 250 away over 300 ms and slow them 25% for 0.7s. Into cover, it's stunned for 0.6s",
     flip: "After 250 ms, swap places over 400 ms with a marked enemy within 700, then Attract and Repel every marked enemy at once",
     lens: "For 3s your beam reaches 50% farther and keeps its ramp when you switch targets or lose sight",
-    ventdash: "A short dash toward your aim that leaves a heat trail burning enemies for 20 damage a second",
+    pane: "Place a 100-wide light pane within 150 for 4s. Your beams through it reach +25% peak damage in the same 2.5s, including Prism at full power, and deal +30% to walls",
     prism: "For 4s your beam splits into 3, each at full ramp",
     decoy: "Send out a copy of your tank that drives forward for 3s. Enemies can't tell which is real until it's hit",
     fade: "Invisible for up to 4s, until you fire. Moving faster than half speed shows a shimmer",
