@@ -34,7 +34,7 @@ export function showBoard(box, players, self, limit = players.length) {
 const honors = [
   ["Sponge", "taken", "damage taken"],
   ["Light Treads", "peak", "units/s top driving speed"],
-  ["No Geneva Convention Here", "dps", "damage/s"],
+  ["No Geneva Convention Here", "dealt", "damage dealt"],
   ["Ultimate Abuser", "ultKills", "ultimate kills"],
   ["Red Cross", "healed", "HP restored"],
   ["Scrapper", "kills", "kills"],

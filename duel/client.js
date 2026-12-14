@@ -1442,7 +1442,7 @@ function updateAbilities(local, kit, items, serverTime) {
     active:
       (type === "hammer" && local.hammerReadied) ||
       (type === "ricochet" && local.bounceReady) ||
-      (type === "mark" && latest.outline?.until > serverTime) ||
+      (type === "mark" && (latest.markUntil > serverTime || latest.outline?.until > serverTime)) ||
       (type === "siege" && local.siegeReadyAt > 0) ||
       local[running[type]] > serverTime,
     badge:

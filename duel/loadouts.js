@@ -306,9 +306,8 @@ const DuelKit = (() => {
     // The loaded round bounces off cover for "time", with "bonus" more damage,
     // flying at "speed" times the usual round speed.
     ricochet: { time: 2000, bonus: 0.25, speed: 0.6 },
-    // For "window" ms the next hit leaves a mark that lasts "time". The hit
-    // after that adds "damage" and holds the target in place for "snare".
-    mark: { time: 5000, damage: 40, snare: 800 },
+    // The firing window is separate from the reveal that starts on impact.
+    mark: { window: 4000, time: 5000, damage: 40, snare: 800 },
     // The crate lands after "fall" and waits "stay" for a teammate to drive
     // within "pickup" of it. The health and speed last "boost".
     supply: {
@@ -340,9 +339,9 @@ const DuelKit = (() => {
     // Hive. Up to "max" drones with "hp" circle it "orbit" away and fire at
     // its target within "range": "damage" every "every" ms. Launch holds
     // "charges", one back every "recharge". Drones see within "sight".
-    drone: { max: 3, hp: 40, orbit: 160, spin: 1.1, speed: 380, range: 460, damage: 6, every: 500, charges: 3, recharge: 6000, sight: 360, radius: 24 },
+    drone: { max: 3, hp: 60, orbit: 160, spin: 0.88, speed: 380, range: 460, damage: 6, every: 500, charges: 3, recharge: 6000, sight: 360, radius: 24 },
     // Recall Screen: drones spin "orbit" away for "time" and block rounds.
-    screen: { time: 3000, orbit: 50, spin: 5, radius: 22 },
+    screen: { time: 3000, orbit: 50, spin: 4, radius: 22 },
     // Swarm: each drone still out becomes "perDrone" micro-drones that home on
     // visible enemies for "damage".
     swarm: { perDrone: 3, damage: 22, speed: 560, turn: 0.12, life: 4000, radius: 10, range: 900 },
@@ -522,14 +521,14 @@ const DuelKit = (() => {
     station: "Allies inside heal 5.4 HP every 0.25s and fire faster for 5s",
     firepower: "Minigun for 6s that deals 3.2× damage to map cover. Hold fire to spin it up",
     ricochet: "Your next shot flies slower, bounces off walls for 2s and deals 25% more damage",
-    mark: "Outline the nearest enemy through walls for 5s. Your next hit deals 40 more damage and stops it moving for 0.8s",
+    mark: "Fire within 4s. Your first shot spends Mark even on a miss. A direct hit adds 40 damage, immobilizes for 0.8s and reveals that tank to you through walls for 5s",
     supply: "Drops a crate that crushes cover and deals 140 damage. Drive over it for 75 extra health and 10% speed for 8s",
     seeking: "Your shots curve toward targets for 3s",
     icerang: "Throw a spinning ice pick that flies out and curves back. 70 damage out, 55 back, through Rock Walls",
     rockwall: "Raise a wall of 6 boulders for 7s that blocks tanks and rounds but allows sight. You can hop over your own",
     ice: "Three icicles orbit you for 6s. Right click fires one: 40 damage and a stack of Cold",
     icicle: "During Ice³, fire an icicle even mid-burst. Each Cold stack slows 10% and fire rate 6%, up to 3",
-    launch: "Launch a 40-health drone that circles 160 units out and fires for 6 damage every 0.5s within 460 units. Up to 3, 3 charges. Anything that hits tanks hurts drones",
+    launch: "Launch a 60-health drone that circles 160 units out and fires for 6 damage every 0.5s within 460 units. Up to 3, 3 charges. Anything that hits tanks hurts drones",
     recall: "For 3s your drones circle 50 units out and block rounds, taking the damage",
     swarm: "Each drone you have out splits into 3 homing micro-drones, 22 damage each. Needs at least one drone",
     heatvent: "Dump your Heat in a 190-unit ring: 40 damage plus 1.05 per Heat, and a push. More if it drives them into cover",

@@ -343,6 +343,7 @@ function snapshot(r, now = Date.now()) {
     ws.send(
       JSON.stringify({
         ...state,
+        ...(!spectating && p.alive && p.markUntil > now && { markUntil: p.markUntil }),
         outline,
         wings: tanks(r).filter(o => o.alive && o.classId === "flanker" && o.wing &&
           near(r, viewer, o.wing) && (o.team === viewer.team ||
@@ -420,6 +421,7 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1, map = "yard") {
     stunnedUntil: 0,
     snaredUntil: 0,
     bounceReady: false,
+    markUntil: 0,
     scan: null,
     supplyUntil: 0,
     // Extra health from a supply crate. It takes damage first.

@@ -54,6 +54,8 @@ function shoot(r, p, now, from = p, turret = false, bonus = 1) {
   const bounces = from === p && !turret && p.bounceReady,
     { ricochet } = Kit.demo;
   if (bounces) p.bounceReady = false;
+  const marked = from === p && !turret && p.markUntil > now;
+  if (marked) p.markUntil = 0;
   // A shotgun fires a fan of pellets that drop after a short flight.
   const pellets = !turret && Kit.demo.pellets[p.classId],
     count = pellets ? pellets.count : 1,
@@ -92,6 +94,7 @@ function shoot(r, p, now, from = p, turret = false, bonus = 1) {
           ? (1000 * Kit.demo.rivet.range * (p.bunkerUntil > now ? Kit.demo.bunker.reach : 1)) / speed
           : 1800,
       // Counts bounces, and "turn" is where the last one happened.
+      ...(marked && i === 0 && { marked: true }),
       ...(bounces && { bounces: 0, turn: null }),
       tracer,
       seeking: !turret && !rocket && p.seekingUntil > now,
@@ -268,7 +271,7 @@ function step(r, now, hit, emit) {
         const foe = entity,
           { mark } = Kit.demo,
           gun = !["fragment", "turret", "minigun"].includes(b.kind),
-          marked = gun && owner.scan?.id === foe.id && owner.scan.life === foe.life && owner.scan.until > now;
+          marked = b.marked && entity === target;
         // A rear hit travels in the direction the victim is looking.
         if (gun && !blast && owner.classId === "flanker" && Math.cos(b.angle - foe.angle) > 1e-6)
           amount *= 1 + Kit.demo.wing.rear;
@@ -287,7 +290,7 @@ function step(r, now, hit, emit) {
           { pen: Kit.penetration(owner, now), by: owner, incoming: !blast && ["shell", "minigun", "turret"].includes(b.kind) ? b.angle : undefined, ult: b.breach || b.miniGun },
         );
         if (dealt && marked) {
-          owner.scan = null;
+          owner.scan = { id: foe.id, life: foe.life, until: now + mark.time };
           foe.snaredUntil = now + mark.snare;
           foe.dashTicks = 0;
           emit(r, { type: "snare", id: foe.id, x: foe.x, y: foe.y });

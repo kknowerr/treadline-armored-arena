@@ -2618,7 +2618,7 @@ test("Tracker hits harder with distance, and the bouncing round turns corners", 
   assert.equal(r.bullets.length, 0);
 });
 
-test("Mark immediately selects the nearest enemy and empowers the next shot", () => {
+test("Mark spends its four-second window on the first shot, hit or miss", () => {
   const Kit = require("./loadouts.js"),
     { startDash } = require("./motion.js");
   const { a, b, r, use, advance, start } = duel("tracker", "soldier");
@@ -2632,20 +2632,25 @@ test("Mark immediately selects the nearest enemy and empowers the next shot", ()
   };
   const plain = shot(0);
   use(a, "mark", 900);
-  assert.equal(a.scan.id, b.id);
+  assert.equal(a.scan, null);
+  assert.equal(a.markUntil, start + 4900);
   assert.equal(shot(1800), Math.round((56 + 40) * 0.92));
+  assert.equal(a.scan.id, b.id);
+  assert.equal(a.markUntil, 0);
   const now = start + 1900;
   assert(b.snaredUntil > now);
   assert.equal(Kit.speed(b, now), 0);
   assert.equal(startDash(b, 0, now), false);
   assert(Kit.speed(b, b.snaredUntil + 1) > 0);
   assert.equal(shot(2700), plain);
-  // A mark runs out after 5s if nothing follows it up.
   use(a, "mark", 11000);
-  assert.equal(a.scan.id, b.id);
-  assert.equal(shot(16100), plain);
+  assert.equal(shot(15000), plain);
   use(a, "mark", 21000);
-  assert.equal(a.scan.until, start + 26000);
+  use(a, "shoot", 21100, Math.PI / 2);
+  assert.equal(a.markUntil, 0);
+  use(a, "mark", 21900);
+  assert.equal(shot(22000), plain);
+  assert.equal(a.scan, null);
   assert.equal(a.cooldowns.mark, start + 21000 + 10000);
 });
 
@@ -3730,6 +3735,11 @@ test("Hive drones orbit wide and anything hurts them, Recall Screen included", (
   use(a, "launch", 0);
   advance(0, 120);
   const d = r.hive.find((x) => x.kind === "drone");
+  const { drone, screen } = require("./loadouts.js").demo;
+  assert.equal(d.hp, 60);
+  assert.equal(d.maxHp, 60);
+  assert.equal(drone.spin, 0.88);
+  assert.equal(screen.spin, 4);
   assert(Math.abs(Math.hypot(d.x - a.x, d.y - a.y) - 160) < 2);
   a.screenUntil = start + 99999;
   Hive.hurt(r, d, 10, null, start + 2000);
@@ -4416,7 +4426,7 @@ test("private pilot keys restore callsigns and friends after restart without sav
   assert.equal(restored.last.friends[0].id, two.contact.id);
 });
 
-test("a scan behind a wall sends only a private outline of the nearest tank", () => {
+test("Mark reveals only the struck tank privately through cover for five seconds", () => {
   const { r, us, them, start } = teams(["tracker", "soldier"], ["soldier", "tesla"]);
   const [p, mate] = us;
   Object.assign(p, { x: 2170, y: 2220 });
@@ -4428,10 +4438,22 @@ test("a scan behind a wall sends only a private outline of the nearest tank", ()
   const { snapshot } = require("./combat.cjs");
   snapshot(r, start + 1);
   assert(p.view.players.find(o => o.id === them[0].id).hidden);
+  assert(!p.view.outline);
+  assert.equal(p.view.markUntil, start + 4000);
+  assert(!mate.view.markUntil);
+  Object.assign(p, { x: 2420, y: 2500 });
+  Object.assign(them[0], { x: 2580, y: 2500 });
+  action(r, p, { type: "shoot", life: p.life, angle: 0 }, start + 3990);
+  for (let i = 0; i < 10; i++) tick(r, start + 3990 + i * 1000 / 60);
+  assert(p.scan.until > start + 9000 && p.scan.until < start + 9200);
+  Object.assign(p, { x: 2170, y: 2220 });
+  Object.assign(them[0], { x: 2410, y: 2220 });
+  snapshot(r, p.scan.until - 1);
+  assert(p.view.players.find(o => o.id === them[0].id).hidden);
   assert.equal(p.view.outline.x, 2410);
   assert.equal(p.view.outline.hp, undefined);
   assert(!mate.view.outline && !them[0].view.outline);
-  snapshot(r, start + 5000);
+  snapshot(r, p.scan.until);
   assert(!p.view.outline);
 });
 
