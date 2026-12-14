@@ -176,15 +176,9 @@ function use(r, p, m, now, hit, emit) {
     case "ricochet":
       p.bounceReady = true;
       break;
-    case "mark": {
-      const target = nearest(enemies(r, p).filter(t => !(t.spawnProtectedUntil > now)), p);
-      if (!target) {
-        delete p.cooldowns.mark;
-        return;
-      }
-      p.scan = { id: target.id, life: target.life, until: now + Kit.demo.mark.time };
+    case "mark":
+      p.markUntil = now + Kit.demo.mark.window;
       break;
-    }
     case "supply": {
       const { range, radius, fall, stay } = Kit.demo.supply,
         { x, y, w, h } = arena.bounds,
@@ -281,6 +275,7 @@ function igniteOil(r, p, now) {
 }
 
 function stepPlayer(r, p, now, hit, emit) {
+  if (p.markUntil && now >= p.markUntil) p.markUntil = 0;
   if (p.scan && now >= p.scan.until) p.scan = null;
   if (p.hammerHitAt && now >= p.hammerHitAt) {
     p.hammerHitAt = 0;
@@ -387,6 +382,7 @@ function stepField(r, f, p, now, hit, emit) {
         f.hit[o.id] = true;
         o.empUntil = now + time;
         o.hammerReadied = false;
+        o.markUntil = 0;
         o.scan = null;
         o.bounceReady = false;
         emit(r, { type: "emped", id: o.id, x: o.x, y: o.y });
