@@ -453,6 +453,7 @@ const DuelKit = (() => {
     draining: { share: 0.15, velocity: 0.08 },
     // The pulse grows to "radius" over "grow" ms.
     emp: { radius: 280, grow: 400, time: 2750, slow: 0.2, cooldown: 25000 },
+    thrusters: { range: 400, cooldown: 20000 },
     fixer: { rate: 16, time: 6000, cooldown: 20000 },
     // The beam charges for "windup" ms, where everyone can see it, then fires.
     // Teleporter pads near the corners. The pairs change every "cycle" ms.
@@ -741,6 +742,7 @@ const DuelKit = (() => {
       "Active · a pulse spreads 280 units around you. Enemies it reaches can't use abilities and move 20% slower for 2.75s · 25s cooldown",
       "Utility",
     ],
+    thrusters: ["Rocket Thrusters", 2, 5, "Active · Hop 400 units over walls in your aim direction. Stops short if blocked. No landing damage · 20s cooldown", "Utility"],
     fixer: [
       "Fix Er' Up",
       2,
@@ -750,7 +752,7 @@ const DuelKit = (() => {
     ],
   };
   // Shop items with their own key.
-  const actives = ["seeking", "gatling", "smoke", "saboflage", "emp", "fixer"];
+  const actives = ["seeking", "gatling", "smoke", "saboflage", "emp", "fixer", "thrusters"];
   // An upgrade costs its price minus what the item it replaces cost.
   const parentItem = (p, id) =>
     id === "domination" && has(p, "logistics") ? "logistics" : store[id][5];
