@@ -58,7 +58,11 @@ const toward = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
 const turnTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const open = (a, b) => !arena.hit(a.x, a.y, b.x, b.y);
-const breakable = (a, b) => arena.hit(a.x, a.y, b.x, b.y)?.block !== undefined;
+const breakable = (r, a, b) => {
+  const block = arena.hit(a.x, a.y, b.x, b.y)?.block;
+  if (!arena.isRock(block)) return block !== undefined;
+  return r.rocks?.some(k => "r" + k.id === block && k.owner !== a.id && k.team !== a.team);
+};
 
 function makeBot(r, team) {
   const bots = [...r.players.values()].filter((p) => p.bot),
@@ -78,7 +82,7 @@ function makeBot(r, team) {
 function drivable(a, b) {
   const steps = Math.ceil(gap(a, b) / 20);
   for (let i = 1; i <= steps; i++)
-    if (!arena.clear(a.x + ((b.x - a.x) * i) / steps, a.y + ((b.y - a.y) * i) / steps, 32))
+    if (!arena.clear(a.x + ((b.x - a.x) * i) / steps, a.y + ((b.y - a.y) * i) / steps, 32, a.id))
       return false;
   return true;
 }
@@ -112,13 +116,25 @@ function gridOf() {
 // The next point to drive to on a short route to the goal.
 function waypoint(from, goal) {
   if (drivable(from, goal)) return goal;
-  const { cols, rows, at, blockers, x, y } = gridOf(),
-    // Only cells beside damaged walls need a real look.
-    free = (i) => arena.name==="switchyard" ? !!blockers[i] && arena.clear(at(i).x, at(i).y,32) :
-      !!blockers[i] &&
-      (!blockers[i].length ||
-        (blockers[i].every((id) => arena.shapes[id].gone) &&
-          arena.clear(at(i).x, at(i).y, 32)));
+  const { cols, rows, at, blockers, x, y } = gridOf();
+  // Keep the cached terrain grid. Only recheck cells near live deployables,
+  // using the same owner exemption as player movement.
+  const dynamic = new Set();
+  for (const [left, top, width, height, , , owner] of arena.groups) {
+    if (!owner || owner === from.id) continue;
+    const right = Math.min(cols - 1, Math.floor((left + width + 32 - x) / CELL));
+    const bottom = Math.min(rows - 1, Math.floor((top + height + 32 - y) / CELL));
+    for (let j = Math.max(0, Math.floor((top - 32 - y) / CELL)); j <= bottom; j++)
+      for (let i = Math.max(0, Math.floor((left - 32 - x) / CELL)); i <= right; i++)
+        dynamic.add(j * cols + i);
+  }
+  const free = (i) => {
+    if (!blockers[i]) return false;
+    if (arena.name !== "switchyard" && !dynamic.has(i) && !blockers[i].length) return true;
+    if (blockers[i].some(id => !arena.shapes[id].gone)) return false;
+    const point = at(i);
+    return arena.clear(point.x, point.y, 32, from.id);
+  };
   const cell = (p) => {
     const cx = Math.max(0, Math.min(cols - 1, Math.floor((p.x - x) / CELL))),
       cy = Math.max(0, Math.min(rows - 1, Math.floor((p.y - y) / CELL)));
@@ -203,6 +219,20 @@ function watch(r, p, mind, now) {
   const visible = [...enemies(r, p), ...(r.decoys || []).filter((d) => d.team !== p.team)].filter(
     (t) => t.alive && gap(t, p) < (t.fadeUntil > now ? SHIMMER : SIGHT) && !unseen(t, p, r.fields, now),
   );
+  // Once sight is lost, only use the last visible sample and its velocity.
+  // Check the entrance to the bush, never the hidden tank's position.
+  if (mind.target && !visible.includes(mind.target)) {
+    const track = mind.tracks.get(mind.target.id);
+    if (track) {
+      mind.seen = { x: track.x, y: track.y };
+      const speed = Math.hypot(track.vx, track.vy);
+      if (speed) {
+        const entrance = { x: track.x + CELL * track.vx / speed, y: track.y + CELL * track.vy / speed };
+        if (arena.hidden(entrance, p) && arena.clear(entrance.x, entrance.y, 32, p.id))
+          mind.seen = { ...entrance, bush: true };
+      }
+    }
+  }
   for (const id of mind.tracks.keys())
     if (!visible.some((t) => t.id === id)) mind.tracks.delete(id);
   for (const t of visible) {
@@ -275,18 +305,39 @@ function steer(r, p, mind, now) {
       Math.sin(a) * pull + Math.cos(a) * mind.strafe * side,
       Math.cos(a) * pull - Math.sin(a) * mind.strafe * side,
     );
-    if (arena.clear(p.x + Math.cos(heading) * 50, p.y + Math.sin(heading) * 50)) return heading;
+    // At comfortable range, strafe into concealment or turn back into it
+    // before crossing the edge. Never trade away a clear shot or a dodge.
+    const step = angle => ({ x: p.x + Math.cos(angle) * CELL, y: p.y + Math.sin(angle) * CELL });
+    const ahead = step(heading);
+    if (Math.abs(pull) < 1 && !arena.hidden(ahead, target)) {
+      const reverse = 2 * a - heading, other = step(reverse);
+      if (arena.hidden(other, target) && open(other, target) && drivable(p, other)) {
+        mind.strafe *= -1;
+        return reverse;
+      }
+    }
+    if (arena.clear(ahead.x, ahead.y, 32, p.id)) return heading;
     mind.strafeUntil = 0;
     if (pull > 0.2) return toward(p, waypoint(p, target));
     return heading;
   }
   // Nobody to fight: go where someone last was, then look around.
-  if (mind.seen && gap(p, mind.seen) < 90) mind.seen = null;
+  if (mind.seen && gap(p, mind.seen) < (mind.seen.bush ? CELL : 90)) mind.seen = null;
   if (!mind.patrol || gap(p, mind.patrol) < 90 || mind.stuck > 12)
     mind.patrol =
       r.mode !== "ffa" && !mind.patrol
         ? { x: 5000 - p.spawnX, y: p.spawnY }
         : openPoint();
+  // A hurt Mountaineer uses its screen to disengage instead of instantly
+  // vaulting back into the line of fire.
+  if (target && p.classId === "mountaineer" && p.hp < p.maxHp * 0.45) {
+    const block = arena.hit(p.x, p.y, target.x, target.y)?.block;
+    if (r.rocks?.some(k => k.owner === p.id && "r" + k.id === block)) {
+      const away = toward(target, p);
+      if (arena.clear(p.x + CELL * Math.cos(away), p.y + CELL * Math.sin(away), 32, p.id))
+        return away;
+    }
+  }
   const goal = target || mind.seen || mind.patrol;
   return toward(p, waypoint(p, goal));
 }
@@ -416,9 +467,13 @@ function useKit(r, p, mind, now, aim) {
         return use("icicle", lead(mind, t, 0.35));
       }
       if (can("ice") && clear && d < 650) return use("ice");
-      if (can("icerang") && clear && d < Kit.demo.icerang.range + 40) return use("icerang");
+      // The returning pick can cross temporary rocks. Bullets and icicles cannot.
+      if (can("icerang") && now - mind.noticed > skill(p).reaction &&
+          d < Kit.demo.icerang.range + 40 && !arena.hit(p.x, p.y, t.x, t.y, false))
+        return use("icerang", { angle: toward(p, t) });
       // A wall between it and the enemy when hurt, or to cut off a charge.
-      if (can("rockwall") && (low && hurt ? d < 600 : d < 260)) return use("rockwall", { range: Math.min(d / 2, Kit.demo.rock.range) });
+      if (clear && can("rockwall") && (low && hurt ? d < 600 : d < 260))
+        return use("rockwall", { angle: toward(p, t), range: Math.min(d / 2, Kit.demo.rock.range) });
       break;
     }
     case "hive": {
@@ -531,7 +586,7 @@ function drive(r, p, now) {
     t.spawnProtectedUntil <= now &&
     onTarget &&
     d < reach(p, now) &&
-    (open(p, t) || (BREAKERS.includes(p.classId) && breakable(p, t))) &&
+    (open(p, t) || (BREAKERS.includes(p.classId) && breakable(r, p, t))) &&
     // A hidden Mirage waits until it is close.
     !(p.classId === "mirage" && (p.fadeUntil > now || p.ambushUntil > now) && d > 200);
 

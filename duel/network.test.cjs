@@ -2160,6 +2160,75 @@ test("bots fight a whole match with every kind of tank and obey the rules", () =
   }
 });
 
+test("bots check the last visible bush entrance without tracking a concealed tank", () => {
+  const Bots = require("./bots.cjs");
+  const { r, a, b, start } = duel("soldier", "scout");
+  r.map = "yard";
+  Object.assign(a, { bot: true, x: 2100, y: 1970 });
+  Object.assign(b, { x: 2370, y: 1970 });
+  Bots.step(r, start);
+  a.mind.thinkAt = start + 1;
+  b.x = 2380;
+  Bots.step(r, start + 1);
+  assert.equal(a.mind.target, b);
+  b.x = 2400;
+  Bots.step(r, start + 18);
+  assert.equal(a.mind.target, null);
+  assert.deepEqual(a.mind.seen, { x: 2430, y: 1970, bush: true });
+  b.x = 2600;
+  Bots.step(r, start + 200);
+  assert.equal(a.mind.seen.x, 2430);
+  assert.equal(a.queue[0].fire, false);
+  assert(a.queue[0].x > 0);
+  assert(!a.mind.tracks.has(b.id));
+});
+
+test("a strafing bot turns back into grass when it can keep its line of fire", () => {
+  const Bots = require("./bots.cjs");
+  const { r, a, b, start } = duel("soldier", "scout");
+  r.map = "yard";
+  Object.assign(a, { bot: true, x: 2500, y: 2030 });
+  Object.assign(b, { x: 2860, y: 2030 });
+  Bots.step(r, start);
+  Object.assign(a.mind, { thinkAt: start, strafe: 1, strafeUntil: Infinity });
+  Bots.step(r, start + 17);
+  assert(a.queue[0].y < 0);
+  assert(arena.hidden(a, b));
+});
+
+test("bots route around temporary rocks, owners can cross, and removal reopens the route", () => {
+  const { waypoint } = require("./bots.cjs");
+  const { a, b, r, start } = duel("mountaineer", "soldier");
+  r.map = "yard";
+  Object.assign(a, { x: 2150, y: 2500 });
+  Object.assign(b, { x: 2450, y: 2500 });
+  action(r, a, { type: "rockwall", angle: 0, range: 150, life: a.life }, start);
+  assert(r.rocks.length);
+  assert.equal(waypoint(a, b), b);
+  const around = waypoint(b, a);
+  assert.notEqual(around.y, a.y);
+  assert(arena.clear(around.x, around.y, 32, b.id));
+  r.rocks = [];
+  require("./walls.cjs").syncRocks(r);
+  assert.equal(waypoint(b, a), a);
+});
+
+test("a hurt Mountaineer bot disengages behind its wall and uses the pick through it", t => {
+  t.mock.method(Math, "random", () => 0.1);
+  const Bots = require("./bots.cjs");
+  const { a, b, r, start } = duel("mountaineer", "soldier");
+  r.map = "yard";
+  Object.assign(a, { bot: true, hp: 100, x: 2150, y: 2500 });
+  Object.assign(b, { x: 2450, y: 2500 });
+  action(r, a, { type: "rockwall", angle: 0, range: 150, life: a.life }, start);
+  Bots.step(r, start);
+  Bots.step(r, start + 200);
+  Bots.step(r, start + 700);
+  assert.equal(a.queue[0].fire, false);
+  assert(a.queue[0].x < 0);
+  assert(r.picks.some(k => k.kind === "pick" && k.owner === a.id));
+});
+
 test("bots don't react to a tank they can't see", () => {
   const Bots = require("./bots.cjs");
   const { r, tanks } = brawl(["soldier", "scout"]),
