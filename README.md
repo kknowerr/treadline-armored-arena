@@ -14,7 +14,7 @@ Choose **Control Zones** and create a 3v3, 4v4 or 5v5 room. Friends join by room
 
 Earn 50% at each point to win. A living tank’s center must be inside the circle. One tank earns 1% per second. Each additional teammate adds 0.15% per second. Progress stays banked when empty. If opponents enter, scoring there stops even at 99%. A team that finished A can still contest it while the other team works toward its own 50%.
 
-Earn 2 credits per kill and 1 per death. Open **Shop** inside a marked circle at either spawn or in the middle. B is a shortcut if unbound. Shopping leaves you exposed. Items and credits survive death. Respawns take 3 seconds plus 1 second per elapsed minute, up to 15 seconds.
+Earn 2 credits per kill and 1 per death. Open **Shop** inside a marked circle at either spawn or in the middle. B is a shortcut if unbound. Shopping leaves you exposed. Items and credits survive death. Respawns take 5 seconds plus 1 second per elapsed minute, up to 15 seconds.
 
 The north and south pairs of lift walls alternate every 8 seconds. Watch for amber warnings. A wall waits if a tank occupies its slot. Vent smoke conceals tanks like Smoke Canisters. Ordinary cover can break.
 

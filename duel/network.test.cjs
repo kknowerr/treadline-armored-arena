@@ -4431,6 +4431,8 @@ test("Control Zones banks independent caps, freezes at 99 and rewards splitting"
   Object.assign(mate,north,{x:north.x+90});
   advance(60);
   assert.equal(z.scores[0][0],1.15);
+  assert.equal(a.matchStats.scoringTicks,60);
+  assert.equal(mate.matchStats.scoringTicks,60);
   Object.assign(mate,south);
   advance(60);
   assert.deepEqual(z.scores[0],[2.15,1]);
@@ -4438,6 +4440,9 @@ test("Control Zones banks independent caps, freezes at 99 and rewards splitting"
   Object.assign(b,south,{x:south.x+90});
   advance(120);
   assert.deepEqual(z.scores[0],[50,49]);
+  assert.equal(a.matchStats.scoringTicks,120);
+  assert.equal(mate.matchStats.scoringTicks,120);
+  assert.equal(b.matchStats.scoringTicks,0);
   assert.equal(z.states[1],2);
   Object.assign(b,north);
   Object.assign(a,arena.control.shops[0]);
@@ -4464,7 +4469,10 @@ test("Control Zones shared shops, kill pay, persistent gear and capped respawns"
   applyDamage(r,a,10000,0,0,false,{by:b});
   assert.equal(a.credits,paid+1);
   assert.equal(b.credits,2);
+  assert.equal(a.respawnAt-z.elapsed,300);
   advance(179);
+  assert.equal(a.alive,false);
+  advance(120);
   assert.equal(a.alive,false);
   advance(1);
   assert.ok(a.alive);
@@ -4661,6 +4669,19 @@ test("driving and dashing pass through allies but stop at enemy hulls", () => {
     }
     assert(ally ? a.x > b.x : a.x <= b.x - 60);
   }
+});
+
+test("MVP rewards each mode's priorities and breaks ties consistently", async () => {
+  const { matchMvp } = await import("./board.js");
+  const a = {id:"a",team:0,kills:2,deaths:2,matchStats:{dealt:1000,healed:500}};
+  const b = {id:"b",team:1,kills:10,deaths:2,matchStats:{dealt:400,scoringTicks:300}};
+  const pick = (mode, winner, players = [a,b]) => matchMvp({mode,winner,players});
+  assert.equal(pick("duel",0),a);
+  assert.equal(pick("ffa",1),b);
+  assert.equal(pick("zones",1),b);
+  const c = {...a,id:"c",deaths:1};
+  assert.equal(pick("duel",0,[a,c]),c);
+  assert.equal(pick("duel",0,[{...a,id:"z"},a]),a);
 });
 
 test("map cover buffs leave HESH and deployed cover damage intact", () => {

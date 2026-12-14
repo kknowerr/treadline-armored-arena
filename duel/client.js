@@ -35,7 +35,8 @@ import {
 import { play, purchaseSound } from "./sound.js";
 import { showMatchup, showLineup } from "./matchup.js";
 import { showSkills } from "./skills.js";
-import { matchReport, showBoard } from "./board.js";
+import { renderModel } from "./tank-art.js";
+import { matchReport, showBoard, matchMvp, mvpSummary } from "./board.js";
 
 const $ = (id) => document.getElementById(id),
   field = $("field"),
@@ -946,7 +947,79 @@ function showWaiting(m, self) {
 }
 // Says how the round went before the shop opens over the arena.
 let roundEndUntil = 0;
+let ceremonyFrame = 0;
+function clearCeremony() {
+  cancelAnimationFrame(ceremonyFrame);
+  ceremonyFrame = 0;
+  $("mvpStage").hidden = true;
+  $("roundEnd").classList.remove("spotlight", "toMvp");
+}
+function matchCeremony(m, now) {
+  const player = matchMvp(m);
+  if (!player) return;
+  const cards = [...$("victoryHonors").querySelectorAll("article")];
+  const reduced = $("motion").checked || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const first = 2200, spacing = 480;
+  $("victoryHonors").scrollTop = 0;
+  cards.forEach((card, i) => card.style.setProperty("--reveal", first + i * spacing + "ms"));
+  const reveal = first + cards.length * spacing + 1450;
+  roundEndUntil = now + reveal + 4500;
+  const stage = $("mvpStage"), end = $("roundEnd");
+  const canvas = $("mvpModel"), c = canvas.getContext("2d");
+  const accent = {
+    mountaineer:"#79e5ff", flamer:"#ff4936", soldier:"#ffcc61", gunner:"#aab9c7",
+    scout:"#70ffbe", tracker:"#ff9960", lancer:"#e997ff", enforcer:"#ff686c",
+    hive:"#ffda48", artillery:"#ff8844", warden:"#57ffbb", flanker:"#aa93ff",
+    lodestone:"#549aff", tesla:"#7d9aff", juggernaut:"#ff9265",
+  }[player.classId] || "#ffcb70";
+  stage.style.setProperty("--aura", accent);
+  $("mvpName").textContent = player.name;
+  $("mvpClass").textContent = player.classId;
+  $("mvpStats").textContent = mvpSummary(player, m.mode);
+  let shown = -1;
+  function frame(t) {
+    const age = t - now;
+    if (end.hidden) return;
+    if (age < reveal) {
+      const index = Math.floor((age - first) / spacing);
+      if (index > shown && cards[index]) {
+        shown = index;
+        const box = $("victoryHonors");
+        const delta = cards[index].getBoundingClientRect().bottom - box.getBoundingClientRect().bottom;
+        if (delta > 0) box.scrollBy({ top: delta, behavior: reduced ? "instant" : "smooth" });
+      }
+      if (!reduced && age >= reveal - 340) end.classList.add("toMvp");
+    } else {
+      if (stage.hidden) {
+        end.classList.add("spotlight");
+        stage.hidden = false;
+      }
+      const u = reduced ? 2.2 : (age - reveal) / 1000;
+      renderModel({ id: player.classId, c, W: canvas.width, H: canvas.height, R: 322, cx: 550, cy: 295, u: Math.min(u, 2.2) });
+      if (reduced) return;
+      // A short burst resolves into drifting embers behind the sprite.
+      c.save();
+      c.globalCompositeOperation = "destination-over";
+      c.translate(550, 295);
+      for (let i = 0; i < 74; i++) {
+        const age = u - (i % 9) * .15;
+        if (age < 0 || age > 3.2) continue;
+        const angle = i * 2.4;
+        const distance = 130 + (90 + i % 13 * 23) * (1 - Math.exp(-age * 3));
+        c.fillStyle = i % 3 ? accent : "#ffda80";
+        c.globalAlpha = Math.min(1, age * 5, 3.2 - age);
+        c.fillRect(Math.cos(angle) * distance, Math.sin(angle) * distance * .55 - age * 35,
+          2 + i % 4, 4 + 24 * Math.exp(-age * 5));
+      }
+      c.restore();
+      if (u >= 4.5) return;
+    }
+    ceremonyFrame = requestAnimationFrame(frame);
+  }
+  ceremonyFrame = requestAnimationFrame(frame);
+}
 function showRoundEnd(m, self, now) {
+  clearCeremony();
   const won = m.winner === self.team,
     other = m.players.find((p) => p.team !== self.team),
     finished = m.phase === "finished";
@@ -956,6 +1029,7 @@ function showRoundEnd(m, self, now) {
   // Free-for-all can end while the shop is open.
   $("armory").hidden = true;
   $("roundEnd").className = won ? "won" : "lost";
+  $("roundEnd").classList.toggle("zoneFinal", finished && !m.training);
   $("roundResult").textContent =
     (finished ? "Match" : "Round") + (won ? " won" : " lost");
   $("roundScore").textContent =
@@ -977,12 +1051,22 @@ function showRoundEnd(m, self, now) {
       (self.deaths === 1 ? "once" : self.deaths + " times");
   }
   if(m.control)$("roundScore").textContent=m.control.ot?"Overtime · Center":m.control.scores.map(s=>Math.floor(s[0]+s[1])+"%").join(" – ");
+  if (m.control && finished) {
+    $("roundResult").textContent = won ? "Victory" : "Defeat";
+    $("roundPay").textContent = "Control Zones  /  Switchyard";
+  }
+  if (finished && !m.control) {
+    $("roundPay").textContent = m.mode === "ffa" ? "Free-for-all" :
+      m.mode === "relay" ? "Relay" : "Duel  /  " + m.teamSize + "v" + m.teamSize;
+  }
   $("victoryHonors").hidden = !finished;
   if (finished) matchReport($("victoryHonors"),m.players,self,true);
+  if (finished && !m.training) matchCeremony(m, now);
   $("roundSkip").textContent = finished ? "Continue" : "Open shop";
   play(won ? "win" : "lose");
 }
 function hideRoundEnd() {
+  if (!$("roundEnd").hidden) clearCeremony();
   $("roundEnd").hidden = true;
   roundEndUntil = 0;
 }
@@ -1251,12 +1335,15 @@ function updateCountdown(serverTime) {
     show = latest.phase === "fight" && latest.startsAt > 0 && wait > -700,
     intro = menu.countdown(latest, seat, wait);
   $("countdown").hidden = !show || intro;
+  $("countdown").classList.toggle("zoneStart", !!latest.control && wait <= 3000);
+  $("countdown").classList.toggle("go", wait <= 0);
   if (show) {
-    const label = wait > 3000 ? "Get ready" : wait > 0 ? String(Math.ceil(wait / 1000)) : "Fight";
+    const label = wait > 3000 ? "Get ready" : wait > 0 ? String(Math.ceil(wait / 1000)) : latest.control ? "Capture" : "Fight";
     const el = $("countdown");
     if (el.textContent !== label) {
       el.textContent = label;
-      if (!$("motion").checked) el.animate(
+      if (latest.control && wait > 0 && wait <= 3000) play("matchTick");
+      if (!$("motion").checked && !matchMedia("(prefers-reduced-motion: reduce)").matches) el.animate(
         [{opacity: .25, scale: "1.1"}, {opacity: 1, scale: "1"}],
         { duration: 210, easing: "ease-out" },
       );
