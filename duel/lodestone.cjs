@@ -87,11 +87,11 @@ function advance(r, now, emit, hitBy) {
 function attract(r, p, now, emit, hit) {
   let any = false;
   for (const o of foes(r, p)) {
-    if (!marked(o, p, now, "red") || gap(p, o) > POL.range) continue;
+    if (!marked(o, p, now, "red") || gap(p, o) > (POL.range * Kit.reach(p))) continue;
     o.polUntil = 0;
     any = true;
     const d = gap(p, o);
-    travel(o, "attract", Math.atan2(p.y - o.y, p.x - o.x), Math.max(0, Math.min(POL.pull, d - 70)), now);
+    travel(o, "attract", Math.atan2(p.y - o.y, p.x - o.x), Math.max(0, Math.min((POL.pull * Kit.reach(p)), d - 70)), now);
     hit(r, o, POL.damage, o.x, o.y);
     emit(r, { type: "attracted", id: o.id, by: p.id, x: o.x, y: o.y });
   }
@@ -100,19 +100,20 @@ function attract(r, p, now, emit, hit) {
 function repel(r, p, now, emit) {
   let any = false;
   for (const o of foes(r, p)) {
-    if (!marked(o, p, now, "blue") || gap(p, o) > POL.near) continue;
+    if (!marked(o, p, now, "blue") || gap(p, o) > (POL.near * Kit.reach(p))) continue;
     o.polUntil = 0;
     any = true;
     const a = gap(p, o) > 1 ? Math.atan2(o.y - p.y, o.x - p.x) : p.angle;
-    travel(o, "repel", a, POL.push, now);
-    o.repelSlowUntil = now + POL.slowTime;
+    travel(o, "repel", a, (POL.push * Kit.reach(p)), now);
+    require("./ability-items.cjs").contact(p, o, now);
+    o.repelSlowUntil = now + (POL.slowTime * Kit.duration(p));
     emit(r, { type: "repelled", id: o.id, by: p.id, x: o.x, y: o.y });
   }
   return any;
 }
 
 const canFlip = (o, p, now, r) =>
-  o && o.team !== p.team && marked(o, p, now) && gap(p, o) <= POL.flip && !unseen(o, p, r.fields, now);
+  o && o.team !== p.team && marked(o, p, now) && gap(p, o) <= (POL.flip * Kit.reach(p)) && !unseen(o, p, r.fields, now);
 
 function use(r, p, { type }, now) {
   if (p.polarMove || p.polarCast || (p.cooldowns[type] || 0) > now) return;
@@ -125,7 +126,7 @@ function use(r, p, { type }, now) {
   } else {
     if (type !== "attract" && type !== "repel") return;
     const pull = type === "attract";
-    if (!foes(r,p).some(o => marked(o,p,now,pull ? "red" : "blue") && gap(p,o) <= (pull ? POL.range : POL.near))) return;
+    if (!foes(r,p).some(o => marked(o,p,now,pull ? "red" : "blue") && gap(p,o) <= (pull ? (POL.range * Kit.reach(p)) : (POL.near * Kit.reach(p))))) return;
   }
   p.polarCast = { type, target: target?.id, until: now + POL.windup };
 }
@@ -153,6 +154,7 @@ function step(r, p, now, emit, hit) {
     const angle = Math.atan2(o.y - p.y, o.x - p.x);
     emit(r, { type: "ability", name: "flip", id: p.id, x: p.x, y: p.y, tx: o.x, ty: o.y });
     if (!grounded(o, now) && o.polarMove?.type !== "flip") {
+      require("./ability-items.cjs").contact(p, o, now);
       const distance = gap(p, o);
       travel(p, "flip", angle, distance, now, true);
       travel(o, "flip", angle + Math.PI, distance, now);
@@ -162,7 +164,7 @@ function step(r, p, now, emit, hit) {
     }
   } else return;
   // Preserve the normal interval between button presses.
-  p.cooldowns[m.type] = m.until - POL.windup + (ult ? Kit.ultCooldown(p, spec[2]) : spec[2]);
+  p.cooldowns[m.type] = m.until - POL.windup + Kit.abilityCooldown(p, spec[2]);
   return m.type;
 }
 

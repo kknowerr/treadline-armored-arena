@@ -22,11 +22,11 @@ function use(r, p, m, now, emit) {
     emit(r, { type: "ability", name: "rockwall", id: p.id, x: p.x, y: p.y });
   } else if (ult) {
     p.matchStats.ultimates++;
-    p.iceUntil = now + ICE.time;
+    p.iceUntil = now + (ICE.time * Kit.duration(p));
     p.icicles = ICE.count;
     emit(r, { type: "ability", name: "ice", id: p.id, x: p.x, y: p.y });
   } else return;
-  p.cooldowns[m.type] = now + (ult ? Kit.ultCooldown(p, spec[2]) : spec[2]);
+  p.cooldowns[m.type] = now + Kit.abilityCooldown(p, spec[2]);
 }
 
 function throwPick(r, p, now) {
@@ -48,7 +48,7 @@ function throwPick(r, p, now) {
 
 // Boulders in a line across the aim, skipping any spot already taken.
 function raiseWall(r, p, m, now) {
-  const want = Number.isFinite(m.range) ? Math.max(90, Math.min(ROCK.range, m.range)) : ROCK.range,
+  const want = Number.isFinite(m.range) ? Math.max(90, Math.min((ROCK.range * Kit.reach(p)), m.range)) : (ROCK.range * Kit.reach(p)),
     cx = p.x + Math.cos(p.angle) * want,
     cy = p.y + Math.sin(p.angle) * want,
     across = p.angle + Math.PI / 2,
@@ -60,7 +60,7 @@ function raiseWall(r, p, m, now) {
       x = cx + Math.cos(across) * off,
       y = cy + Math.sin(across) * off;
     if (!arena.clear(x, y, half) || tanks.some((t) => Math.abs(t.x - x) < half + 30 && Math.abs(t.y - y) < half + 30)) continue;
-    placed.push({ id: randomUUID().slice(0, 8), owner: p.id, team: p.team, x, y, s: ROCK.size, hp: ROCK.hp, maxHp: ROCK.hp, born: now, end: now + ROCK.time });
+    placed.push({ id: randomUUID().slice(0, 8), owner: p.id, team: p.team, x, y, s: ROCK.size, hp: ROCK.hp, maxHp: ROCK.hp, born: now, end: now + (ROCK.time * Kit.duration(p)) });
   }
   if (!placed.length) return false;
   r.rocks = [...(r.rocks || []), ...placed];
@@ -102,7 +102,7 @@ function stepPick(r, k, owner, now, hitBy, emit) {
   if (now - k.born > PICK.life) return false;
   if (!k.back) {
     // Fast in the middle of the way out, slow near both ends.
-    k.speed = PICK.slow + (PICK.top - PICK.slow) * Math.sin(Math.PI * Math.min(1, k.travel / PICK.range));
+    k.speed = PICK.slow + (PICK.top - PICK.slow) * Math.sin(Math.PI * Math.min(1, k.travel / (PICK.range * Kit.reach(owner))));
   } else {
     // It swings round slowly in a tight curve, then speeds home.
     const want = Math.atan2(owner.y - k.y, owner.x - k.x),
@@ -129,17 +129,17 @@ function stepPick(r, k, owner, now, hitBy, emit) {
   }
   k.spin += 0.5;
   for (const o of enemies(r, owner))
-    if (!k.hits.includes(o.id) && Math.hypot(o.x - k.x, o.y - k.y) < PICK.radius + 30) {
+    if (!k.hits.includes(o.id) && Math.hypot(o.x - k.x, o.y - k.y) < (PICK.radius * Kit.reach(owner)) + 30) {
       k.hits.push(o.id);
       hitBy(owner)(r, o, k.back ? PICK.back : PICK.out, k.x, k.y);
       emit(r, { type: "pickHit", id: o.id, x: k.x, y: k.y });
     }
   for (const d of Hive.targets(r, owner))
-    if (!k.hits.includes(d.id) && Math.hypot(d.x - k.x, d.y - k.y) < PICK.radius + Hive.size(r, d, now)) {
+    if (!k.hits.includes(d.id) && Math.hypot(d.x - k.x, d.y - k.y) < (PICK.radius * Kit.reach(owner)) + Hive.size(r, d, now)) {
       k.hits.push(d.id);
-      Hive.hurt(r, d, k.back ? PICK.back : PICK.out, emit, now);
+      Hive.hurt(r, d, (k.back ? PICK.back : PICK.out) * Kit.abilityPower(owner), emit, now);
     }
-  if (!k.back && k.travel >= PICK.range) {
+  if (!k.back && k.travel >= (PICK.range * Kit.reach(owner))) {
     k.back = true;
     k.hits = [];
   }
@@ -148,7 +148,7 @@ function stepPick(r, k, owner, now, hitBy, emit) {
   return true;
 }
 function stepIcicle(r, k, owner, now, hitBy, emit) {
-  if (now - k.born > ICE.life) return false;
+  if (now - k.born > (ICE.life * Kit.reach(owner))) return false;
   const d = k.speed * STEP,
     ex = k.x + Math.cos(k.angle) * d,
     ey = k.y + Math.sin(k.angle) * d,
@@ -159,7 +159,7 @@ function stepIcicle(r, k, owner, now, hitBy, emit) {
     // Closest approach along this step.
     const t = Math.max(0, Math.min(1, ((o.x - k.x) * (ex - k.x) + (o.y - k.y) * (ey - k.y)) / (d * d))),
       gap = Math.hypot(k.x + (ex - k.x) * t - o.x, k.y + (ey - k.y) * t - o.y);
-    if (gap < ICE.radius + 30 && t < first) {
+    if (gap < (ICE.radius * Kit.reach(owner)) + 30 && t < first) {
       first = t;
       target = o;
     }
@@ -167,14 +167,14 @@ function stepIcicle(r, k, owner, now, hitBy, emit) {
   for (const o of Hive.targets(r, owner)) {
     const t = Math.max(0, Math.min(1, ((o.x - k.x) * (ex - k.x) + (o.y - k.y) * (ey - k.y)) / (d * d))),
       gap = Math.hypot(k.x + (ex - k.x) * t - o.x, k.y + (ey - k.y) * t - o.y);
-    if (gap < ICE.radius + Hive.size(r, o, now) && t < first) {
+    if (gap < (ICE.radius * Kit.reach(owner)) + Hive.size(r, o, now) && t < first) {
       first = t;
       target = o;
     }
   }
   // A drone takes the hit; a Decoy bursts.
   if (target?.kind === "drone" || target?.kind === "decoy") {
-    Hive.hurt(r, target, ICE.damage, emit, now);
+    Hive.hurt(r, target, ICE.damage * Kit.abilityPower(owner), emit, now);
     return false;
   }
   if (target) {
@@ -210,7 +210,7 @@ function stepPlayer(r, p, now, shoot) {
   const touching = p.alive && !!arena.onOwnRock(p);
   if (touching && !p.onRockWall && !(p.vaultUntil > now)) {
     p.vaultUntil = now + ROCK.vault;
-    p.vaultBoostUntil = now + ROCK.vault + ROCK.boostTime;
+    p.vaultBoostUntil = now + ROCK.vault + (ROCK.boostTime * Kit.duration(p));
     p.burstLeft = 0;
   }
   p.onRockWall = touching;

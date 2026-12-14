@@ -58,10 +58,7 @@ function use(r, p, m, now, hit, emit) {
   if (p.snaredUntil > now && ["relay", "blink", "blitz", "slam"].includes(m.type)) return;
   if (m.type === Kit.ultimates[p.classId][1]) p.matchStats.ultimates++;
   p.cooldowns[m.type] =
-    now +
-    (["blitz", "firepower", "supply", "slam"].includes(m.type)
-      ? Kit.ultCooldown(p, spec[2])
-      : spec[2]);
+    now + Kit.abilityCooldown(p, spec[2]);
   const from = { x: p.x, y: p.y };
   switch (m.type) {
     case "hammer": {
@@ -74,8 +71,8 @@ function use(r, p, m, now, hit, emit) {
       break;
     }
     case "frenzy":
-      p.frenzyUntil = now + 4000;
-      p.cooldowns.frenzy += 4000;
+      p.frenzyUntil = now + 4000 * Kit.duration(p);
+      p.cooldowns.frenzy += 4000 * Kit.duration(p);
       break;
     case "blitz":
       p.blitzStart = now + Kit.demo.blitz.channel;
@@ -98,7 +95,7 @@ function use(r, p, m, now, hit, emit) {
       }
       break;
     case "slam": {
-      const { range, ticks } = Kit.demo.slam;
+      const { ticks } = Kit.demo.slam, range = Kit.demo.slam.range * Kit.reach(p);
       startHop(
         p,
         Number.isFinite(m.x) ? m.x : p.x + range * Math.cos(p.angle),
@@ -116,7 +113,7 @@ function use(r, p, m, now, hit, emit) {
         (f) => f.owner === p.id && f.mode === "mine",
       );
       if (mines.length >= 3) r.fields.splice(r.fields.indexOf(mines[0]), 1);
-      zone(r, p, "mine", Kit.demo.mine.radius, Infinity, now);
+      zone(r, p, "mine", (Kit.demo.mine.radius * Kit.reach(p)), Infinity, now);
       break;
     }
     case "volley":
@@ -126,7 +123,7 @@ function use(r, p, m, now, hit, emit) {
       break;
     case "siege":
       p.siegeReadyAt = now + Kit.demo.orbital.deploy;
-      p.siegeEnd = p.siegeReadyAt + Kit.demo.orbital.window;
+      p.siegeEnd = p.siegeReadyAt + (Kit.demo.orbital.window * Kit.duration(p));
       p.siegeRounds = Kit.demo.orbital.rounds;
       p.lastMortar = 0;
       p.dashTicks = 0;
@@ -134,7 +131,7 @@ function use(r, p, m, now, hit, emit) {
       p.cooldowns.siege = 0;
       break;
     case "charge": {
-      const { range, radius } = Kit.demo.charge;
+      const range = Kit.demo.charge.range * Kit.reach(p), radius = Kit.demo.charge.radius * Kit.reach(p);
       const placed = zone(
         r,
         p,
@@ -158,7 +155,7 @@ function use(r, p, m, now, hit, emit) {
     }
     case "blink": {
       // Land on the farthest open spot in range, passing through cover.
-      for (let d = 240; d >= 8; d -= 8) {
+      for (let d = 240 * Kit.reach(p); d >= 8; d -= 8) {
         const x = p.x + d * Math.cos(p.angle),
           y = p.y + d * Math.sin(p.angle);
         if (
@@ -177,12 +174,12 @@ function use(r, p, m, now, hit, emit) {
       p.bounceReady = true;
       break;
     case "mark":
-      p.markUntil = now + Kit.demo.mark.window;
+      p.markUntil = now + (Kit.demo.mark.window * Kit.duration(p));
       break;
     case "supply": {
-      const { range, radius, fall, stay } = Kit.demo.supply,
+      const { fall, stay } = Kit.demo.supply, range = Kit.demo.supply.range * Kit.reach(p), radius = Kit.demo.supply.radius * Kit.reach(p),
         { x, y, w, h } = arena.bounds,
-        crate = zone(r, p, "supply", radius, fall + stay, now,
+        crate = zone(r, p, "supply", radius, fall + stay * Kit.duration(p), now,
           Math.min(range, Number.isFinite(m.range) ? Math.max(0, m.range) : range));
       crate.x = Math.max(x + 35, Math.min(x + w - 35, crate.x));
       crate.y = Math.max(y + 35, Math.min(y + h - 35, crate.y));
@@ -190,17 +187,17 @@ function use(r, p, m, now, hit, emit) {
       break;
     }
     case "incendiary":
-      p.incendiaryUntil = now + Kit.demo.incendiary.time;
-      p.cooldowns.incendiary += Kit.demo.incendiary.time;
+      p.incendiaryUntil = now + (Kit.demo.incendiary.time * Kit.duration(p));
+      p.cooldowns.incendiary += (Kit.demo.incendiary.time * Kit.duration(p));
       break;
     case "firepower":
       p.firepowerStart = now;
-      p.firepowerUntil = now + Kit.demo.firepower.time;
+      p.firepowerUntil = now + (Kit.demo.firepower.time * Kit.duration(p));
       p.miniSpin = 0;
       p.miniLastShot = now;
       break;
     case "station":
-      zone(r, p, "station", 145, 5000, now);
+      zone(r, p, "station", 145 * Kit.reach(p), 5000 * Kit.duration(p), now);
       break;
   }
   emit(r, {
@@ -227,7 +224,7 @@ function queueStrike(r, p, m, now) {
   const spec = Kit.demo.orbital,
     { x, y, w, h } = arena.bounds,
     at = Math.max(now, p.siegeReadyAt, p.lastMortar + spec.spacing);
-  Object.assign(zone(r, p, "orbital", spec.radius, spec.impact, at), {
+  Object.assign(zone(r, p, "orbital", spec.radius * Kit.reach(p), spec.impact, at), {
     x: Math.max(x, Math.min(x + w, m.x)),
     y: Math.max(y, Math.min(y + h, m.y)),
   });
@@ -252,26 +249,26 @@ function fireRail(r, p, hit, emit, now) {
       along = dx * cos + dy * sin;
     if (
       along > 0 &&
-      along <= spec.range &&
-      Math.abs(dy * cos - dx * sin) <= 30 + spec.width / 2
+      along <= (spec.range * Kit.reach(p)) &&
+      Math.abs(dy * cos - dx * sin) <= 30 + (spec.width * Kit.reach(p)) / 2
     )
       hit(r, t, spec.damage, t.x, t.y, false, { pierce: true, ult: true });
   }
-  Hive.line(r, p, p.angle, spec.range, spec.width / 2, spec.damage, emit);
-  Walls.beam(r, p, p.angle, spec.range, CRATERS.railgun);
+  Hive.line(r, p, p.angle, (spec.range * Kit.reach(p)), (spec.width * Kit.reach(p)) / 2, spec.damage, emit);
+  Walls.beam(r, p, p.angle, (spec.range * Kit.reach(p)), CRATERS.railgun);
 }
 
 // Flashover lights every oil spot this tank has on the map, and any it lays
 // while the speed boost lasts.
-function ignite(f, now) {
+function ignite(f, now, p) {
   f.burning = now;
-  f.end = now + Kit.demo.oil.burnTime;
+  f.end = now + Kit.demo.oil.burnTime * Kit.duration(p);
 }
 function igniteOil(r, p, now) {
-  p.flameUntil = now + 2000;
-  zone(r, p, "oil", Kit.demo.oil.radius, 2000, now);
+  p.flameUntil = now + 2000 * Kit.duration(p);
+  zone(r, p, "oil", Kit.demo.oil.radius * Kit.reach(p), 2000 * Kit.duration(p), now);
   for (const f of r.fields)
-    if (f.mode === "oil" && f.owner === p.id) ignite(f, now);
+    if (f.mode === "oil" && f.owner === p.id) ignite(f, now, p);
 }
 
 function stepPlayer(r, p, now, hit, emit) {
@@ -284,16 +281,16 @@ function stepPlayer(r, p, now, hit, emit) {
     for (const t of enemies(r, p)) {
       const angle = Math.atan2(t.y - p.y, t.x - p.x) - p.hammerAngle;
       if (
-        distance(p, t) > spec.reach + 30 ||
-        Math.cos(angle) < Math.cos(spec.halfAngle)
+        distance(p, t) > (spec.reach * Kit.reach(p)) + 30 ||
+        Math.cos(angle) < Math.cos((spec.halfAngle * Kit.reach(p)))
       )
         continue;
       hit(r, t, 70, t.x, t.y, false, { ult: empowered });
-      t.stunnedUntil = now + (empowered ? 1400 : 800);
+      t.stunnedUntil = now + (empowered ? 1400 : 800) * Kit.duration(p);
       t.dashTicks = 0;
     }
-    Hive.arc(r, p, p.hammerAngle, spec.reach, spec.halfAngle, 70, emit, now);
-    Walls.smash(r, p, p.hammerAngle, spec.reach, spec.halfAngle, CRATERS.hammer);
+    Hive.arc(r, p, p.hammerAngle, (spec.reach * Kit.reach(p)), (spec.halfAngle * Kit.reach(p)), 70, emit, now);
+    Walls.smash(r, p, p.hammerAngle, (spec.reach * Kit.reach(p)), (spec.halfAngle * Kit.reach(p)), CRATERS.hammer);
   }
   if (p.blitzEnd) {
     const spec = Kit.demo.blitz;
@@ -312,7 +309,7 @@ function stepPlayer(r, p, now, hit, emit) {
       } else if (p.blitzLock) p.blitzLock = null;
       p.angle = p.bodyAngle = p.blitzAngle;
       if (now >= p.blitzStart) {
-        const step = (spec.range * 1000) / spec.time / 60;
+        const step = ((spec.range * Kit.reach(p)) * 1000) / spec.time / 60;
         arena.slide(
           p,
           p.x + step * Math.cos(p.blitzAngle),
@@ -345,25 +342,26 @@ function stepPlayer(r, p, now, hit, emit) {
   }
   if (p.siegeReadyAt && now >= p.siegeEnd) packUp(p, now);
   if (p.rushUntil > now && now >= p.oilStamp) {
-    const spot = zone(r, p, "oil", Kit.demo.oil.radius, 2000, now, -28);
-    if (p.flameUntil > now) ignite(spot, now);
+    const spot = zone(r, p, "oil", Kit.demo.oil.radius * Kit.reach(p), 2000 * Kit.duration(p), now, -28);
+    if (p.flameUntil > now) ignite(spot, now, p);
     p.oilStamp = now + 160;
   }
   if (p.guardHp && !Kit.inArena(p, now)) p.guardHp = 0;
   if (p.landing === "slam" && !p.hopTicks) {
-    const { radius, damage, arena: size, time, guard } = Kit.demo.slam;
+    const { damage, time, guard } = Kit.demo.slam;
+    const radius = Kit.demo.slam.radius * Kit.reach(p), size = Kit.demo.slam.arena * Kit.reach(p);
     p.landing = false;
     for (const t of enemies(r, p))
       if (distance(p, t) < radius) hit(r, t, damage, p.x, p.y, true, { ult: true });
     Hive.zone(r, p, p.x, p.y, radius, damage, emit, now);
-    const f = zone(r, p, "slam", size, time, now);
+    const f = zone(r, p, "slam", size, time * Kit.duration(p), now);
     // "held" says, for each enemy, whether it is inside, was pulled back or is free.
     f.held = {};
     for (const t of enemies(r, p)) if (distance(f, t) <= size) f.held[t.id] = "in";
     Object.assign(p, { slamUntil: f.end, slamX: f.x, slamY: f.y, guardHp: guard });
     emit(r, { type: "explosion", x: p.x, y: p.y, radius });
   } else if (p.landing && !p.hopTicks) {
-    const { radius, damage } = Kit.demo.hop;
+    const { damage } = Kit.demo.hop, radius = Kit.demo.hop.radius * Kit.reach(p);
     p.landing = false;
     for (const t of enemies(r, p))
       if (distance(p, t) < radius) hit(r, t, damage);
@@ -432,7 +430,7 @@ function stepField(r, f, p, now, hit, emit) {
     const tank = f.stuck && r.players.get(f.stuck);
     if (tank?.alive) Object.assign(f, { x: tank.x, y: tank.y });
     if (now < (f.boomAt || f.autoAt || Infinity)) return;
-    const { radius, damage, execute } = Kit.demo.charge;
+    const { damage, execute } = Kit.demo.charge, radius = f.radius;
     for (const o of foes)
       if (distance(f, o) < radius) {
         // Finishing off a weak tank ignores its armor.
@@ -459,13 +457,13 @@ function stepField(r, f, p, now, hit, emit) {
     }
     const taker = nearest(
       [...r.players.values()].filter(
-        (t) => t.alive && t.team === p.team && !t.hopTicks && distance(f, t) < pickup,
+        (t) => t.alive && t.team === p.team && !t.hopTicks && distance(f, t) < pickup * Kit.reach(p),
       ),
       f,
     );
     if (!taker) return;
     taker.bonusHp = health;
-    taker.supplyUntil = now + boost;
+    taker.supplyUntil = now + boost * Kit.duration(p);
     f.end = now;
     emit(r, { type: "supplied", id: taker.id, x: f.x, y: f.y });
     return;
@@ -497,7 +495,7 @@ function stepField(r, f, p, now, hit, emit) {
   if (
     f.mode === "mine" &&
     now - f.born >= 650 &&
-    caught.some((o) => distance(f, o) <= Kit.demo.mine.trigger + 30)
+    caught.some((o) => distance(f, o) <= (Kit.demo.mine.trigger * Kit.reach(p)) + 30)
   ) {
     for (const o of caught) hit(r, o, 82, f.x, f.y, true);
     Hive.zone(r, p, f.x, f.y, f.radius, 82, emit, now);

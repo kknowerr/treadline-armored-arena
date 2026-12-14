@@ -433,7 +433,7 @@ test("each chassis has an ultimate; the new class effects change actual combat",
   for (const id of Object.keys(Kit.classes)) {
     const { a, b, r, use, start, advance } = duel(id, "soldier");
     const type = Kit.ultimates[id][1];
-    a.items = ["vent", "reserve"];
+    a.items = ["immersion", "reserve"];
     a.hp -= 100;
     if (id === "hive") use(a, "launch");
     b.x = a.x + 145;
@@ -4907,4 +4907,138 @@ test("spark fan clears the visible muzzle and returns to the hull when it turns 
   assert.equal(sparkOrigin(hit, target).x, 63);
   assert.equal(sparkOrigin({x:100, y:63, incoming:Math.PI/2},target).y,66);
   drawSparkFan(null, { confirmed: true }, 20, {}, false, target);
+});
+
+test("ability upgrades credit either parent, refund the correct tier and never stack", () => {
+  const Kit = require("./loadouts.js");
+  assert.equal(Kit.store.patch[4], "Sustain");
+  assert(!Kit.store.vent && Kit.store.reserve);
+  for (const mid of [false, true]) {
+    const { a, r } = duel();
+    r.phase = "buy";
+    a.credits = 16;
+    const send = (item, type = "buy") => shopAction(r, a, { type, item, round: r.round });
+    send("domination");
+    assert.deepEqual(a.items, []);
+    send("rearm");
+    assert.equal(Kit.abilityPower(a), 1.1);
+    if (mid) send("logistics");
+    send("domination");
+    send("rearm");
+    assert.equal(a.credits, 8);
+    assert.deepEqual(a.items, ["domination"]);
+    assert.equal(Kit.abilityPower(a), 1.41);
+    send("domination", "refund");
+    assert.equal(Kit.abilityPower(a), mid ? 1.23 : 1.1);
+    assert.equal(a.credits, mid ? 11 : 14);
+    send("hydro");
+    assert.equal(Kit.abilityCooldown(a, 10000), 8600);
+    send("immersion");
+    assert.equal(Kit.ultCooldown(a, 10000), 7600);
+    assert(!a.items.includes("hydro"));
+  }
+});
+
+test("Soldier range, damage and timing apply to direct abilities only", () => {
+  const Kit = require("./loadouts.js");
+  const { a, b, use, advance, start, r } = duel("soldier", "scout");
+  Object.assign(a, { x: 2300, y: 2500 });
+  Object.assign(b, { x: 2560, y: 2500 });
+  const base = Kit.damage(a);
+  a.items = ["rangeBoost", "rearm", "dynamic", "hydro", "goop", "feedback"];
+  assert.equal(Kit.damage(a), base);
+  use(a, "cut");
+  advance(0, 32);
+  assert.equal(b.maxHp - b.hp, 132);
+  assert(b.goopUntil > start + 2400);
+  assert(a.feedbackUntil > start + 1900);
+  use(a, "shield", 700);
+  assert.equal(a.cooldowns.shield, start + 700 + 9460);
+  assert.equal(a.shieldUntil, start + 700 + 3480);
+  assert(Kit.shieldCos(a) < 0.4);
+  use(a, "slam", 1000);
+  assert.equal(Math.round(a.hopX - a.x), 336);
+  advance(1000, 40);
+  const flag = r.fields.find(f => f.mode === "slam");
+  assert.equal(flag.radius, 275 * 1.12);
+  assert.equal(flag.end - flag.born, 5800);
+});
+
+test("Tesla grenade range, radius, recharge and duration scale together", () => {
+  const { a, r, start } = duel("tesla");
+  a.items = ["rangeBoost", "dynamic", "immersion"];
+  a.grenadeMode = "electric";
+  action(r, a, { type: "grenade", life: a.life, x: a.x + 900, y: a.y }, start);
+  assert.equal(a.grenadeRechargeAt, start + 6080);
+  assert(Math.abs(r.grenades[0].targetX - a.x - 694.4) < 1e-6);
+  tick(r, start + 700);
+  const field = r.fields.find(f => f.mode === "electric");
+  assert(Math.abs(field.radius - 132.16) < 1e-6);
+  assert.equal(field.end - field.born, 3480);
+});
+
+test("Goop refreshes, Feedback locks, Nanites require over 100 and expire independently", () => {
+  const { contact, step } = require("./ability-items.cjs");
+  const { heal } = require("./match-stats.cjs");
+  const { applyDamage } = require("./combat.cjs");
+  const { a, b, r, start } = duel();
+  a.items = ["nanites", "feedback", "goop"];
+  contact(a, b, start, 100);
+  assert(!b.naniteUntil);
+  contact(a, b, start + 1000);
+  assert.equal(b.goopUntil, start + 3000);
+  assert.equal(a.feedbackUntil, start + 1500);
+  contact(a, b, start + 5000, 1);
+  assert(!b.naniteUntil);
+  assert.equal(a.feedbackUntil, start + 6500);
+  contact(a, b, start + 5100, 100);
+  assert.equal(b.naniteUntil, start + 8600);
+  const before = b.hp;
+  step(r, b, start + 8600, applyDamage);
+  assert.equal(before - b.hp, 31.5);
+  heal(b, b, 20);
+  assert.equal(before - b.hp, 21.5);
+  contact(a, b, start + 17599, 120);
+  assert.equal(b.naniteUntil, start + 8600);
+  contact(a, b, start + 17600, 120);
+  assert.equal(b.naniteUntil, start + 21100);
+});
+
+test("Advanced Plate Targeting builds on one side, then exposes that side to direct shots", () => {
+  const { a, b, use, advance } = duel("soldier", "scout");
+  const Kit = require("./loadouts.js");
+  a.items = ["apt"];
+  Object.assign(b, { x: 2500, y: 2500 });
+  let age = 0;
+  const shoot = (side) => {
+    Object.assign(a, { x: b.x - side * 150, y: b.y });
+    const before = b.hp;
+    use(a, "shoot", age, side === 1 ? 0 : Math.PI);
+    advance(age, 12);
+    age += Kit.classes.soldier.fireRate + 5;
+    return before - b.hp;
+  };
+  const plain = shoot(1);
+  assert.equal(shoot(-1), plain);
+  assert(!b.weakUntil);
+  const required = Math.max(2, Math.round(900 / Kit.classes.soldier.fireRate));
+  for (let i = 1; i < required; i++) shoot(-1);
+  assert(b.weakUntil);
+  assert.equal(shoot(1), plain);
+  assert(shoot(-1) > plain);
+});
+
+test("primary rounds ignore ability items while repeated small ability hits carry the bonus", () => {
+  const { a, b, r, use, advance } = duel("soldier", "scout");
+  const { applyDamage } = require("./combat.cjs");
+  a.items = ["goop", "feedback", "rearm", "nanites"];
+  Object.assign(a, { x: 2300, y: 2500 });
+  Object.assign(b, { x: 2450, y: 2500 });
+  use(a, "shoot");
+  advance(0, 12);
+  assert.equal(b.maxHp - b.hp, 18);
+  assert(!a.feedbackUntil && !b.goopUntil && !b.naniteProgress);
+  const before = b.hp;
+  for (let i = 0; i < 5; i++) applyDamage(r, b, 2, b.x, b.y, false, { by: a, ability: true });
+  assert.equal(before - b.hp, 11);
 });

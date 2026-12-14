@@ -63,7 +63,7 @@ export function drawSoldier(ctx, p, s) {
 function drawShield(ctx, p, s, x, y) {
   const t = s.time,
     remaining = p.shieldUntil - s.serverTime,
-    deploy = clamp((DuelKit.demo.shield.time - remaining) / 220, 0, 1),
+    deploy = clamp((DuelKit.demo.shield.time * DuelKit.duration(p) - remaining) / 220, 0, 1),
     fade = clamp(remaining / 220, 0, 1),
     a = Math.min(deploy, fade);
   ctx.save();
@@ -79,6 +79,7 @@ function drawShield(ctx, p, s, x, y) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(p.angle);
+  ctx.scale(DuelKit.reach(p), DuelKit.reach(p));
   ctx.translate(45, 0);
   const edge = ease(a) * Math.PI / 2;
   ctx.save();
@@ -184,7 +185,7 @@ function drawBlade(ctx, length) {
 // The sword draws back during the wind-up, then sweeps the whole area it hits.
 // The host applies damage 460ms in, halfway through the sweep.
 function drawCut(ctx, p, s, x, y, e) {
-  const { reach, halfAngle } = DuelKit.demo.cut,
+  const reach = DuelKit.demo.cut.reach * DuelKit.reach(p), halfAngle = DuelKit.demo.cut.halfAngle * DuelKit.reach(p),
     age = Math.max(0, s.time - e.start),
     ready = ease(age / 300),
     slash = ease((age - 350) / 220),
