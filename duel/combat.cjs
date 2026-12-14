@@ -906,7 +906,8 @@ function action(r, p, m, now = Date.now()) {
     m.life !== p.life
   )
     return;
-  if (Number.isFinite(m.angle)) p.angle = m.angle;
+  // An icicle has its own aim. Never redirect a scheduled burst round.
+  if (Number.isFinite(m.angle) && m.type !== "icicle") p.angle = m.angle;
   // Attacking ends spawn protection. Dashing away does not.
   if (m.type !== "dash") p.spawnProtectedUntil = 0;
   if (p.blitzEnd > now) return;
