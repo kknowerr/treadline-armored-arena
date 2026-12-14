@@ -4,7 +4,7 @@ import { clamp, glow } from "./common.js";
 
 const LIMIT = 420;
 // Where each gun ejects casings and ends, measured from the tank's centre.
-const GUNS = {
+export const GUNS = {
   soldier: { casing: 8, smoke: 2, muzzle: 60 },
   enforcer: { casing: 10, smoke: 4, muzzle: 62 },
   flanker: { casing: 5, smoke: 1, muzzle: 48 },

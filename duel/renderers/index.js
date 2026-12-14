@@ -1,4 +1,4 @@
-import { drawWreck } from "./effects.js";
+import { drawWreck, GUNS } from "./effects.js";
 import { glow, eventFor, ease, discharge } from "./common.js";
 import { drawSpecial } from "./special.js";
 import { drawSoldier } from "./soldier.js";
@@ -374,16 +374,46 @@ function drawBlink(ctx, e, t, s) {
   }
   ctx.restore();
 }
+// The hit circle can sit inside the drawn gun. Walk back along the
+// incoming line to the outermost face of the displayed hull or barrel.
+export function sparkOrigin(e, target) {
+  if (!target) return e;
+  const dx = -Math.cos(e.incoming), dy = -Math.sin(e.incoming);
+  const side = e.sparkSide ??= Math.max(-28, Math.min(28,
+    (e.y - target.y) * dx - (e.x - target.x) * dy));
+  function edge(angle, length, width) {
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const forward = dx * c + dy * s, across = dy * c - dx * s;
+    let near = 0, far = Infinity;
+    for (const [pos, speed, extent] of [[-side * across, forward, length], [side * forward, across, width]]) {
+      if (Math.abs(speed) < 1e-6) {
+        if (Math.abs(pos) > extent) return 0;
+        continue;
+      }
+      const mid = -pos / speed, half = extent / Math.abs(speed);
+      near = Math.max(near, mid - half);
+      far = Math.min(far, mid + half);
+    }
+    return far >= near ? far : 0;
+  }
+  const gun = GUNS[target.classId];
+  const tip = dx * Math.cos(target.angle) + dy * Math.sin(target.angle) > 0
+    ? edge(target.angle, gun?.muzzle ?? 58, (gun?.tubes ?? 0) + 10) : 0;
+  const reach = Math.max(edge(target.bodyAngle || 0, 35, 32), tip) + 2;
+  return { x: target.x + dx * reach - dy * side, y: target.y + dy * reach + dx * side };
+}
+
 // Seed once per impact. Successive hits vary slightly without jittering
 // between frames or moving the point of contact.
-export function drawSparkFan(ctx, e, age, camera, reduced) {
-  if (age < 0 || age >= 145) return;
+export function drawSparkFan(ctx, e, age, camera, reduced, target) {
+  if (!Number.isFinite(e.incoming) || age < 0 || age >= 145) return;
+  const { x, y } = sparkOrigin(e, target);
   const u = reduced ? 0 : age / 145;
   const seed = reduced ? 0 : (e.sparkSeed ??= Math.random() * Math.PI * 2);
   const color = e.shield ? "#68eaff" : e.amount >= 40 ? "#ffce61" : "#f2fcff";
   ctx.save();
-  ctx.translate(e.x - camera.x, e.y - camera.y);
-  ctx.rotate((e.incoming ?? 0) + Math.PI + 0.14 * Math.sin(seed));
+  ctx.translate(x - camera.x, y - camera.y);
+  ctx.rotate(e.incoming + Math.PI + 0.14 * Math.sin(seed));
   ctx.globalAlpha *= Math.min(1, (145 - age) / 90);
   for (let j = -2; j <= 2; j++) {
     const length = 11 + 3 * Math.cos(seed + j * 2.4);
@@ -437,7 +467,6 @@ export function drawCombatEvents(ctx, events, s) {
     }
     if (e.type === "damage" && age < 620) {
       ctx.save();
-      if (e.confirmed) drawSparkFan(ctx, e, age, s.camera, s.reducedMotion);
       ctx.globalAlpha = Math.min(1, (620 - age) / 200);
       ctx.font = "15px 'Black Ops One', system-ui";
       ctx.textAlign = "center";

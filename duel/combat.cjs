@@ -635,8 +635,7 @@ function applyDamage(
   if (by && by.team !== p.team) by.matchStats.dealt += damage;
   p.cloakUntil = 0;
   broadcast(r, { type: "damage", id: p.id, shield: guarded + shielded > 0, amount, x: x ?? p.x, y: y ?? p.y },
-    by?.team !== p.team ? by : undefined,
-    incoming ?? (by && by !== p ? Math.atan2(p.y - by.y, p.x - by.x) : undefined));
+    by?.team !== p.team ? by : undefined, incoming);
   if (r.training) {
     r.training.record(p, damage, now);
     return damage;

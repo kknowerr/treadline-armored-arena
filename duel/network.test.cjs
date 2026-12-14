@@ -4720,3 +4720,34 @@ test("only the attacker gets a confirmed hit and shield feedback reflects absorp
   assert.deepEqual(messages.filter(m => m.type === "damage").map(m => [!!m.confirmed, m.shield]),
     [[true,true],[false,true],[true,false],[false,false]]);
 });
+
+test("only direct bullets send the spark direction, including horizontal shots", () => {
+  for (const [kind, direct] of [["shell", true], ["minigun", true], ["turret", true],
+    ["rocket", false], ["hesh", false], ["breach", false]]) {
+    const { a, b, r, start } = duel(kind === "rocket" ? "artillery" : "soldier", "soldier");
+    Object.assign(a, { x: 2000, y: 2500 });
+    Object.assign(b, { x: 2200, y: 2500 });
+    const messages = [];
+    a.ws = { readyState: 1, bufferedAmount: 0, send: json => messages.push(JSON.parse(json)) };
+    r.bullets = [{ owner: a.id, classId: a.classId, kind: kind === "breach" ? "shell" : kind,
+      breach: kind === "breach", x: 2159, y: 2500, vx: 900, vy: 0, angle: 0, travel: 99,
+      born: start, life: 1000, damage: 20 }];
+    tick(r, start + 17);
+    const hit = messages.find(m => m.type === "damage" && m.confirmed);
+    assert(hit, kind);
+    assert.equal(hit.incoming, direct ? 0 : undefined, kind);
+  }
+});
+
+test("spark fan clears the visible muzzle and returns to the hull when it turns away", async t => {
+  globalThis.DuelKit = require("./loadouts.js");
+  t.after(() => { delete globalThis.DuelKit; });
+  const { sparkOrigin, drawSparkFan } = await import("./renderers/index.js");
+  const target = { x: 100, y: 100, classId: "soldier", angle: Math.PI, bodyAngle: 0 };
+  const hit = { x: 63, y: 100, incoming: 0 };
+  assert.equal(sparkOrigin(hit, target).x, 38);
+  target.angle = 0;
+  assert.equal(sparkOrigin(hit, target).x, 63);
+  assert.equal(sparkOrigin({x:100, y:63, incoming:Math.PI/2},target).y,66);
+  drawSparkFan(null, { confirmed: true }, 20, {}, false, target);
+});
