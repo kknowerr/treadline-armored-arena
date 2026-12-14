@@ -374,6 +374,32 @@ function drawBlink(ctx, e, t, s) {
   }
   ctx.restore();
 }
+// Seed once per impact. Successive hits vary slightly without jittering
+// between frames or moving the point of contact.
+export function drawSparkFan(ctx, e, age, camera, reduced) {
+  if (age < 0 || age >= 145) return;
+  const u = reduced ? 0 : age / 145;
+  const seed = reduced ? 0 : (e.sparkSeed ??= Math.random() * Math.PI * 2);
+  const color = e.shield ? "#68eaff" : e.amount >= 40 ? "#ffce61" : "#f2fcff";
+  ctx.save();
+  ctx.translate(e.x - camera.x, e.y - camera.y);
+  ctx.rotate((e.incoming ?? 0) + Math.PI + 0.14 * Math.sin(seed));
+  ctx.globalAlpha *= Math.min(1, (145 - age) / 90);
+  for (let j = -2; j <= 2; j++) {
+    const length = 11 + 3 * Math.cos(seed + j * 2.4);
+    ctx.save();
+    ctx.rotate(j * 0.5 + 0.06 * Math.sin(seed + j * 3));
+    ctx.fillStyle = j % 2 && !e.shield ? "#ffb74c" : color;
+    ctx.beginPath();
+    ctx.moveTo(u * length, 0);
+    ctx.lineTo(length, u - 1);
+    ctx.lineTo(length, 1 - u);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 export function drawCombatEvents(ctx, events, s) {
   for (const e of events) {
     const age = s.time - e.start;
@@ -411,25 +437,7 @@ export function drawCombatEvents(ctx, events, s) {
     }
     if (e.type === "damage" && age < 620) {
       ctx.save();
-      // Only confirmed hits by the local player get the four corner ticks.
-      if (age < 185 && e.confirmed) {
-        ctx.save();
-        ctx.translate(e.x - s.camera.x, e.y - s.camera.y);
-        ctx.globalAlpha = Math.min(1, (185 - age) / 80);
-        const gap = s.reducedMotion ? 9 : 6 + age * .04;
-        ctx.beginPath();
-        for (const x of [-1, 1]) for (const y of [-1, 1]) {
-          ctx.moveTo(x * gap, y * gap);
-          ctx.lineTo(x * (gap + 7), y * (gap + 7));
-        }
-        ctx.strokeStyle = "#101823";
-        ctx.lineWidth = 5;
-        ctx.stroke();
-        ctx.strokeStyle = e.shield ? "#68eaff" : e.amount >= 40 ? "#ffc05a" : "#ffffff";
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-        ctx.restore();
-      }
+      if (e.confirmed) drawSparkFan(ctx, e, age, s.camera, s.reducedMotion);
       ctx.globalAlpha = Math.min(1, (620 - age) / 200);
       ctx.font = "15px 'Black Ops One', system-ui";
       ctx.textAlign = "center";

@@ -284,7 +284,7 @@ function step(r, now, hit, emit) {
           b.x,
           b.y,
           blast,
-          { pen: Kit.penetration(owner, now), by: owner, ult: b.breach || b.miniGun },
+          { pen: Kit.penetration(owner, now), by: owner, incoming: b.angle, ult: b.breach || b.miniGun },
         );
         if (dealt && marked) {
           owner.scan = null;

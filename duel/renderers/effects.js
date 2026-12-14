@@ -120,7 +120,7 @@ function ignite(p, color) {
 }
 function react(e, s) {
   const p = s.players.find((p) => p.id === e.id && p.alive);
-  if (e.type === "damage" && !s.reducedMotion && p) {
+  if (e.type === "damage" && !e.confirmed && !s.reducedMotion && p) {
     const angle = Math.atan2(e.y - p.y, e.x - p.x);
     const count = e.amount >= 40 ? 9 : 4;
     for (let i = 0; i < count; i++)

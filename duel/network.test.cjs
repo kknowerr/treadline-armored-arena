@@ -4714,7 +4714,9 @@ test("only the attacker gets a confirmed hit and shield feedback reflects absorp
   for (const p of [a,b]) p.ws = { readyState: 1, bufferedAmount: 0, send: json => messages.push(JSON.parse(json)) };
   b.barrierHp = 10;
   for (let i = 0; i < 2; i++)
-    require("./combat.cjs").applyDamage(r, b, 20, b.x, b.y, false, { by: a, pierce: true });
+    require("./combat.cjs").applyDamage(r, b, 20, b.x, b.y, false, { by: a, pierce: true, incoming: -0.75 });
+  assert.deepEqual(messages.filter(m => m.type === "damage").map(m => m.incoming),
+    [-0.75, undefined, -0.75, undefined]);
   assert.deepEqual(messages.filter(m => m.type === "damage").map(m => [!!m.confirmed, m.shield]),
     [[true,true],[false,true],[true,false],[false,false]]);
 });
