@@ -531,15 +531,17 @@ export function drawCombatEvents(ctx, events, s) {
   }
 }
 
-const accents = {
-  tracker: "#65cd95", mountaineer: "#4fcaff", hive: "#ecac28", flamer: "#ff5822",
-  warden: "#26cc96", sapper: "#d58e48", lodestone: "#cf66de", lancer: "#65abff", mirage: "#b28cff", juggernaut: "#c9772f",
-  soldier: "#ff9c32", tesla: "#00bdf5", enforcer: "#f05535",
-  flanker: "#ff721d", artillery: "#ffbf32", scout: "#956aff", gunner: "#ed6944",
+export const accents = {
+  soldier: "#ffbb25", tesla: "#a376ff", enforcer: "#ff3e91",
+  flanker: "#00f5ce", artillery: "#ff641b", scout: "#bbff29",
+  gunner: "#585d64", tracker: "#22ed56", mountaineer: "#83e6ff",
+  hive: "#fcff00", flamer: "#e40a27", warden: "#6effaa",
+  lodestone: "#ff384e", lancer: "#336dff", juggernaut: "#ed54ff",
+  sapper: "#d58e48", mirage: "#b28cff",
 };
 
 const travel = new Map();
-function drawWake(ctx, p, s) {
+export function drawWake(ctx, p, s) {
   const now = s.serverTime, color = accents[p.classId];
   if (!color || p.cloakUntil > now) return;
   const active = p.vaultBoostUntil > now || p.screenUntil > now ||
@@ -556,22 +558,30 @@ function drawWake(ctx, p, s) {
   ctx.save();
   ctx.translate(p.x - s.camera.x, p.y - s.camera.y);
   ctx.rotate(p.bodyAngle || 0);
-  if (power > 0) {
-    glow(ctx, 0, 0, 68, color, power);
-    ctx.save();
-    ctx.globalAlpha *= power;
-    ctx.rotate(s.time * 0.002);
-    const segments = p.classId === "artillery" ? 4 : 8;
-    for (let i = 0; i < segments; i++) {
-      ctx.rotate(2 * Math.PI / segments);
-      ctx.beginPath();
-      ctx.arc(0, 0, 46 + 3 * Math.sin(s.time / 100), 0, 2.8 / segments);
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
-    ctx.restore();
+  const opposite = p.classId === "lodestone" ? "#247bff" : color;
+  const phase = s.reducedMotion ? 0 : s.time * 0.002;
+  const intensity = 0.62 + power * 0.38;
+  ctx.save();
+  ctx.rotate(phase);
+  if (opposite === color) glow(ctx, 0, 0, 72, color, intensity);
+  else {
+    glow(ctx, 0, 24, 56, color, intensity);
+    glow(ctx, 0, -24, 56, opposite, intensity);
   }
+  ctx.restore();
+  ctx.save();
+  ctx.globalAlpha *= intensity;
+  ctx.rotate(phase);
+  const segments = p.classId === "artillery" ? 4 : 8;
+  for (let i = 0; i < segments; i++) {
+    const start = i * Math.PI * 2 / segments;
+    ctx.beginPath();
+    ctx.arc(0, 0, 43 + power * 4 + Math.sin(phase * 2), start, start + 3.6 / segments);
+    ctx.strokeStyle = i < segments / 2 ? color : opposite;
+    ctx.lineWidth = 2 + power;
+    ctx.stroke();
+  }
+  ctx.restore();
   const prev = travel.get(p.id);
   const moved = prev && p.trackTravel > prev.distance ? s.time : prev?.moved ?? -Infinity;
   travel.set(p.id, { distance: p.trackTravel, moved });
@@ -583,7 +593,7 @@ function drawWake(ctx, p, s) {
         const q = ((p.trackTravel || 0) / 84 + i / 7) % 1;
         if (q * 84 > (p.trackTravel || 0)) continue;
         ctx.globalAlpha = fade * (1 - q) * (0.16 + power * 0.52);
-        ctx.fillStyle = power ? color : "#53626b";
+        ctx.fillStyle = side > 0 ? color : opposite;
         ctx.fillRect(-30 - q * 84, y - 5, 4, 10);
         if (power) ctx.fillRect(-32 - q * 90, y + side * (10 + i), 15 * power, 2);
       }
