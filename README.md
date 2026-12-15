@@ -4,6 +4,12 @@
 
 Open **Friends · Account** to register a callsign and keep the current friend code and contacts. Save the private sign-in key in a password manager. Enter it on a second device to sign in. Anyone with that key can use the account. There is no email recovery. Sign out before leaving a shared browser. The host stores a verifier and callsign in the existing friends file. Back it up before updating, since older hosts may discard those fields on save. Settings remain local to each browser. Guests and the host's site password still work.
 
+### Pilot cosmetics
+
+Open **Friends · Account** in the hangar to equip a finish. Signed-in pilots have Factory and Polar frost by default. The selected paint applies to all tanks. Blue and red trim still identify teams. A gold star beside the callsign marks supporters.
+
+The private pilot record stores `ownedPaints`, `paint` and the boolean `supporter`. Optional paint IDs are `brass` and `graphite`. Only trusted saved records can confer these extras. This build includes no checkout, purchases or client grant action. Other players receive just the active finish and visible badge, never the collection. Cosmetics have no effect on tank stats or rewards.
+
 ### Ranked matches
 
 Under **Friends · Account**, signed-in pilots can queue for 1v1 or 2v2. The

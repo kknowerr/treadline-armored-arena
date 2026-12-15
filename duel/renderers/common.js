@@ -34,6 +34,11 @@ export function teamPaint(ctx, p, s) {
   const paint = s.isLocal
     ? { body: "#2aa7df", dark: "#146386", light: "#7fd0ef" }
     : { body: "#da625d", dark: "#983c38", light: "#f0a5a0" };
+  const finish = p.paint && DuelKit.paints[p.paint];
+  if (finish) {
+    paint.body = finish.band;
+    paint.light = finish.shine;
+  }
   if (s.portrait) return paint;
   const a = 1.13 - p.angle;
   const dx = 32 * Math.cos(a), dy = 32 * Math.sin(a);
@@ -48,6 +53,12 @@ export function teamPaint(ctx, p, s) {
     enamel.addColorStop(at - 0.08, paint.body);
     enamel.addColorStop(at, t < 0.7 ? paint.light : paint.body);
     enamel.addColorStop(at + 0.08, paint.body);
+  } else if (finish) {
+    enamel.addColorStop(0.36, finish.band);
+    enamel.addColorStop(0.42, finish.shine);
+    enamel.addColorStop(0.46, finish.band);
+    enamel.addColorStop(0.72, finish.band);
+    enamel.addColorStop(0.82, s.isLocal ? "#2aa7df" : "#da625d");
   } else enamel.addColorStop(0.55, paint.body);
   enamel.addColorStop(1, paint.dark);
   paint.body = enamel;

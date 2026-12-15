@@ -5481,6 +5481,62 @@ test("large room snapshots restore public defaults without revealing hidden posi
   assert.deepEqual(Kit.expandPilot(Kit.packPilot(hidden)),hidden);
 });
 
+test("pilot paints persist across restarts, reject forged grants and stay private", async t => {
+  const env = leagueFiles(t), first = await liveHost(t,env);
+  const client = await first.open();
+  const identify = {type:"identify",secret:"d".repeat(32)};
+  client.send(identify);
+  client.send({type:"equipPaint",paint:"frost"});
+  await client.until(c => c.accountStatus?.detail.includes("Sign in"));
+  client.send({type:"accountCreate",name:"FrostPilot",supporter:true,ownedPaints:["brass"]});
+  await client.until(c => c.contacts?.account);
+  assert.deepEqual(client.contacts.ownedPaints,["factory","frost"]);
+  assert.equal(client.contacts.supporter,false);
+  client.send({type:"equipPaint",paint:"brass",supporter:true});
+  await client.until(c => c.accountStatus?.detail.includes("collection"));
+  client.send({type:"equipPaint",paint:"frost"});
+  await client.until(c => c.contacts.paint === "frost");
+  const second = await liveHost(t,env), restored = await second.open();
+  restored.send(identify);
+  await restored.until(c => c.contacts?.paint === "frost");
+  restored.send({type:"create",mode:"6v6",paint:"brass",supporter:true});
+  await restored.until(c => c.joined);
+  restored.send({type:"equipPaint",paint:"factory"});
+  await restored.until(c => c.accountStatus?.detail.includes("hangar"));
+  const observer = await second.join(restored.joined.code);
+  await observer.until(c => c.state?.players.length === 2);
+  const row = observer.state.players.find(p => p.id === restored.joined.id);
+  assert.equal(row.paint,"frost");
+  assert(!row.supporter && !row.ownedPaints && !row.verifier);
+  assert(!observer.state.players.find(p => p.id === observer.joined.id).paint);
+});
+
+test("saved supporter and owned finishes are validated before public display", async t => {
+  const env = leagueFiles(t), secret = "e".repeat(32);
+  const verifier = require("node:crypto").createHash("sha256").update(secret).digest("hex");
+  require("node:fs").writeFileSync(env.TREADLINE_FRIENDS_FILE,JSON.stringify([{
+    id:verifier.slice(0,12),verifier,account:"GoldPilot",supporter:true,
+    ownedPaints:["brass","brass","unknown"],paint:"unknown",friends:[],requests:[],
+  }]));
+  const host = await liveHost(t,env), a = await host.open();
+  a.send({type:"identify",secret});
+  await a.until(c => c.contacts?.supporter);
+  assert.equal(a.contacts.paint,"factory");
+  assert.deepEqual(a.contacts.ownedPaints,["factory","frost","brass"]);
+  a.send({type:"equipPaint",paint:"brass"});
+  await a.until(c => c.contacts.paint === "brass");
+  a.send({type:"create",mode:"ffa16"});
+  await a.until(c => c.joined);
+  a.send({type:"bot",add:true});
+  a.send({type:"start"});
+  await a.until(c => c.state?.started);
+  const [pilot, bot] = a.state.players;
+  assert.equal(pilot.paint,"brass");
+  assert.equal(pilot.supporter,true);
+  assert(!bot.supporter && !bot.paint);
+  assert(!JSON.stringify(a.state).includes("ownedPaints"));
+});
+
 function leagueFiles(t) {
   const fs = require("node:fs"), path = require("node:path");
   const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(),"tl-league-"));

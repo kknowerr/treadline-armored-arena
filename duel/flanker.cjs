@@ -91,7 +91,7 @@ function step(r, p, now) {
 
 function view(p, viewer, now) {
   const { id, x, y, angle, bodyAngle, trackTravel } = p.wing;
-  return { id, x, y, angle, bodyAngle, trackTravel, owner: p.id, team: p.team, wingSide: p.wingSide,
+  return { id, x, y, angle, bodyAngle, trackTravel, paint: p.paint, owner: p.id, team: p.team, wingSide: p.wingSide,
     goal: viewer.id === p.id && p.wing.until > now ? p.wing.goal : undefined };
 }
 module.exports = { order, step, view };

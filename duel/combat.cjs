@@ -45,6 +45,8 @@ function playerPublic(p) {
   return {tossEnd:p.toss?.end,mule:p.mule,cargo:p.cargo,pendingCredits:p.pendingCredits,grabbed:p.grabbed,
     id: p.id,
     name: p.name,
+    paint: p.paint,
+    supporter: p.supporter,
     team: p.team,
     classId: p.classId,
     choosing: p.choosing || undefined,
@@ -240,6 +242,8 @@ function seenBy(r, viewer, p, now, pub) {
     return {
       id,
       name,
+      paint: state.paint,
+      supporter: state.supporter,
       bot,
       team,
       classId,

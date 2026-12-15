@@ -5,7 +5,7 @@ export function showBoard(box, players, self, limit = players.length) {
   if (!shown.some(({ p }) => p.id === self.id))
     shown[limit - 1] = ranked.find(({ p }) => p.id === self.id);
   const stamp = JSON.stringify(
-    shown.map(({ p, place }) => [place, p.name, p.kills, p.deaths, p.alive]),
+    shown.map(({ p, place }) => [place, pilotLabel(p), p.kills, p.deaths, p.alive]),
   );
   if (box.dataset.stamp === stamp) return;
   box.dataset.stamp = stamp;
@@ -21,7 +21,7 @@ export function showBoard(box, players, self, limit = players.length) {
       const row = document.createElement("tr");
       row.className =
         (p.id === self.id ? "you" : "") + (p.alive ? "" : " out");
-      for (const text of [place, p.name, p.kills, p.deaths]) {
+      for (const text of [place, pilotLabel(p), p.kills, p.deaths]) {
         const cell = document.createElement("td");
         cell.textContent = text;
         row.append(cell);
@@ -39,6 +39,7 @@ const honors = [
   ["Red Cross", "healed", "HP restored"],
   ["Scrapper", "kills", "kills"],
 ];
+const pilotLabel = p => p.supporter ? "★ " + p.name : p.name;
 const value = (player, key) => player.matchStats?.[key] ?? player[key] ?? 0;
 function element(tag, text) {
   const node = document.createElement(tag);
@@ -47,7 +48,7 @@ function element(tag, text) {
 }
 export function matchReport(box, players, self, finished) {
   const sorted = DuelKit.standings(players);
-  const data = sorted.map(p => [p.id,p.name,p.team,p.kills,p.deaths,p.matchStats]);
+  const data = sorted.map(p => [p.id,pilotLabel(p),p.team,p.kills,p.deaths,p.matchStats]);
   const stamp = JSON.stringify([self.id,finished,data]);
   if (stamp === box.dataset.stamp) return;
   box.dataset.stamp = stamp;
@@ -59,7 +60,7 @@ export function matchReport(box, players, self, finished) {
   for (const p of sorted) {
     const row = body.insertRow();
     row.className = p.id === self.id ? "self" : p.team === self.team ? "ally" : "rival";
-    for (const [,key] of columns) row.insertCell().textContent = key ? value(p,key) : p.name + (p.id === self.id ? " · You" : "");
+    for (const [,key] of columns) row.insertCell().textContent = key ? value(p,key) : pilotLabel(p) + (p.id === self.id ? " · You" : "");
   }
   const scroll = document.createElement("div");
   scroll.className = "tableScroll"; scroll.append(table);

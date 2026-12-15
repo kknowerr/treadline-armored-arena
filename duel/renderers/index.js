@@ -164,6 +164,10 @@ export function drawPlayerTank(ctx, p, s) {
   ctx.font = "700 15px 'Barlow Condensed', system-ui";
   ctx.fillStyle = "#ffffff";
   ctx.fillText(p.name, x, y - 70 - lift, 76);
+  if (p.supporter) {
+    ctx.fillStyle = "#ffd36b";
+    ctx.fillText("★", x - Math.min(38, ctx.measureText(p.name).width / 2) - 10, y - 70 - lift);
+  }
   ctx.font = "700 11px Barlow, system-ui";
   ctx.fillStyle = s.isLocal ? "#84deff" : "#ffa18d";
   ctx.fillText(p.classId.toUpperCase(), x, y - 55 - lift, 78);

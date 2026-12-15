@@ -6,11 +6,24 @@ const Kit = require("./loadouts.js");
 const file =
   process.env.TREADLINE_FRIENDS_FILE ||
   path.join(__dirname, "..", ".treadline-friends.json");
+// Ownership comes only from the saved pilot record. Never accept inventory
+// or supporter status from a browser, including during account creation.
+function appearance(p) {
+  if (!p?.account) return {};
+  const extra = Array.isArray(p.ownedPaints) ? p.ownedPaints : [];
+  const ownedPaints = Object.keys(Kit.paints).filter(id =>
+    id === "factory" || id === "frost" || extra.includes(id));
+  return {
+    supporter: p.supporter === true,
+    ownedPaints,
+    paint: ownedPaints.includes(p.paint) ? p.paint : "factory",
+  };
+}
 const players = new Map(
   (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : []).map(
     (p) => [
       p.id,
-      { id: p.id, drills: p.drills || [], account: p.account, verifier: p.verifier, friends: new Set(p.friends), requests: new Set(p.requests) },
+      { ...appearance(p), id: p.id, drills: p.drills || [], account: p.account, verifier: p.verifier, friends: new Set(p.friends), requests: new Set(p.requests) },
     ],
   ),
 );
@@ -22,7 +35,7 @@ function save() {
     .filter((p) => p.account || p.friends.size || p.requests.size || requestedBy.has(p.id))
     .map((p) => ({
       id: p.id,
-      account: p.account, verifier: p.verifier, drills: p.drills || [],
+      ...appearance(p), account: p.account, verifier: p.verifier, drills: p.drills || [],
       friends: [...p.friends],
       requests: [...p.requests],
     }));
@@ -41,6 +54,7 @@ const send = (p, m) => {
 function sync(p) {
   send(p, {
     type: "contacts",
+    ...appearance(p),
     account: p.account,
     id: p.id,
     friends: [...p.friends].map((id) => ({
@@ -63,6 +77,27 @@ function handle(ws, m, room) {
   // A private 128-bit key authenticates the account. The public friend code
   // is only its prefix after hashing. Never write the key into the roster.
   const reply = detail => ws.send(JSON.stringify({ type: "accountStatus", detail }));
+  if (m.type === "equipPaint") {
+    const p = ws.contact;
+    if (!p?.account || p.socket !== ws || room) {
+      reply("Sign in and return to the hangar to change paint.");
+      return true;
+    }
+    if (!appearance(p).ownedPaints.includes(m.paint)) {
+      reply("That paint is not in your collection.");
+      return true;
+    }
+    const previous = p.paint;
+    p.paint = m.paint;
+    if (!save()) {
+      p.paint = previous;
+      reply("Could not save paint. Your previous finish is still equipped.");
+    } else {
+      sync(p);
+      reply(Kit.paints[p.paint].name + " equipped.");
+    }
+    return true;
+  }
   if (m.type === "accountRestore") {
     const digest = typeof m.key === "string" && /^[a-f0-9]{32}$/.test(m.key)
       ? createHash("sha256").update(m.key).digest("hex") : "";
@@ -185,4 +220,9 @@ function completeDrill(ws, id) {
   p.drills.pop();
   return false;
 }
-module.exports = { handle, disconnect, callsign, completeDrill };
+function outfit(ws, player) {
+  const {paint, supporter} = appearance(ws.contact);
+  player.paint = paint === "factory" ? undefined : paint;
+  player.supporter = supporter || undefined;
+}
+module.exports = { outfit, handle, disconnect, callsign, completeDrill };
