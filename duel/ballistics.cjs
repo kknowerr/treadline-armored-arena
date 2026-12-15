@@ -228,7 +228,8 @@ function step(r, now, hit, emit) {
     const ms = (rewinds.get(b) || 0) * Math.max(0, 1 - (now - b.born) / 150);
     for (const foe of foes) {
       const pos = ms ? Latency.position(foe, now, ms) : foe;
-      consider(foe, 37, pos !== foe && arena.hit(x, y, foe.x, foe.y) ? foe : pos);
+      // The Mule's hull is wider than a tank. Rounds hit it at its edge.
+      consider(foe, foe.mule ? 60 : 37, pos !== foe && arena.hit(x, y, foe.x, foe.y) ? foe : pos);
     }
     for (const d of r.drones || []) consider(d, 18);
     for (const d of Hive.targets(r, owner)) consider(d, Hive.size(r, d, now));

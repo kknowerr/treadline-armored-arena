@@ -65,7 +65,16 @@ const RUSH_GRACE = 400;
 function obstacles(p, others, now) {
   const rushing = (t) => t.rushUntil + RUSH_GRACE > now;
   // A Juggernaut drives on behind the tank its Plow carries.
-  return rushing(p) ? [] : tankList(others).filter((t) => (p.team == null || t.team !== p.team) && !rushing(t) && t.id !== p.plowTarget);
+  // The Scrapyard Mule is solid to every tank, its own crew's escorts included.
+  return rushing(p) ? tankList(others).filter((t) => t.mule) : tankList(others).filter((t) => (p.team == null || t.team !== p.team || t.mule) && !rushing(t) && t.id !== p.plowTarget);
+}
+// How far a point is outside the Mule's hull, a 138 x 84 box. Negative inside.
+const MULE = { half: 69, side: 42 };
+function muleGap(t, x, y) {
+  const a = t.bodyAngle || 0, dx = x - t.x, dy = y - t.y,
+    along = Math.abs(dx * Math.cos(a) + dy * Math.sin(a)) - MULE.half,
+    lateral = Math.abs(dy * Math.cos(a) - dx * Math.sin(a)) - MULE.side;
+  return along > 0 && lateral > 0 ? Math.hypot(along, lateral) : Math.max(along, lateral);
 }
 // Whether Blitzkrieg has a clear, visible line to the other tank.
 function blitzClear(p, other, fields, now) {
@@ -90,6 +99,10 @@ function blitzTarget(p, enemies, fields, now, aim = p.angle) {
 function blocked(p, x, y, others) {
   return tankList(others).some((t) => {
     if (!t.alive) return false;
+    if (t.mule) {
+      const gap = muleGap(t, x, y);
+      return gap < 30 && gap <= muleGap(t, p.x, p.y);
+    }
     const gap = Math.hypot(x - t.x, y - t.y);
     return gap < 60 && gap <= Math.hypot(p.x - t.x, p.y - t.y);
   });
@@ -243,7 +256,7 @@ function move(p, input, others, speed, airborne = false) {
 }
 if (typeof module !== "undefined") 
   module.exports = {
-    move, driveMule,
+    move, driveMule, muleGap,
     startDash,
     dashStep,
     startHop,

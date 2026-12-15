@@ -1,4 +1,4 @@
-const {driveMule}=require('./motion.js')
+const {driveMule,muleGap}=require('./motion.js')
 const map=require('./map.js')
 const Walls=require('./walls.cjs')
 const all=r=>[...r.players.values()],gap=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y),angle=(p,q)=>Math.atan2(q.y-p.y,q.x-p.x)
@@ -486,6 +486,20 @@ function ram(r,p,h,foes,damage,ox,oy){
   z.events.push({x:tip.x,y:tip.y,a:h.a,t:z.elapsed,big:true})
  }
 }
+// Nothing sits inside the Mule's hull: tanks it drives into are pushed clear.
+function shoulder(r,p){
+ for(const o of all(r)){
+  if(o===p||!o.alive||o.grabbed)continue
+  const g=muleGap(p,o.x,o.y)
+  if(g>=30)continue
+  const a=p.bodyAngle||0,dx=o.x-p.x,dy=o.y-p.y
+  const along=dx*Math.cos(a)+dy*Math.sin(a),lateral=dy*Math.cos(a)-dx*Math.sin(a)
+  // Out through the nearer side of the hull.
+  const out=Math.abs(along)-69>Math.abs(lateral)-42?[Math.cos(a)*Math.sign(along||1),Math.sin(a)*Math.sign(along||1)]:[-Math.sin(a)*Math.sign(lateral||1),Math.cos(a)*Math.sign(lateral||1)]
+  const push=30-g+.5
+  map.slide(o,o.x+out[0]*push,o.y+out[1]*push)
+ }
+}
 function land(r){
  for(const o of all(r)){
    const q=o.toss
@@ -616,6 +630,7 @@ function assault(r){
  h.before=h.v
  driveMule(p,h,turn,gas)
  ram(r,p,h,foes,applyDamage,ox,oy)
+ shoulder(r,p)
  h.stuck=gas&&Math.hypot(p.x-p.fromX,p.y-p.fromY)<.4?(h.stuck||0)+1:0
 
  h.gun=seat===1?aim:auto;p.angle=h.gun

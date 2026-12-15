@@ -267,3 +267,20 @@ console.log('Round checks passed')
  r.players.delete(f.id)
  console.log('Escort checks passed')
 }
+
+// The Mule's hull is solid: tanks stop at it, and it pushes out any it drives into.
+{
+ const {move,obstacles,muleGap}=require('./motion.js')
+ fresh();z.bank[0]=[80,10,15];z.left=1;step()
+ Y.build(r,a,{fit:[0,-1,-1,-1],seat:0,up:[false,false,false]})
+ r.combatTime=r.startsAt+2000;z.rig.last=1e9;z.guns.forEach(u=>u.hp=0);z.core.range=0
+ a.x=2000;a.y=2500;a.bodyAngle=z.rig.a=0
+ for(const ally of [false,true]){
+  b.team=ally?0:1;b.alive=true;b.x=2000+69+30+40;b.y=2500
+  for(let i=0;i<60;i++)move(b,{x:-1,y:0,angle:Math.PI},obstacles(b,[a],r.combatTime),240)
+  assert.ok(muleGap(a,b.x,b.y)>=29.9,'stopped at the hull, ally '+ally)
+ }
+ b.team=1;b.x=2000;b.y=2500+42+10;step()
+ assert.ok(muleGap(a,b.x,b.y)>=29.9,'pushed clear')
+ console.log('Mule hull checks passed')
+}
