@@ -78,6 +78,10 @@ let previous = performance.now(),
   smoothY = 0,
   ping = null;
 let netClock = networkClock(), acceptSnapshot = snapshotGate();
+// A pilot in a Scrapyard Mule seat other than the one carrying the Mule.
+let riderSeat = -1, riderView = null;
+const riding = () => riderSeat >= 0;
+const seatRig = (h) => riding() ? { ...h, seat: riderSeat } : h;
 let hostHz = 0, tickPeak = 0, lastMeter = 0, painted = 0, received = 0;
 const meterEncoder = new TextEncoder();
 let receivedBytes = 0, gaps = gapHistory();
@@ -848,6 +852,8 @@ function updateState(m, now) {
   document.body.classList.toggle("watching", !!seat.spectator);
   const self = m.players.find((p) => p.id === seat.id);
   if (!self) return;
+  riderSeat = self.rider && m.control?.rig?.crew ? m.control.rig.crew.indexOf(self.id) : -1;
+  if (!riding()) riderView = null;
   if(m.control?.stage)yardUI(m.control,self,send);else yardUI(null);
   // As in the tank art, the viewer's allies are always blue.
   if (m.control && self.team === 1) {
@@ -1405,8 +1411,9 @@ field.addEventListener(
 );
 function aimAtMouse() {
   if (touch.on || settings.prefs.aim !== "mouse" || !mousePosition || !predicted) return;
-  const dx = mousePosition.x / zoom - (predicted.x - camera.x);
-  const dy = mousePosition.y / zoom - (predicted.y - camera.y);
+  const from = riding() && riderView ? riderView : predicted;
+  const dx = mousePosition.x / zoom - (from.x - camera.x);
+  const dy = mousePosition.y / zoom - (from.y - camera.y);
   aimRange = Math.hypot(dx, dy);
   if (aimRange > 0) aim = Math.atan2(dy, dx);
   aimX = 36 * Math.cos(aim);
@@ -1767,7 +1774,7 @@ function inputStep(now) {
     seat?.spectator ||
     latest?.held ||
     tools.typing() ||
-    !predicted.alive ||
+    !(predicted.alive || riding()) ||
     latest.phase !== "fight" ||
     settings.dialog.open ||
     counting(now) ||
@@ -1776,7 +1783,7 @@ function inputStep(now) {
     return;
   aimAtMouse();
   const artillery = predicted.classId === "artillery",
-    firing = fire || rail.take(predicted.railUntil > serverNow(now), predicted.railReadyAt <= serverNow(now)) || (settings.prefs.autofire&&(!predicted.mule||latest.control.rig.seat===1));
+    firing = fire || rail.take(predicted.railUntil > serverNow(now), predicted.railReadyAt <= serverNow(now)) || (settings.prefs.autofire&&(riding()?riderSeat===1:!predicted.mule||latest.control.rig.seat===1));
   const i = {
     seq: ++seq,
     ...steering(),
@@ -1788,7 +1795,7 @@ function inputStep(now) {
   const stepTime = latest.serverTime + (pending.length + 1) * (1000 / 60);
   simulate(predicted, i, tanksAround(latest.players), Math.max(serverNow(now), stepTime));
   pending.push(i);
-  outbox.push(i);if(predicted.mule||predicted.tossEnd)return;
+  outbox.push(i);if(predicted.mule||predicted.tossEnd||riding())return;
   const time = serverNow(now);
   // Rockets are sent one by one. The margin keeps jitter from wasting a shot.
   const busy = artillery && (predicted.siegeReadyAt || predicted.volleyEnd > time);
@@ -1933,7 +1940,10 @@ function render(now, elapsed) {
   // Once your tank is destroyed, you watch a teammate until the round ends.
   const wreck = !local.alive && !$("motion").checked && events.findLast(
     e => e.type === "death" && e.id === local.id && now - e.start < 650);
-  const watched =
+  // A Mule crew pilot watches the Mule.
+  const mule = riding() && players.find((p) => p.mule);
+  if (mule) riderView = { x: mule.x, y: mule.y };
+  const watched = mule ||
     (!local.alive && !wreck &&
       players.find((p) => p.alive && !p.decoy && p.team === local.team)) ||
     local;
@@ -2206,8 +2216,8 @@ function render(now, elapsed) {
     text: "Quick burst of speed",
   });
   const foes = enemiesIn(latest.players);
-  if(local.mule){
-    const h=latest.control.rig
+  if(local.mule||riding()){
+    const h=seatRig(latest.control.rig)
     updateControls("MULE   /   "+["DRIVER","GUNNER","SYSTEMS"][h.seat],[
      {key:"Top",name:["Minigun","Heavy twin","Missile pod"][h.fit[0]]},
      {key:"Bumper",name:["Hull","Front guns","Grappler"][h.fit[1]]||"Empty",wait:Math.ceil(h.front/60)},
@@ -2286,8 +2296,8 @@ function render(now, elapsed) {
   updateCountdown(serverNow(now));
   showFeed(now);
   updateClock(local, scene.serverTime, storm);
-  if(local.mule)muleControls(latest.control.rig,scene.serverTime);else updateAbilities(local, kit, activeItems, scene.serverTime);
-  const down = !local.mule && !local.alive && latest.phase === "fight" && !latest.training && !ffa();
+  if(local.mule||riding())muleControls(seatRig(latest.control.rig),scene.serverTime);else updateAbilities(local, kit, activeItems, scene.serverTime);
+  const down = !local.mule && !riding() && !local.alive && latest.phase === "fight" && !latest.training && !ffa();
   $("respawn").hidden = !down;
   if (down) {
     const remaining = latest.control && Math.max(0, Math.ceil((local.respawnAt-latest.control.elapsed)/60));

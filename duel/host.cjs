@@ -707,7 +707,7 @@ sockets.on("connection", (ws) => {
       return;
     }
     if (room.phase !== "fight" || Date.now() < room.startsAt) return;
-    if (!room.started || m.life !== player.life || !player.alive) return;
+    if (!room.started || m.life !== player.life || !(player.alive || player.rider)) return;
     if (m.type === "inputs") {
       if (!Array.isArray(m.samples) || m.samples.length > 8) return;
       for (const i of m.samples) {

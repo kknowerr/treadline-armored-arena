@@ -42,7 +42,7 @@ function roomCode() {
   return s;
 }
 function playerPublic(p) {
-  return {tossEnd:p.toss?.end,mule:p.mule,cargo:p.cargo,pendingCredits:p.pendingCredits,grabbed:p.grabbed,
+  return {tossEnd:p.toss?.end,mule:p.mule,rider:p.rider,cargo:p.cargo,pendingCredits:p.pendingCredits,grabbed:p.grabbed,
     id: p.id,
     name: p.name,
     paint: p.paint,
@@ -1358,6 +1358,8 @@ function tick(r, now) {
   for (const p of r.players.values()) {
     const input = p.queue.shift();
     if(p.mule){if(input){p.input=input;p.lastProcessedInput=input.seq;if(Number.isFinite(input.dash))r.control.rig.trigger=true}continue}
+    // A pilot in another Mule seat steers that seat from inside.
+    if(p.rider){if(input){p.input=input;p.lastProcessedInput=input.seq;if(Number.isFinite(input.dash))p.riderTrigger=true}continue}
     if(p.toss){if(input)p.lastProcessedInput=input.seq;continue}
     if(p.grabbed&&input){input.x=input.y=0;delete input.dash}
     if (input && Number.isFinite(input.dash)) dash(p, input.dash, now);
