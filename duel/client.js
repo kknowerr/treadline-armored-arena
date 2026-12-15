@@ -1,6 +1,6 @@
+import { orbitalScale } from "./orbital-camera.js";
 import {controlHud,drawControl} from "./control.js";
 import { drawFlightTrail } from "./renderers/projectiles.js";
-import { orbitalScale } from "./orbital-camera.js";
 import { pingLabel, networkClock, snapshotGate, firstFlight, movementShare, launchLength } from "./network-clock.js";
 import { insignia, itemMarks } from "./armory-icons.js";
 import {
