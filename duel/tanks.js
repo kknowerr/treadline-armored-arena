@@ -137,6 +137,16 @@ function show() {
   document.getElementById("traits").textContent = (k.traits || []).join(" · ");
   document.getElementById("stats").replaceChildren(...stats(id));
   document.getElementById("abilities").replaceChildren(...abilities(id));
+  const bankShot = document.getElementById("bankShot");
+  bankShot.hidden = id !== "tracker";
+  if (!bankShot.hidden) {
+    const { speed, bonus, time } = Kit.demo.ricochet;
+    const [, , cooldown] = Kit.classes.tracker.abilities.first;
+    document.getElementById("bankStats").textContent =
+      "Your next shot travels at " + Math.round(speed * 100) + "% speed with +" +
+      Math.round(bonus * 100) + "% damage. It can bounce repeatedly for up to " +
+      seconds(time) + " after firing. Base cooldown is " + seconds(cooldown) + ".";
+  }
   document.getElementById("sim").replaceChildren(...simulation(id));
 }
 picker.addEventListener("change", show);
