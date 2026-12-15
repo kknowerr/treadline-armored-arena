@@ -1,7 +1,9 @@
 // All time in this mode runs on the host's 60 Hz simulation clock. A solo
 // tank adds 20 units per tick, so both scoring and ties are exact integers.
 const arena = require("./map.js");
-const { control: map } = arena;
+const Yard = require("./yard.cjs");
+const layout = (r) => arena.zoneLayout(r.map);
+const scrapyard = (r) => r.mode === "scrapyard";
 const unit = 1200;
 const empty = () => [
   [0, 0],
@@ -19,19 +21,25 @@ function start(r) {
     waiting: [],
   };
   r.walls = arena.freshWalls(r.map);
-  arena.setGates(r.walls, r.control.levels);
+  arena.setGates(r.walls, r.control.levels, layout(r));
+  if (scrapyard(r)) Yard.start(r);
 }
 function death(r, p, by) {
+  if (scrapyard(r)) {
+    Yard.loss(r, p);
+    p.grabbed = false;
+  }
   p.deaths++;
   p.credits++;
-  p.respawnAt = r.control.elapsed + spawnDelay(r.control.elapsed);
+  p.respawnAt = r.control.elapsed + (!scrapyard(r) ? spawnDelay(r.control.elapsed)
+    : r.control.rig ? 420 : 60 * (5 + Math.min(2, Math.floor(r.control.elapsed / 2400))));
   if (by && by.team !== p.team) {
     by.kills++;
     by.credits += 2;
   }
 }
 function environment(r, now) {
-  const z = r.control;
+  const z = r.control, map = layout(r);
   const tanks = [...r.players.values()].filter((p) => p.alive);
   for (const [i, [x, y, w, h]] of map.gates.entries()) {
     const phase = (z.elapsed + 480 * (i % 2)) % 960;
@@ -51,7 +59,7 @@ function environment(r, now) {
     );
     if (z.levels[i] < 1e-9) z.levels[i] = 0;
   }
-  arena.setGates(r.walls, z.levels);
+  arena.setGates(r.walls, z.levels, map);
   arena.use(r.map, r.walls);
   r.fields = r.fields.filter((f) => !f.vent);
   map.vents.forEach(({ x, y }, i) => {
@@ -102,7 +110,8 @@ function overtime(r, respawn) {
   for (const p of r.players.values()) restore(r, p, respawn);
 }
 function step(r, respawn) {
-  const z = r.control;
+  if (scrapyard(r)) return Yard.step(r, respawn);
+  const z = r.control, map = layout(r);
   z.elapsed++;
   const sites = z.ot ? [map.shops[1]] : map.points;
   const goal = z.ot ? 10 : 50;

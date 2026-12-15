@@ -30,10 +30,13 @@ const Training = require("./training.cjs");
 const Bots = require("./bots.cjs");
 const contacts = require("./contacts.cjs");
 const Tools = require("./match-tools.cjs");
+const Yard = require("./yard.cjs");
 const rooms = new Map(),
   grace = 30000;
 const assets = new Set([
   "index.html",
+  "garage.html",
+  "mule.js",
   "client.js",
   "network-clock.js",
   "motion.js",
@@ -418,6 +421,10 @@ sockets.on("connection", (ws) => {
     if (contacts.handle(ws, m, player ? room : null)) return;
     const error = (detail) => send(ws, { type: "error", detail });
     if (m.type === "ping") return send(ws, { type: "pong", sent: m.sent, ...timing });
+    // Scrapyard is a solo trial: nobody else joins, watches or swaps teams.
+    if (["watch", "join"].includes(m.type) && rooms.get(String(m.code).toUpperCase())?.mode === "scrapyard")
+      return error("Scrapyard rooms are solo.");
+    if (m.type === "team" && room?.mode === "scrapyard") return error("Scrapyard rooms are solo.");
     if (watcher) {
       if (m.type === "leave") {
         Tools.unwatch(room, ws);
@@ -453,10 +460,10 @@ sockets.on("connection", (ws) => {
           players: new Map(),
           started: false,
           live: false,
-          teamSize: m.mode === "zones" ? ([3,4,5].includes(m.teamSize) ? m.teamSize : 3) : m.mode === "2v2" ? 2 : m.mode === "3v3" ? 3 : 1,
-          mode: ["zones", "relay", "training", "ffa"].includes(m.mode) ? m.mode : "duel",
+          teamSize: m.mode === "scrapyard" ? 3 : m.mode === "zones" ? ([3,4,5].includes(m.teamSize) ? m.teamSize : 3) : m.mode === "2v2" ? 2 : m.mode === "3v3" ? 3 : 1,
+          mode: ["zones", "scrapyard", "relay", "training", "ffa"].includes(m.mode) ? m.mode : "duel",
           botLevel: Object.hasOwn(Bots.LEVELS, m.botLevel) ? m.botLevel : "normal",
-          map: m.mode === "zones" ? "switchyard" : m.mode === "training" ? "range" : m.mode === "ffa" ? "field" : "yard",
+          map: m.mode === "scrapyard" ? "scrapyard" : m.mode === "zones" ? "switchyard" : m.mode === "training" ? "range" : m.mode === "ffa" ? "field" : "yard",
           winTarget: Kit.winTargets.includes(m.winTarget) ? m.winTarget : 5,
           round: 1,
           phase: "fight",
@@ -525,6 +532,10 @@ sockets.on("connection", (ws) => {
       return;
     }
     if (player.ws !== ws) return;
+    if (["assemble", "saveFit"].includes(m.type)) {
+      if (room.mode === "scrapyard") Yard.build(room, player, m);
+      return;
+    }
     if (m.type === "leave") {
       detach(room, player);
       player = null;
@@ -537,7 +548,8 @@ sockets.on("connection", (ws) => {
       player.classId = m.classId;
       player.choosing = false;
       respawn(player, {}, room.map);
-      refresh(room);
+      if (room.mode === "scrapyard") botCommand(room, player, { fill: true });
+      else refresh(room);
       snapshot(room);
       return;
     }
@@ -645,7 +657,7 @@ setInterval(() => {
       for (const p of room.players.values())
         if (!p.ws && p.expires <= wall) detach(room, p);
       if (room.vote || room.held) Tools.settle(room, wall, effects);
-      if (room.started) {
+      if (room.started && !(room.mode === "scrapyard" && room.control && Yard.pause(room))) {
         Training.step(room, wall);
         Bots.step(room, wall);
         tick(room, wall);

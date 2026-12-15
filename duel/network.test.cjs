@@ -5043,6 +5043,66 @@ test("primary rounds ignore ability items while repeated small ability hits carr
   assert.equal(before - b.hp, 11);
 });
 
+// Scrapyard (Kai's Tier 1 trial) is a separate solo mode on the Foundry map.
+test("Scrapyard rooms are solo, start on Foundry and keep Control Zones unchanged", {timeout:15000}, async t => {
+  const {open}=await liveHost(t);
+  const c=await open();
+  c.send({type:"create",mode:"scrapyard",teamSize:5,classId:"soldier"});
+  await c.until(x=>x.joined);
+  c.send({type:"bot",fill:true});
+  await c.until(x=>x.state?.started);
+  const m=c.state;
+  assert.equal(m.mode,"scrapyard");
+  assert.equal(m.map,"scrapyard");
+  assert.equal(m.teamSize,3);
+  assert.equal(m.players.length,6);
+  assert.equal(m.control.stage,"gather");
+  const other=await open();
+  other.send({type:"join",code:c.joined.code,classId:"soldier"});
+  await other.until(x=>x.error);
+  assert.match(other.error.detail,/solo/);
+  assert.equal(other.joined,undefined);
+  const zones=await open();
+  zones.send({type:"create",mode:"zones",teamSize:3,classId:"soldier"});
+  await zones.until(x=>x.joined);
+  zones.send({type:"bot",fill:true});
+  await zones.until(x=>x.state?.started);
+  assert.equal(zones.state.map,"switchyard");
+  assert.equal(zones.state.control.stage,undefined);
+  assert.deepEqual(zones.state.control.scores,[[0,0],[0,0]]);
+});
+
+test("a Scrapyard cycle with bots runs gather, assemble, both assaults and a result", {timeout:60000}, () => {
+  const Bots=require("./bots.cjs"), Yard=require("./yard.cjs"), real=Date.now;
+  let clock=real();
+  Date.now=()=>clock;
+  try {
+    const human=makePlayer(null,"soldier",0,0,3,"scrapyard");
+    const r={started:true,live:true,snapshotSeq:0,mode:"scrapyard",map:"scrapyard",teamSize:3,botLevel:"normal",players:new Map([[human.id,human]])};
+    for (const [team,lane] of [[0,1],[0,2],[1,0],[1,1],[1,2]]) {
+      const bot=Bots.makeBot(r,team);
+      Object.assign(bot,{lane,teamSize:3});
+      r.players.set(bot.id,bot);
+    }
+    resetRound(r,true);
+    for (const p of r.players.values()) Object.assign(p,arena.spawnPoint("scrapyard",p.team,3,p.lane));
+    const seen=new Set();
+    for (let i=0;i<60*600 && r.control.stage!=="result";i++) {
+      clock+=1000/60;
+      seen.add(r.control.stage);
+      if (Yard.pause(r)) continue;
+      Bots.step(r,clock);
+      tick(r,clock);
+    }
+    for (const stage of ["gather","build","attack","break","defend"]) assert.ok(seen.has(stage),stage);
+    assert.equal(r.control.stage,"result");
+    assert.ok(r.control.bank[0].some(v=>v>0)||r.control.bank[1].some(v=>v>0));
+  } finally {
+    Date.now=real;
+    arena.use("yard");
+  }
+});
+
 test("Rocket Thrusters cross cover for 400 units with no steering, blast or cooldown scaling", () => {
   const Kit = require("./loadouts.js");
   const { a, b, r, use, start, advance } = duel("soldier", "scout");

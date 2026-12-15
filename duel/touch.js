@@ -8,6 +8,22 @@ const RADIUS = 52,
   DEAD = 0.22;
 // Simple line icons, drawn in a 24-unit box.
 const icons = {
+  motor:'M6 9l6-6 6 6M6 15l6 6 6-6M12 3v18',
+  wheel:'M12 2a10 10 0 1 0 .1 0M3 10h18M12 10v11M9 10a3 3 0 0 0 6 0',
+  claws:'M10 21v-8L4 9V3l4 4M14 21v-8l6-4V3l-4 4M9 16h6',
+  twins:'M5 20V6l2-3 2 3v14zM15 20V6l2-3 2 3v14zM3 16h18',
+  plateHull:'M2 7l10-4 10 4v10l-10 4-10-4zM6 9l6-2 6 2M6 14l6-2 6 2',
+  sights:'M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0M12 1v7m0 8v7M1 12h7m8 0h7',
+  gatling:'M3 20L18 5M8 21L21 8M2 15L15 2M8 10l6 6M13 5l6 6',
+  salvo:'M9 15V7l3-5 3 5v8H9l-5 3 5-9M15 9l5 9-5-3M12 18v4',
+  cycleFire:'M20 10A8 8 0 0 0 5 7L3 4m2 3h5M4 14a8 8 0 0 0 15 3l2 3m-2-3h-5',
+  arcWall:'M2 14Q12 0 22 14M5 17q7-10 14 0M12 19v-3',
+  bubble:'M2 18a10 12 0 0 1 20 0zM6 14q1-5 5-6',
+  splitWall:'M3 8q9-10 18 0M3 16q9 10 18 0M8 12h8',
+  thrusters:'M4 14l8-11 8 11-8-4zM7 16l5-2 5 2M12 18v4',
+  snarePad:'M3 18l2-7h14l2 7zM12 11V4M5 8L3 5m16 3 2-3M9 15h6',
+  fogBank:'M6 18a4 4 0 0 1 0-8 6 6 0 0 1 12 0 4 4 0 0 1 0 8zM9 14h6',
+
   cut: "M4 20 18 6l2-4-4 2L4 16zM3 15l6 6",
   shield: "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z",
   slam: "M12 3v9M8 8l4 4 4-4M3 20c3-3 15-3 18 0M5 16l-2-2M19 16l2-2",

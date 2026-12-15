@@ -87,7 +87,7 @@ function stencil(c, t, x, y, size, col) {
 function landscape(c, p, id, mini = false) {
   const layout = DuelMap.arenas[id] ?? DuelMap;
   const sector =
-    id === "switchyard" ? "CZ" : id === "range"
+    id === "switchyard" ? "CZ" : id === "scrapyard" ? "SY" : id === "range"
       ? "TR"
       : id === "field"
         ? "FA"

@@ -38,7 +38,7 @@ function roomCode() {
   return s;
 }
 function playerPublic(p) {
-  return {
+  return {tossEnd:p.toss?.end,mule:p.mule,cargo:p.cargo,pendingCredits:p.pendingCredits,grabbed:p.grabbed,
     id: p.id,
     name: p.name,
     team: p.team,
@@ -587,6 +587,11 @@ function applyDamage(
     now < p.spawnProtectedUntil
   )
     return;
+  if(p.mule&&r.control?.rig){
+    const h=r.control.rig,a=Number.isFinite(incoming)?incoming+Math.PI:Math.atan2(y-p.y,x-p.x),f=Math.cos(a-h.a)
+    if(h.active&&[Math.cos(a-h.shield)>.43,true,Math.abs(f)>.66][h.fit[3]])return
+    if(h.fit[1]===0&&f>.55)amount*=.5
+  }
   // Preserve fractional bonuses across rapid hits without changing default rounding.
   const power = ability && by ? Kit.abilityPower(by) : 1;
   if (power !== 1) {
@@ -801,7 +806,7 @@ function resetRound(r, fresh = false) {
   r.winner = null;
   for (const key of ["fields", "grenades", "missiles", "bullets", "picks", "rocks", "hive", "trips", "panes", "decoys"]) r[key] = [];
   r.walls = null;
-  if (r.mode === "zones") Control.start(r);
+  if (r.mode === "zones" || r.mode === "scrapyard") Control.start(r);
   if (r.mode === "ffa") {
     r.rematchAt = 0;
     for (const p of tanks(r)) p.alive = false;
@@ -817,6 +822,7 @@ function resetRound(r, fresh = false) {
       lossStreak: fresh ? 0 : p.lossStreak,
       items: fresh ? [] : p.items,
     }, r.map);
+    if(r.mode==="scrapyard")p.spawnProtectedUntil=r.startsAt+1000;
   }
 }
 // Rebuilds a tank at its spawn. "keep" overrides the fresh values.
@@ -835,9 +841,9 @@ function respawn(p, keep, map) {
 }
 // Free-for-all players shop while their tank is out.
 const shopping = (r, p) =>
-  (r.control && r.phase === "fight" && arena.atShop(p,r.control.ot)) ||
+  (r.control && r.phase === "fight" && arena.atShop(p,r.control.ot,arena.zoneLayout(r.map))) ||
   r.phase === "buy" || (r.mode === "ffa" && r.phase === "fight" && !p.alive);
-function shopAction(r, p, m) {
+function shopAction(r, p, m) {if(r.control?.stage&&r.control.stage!=="gather")return;
   if (r.control && r.phase==="fight" &&
       (m.type!=="buy" || m.life!==p.life || !r.control.elapsed)) return;
   if (
@@ -916,7 +922,7 @@ function dash(p, angle, now) {
   p.dashHits.clear();
   if (Kit.has(p, "patch")) heal(p, p, Math.round(p.maxHp * DEMO.patch.share));
 }
-function action(r, p, m, now = Date.now()) {
+function action(r, p, m, now = Date.now()) {if(p.toss||p.mule||p.grabbed&&m.type!=="shoot")return;
   r.combatTime = now;
   arena.use(r.map, r.walls);
   if (
@@ -931,7 +937,7 @@ function action(r, p, m, now = Date.now()) {
   // An icicle has its own aim. Never redirect a scheduled burst round.
   if (Number.isFinite(m.angle) && m.type !== "icicle") p.angle = m.angle;
   // Attacking ends spawn protection. Dashing away does not.
-  if (m.type !== "dash" && m.type !== "thrusters") p.spawnProtectedUntil = 0;
+  if (r.mode !== "scrapyard" && m.type !== "dash" && m.type !== "thrusters") p.spawnProtectedUntil = 0;
   if (p.thrusting && m.type !== "shoot") return;
   if (p.blitzEnd > now) return;
   // Mid-hop over its own wall, Mountaineer can only dash.
@@ -1319,6 +1325,9 @@ function tick(r, now) {
   }
   for (const p of r.players.values()) {
     const input = p.queue.shift();
+    if(p.mule){if(input){p.input=input;p.lastProcessedInput=input.seq;if(Number.isFinite(input.dash))r.control.rig.trigger=true}continue}
+    if(p.toss){if(input)p.lastProcessedInput=input.seq;continue}
+    if(p.grabbed&&input){input.x=input.y=0;delete input.dash}
     if (input && Number.isFinite(input.dash)) dash(p, input.dash, now);
     // Dashes advance with inputs so the browser can predict them exactly.
     // A silent connection still finishes its dash.
