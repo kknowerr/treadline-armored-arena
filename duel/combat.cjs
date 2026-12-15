@@ -605,7 +605,7 @@ function applyDamage(
     const { bonus, cap, duration } = DEMO.saturation;
     const mark = by.saturation.get(p);
     const stacks = mark?.until > now && mark.life === p.life ? mark.stacks : 0;
-    amount *= 1 + stacks * bonus;
+    amount *= 1 + Math.min(DEMO.saturation.maximum, stacks * bonus);
     by.saturation.set(p, { stacks: Math.min(cap, stacks + 1), until: now + duration, life: p.life });
   }
   // A Warden's Tether moves part of the damage onto the Warden.

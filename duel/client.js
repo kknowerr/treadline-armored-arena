@@ -1994,7 +1994,7 @@ function render(now, elapsed) {
     ctx.fillRect(-22, -5, 44, 10);
     for (let i = 0; i < demo.saturation.cap; i++) {
       ctx.fillStyle = i < p.saturationStacks ? "#ffac46" : "#516273";
-      ctx.fillRect(-19 + i * 13, -3, 11, 6);
+      ctx.fillRect(-19 + i * 10, -3, 8, 6);
     }
     ctx.restore();
   }
