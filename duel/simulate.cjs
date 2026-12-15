@@ -134,8 +134,14 @@ async function main(config) {
   if (config.write) {
     if (config.ids.some(id => report.tanks[id]?.duel == null)) throw Error("Increase --duels to cover the roster");
     const git = (...args) => execFileSync("git",args,{cwd:__dirname,encoding:"utf8"}).trim();
-    report.build = git("rev-parse","--short","HEAD");
-    report.date = git("show","-s","--format=%cs","HEAD");
+    // A shared source archive can be run without a Git checkout.
+    if (fs.existsSync(__dirname+"/../.git")) {
+      report.build = git("rev-parse","--short","HEAD");
+      report.date = git("show","-s","--format=%cs","HEAD");
+    } else {
+      report.build = "local archive";
+      report.date = new Date().toISOString().slice(0,10);
+    }
     const path = __dirname + "/sim-data.json";
     fs.writeFileSync(path+"."+process.pid,JSON.stringify(report,null,1)+"\n");
     fs.renameSync(path+"."+process.pid,path);
