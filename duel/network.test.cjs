@@ -5714,6 +5714,17 @@ test("spectators regain a view when the pilot or bot they follow leaves Depot", 
   await viewer.until(c => c.joined && !c.joined.spectator && c.state?.map === "freight");
 });
 
+test("orbital wide view is optional, reversible, frame-rate independent and respects reduced motion", async () => {
+  const {orbitalScale} = await import("./orbital-camera.js");
+  assert.equal(orbitalScale(1,false,16,false),1);
+  const halfway = orbitalScale(1,true,80,false);
+  assert(halfway < 1 && halfway > 0.8);
+  assert(Math.abs(orbitalScale(halfway,true,80,false)-orbitalScale(1,true,160,false)) < 1e-10);
+  assert(orbitalScale(halfway,false,16,false)>halfway);
+  assert.equal(orbitalScale(1,true,0,true),0.8);
+  assert.equal(orbitalScale(0.8,false,0,true),1);
+});
+
 test("F3 distinguishes zero ping from an unanswered or stale probe", async () => {
   const {pingLabel} = await import("./network-clock.js");
   assert.equal(pingLabel(null,50),"Measuring ping…");
