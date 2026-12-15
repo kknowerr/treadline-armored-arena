@@ -120,9 +120,11 @@ function rig(z){
 }
 import {salvage} from "./control.js"
 const badges=salvage.map(([name,f,path])=>'<svg aria-label="'+name+'" width="24" height="24" viewBox="0 0 32 32" fill="none" stroke="'+f+'" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="'+path+'"/></svg>')
+// Server values go into innerHTML below, so escape them first.
+const esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 function inventory(v,b,sec,p){
  const fmt=n=>Math.floor(n*100)/100
- return '<div style="display:flex;align-items:center;gap:12px;font:700 12px/1.25 system-ui"><div style="color:'+(sec<=20?'#ff9b68':'#ffcf80')+'">GATHER<br><strong style="font-size:17px">'+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')+'</strong></div><div style="text-align:right;font-size:10px;line-height:18px">CARGO<br><span style="color:#8ba5b8">BANK</span></div>'+salvage.map(([name,f],i)=>'<div style="display:flex;align-items:center;gap:5px;border-left:1px solid #344955;padding-left:9px">'+badges[i]+'<div style="text-align:left;color:'+f+'">'+fmt(v[i])+' '+name+'<br><span style="color:#b6c8d7">'+fmt(b[i])+'</span></div></div>').join('')+'<div style="border-left:1px solid #344955;padding-left:10px;color:#ffcf80">'+p.credits+' CR<br><span style="font-size:10px;color:#acf5dd">+'+(p.pendingCredits||0)+' AT HOME</span></div></div>'+(sec<=20?'BANK AT BLUE DEPOT BEFORE TIME EXPIRES':'')
+ return '<div style="display:flex;align-items:center;gap:12px;font:700 12px/1.25 system-ui"><div style="color:'+(sec<=20?'#ff9b68':'#ffcf80')+'">GATHER<br><strong style="font-size:17px">'+esc(Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'))+'</strong></div><div style="text-align:right;font-size:10px;line-height:18px">CARGO<br><span style="color:#8ba5b8">BANK</span></div>'+salvage.map(([name,f],i)=>'<div style="display:flex;align-items:center;gap:5px;border-left:1px solid #344955;padding-left:9px">'+badges[i]+'<div style="text-align:left;color:'+f+'">'+esc(fmt(v[i]))+' '+name+'<br><span style="color:#b6c8d7">'+esc(fmt(b[i]))+'</span></div></div>').join('')+'<div style="border-left:1px solid #344955;padding-left:10px;color:#ffcf80">'+esc(p.credits)+' CR<br><span style="font-size:10px;color:#acf5dd">+'+esc(p.pendingCredits||0)+' AT HOME</span></div></div>'+(sec<=20?'BANK AT BLUE DEPOT BEFORE TIME EXPIRES':'')
 }
 let panel,frame,prev
 export function yardUI(z,p,send){
@@ -132,7 +134,7 @@ export function yardUI(z,p,send){
  document.body.append(panel)
  window.addEventListener('message',e=>{if(frame&&e.source===frame.contentWindow&&['saveFit','assemble'].includes(e.data.type))send(e.data)})
  }
- const stage=z.stage,h=z.rig,b=z.bank[0],sec=Math.ceil(z.left/60),score=z.damage.join('   /   ')
+ const stage=z.stage,h=z.rig,b=z.bank[0],sec=Math.ceil(z.left/60),score=esc(z.damage.join('   /   '))
  if(stage!==prev){
  prev=stage
  document.querySelectorAll('dialog[open]').forEach(d=>d.close())
@@ -146,8 +148,8 @@ export function yardUI(z,p,send){
  if(frame){frame.contentWindow.postMessage({bank:b,plan:z.plan,names:z.crew,name:p.name,left:z.left},location.origin);return}
  let msg
  if(stage==='gather')msg=inventory(p.cargo||[0,0,0],b,sec,p)
- else if(stage==='break')msg=z.reason+'<br>BASE DAMAGE &nbsp; '+score+'<br>'+(z.side?'Results':'Defend the blue core')+' in '+sec
+ else if(stage==='break')msg=esc(z.reason)+'<br>BASE DAMAGE &nbsp; '+score+'<br>'+(z.side?'Results':'Defend the blue core')+' in '+sec
  else if(stage==='result')msg=(z.damage[0]===z.damage[1]?'DRAW':z.damage[0]>z.damage[1]?'VICTORY':'DEFEAT')+'<br>BASE DAMAGE &nbsp; '+score+'<br><a href="/" style="color:#ffbd58">Return to hangar</a>'
- else msg=(z.side?'DEFEND BLUE':'DESTROY RED BASE →')+' &nbsp; '+sec+'s &nbsp; BLUE '+z.damage[0]+' / RED '+z.damage[1]+'<br>'+(z.side?'Protect both turrets and the reactor':(matchMedia('(pointer: coarse)').matches?['DRIVER · Left stick','GUNNER · Right stick','SYSTEMS · Right stick for shield']:['DRIVER','GUNNER · Hold to fire',h.fit[3]<0?'SYSTEMS · No shield':'SYSTEMS · Hold to shield'])[h.seat]+' · '+Math.ceil(p.hp)+' HP'+(h.fit[3]>=0?' · Shield '+Math.round(100*h.energy)+'%':''))
+ else msg=(z.side?'DEFEND BLUE':'DESTROY RED BASE →')+' &nbsp; '+esc(sec)+'s &nbsp; BLUE '+esc(z.damage[0])+' / RED '+esc(z.damage[1])+'<br>'+(z.side?'Protect both turrets and the reactor':(matchMedia('(pointer: coarse)').matches?['DRIVER · Left stick','GUNNER · Right stick','SYSTEMS · Right stick for shield']:['DRIVER','GUNNER · Hold to fire',h.fit[3]<0?'SYSTEMS · No shield':'SYSTEMS · Hold to shield'])[h.seat]+' · '+esc(Math.ceil(p.hp))+' HP'+(h.fit[3]>=0?' · Shield '+esc(Math.round(100*h.energy))+'%':''))
  if(panel.dataset.msg!==msg){panel.innerHTML=msg;panel.dataset.msg=msg}
 }
