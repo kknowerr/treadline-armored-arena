@@ -1930,9 +1930,9 @@ test("the host chooses the arena for both sides and other modes retain their map
 });
 
 // Runs a host on a free port and opens players on it.
-async function liveHost(t) {
+async function liveHost(t, extraEnv = {}) {
   const proc = spawn(process.execPath, [require.resolve("./host.cjs")], {
-    env: { ...process.env, PORT: "0", HOST: "127.0.0.1", TREADLINE_FRIENDS_FILE: require("node:path").join(require("node:os").tmpdir(), "treadline-team-test.json") },
+    env: { ...process.env, PORT: "0", HOST: "127.0.0.1", TREADLINE_FRIENDS_FILE: require("node:path").join(require("node:os").tmpdir(), "treadline-team-test.json"), ...extraEnv },
     stdio: ["ignore", "pipe", "inherit"],
   });
   const clients = [];
@@ -5447,4 +5447,124 @@ test("large room snapshots restore public defaults without revealing hidden posi
   for (const p of tanks) assert.deepEqual(Kit.expandPilot(packets.get(p)),original.get(p));
   const hidden = {id:"out",hidden:true,kills:2,matchStats:original.get(tanks[0]).matchStats};
   assert.deepEqual(Kit.expandPilot(Kit.packPilot(hidden)),hidden);
+});
+
+function leagueFiles(t) {
+  const fs = require("node:fs"), path = require("node:path");
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(),"tl-league-"));
+  t.after(() => fs.rmSync(dir,{recursive:true,force:true}));
+  return {TREADLINE_FRIENDS_FILE:path.join(dir,"pilots.json"),TREADLINE_RATINGS_FILE:path.join(dir,"ratings.json")};
+}
+test("Elo is team based, counts bots at 1000 and keeps fifty unique matches", t => {
+  const {delta,open} = require("./ratings.cjs");
+  assert.equal(delta(1000,1000,true),16);
+  assert.equal(delta(1000,1000,false),-16);
+  assert.equal(delta(1400,1000,true),3);
+  const file = leagueFiles(t).TREADLINE_RATINGS_FILE;
+  const store = open(file);
+  const {a,b,r} = duel("tracker","tesla");
+  a.pilotId="alpha";
+  b.pilotId="beta";
+  Object.assign(r,{ranked:true,phase:"finished",winner:1,teamSize:2,map:"yard"});
+  for(const team of [0,1]) {
+    const bot=makePlayer(null,"scout",team);
+    bot.bot=true;
+    r.players.set(bot.id,bot);
+  }
+  for(let i=0;i<54;i++) {
+    r.settled=false;
+    a.matchStats.dealt=i;
+    store.settle(r,"victory");
+    store.settle(r,"victory");
+    if (!i) assert.equal(store.profile("alpha").elo,984);
+  }
+  const fresh = open(file);
+  const left=fresh.profile("alpha"), right=fresh.profile("beta");
+  assert.equal(left.elo+right.elo,2000);
+  assert.equal(left.history.length,50);
+  assert.equal(left.history[49].damage,4);
+  assert.deepEqual(left.history[0].opponents,["tesla","scout"]);
+  assert.equal(left.history[0].id,right.history[0].id);
+});
+
+test("ranked queue requires accounts, survives reconnects and saves three matches across hosts", {timeout:20000}, async t => {
+  const env = leagueFiles(t);
+  const host = await liveHost(t,env);
+  const guest=await host.open();
+  const queue={type:"queueRanked",teamSize:1};
+  guest.send(queue);
+  await guest.until(c=>c.error?.detail.includes("Sign in"));
+  const keys=["a".repeat(32),"b".repeat(32)];
+  async function login(h,i,create=false) {
+    const c=await h.open();
+    c.send({type:"identify",secret:keys[i]});
+    if(create)c.send({type:"accountCreate",name:"League"+i});
+    await c.until(x=>x.rating?.profile);
+    return c;
+  }
+  let a=await login(host,0,true), b=await login(host,1,true);
+  for (let i=0;i<3;i++) {
+    for(const c of [a,b]) {
+      c.joined=null;
+      c.state=null;
+      c.send(queue);
+      await c.until(x=>x.joined);
+      c.send({type:"selectTank",classId:c===a?"soldier":"tracker"});
+    }
+    await a.until(x=>x.state?.started);
+    assert.equal(a.joined.code,b.joined.code);
+    assert(a.state.ranked);
+    if(!i) {
+      const {code,token}=a.joined;
+      a.ws.close();
+      await once(a.ws,"close");
+      a=await login(host,0);
+      a.send({type:"resume",code,token});
+      await a.until(x=>x.state?.started);
+      assert.equal(a.rating.profile.history.length,0);
+    }
+    if(i===1) b.send({type:"leave"});
+    else a.send({type:"vote",kind:"resign"});
+    for(const c of [a,b]) {
+      await c.until(x=>x.rating.profile.history.length===i+1);
+      if (c!==b || i!==1) c.send({type:"leave"});
+    }
+  }
+  a.ws.close(); b.ws.close();
+  const restarted=await liveHost(t,env);
+  for(let i=0;i<2;i++) {
+    const c=await login(restarted,i);
+    const {history,elo}=c.rating.profile;
+    assert.equal(history.length,3);
+    assert.deepEqual(history.map(h=>h.reason),["resigned","forfeit","resigned"]);
+    assert.equal(elo,1000+history.reduce((n,h)=>n+h.delta,0));
+    assert.equal(history[0].tank,i?"tracker":"soldier");
+    assert.equal(history[0].win,!!i);
+  }
+});
+
+test("ranked 2v2 reserves one seat per pilot and scores a bot-filled forfeit once", {timeout:15000}, async t => {
+  const {open}=await liveHost(t,leagueFiles(t));
+  const a=await open(), twin=await open(), visitor=await open();
+  const key="c".repeat(32);
+  const queue={type:"queueRanked",teamSize:2};
+  a.send({type:"identify",secret:key});
+  a.send({type:"accountCreate",name:"DuoPilot"});
+  a.send(queue);
+  await a.until(x=>x.joined);
+  twin.send({type:"identify",secret:key});
+  twin.send(queue);
+  await twin.until(x=>x.error?.detail.includes("already"));
+  visitor.send({type:"join",code:a.joined.code});
+  await visitor.until(x=>x.error?.detail.includes("ranked"));
+  a.send({type:"bot",fill:true,level:"easy"});
+  a.send({type:"selectTank",classId:"scout"});
+  await a.until(x=>x.state?.started);
+  assert.equal(a.state.botLevel,"hard");
+  assert.equal(a.state.players.filter(p=>p.bot).length,3);
+  a.send({type:"leave"});
+  await a.until(c=>c.rating?.profile.history.length===1);
+  assert.equal(a.rating.profile.elo,984);
+  assert.equal(a.rating.profile.history[0].opponents.length,2);
+  assert.equal(a.rating.profile.history[0].reason,"forfeit");
 });

@@ -702,6 +702,7 @@ const flameReach = (p, now) =>
   p.meltdownUntil > now ? Kit.demo.flame.range + 30 : p.heat > 85 ? 140 : Kit.demo.flame.range - 40;
 // Runs before each combat tick.
 function step(r, now) {
+  if (r.ranked && r.phase === "finished") return;
   if (r.training) return;
   arena.use(r.map, r.walls);
   const bots = [...r.players.values()].filter((p) => p.bot);

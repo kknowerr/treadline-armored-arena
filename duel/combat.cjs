@@ -288,6 +288,7 @@ function snapshot(r, now = Date.now()) {
     phase: r.phase || "fight",
     round: r.round || 1,
     winTarget: r.winTarget || 5,
+    ranked: r.ranked || undefined,
     winner: r.winner,
     resigned: r.resigned ?? null,
     startsAt: r.startsAt || 0,
@@ -856,7 +857,9 @@ function respawn(p, keep, map) {
 const shopping = (r, p) =>
   (r.control && r.phase === "fight" && arena.atShop(p,r.control.ot,arena.zoneLayout(r.map))) ||
   r.phase === "buy" || (r.mode === "ffa" && r.phase === "fight" && !p.alive);
-function shopAction(r, p, m) {if(r.control?.stage&&r.control.stage!=="gather")return;
+function shopAction(r, p, m) {
+  if (r.ranked && r.phase === "finished") return;
+  if(r.control?.stage&&r.control.stage!=="gather")return;
   if (r.control && r.phase==="fight" &&
       (m.type!=="buy" || m.life!==p.life || !r.control.elapsed)) return;
   if (
@@ -914,6 +917,7 @@ function shopAction(r, p, m) {if(r.control?.stage&&r.control.stage!=="gather")re
   }
 }
 function checkReady(r) {
+  if (r.ranked && r.phase === "finished") return;
   const here = tanks(r).filter((t) => r.mode !== "ffa" || connected(t));
   if (["buy", "finished"].includes(r.phase) && here.every((t) => t.ready))
     resetRound(r, r.phase === "finished");

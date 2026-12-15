@@ -4,6 +4,25 @@
 
 Open **Friends · Account** to register a callsign and keep the current friend code and contacts. Save the private sign-in key in a password manager. Enter it on a second device to sign in. Anyone with that key can use the account. There is no email recovery. Sign out before leaving a shared browser. The host stores a verifier and callsign in the existing friends file. Back it up before updating, since older hosts may discard those fields on save. Settings remain local to each browser. Guests and the host's site password still work.
 
+### Ranked matches
+
+Under **Friends · Account**, signed-in pilots can queue for 1v1 or 2v2. The
+first open lobby of the chosen size takes each new pilot. Ranked uses random
+arenas and first to five round wins. The host can fill open seats with hard
+bots. There is no bot takeover or direct room-code entry in ranked.
+You can leave the queue freely before lock-in. Resigning or leaving a live
+game forfeits it for the team. A dropped connection keeps its seat for 30
+seconds. Return with the same account and seat token during that window.
+
+Ratings start at 1000 Elo. K is 32 and 2v2 uses average team ratings, with
+bots fixed at 1000. Every pilot on a team receives the same change. The
+latest 50 results appear in the pilot profile. Set `TREADLINE_RATINGS_FILE`
+to choose the private history file. It defaults to `ratings.json` beside an
+explicit friends file or `~/.treadline/ratings.json` otherwise. Use one host
+process per file. Unranked matches never change ratings.
+
+### Hangar
+
 The hangar cycles through sunset, thunderstorms and dawn. The side-view barrel tracks elevation and the Tank Info turret follows the cursor after the intro. Menu clicks no longer fire shots. Thunder follows the sound volume control.
 
 In the Night Ops hangar, enter your callsign and choose a game mode. Create a room or join with a four-character code. Share the invite link from Tank Select or the waiting room. Open **Tank Info** to preview all 15 tanks, review their abilities and compare simulation results.
