@@ -4743,6 +4743,63 @@ test("queued input compression never advances combat more than once per tick", (
   assert.equal(a.x, 2012);
 });
 
+test("a duplicate tab moves the live seat once without forfeiting or consuming upload", async t => {
+  const host = await liveHost(t, {...leagueFiles(t),TREADLINE_UPLOAD_MBPS:"1"});
+  const first = await host.open();
+  const identity = {type:"identify",secret:"e".repeat(32)};
+  first.send(identity);
+  first.send({type:"accountCreate",name:"OnePilot"});
+  first.send({type:"queueRanked",teamSize:1});
+  await first.until(c=>c.joined);
+  first.send({type:"bot",fill:true});
+  first.send({type:"selectTank",classId:"tracker"});
+  await first.until(c=>c.state?.started);
+  const closed = once(first.ws,"close");
+  const next = await host.open();
+  next.send(identity);
+  next.send({type:"resume",code:first.joined.code,token:first.joined.token});
+  await next.until(c=>c.state?.started);
+  const [code] = await closed;
+  assert.equal(code,4001);
+  assert.equal(next.joined.id,first.joined.id);
+  const seq = next.state.seq;
+  await next.until(c=>c.state.seq>seq);
+  assert.equal(next.state.phase,"fight");
+  assert.equal(next.rating.profile.history.length,0);
+});
+
+test("reconnect retries back off, coalesce and stop for a transferred seat", async () => {
+  const {reconnectLoop,readSeat} = await import("./reconnect.js");
+  for (const raw of [null,"{","true",'{"code":"ABCD","id":"a"}','{"code":42}'])
+    assert.equal(readSeat(raw),null);
+  const seat = {code:"ABCD",id:"a",token:"b",ranked:true};
+  assert.deepEqual(readSeat(JSON.stringify(seat)),seat);
+  assert.deepEqual(readSeat(JSON.stringify({...seat,spectator:true})),
+    {code:"ABCD",id:"a",spectator:true});
+  const timers = new Map();
+  let attempts = 0;
+  const loop = reconnectLoop(()=>attempts++,{
+    setTimeout(fn,delay){timers.set(delay,fn);return delay;},
+    clearTimeout(id){timers.delete(id);},
+  });
+  for (const delay of [400,800,1600,3200,4000,4000]) {
+    assert(loop.closed(1006));
+    assert.deepEqual([...timers.keys()],[delay]);
+    const scheduled = timers.get(delay);
+    loop.retry();
+    scheduled();
+    assert.equal(timers.size,0);
+  }
+  assert.equal(attempts,6);
+  loop.connected();
+  loop.closed(1000);
+  assert(timers.has(400));
+  assert.equal(loop.closed(4001),false);
+  loop.retry();
+  assert.equal(attempts,6);
+  assert.equal(timers.size,0);
+});
+
 test("snapshot gate rejects duplicates and late states and resets on rejoin", async () => {
   const { snapshotGate } = await import("./network-clock.js");
   const accept = snapshotGate();

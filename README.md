@@ -20,6 +20,8 @@ You can leave the queue freely before lock-in. Resigning or leaving a live
 game forfeits it for the team. A dropped connection keeps its seat for 30
 seconds. Return with the same account and seat token during that window.
 
+The browser retries automatically when the network returns. **Retry now** skips the current backoff. When two tabs resume the same pilot seat, the newer tab takes control. The older tab stops retrying and offers a return to the hangar without forfeiting the match.
+
 Ratings start at 1000 Elo. K is 32 and 2v2 uses average team ratings, with
 bots fixed at 1000. Every pilot on a team receives the same change. The
 latest 50 results appear in the pilot profile. Set `TREADLINE_RATINGS_FILE`
