@@ -149,7 +149,10 @@ export function showArmory(state, self, send, destroyedBy) {
   page(panel.dataset.page);
   if (state.ranked && finished) {
     $("shopPage").hidden = $("tankPage").hidden = true;
-    $("balance").textContent = "Ranked match complete · Return to the hangar for your rating and history.";
+    const rank = state.rankResult;
+    $("balance").textContent = rank
+      ? "Ranked · " + rank.elo + " Elo (" + (rank.delta > 0 ? "+" : "") + rank.delta + ") · History in Friends · Account"
+      : "Ranked match complete · Return to the hangar for your rating and history.";
   }
   $("editLoadout").hidden = finished || !self.ready;
   $("editLoadout").onclick = () => send({ type: "edit", round: state.round });

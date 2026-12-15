@@ -5264,3 +5264,24 @@ test("ranked 2v2 reserves one seat per pilot and scores a bot-filled forfeit onc
   assert.equal(a.rating.profile.history[0].opponents.length,2);
   assert.equal(a.rating.profile.history[0].reason,"forfeit");
 });
+
+test("a winning hit settles ranked play before disconnect, once and privately", t => {
+  const {applyDamage,snapshot,checkRound}=require("./combat.cjs");
+  const ratings=require("./ratings.cjs").open(leagueFiles(t).TREADLINE_RATINGS_FILE);
+  const {r,a,b,start}=duel("soldier","scout");
+  Object.assign(r,{ranked:true,live:true,winTarget:1,map:"yard",teamSize:1,onVictory:ratings.settle});
+  a.pilotId="winner";
+  b.pilotId="loser";
+  applyDamage(r,b,9999,b.x,b.y,false,{by:a,now:start});
+  assert(r.settled);
+  checkRound(r);
+  assert.equal(ratings.profile(a.pilotId).history.length,1);
+  assert.equal(ratings.profile(a.pilotId).history[0].damage,b.maxHp);
+  const capture=()=>({readyState:1,bufferedAmount:0,send(data){this.last=JSON.parse(data)}});
+  a.ws=capture(); b.ws=capture();
+  a.rankResult={elo:1016,delta:16};
+  r.spectators=[{follow:a.id,ws:capture()}];
+  snapshot(r);
+  assert.equal(a.ws.last.rankResult.elo,1016);
+  assert(!b.ws.last.rankResult && !r.spectators[0].ws.last.rankResult);
+});
