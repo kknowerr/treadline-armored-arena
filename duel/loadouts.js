@@ -181,6 +181,27 @@ const DuelKit = (() => {
   }
   // Flamer's two dashes recharge faster than a normal one.
   classes.flamer.dash.cooldown = 3500;
+  // Shared by the hangar, tank guide and training HUD. Steps refer to actions,
+  // so the drill can display each pilot's current bindings.
+  const drillGuide = {
+    soldier: { title: "Devastating Cut", goal: "Land a sword sweep.", steps: ["first"] },
+    tesla: { title: "Capacitor", goal: "Absorb fire in Capacitor Mode to build charge.", steps: ["first"] },
+    enforcer: { title: "Hammer timing", goal: "Ready your hammer, then swing to stun the target.", steps: ["first", "first"] },
+    flanker: { title: "Switch", goal: "Order a Pincer, then swap with your partner.", steps: ["second", "first"] },
+    artillery: { title: "Volley", goal: "Connect three mini missiles.", steps: ["second"] },
+    scout: { title: "Railgun", goal: "Hit the moving target three times in five shots.", steps: ["ultimate", "fire"] },
+    gunner: { title: "Ignition", goal: "Set the target on fire with Incendiary Rounds.", steps: ["first", "fire"] },
+    tracker: { title: "Mark", goal: "Arm Mark and land a direct hit.", steps: ["second", "fire"] },
+    mountaineer: { title: "Ice-a-Rang", goal: "Hit on the way out and on the return.", steps: ["first"] },
+    hive: { title: "Launch", goal: "Launch a drone and let it land three hits.", steps: ["first"] },
+    flamer: { title: "Heat Vent", goal: "Build at least 50 heat and vent into the target.", steps: ["fire", "first"] },
+    warden: { title: "Bulkhead", goal: "Catch enemy fire with a Bulkhead.", steps: ["second"] },
+    sapper: { title: "Rampart", goal: "Use your Rampart to block a shot.", steps: ["first"] },
+    lodestone: { title: "Attract", goal: "Pull the red target against the wall.", steps: ["first"] },
+    lancer: { title: "Focus Lens", goal: "Hit the target beyond normal beam range.", steps: ["first", "fire"] },
+    mirage: { title: "Opener", goal: "Land a shot from Fade.", steps: ["second", "fire"] },
+    juggernaut: { title: "Plow", goal: "Activate Plow and pin the target.", steps: ["first", "right"] },
+  };
   const demo = {
     // Free-for-all: the first to "kills" wins, or whoever leads after "time".
     // A destroyed tank returns after "respawn", or "idle" if its player is
@@ -1048,6 +1069,7 @@ const DuelKit = (() => {
     lifesteal,
     store,
     describe,
+    drillGuide,
     demo,
     dashCooldown,
     has,

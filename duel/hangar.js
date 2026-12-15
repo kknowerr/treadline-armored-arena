@@ -515,11 +515,21 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
         (kit.describe[type] || "") +
         "</p></div>";
     }
+    const drill = kit.drillGuide[id];
+    // Tank abilities can also be inspected mid-draft. Never create a second room.
+    if (drill && !$("setup").hidden && $("flow").hidden) {
+      html += '<div class="row"><b>Training · ' + drill.title + '</b><p>' + drill.goal +
+        '</p><button class="major" id="practiceTank">Start ' + title(id) + ' drill</button></div>';
+    }
     modal(roles[id], title(id), html + '<button id="catalog" class="secondary">All tanks</button>');
+    if ($("practiceTank")) $("practiceTank").onclick = () => {
+      if (enter("create", id, true)) panel.close();
+      else $("practiceTank").textContent = "Connecting… Try again";
+    };
     $("catalog").onclick = () => gallery();
   }
   function gallery() {
-    modal("15 chassis", "Tank Info", '<div class="all"></div>', true);
+    modal(ids.length + " chassis", "Tank Info", '<div class="all"></div>', true);
     for (const key of ids) {
       let b = card(key, true);
       b.onclick = () => ability(key);
@@ -664,7 +674,15 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
     if (!$("scenery").hidden && !$("menuScreens").hidden && !$("setup").hidden) paintVista();
   }).observe($("scenery"));
   document.fonts.ready.then(fitTitle);
-  page(location.hash === "#tank-info");
+  // Route only roster-owned IDs to the guide, never query text.
+  const requested = new URLSearchParams(location.search).get("practice");
+  const practice = ids.find(id => id === requested);
+  const fromGuide = !resuming && !$("code").value && kit.pickable(practice);
+  page(fromGuide || location.hash === "#tank-info");
   if ($("code").value && !resuming) $("openJoin").click();
+  else if (fromGuide) {
+    pick(practice);
+    ability(practice);
+  }
   return selection;
 }

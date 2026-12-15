@@ -5359,6 +5359,40 @@ test("Artillery mines a remembered bush entrance without a visible enemy", t => 
   assert.equal(r.fields[0].x,a.x);
 });
 
+test("guide launch opens each matching drill and ordinary Training stays in free practice", async t => {
+  const Kit = require("./loadouts.js");
+  const {open} = await liveHost(t,{TREADLINE_UPLOAD_MBPS:"1"});
+  const c = await open();
+  assert.deepEqual(Object.keys(Kit.drillGuide).sort(),[...Kit.tankIds].sort());
+  for (const id of Kit.tankIds) {
+    const lesson = Kit.drillGuide[id];
+    assert(lesson.steps.length > 0);
+    for (const slot of lesson.steps)
+      assert(["fire","right"].includes(slot) || Kit.classes[id].abilities[slot],id+" "+slot);
+    c.joined = c.state = null;
+    c.send({type:"create",mode:"training",classId:id,drill:true});
+    await c.until(x=>x.joined && x.state?.players.some(p=>p.id===x.joined.id));
+    const view = c.state.training;
+    assert.equal(view.drill.id,id);
+    assert.equal(view.drill.title,lesson.title);
+    assert.equal(view.lesson,lesson.goal);
+    assert.equal(view.drill.status,"active");
+    assert.equal(view.drill.hits,0);
+    assert(!view.drill.event && !view.drill.check);
+    c.send({type:"leave"});
+  }
+  c.joined = c.state = null;
+  c.send({type:"create",mode:"training",classId:"soldier"});
+  await c.until(x=>x.joined && x.state?.players.some(p=>p.id===x.joined.id));
+  assert(!c.state.training.drill);
+  c.send({type:"leave"});
+  c.joined = c.state = null;
+  c.send({type:"create",mode:"duel",classId:"soldier",drill:true});
+  await c.until(x=>x.joined && x.state?.players.some(p=>p.id===x.joined.id));
+  assert(!c.state.training);
+  assert(!c.state.started);
+});
+
 test("training lessons can be completed with normal inputs for every available class", async t => {
   const Training = require("./training.cjs"), Kit = require("./loadouts.js");
   const first = {soldier:"cut",tesla:"capacitor",enforcer:"hammer",flanker:"pincer",

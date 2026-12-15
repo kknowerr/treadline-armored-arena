@@ -627,6 +627,8 @@ sockets.on("connection", (ws) => {
         ranked: room.ranked || undefined,
       });
       refresh(room);
+      if (m.type === "create" && room.mode === "training" && m.drill === true)
+        Training.command(room, player, {drill:true});
       if (ws.contact) contacts.handle(ws, { type: "friendRefresh" }, room);
       snapshot(room);
       return;

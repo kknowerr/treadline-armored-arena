@@ -1,4 +1,5 @@
 // Practice controls and damage readout. Shown only in training rooms.
+import { keyName } from "./settings.js";
 const $ = (id) => document.getElementById(id);
 const title = (id) => id[0].toUpperCase() + id.slice(1);
 let buttons = [];
@@ -80,7 +81,7 @@ function burst(label, m) {
       : "")
   );
 }
-export function updateTraining(state, self, target) {
+export function updateTraining(state, self, target, binds) {
   const view = state.training;
   $("meter").hidden = $("trainingToggle").hidden = !view;
   if (!view) {
@@ -97,13 +98,16 @@ export function updateTraining(state, self, target) {
   };
   label("lessonCount", completed.filter(DuelKit.pickable).length + " / " + DuelKit.tankIds.length + " DRILLS COMPLETE");
   label("lessonTank", title(self.classId) + (completed.includes(self.classId) ? " ✓" : ""));
-  label("lessonGoal", view.lesson || "Choose a tank to start.");
+  const steps = DuelKit.drillGuide[self.classId]?.steps || [];
+  const keys = binds ? steps.map(slot => keyName(binds[slot])).join(" → ") : "";
+  const prompt = (keys ? keys + " · " : "") + (view.lesson || "Choose a tank to start.");
+  label("lessonGoal", prompt);
   label("lessonStart", run ? "Retry drill" : "Start drill");
   $("lessonStart").disabled = !view.lesson;
   $("lessonFree").hidden = !run;
   $("rangeOptions").hidden = !!run;
   $("meter").textContent = [
-    ...(run ? [run.title + " · " + status, ...(run.status === "active" ? [view.lesson] : [])] : []),
+    ...(run ? [run.title + " · " + status, ...(run.status === "active" ? [prompt] : [])] : []),
     burst("Dealt", view.dealt),
     ...(view.taken.hits ? [burst("Taken", view.taken)] : []),
     "Destroyed " +

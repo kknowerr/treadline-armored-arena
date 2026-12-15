@@ -333,6 +333,7 @@ body.inFlow {
     font: 700 clamp(29px, 3.9svh, 49px) / 1 var(--head);
     margin-top: 7px;
   }
+  #practiceTank { margin-top: 10px; padding: 9px 16px; font-size: 16px; }
   #details {
     font-size: 16px;
     gap: 10px;
