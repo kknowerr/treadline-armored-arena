@@ -192,7 +192,7 @@ Hold **F** to preview your ultimate and release to cast. Tesla, Enforcer and Art
 | Mirage | Ambush (Q, or F) makes you fully invisible for 3s, with no shimmer, then your next 3 shots within 3s deal 60% more. Firing ends the invisibility. | 22s |
 | Juggernaut | Stampede (Q, or F): 4s at full speed that drives through walls and breaks them, immune to slows, pulls and stuns. Every ram deals 150. | 26s |
 
-The active shop items use **1** for Guided Round System, **2** for Gatling Turret, **3** for Smoke Canisters, **4** for Saboflage, **5** for EMP and **6** for Fix Er' Up. All the bindings are customizable.
+The active shop items use **1** for Guided Round System, **2** for Gatling Turret, **3** for Smoke Canisters, **4** for Saboflage, **5** for EMP, **6** for Fix Er' Up and **7** for Rocket Thrusters. All the bindings are customizable.
 
 The Utility items change how you move and what the other player can see:
 
@@ -200,6 +200,7 @@ The Utility items change how you move and what the other player can see:
 | --- | ---: | ---: | --- |
 | Light Treads | 1 | 2 | 6% more movement speed. |
 | Dash Coupler | 1 | 2 | Dash recharges 10% faster. |
+| Rocket Thrusters | 2 | 5 | Hop 400 units along your aim over cover every 20s. A blocked landing moves back along the same line. No impact damage or crater. |
 | Smoke Canisters | 2 | 5 | Every 11.2s, leave a 170-unit smoke cloud where you stand for 3s. Anyone inside is hidden from tanks outside it. Shots pass through. |
 | Hermes Rounds | 2 | 5 | Each gun hit on a tank adds 1% movement speed, up to 15% after 15 hits. The bonus ends 3s after your last hit. Shrapnel fragments and turret rounds don't count. |
 | Sprint Drive | 2 | 4 | Dashes go 15% further and recharge 10% faster. |
