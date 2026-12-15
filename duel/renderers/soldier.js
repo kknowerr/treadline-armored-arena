@@ -23,7 +23,7 @@ export function drawSoldier(ctx, p, s) {
     y = p.y - s.camera.y,
     { body, dark, light } = teamPaint(ctx, p, s);
   const remaining = p.airUntil - s.serverTime;
-  const duration = DuelKit.demo.slam.ticks * 1000 / 60;
+  const duration = (p.thrusting ? DuelKit.demo.hop.ticks : DuelKit.demo.slam.ticks) * 1000 / 60;
   ctx.save();
   if (remaining > 0) {
     const lift = Math.sin(Math.PI * clamp(remaining / duration, 0, 1));

@@ -164,6 +164,16 @@ function openSpot(x, y, others) {
     }
   return { x, y };
 }
+// The launch direction is fixed. Only the landing needs clearance.
+function thrusterTarget(p, angle, others) {
+  const dx = Math.cos(angle), dy = Math.sin(angle);
+  for (let d = dashKit.demo.thrusters.range; d > 0; d--) {
+    const x = p.x + d * dx, y = p.y + d * dy;
+    if (terrain.clear(x, y) && !tankList(others).some(t => t.alive && Math.hypot(t.x - x, t.y - y) < 62))
+      return { x, y };
+  }
+  return null;
+}
 // Where a hop aimed at this point would come down.
 function hopTarget(p, x, y, others, range = dashKit.demo.hop.range) {
   const d = Math.hypot(x - p.x, y - p.y),
@@ -180,7 +190,7 @@ function startHop(p, x, y, others, range, ticks = dashKit.demo.hop.ticks) {
 function hopStep(p, input, others) {
   if (!p.alive || !(p.hopTicks > 0)) return;
   const length = Math.hypot(input.x, input.y);
-  if (length) {
+  if (length && !p.thrusting) {
     const step = (dashKit.demo.hop.steer * STEP) / length;
     p.hopX += input.x * step;
     p.hopY += input.y * step;
@@ -188,7 +198,10 @@ function hopStep(p, input, others) {
   p.bodyAngle = Math.atan2(p.hopY - p.y, p.hopX - p.x);
   p.x += (p.hopX - p.x) / p.hopTicks;
   p.y += (p.hopY - p.y) / p.hopTicks;
-  if (--p.hopTicks === 0) Object.assign(p, openSpot(p.x, p.y, others));
+  if (--p.hopTicks === 0) {
+    Object.assign(p, openSpot(p.x, p.y, others));
+    if (p.thrusting) p.thrusting = false;
+  }
 }
 // Juggernaut's Momentum: driving straight builds it, turning loses it in
 // proportion, and stopping or being stopped loses all of it.
@@ -236,6 +249,7 @@ if (typeof module !== "undefined")
     startHop,
     hopStep,
     openSpot,
+    thrusterTarget,
     hopTarget,
     unseen,
     obstacles,

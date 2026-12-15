@@ -233,6 +233,7 @@ const castRanges = {
   plow: [0, demo.momentum.reach],
   brace: [0, 50],
   stampede: [0, 50],
+  thrusters: [demo.thrusters.range, 0],
   fixer: [0, 50],
   ricochet: [0, 50],
   mark: [0, 50],
@@ -240,7 +241,7 @@ const castRanges = {
 };
 function castSize(type) {
   const size = castRanges[type] || [60, 0];
-  if (!predicted || ["rocket", "prism", "pane", "lens", "ricochet", "seeking", "smoke", "emp", "gatling"].includes(type)) return size;
+  if (!predicted || ["thrusters", "rocket", "prism", "pane", "lens", "ricochet", "seeking", "smoke", "emp", "gatling"].includes(type)) return size;
   return size.map(n => n * DuelKit.reach(predicted));
 }
 function sight(type) {
@@ -292,12 +293,12 @@ function drawLock(target, color, now) {
   }
   ctx.restore();
 }
-function landingMark(spot, color) {
+function landingMark(spot, color, mobility) {
   ctx.save();
   ctx.translate(spot.x - camera.x, spot.y - camera.y);
   ctx.strokeStyle = ctx.fillStyle = color;
   ctx.lineWidth = 3;
-  for (const r of [demo.hop.radius, 30]) {
+  for (const r of mobility ? [30] : [demo.hop.radius, 30]) {
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.globalAlpha = 0.1;
@@ -332,7 +333,9 @@ function drawSight(local, now) {
     y = local.y - camera.y;
   ctx.save();
   ctx.translate(x, y);
-  const spot = type === "pincer"
+  const spot = type === "thrusters"
+    ? thrusterTarget(local, aim, latest.players.filter(t => t.id !== local.id && !t.hidden)) || local
+    : type === "pincer"
     ? hopTarget(local, local.x + d * Math.cos(aim), local.y + d * Math.sin(aim), [], demo.wing.range)
     : charge;
   const castAngle = type === "icicle" ? (preview ? preview.angle ?? aim : aimTrace?.angle ?? aim) : aim;
@@ -1925,8 +1928,25 @@ function render(now, elapsed) {
     ctx.restore();
   }
   for (const p of players)
-    if (p.alive && p.hopTicks > 0)
-      landingMark({ x: p.hopX, y: p.hopY }, p.team === local.team ? "#147697" : "#c2403a");
+    if (p.alive && !p.hidden && p.hopTicks > 0) {
+      landingMark({ x: p.hopX, y: p.hopY }, p.team === local.team ? "#147697" : "#c2403a", p.thrusting);
+      if (!p.thrusting || scene.reducedMotion) continue;
+      ctx.save();
+      ctx.translate(p.x - camera.x, p.y - camera.y);
+      ctx.rotate(Math.atan2(p.hopY - p.y, p.hopX - p.x));
+      const plume = 40 * Math.sin(Math.PI * p.hopTicks / demo.hop.ticks);
+      for (const y of [-17, 17]) {
+        for (const [length, width, color] of [[plume, 6, "#ff7926"], [plume * 0.6, 3, "#fff4c4"]]) {
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.moveTo(-24, y - width);
+          ctx.lineTo(-32 - length, y);
+          ctx.lineTo(-24, y + width);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
   // Paint behind the sprite so no spark can overdraw the hull or barrel.
   for (const e of events) {
     if (e.type !== "damage" || !e.confirmed || !Number.isFinite(e.incoming) || now - e.start >= 145) continue;

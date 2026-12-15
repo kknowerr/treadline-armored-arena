@@ -5099,5 +5099,48 @@ test("a Scrapyard cycle with bots runs gather, assemble, both assaults and a res
     assert.ok(r.control.bank[0].some(v=>v>0)||r.control.bank[1].some(v=>v>0));
   } finally {
     Date.now=real;
+    arena.use("yard");
   }
+});
+
+test("Rocket Thrusters cross cover for 400 units with no steering, blast or cooldown scaling", () => {
+  const Kit = require("./loadouts.js");
+  const { a, b, r, use, start, advance } = duel("soldier", "scout");
+  assert.equal(Kit.store.thrusters[4], "Utility");
+  assert.equal(Kit.store.thrusters[1], 2);
+  assert.equal(Kit.price(a, "thrusters"), 5);
+  Object.assign(a, { x: 1980, y: 2300 });
+  Object.assign(b, { x: 2060, y: 1900 });
+  assert(!arena.clear(1980, 2240));
+  use(a, "thrusters");
+  assert(!a.hopTicks);
+  a.items = ["thrusters", "rangeBoost", "immersion", "dynamic"];
+  action(r, a, { type: "thrusters", angle: -Math.PI / 2, range: 12, life: a.life }, start);
+  assert.equal(a.cooldowns.thrusters, start + 20000);
+  assert.equal(a.hopTicks, 48);
+  assert.equal(a.airUntil, start + 800);
+  a.queue.push({ seq: 1, x: 1, y: 0, angle: 0 });
+  advance(0, 48);
+  assert(!a.thrusting && !a.hopTicks);
+  assert.equal(a.x, 1980);
+  assert.equal(a.y, 1900);
+  assert.equal(b.hp, b.maxHp);
+  assert.equal(r.fields.length, 0);
+  use(a, "thrusters", 19999);
+  assert(!a.hopTicks);
+  use(a, "thrusters", 20000, Math.PI / 2);
+  assert.equal(a.hopTicks, 48);
+});
+
+test("Thrusters respect movement locks and stop short of an occupied destination", () => {
+  const { a, b, use, start, advance } = duel();
+  Object.assign(a, { x: 2200, y: 2500, items: ["thrusters"], snaredUntil: start + 500 });
+  Object.assign(b, { x: 2600, y: 2500 });
+  use(a, "thrusters");
+  assert(!a.cooldowns.thrusters);
+  use(a, "thrusters", 501);
+  advance(501, 48);
+  assert.equal(a.x, 2538);
+  assert.equal(a.y, 2500);
+  assert.equal(b.hp, b.maxHp);
 });

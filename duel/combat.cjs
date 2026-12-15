@@ -5,7 +5,7 @@ const Ballistics = require("./ballistics.cjs");
 const arena = require("./map.js");
 const Control = require("./control.cjs");
 const crypto = require("node:crypto");
-const { move, startDash, dashStep, hopStep, unseen, obstacles, STEP } = require("./motion.js");
+const { move, startDash, dashStep, thrusterTarget, hopStep, unseen, obstacles, STEP } = require("./motion.js");
 const Kit = require("./loadouts.js"),
   Special = require("./specials.cjs"),
   Walls = require("./walls.cjs");
@@ -139,6 +139,7 @@ function playerPublic(p) {
     siegeRounds: p.siegeRounds,
     siegeEnd: p.siegeEnd,
     airUntil: p.airUntil,
+    thrusting: p.thrusting,
     hopTicks: p.hopTicks,
     hopX: p.hopX,
     hopY: p.hopY,
@@ -393,6 +394,7 @@ function makePlayer(ws, classId, team, lane = 0, teamSize = 1, map = "yard") {
     replacedItems: {},
     cooldowns: {},
     airUntil: 0,
+    thrusting: false,
     hopTicks: 0,
     hopX: 0,
     hopY: 0,
@@ -935,7 +937,8 @@ function action(r, p, m, now = Date.now()) {if(p.toss||p.mule||p.grabbed&&m.type
   // An icicle has its own aim. Never redirect a scheduled burst round.
   if (Number.isFinite(m.angle) && m.type !== "icicle") p.angle = m.angle;
   // Attacking ends spawn protection. Dashing away does not.
-  if(r.mode!=="scrapyard" && m.type !== "dash") p.spawnProtectedUntil = 0;
+  if (r.mode !== "scrapyard" && m.type !== "dash" && m.type !== "thrusters") p.spawnProtectedUntil = 0;
+  if (p.thrusting && m.type !== "shoot") return;
   if (p.blitzEnd > now) return;
   // Mid-hop over its own wall, Mountaineer can only dash.
   if (p.vaultUntil > now && m.type !== "dash") return;
@@ -954,7 +957,18 @@ function action(r, p, m, now = Date.now()) {if(p.toss||p.mule||p.grabbed&&m.type
   }
   if (Kit.actives.includes(m.type)) {
     if (!Kit.has(p, m.type) || p.cooldowns[m.type] > now) return;
-    if (m.type === "seeking") {
+    if (m.type === "thrusters") {
+      if (p.hopTicks || p.dashTicks || p.polarMove || p.stampeding || p.braceUntil > now ||
+          p.snaredUntil > now || p.magneticUntil > now || p.airUntil > now) return;
+      const spot = thrusterTarget(p, p.angle, others(r, p));
+      if (!spot) return;
+      p.hopX = spot.x;
+      p.hopY = spot.y;
+      p.thrusting = true;
+      p.hopTicks = DEMO.hop.ticks;
+      p.airUntil = now + p.hopTicks * STEP * 1000;
+      p.cooldowns.thrusters = now + DEMO.thrusters.cooldown;
+    } else if (m.type === "seeking") {
       p.seekingUntil = now + 3000;
       p.cooldowns.seeking = now + DEMO.seeking.cooldown;
     } else if (m.type === "emp") {
@@ -1327,7 +1341,12 @@ function tick(r, now) {
           shieldUp(p, DEMO.smash.shield, DEMO.smash.time, now);
         }
       p.dashTouch.clear();
+    }
+    // Thruster flight advances even when input packets arrive late.
+    if (p.thrusting || input || now - (p.inputAt || 0) > 150) {
+      const thrust = p.thrusting;
       hopStep(p, input || { x: 0, y: 0 }, others(r, p));
+      if (thrust) p.airUntil = now + p.hopTicks * STEP * 1000;
     }
     if (p.landing) p.airUntil = now + p.hopTicks * STEP * 1000;
     if (p.railFireAt && now >= p.railFireAt) {
