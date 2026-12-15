@@ -445,7 +445,7 @@ const DuelKit = (() => {
     apt: { time: 3000, bonus: 0.2, cone: Math.PI / 4 },
     // Assault Turbine: "dealt" damage within "window" gives "pen" for "time".
     assault: { dealt: 250, window: 5000, pen: 0.08, time: 4000 },
-    era: { cooldown: 7000 },
+    era: { minimum: 40, cooldown: 8000 },
     // HESH splash reaches tanks behind cover up to "thin" units thick, at "through" strength.
     heshBlast: { thin: 24, through: 0.5 },
     reserve: { shield: 50, time: 5000 },
@@ -575,7 +575,7 @@ const DuelKit = (() => {
       "Each gun hit adds 1% movement speed, up to 15% after 15 hits. Lost 3s after your last hit",
       "Utility",
     ],
-    sprint: ["Sprint Drive", 2, 4, "Dashes go 15% further and recharge 10% faster", "Utility"],
+    sprint: ["Sprint Drive", 2, 4, "Dashes go 15% further and recharge 10% faster. Move 6% faster above half health", "Utility"],
     smash: [
       "Smash & Dash",
       3,
@@ -626,7 +626,7 @@ const DuelKit = (() => {
       "Explosive Reactive Armor",
       3,
       6,
-      "Halve one incoming blast every 7s",
+      "Halve the next hit of 40+ damage before armor every 8s. Cannot prevent executions",
       "Sustain",
     ],
     aps: [
@@ -911,6 +911,7 @@ const DuelKit = (() => {
       (p.shrapnelSlowUntil > now ? 1 - demo.shrapnel.slow : 1) *
       (p.hammerReadied ? 1.12 : 1) *
       (has(p, "treads") ? 1.06 : 1) *
+      (p.hp > p.maxHp / 2 && (has(p, "sprint") || has(p, "smash")) ? 1.06 : 1) *
       (has(p, "turbine") ? 1.1 : 1) *
       (1 + hermesBonus(p, now)) *
       (now < p.breakdownUntil ? 1.15 : 1) *

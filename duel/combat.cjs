@@ -578,7 +578,7 @@ function applyDamage(
   x,
   y,
   blast = false,
-  { pen = 0, pierce = false, by = null, incoming, ult = false, ability = false, nanite = false, now = Date.now() } = {},
+  { pen = 0, pierce = false, by = null, incoming, ult = false, ability = false, nanite = false, execution = false, now = Date.now() } = {},
 ) {
   if (
     !p.alive ||
@@ -619,7 +619,7 @@ function applyDamage(
   }
   // Brace takes a share off everything.
   if (p.braceUntil > now) amount *= 1 - DEMO.brace.cut;
-  if (blast && Kit.has(p, "era") && !(p.cooldowns.era > now)) {
+  if (!execution && amount >= DEMO.era.minimum && Kit.has(p, "era") && !(p.cooldowns.era > now)) {
     amount *= 0.5;
     p.cooldowns.era = now + DEMO.era.cooldown;
   }
