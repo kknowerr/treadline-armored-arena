@@ -5721,3 +5721,20 @@ test("F3 distinguishes zero ping from an unanswered or stale probe", async () =>
   assert.equal(pingLabel({ms:63,at:100},4600),"Ping 63 ms");
   assert.equal(pingLabel({ms:63,at:100},4601),"Ping delayed");
 });
+
+test("tank page shows live Bouncing Round values only for Tracker", () => {
+  const node = () => ({dataset:{}, append(){}, add(){}, replaceChildren(){},
+    addEventListener(type,fn){this.change=fn;}});
+  const elements = {};
+  const document = {createElement:node, getElementById:id=>elements[id] ||= node()};
+  const source = require("node:fs").readFileSync(require.resolve("./tanks.js"),"utf8");
+  require("node:vm").runInNewContext(source, {
+    document, DuelKit:require("./loadouts.js"), Option:class {}, location:{hash:"#tracker"},
+    history:{replaceState(){}}, fetch:()=>new Promise(()=>{}),
+  });
+  assert.equal(elements.bankShot.hidden,false);
+  assert.match(elements.bankStats.textContent,/60% speed.*\+25% damage.*2s.*8s/);
+  elements.tank.value = "soldier";
+  elements.tank.change();
+  assert.equal(elements.bankShot.hidden,true);
+});
