@@ -297,7 +297,11 @@ Refresh or reconnect in the same tab within 30 seconds to reclaim your seat. Lea
 
 ### Multiplayer checks
 
-The host simulates combat at 60 steps per second and targets 30 snapshots per second during play. The browser sends inputs at up to 60 Hz and predicts local movement. Catch-up inputs travel together, and the host trims repeated commands during a backlog. Remote interpolation adjusts between 35 and 85 ms and smooths small timing corrections. These changes apply to both localhost and online rooms. The host uses measured latency to look back up to 65 ms for direct shell hits and Scout’s instant beam. Press F3 during play to see frame rate, updates, ping, jitter, buffer, pending inputs, host rate and peak simulation step time. The host checks bullet travel between simulation steps, applies damage falloff and armor, confirms hits and validates purchases. Run `npm test` for the combat and network checks. The earlier farming sandbox is available in `Treadline.html` and through `node server.cjs`.
+The host simulates combat at 60 steps per second and targets 30 snapshots per second during play. The browser sends inputs at up to 60 Hz and predicts local movement. Catch-up inputs travel together, and the host trims repeated commands during a backlog. Remote interpolation adjusts between 35 and 85 ms and smooths small timing corrections. These changes apply to both localhost and online rooms. The host uses measured latency to look back up to 65 ms for direct shell hits and Scout’s instant beam. Press F3 during play or choose **Settings → Connection graph** to see frame rate, updates, ping, jitter, buffer, pending inputs, host rate and peak simulation step time.
+
+The graph tracks the longest gap between game updates (cyan) and between browser frames (gold) each second. The line marks 100 ms and bars cap at 200 ms. The numbers show the largest observed gaps over the last 12 samples. A cyan spike with steady frame times means updates arrived late. When both spike, the browser may also have stalled. These readings do not directly measure packet loss. Backgrounding the tab resets the graph on return.
+
+The host checks bullet travel between simulation steps, applies damage falloff and armor, confirms hits and validates purchases. Run `npm test` for the combat and network checks. The earlier farming sandbox is available in `Treadline.html` and through `node server.cjs`.
 
 ### Match scoreboard and honors
 

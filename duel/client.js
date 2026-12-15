@@ -1,6 +1,6 @@
 import {controlHud,drawControl} from "./control.js";
 import { drawFlightTrail } from "./renderers/projectiles.js";
-import { pingLabel, networkClock, snapshotGate, firstFlight, movementShare, launchLength } from "./network-clock.js";
+import { pingLabel, networkClock, gapHistory, snapshotGate, firstFlight, movementShare, launchLength } from "./network-clock.js";
 import { insignia, itemMarks } from "./armory-icons.js";
 import {
   drawYard,
@@ -76,14 +76,44 @@ let previous = performance.now(),
 let netClock = networkClock(), acceptSnapshot = snapshotGate();
 let hostHz = 0, tickPeak = 0, lastMeter = 0, painted = 0, received = 0;
 const meterEncoder = new TextEncoder();
-let receivedBytes = 0;
+let receivedBytes = 0, gaps = gapHistory();
+const plot = $("gapPlot").getContext("2d");
+function resetMeter() {
+  gaps = gapHistory();
+  lastMeter = performance.now();
+  painted = received = receivedBytes = 0;
+  $("networkReadout").textContent = pingLabel(ping, lastMeter);
+  $("serverGap").textContent = "Updates";
+  $("frameGap").textContent = "Frames";
+  plot.clearRect(0,0,480,80);
+}
+function drawGaps(history) {
+  plot.clearRect(0,0,480,80);
+  plot.fillStyle = "#ffffff55";
+  plot.fillRect(0,39,480,2);
+  const bar = (x, ms, color) => {
+    const height = Math.min(80, Math.round(ms * 0.4));
+    plot.fillStyle = color;
+    plot.fillRect(x,80-height,14,height);
+  };
+  history.forEach(({updates,frames},i) => {
+    const x = (12-history.length+i) * 40;
+    bar(x+3,updates,"#78dfec");
+    bar(x+19,frames,"#ffca79");
+  });
+  const peak = key => Math.max(...history.map(h => h[key]));
+  $("serverGap").textContent = "Updates " + peak("updates") + " ms";
+  $("frameGap").textContent = "Frames " + peak("frames") + " ms";
+}
 function networkMeter(now) {
-  if ($("networkMeter").hidden) return;
+  if ($("networkMeter").hidden || document.hidden) return;
+  gaps.frame(now);
   painted++;
   const span = now - lastMeter;
   if (span < 1000) return;
   const rate = count => Math.round(count * 1000 / span);
-  $("networkMeter").textContent = [
+  drawGaps(gaps.read(now));
+  $("networkReadout").textContent = [
     rate(painted) + " FPS  ·  " + rate(received) + " updates/s",
     (receivedBytes / span).toFixed(1) + " kB/s received",
     pingLabel(ping, now) + "  ·  " + netClock.jitter.toFixed(1) + " ms jitter",
@@ -98,13 +128,15 @@ addEventListener("keydown", e => {
   e.preventDefault();
   e.stopImmediatePropagation();
   if (e.repeat) return;
-  const panel = $("networkMeter");
-  panel.hidden = !panel.hidden;
-  panel.textContent = pingLabel(ping, performance.now());
-  if (!panel.hidden) probePing();
-  lastMeter = performance.now();
-  painted = received = receivedBytes = 0;
+  $("showNetwork").click();
 }, true);
+$("showNetwork").onchange = () => {
+  $("networkMeter").hidden = !$("showNetwork").checked;
+  if (!$("networkMeter").hidden) {
+    resetMeter();
+    if (started) probePing();
+  }
+};
 const send = (m) => {
   if (ws?.readyState !== WebSocket.OPEN || ws.bufferedAmount > 65536)
     return false;
@@ -526,6 +558,7 @@ $("zoneShop").onclick = () => {
 function showGame(active) {
   if(!active){controlHud(null);yardUI(null)}
   if (active !== started) {
+    if (active && !$("networkMeter").hidden) resetMeter();
     scoreboard(false);
     $("receipt").hidden=true;
     overview = 0;
@@ -603,7 +636,7 @@ function connect() {
     retry = Math.min(4000, retry * 2);
   };
   ws.onmessage = (e) => {
-    if (!$("networkMeter").hidden) receivedBytes += meterEncoder.encode(e.data).length;
+    if (started && !$("networkMeter").hidden && !document.hidden) receivedBytes += meterEncoder.encode(e.data).length;
     const m = JSON.parse(e.data),
       now = performance.now();
     if (social.receive(m, seat)) return;
@@ -855,7 +888,10 @@ function updateState(m, now) {
   if (reset || latest?.phase !== m.phase || now - latest.arrival > 300 || m.serverTime < latest.serverTime)
     frames = [];
   netClock.sample(now, m.serverTime);
-  received++;
+  if (started && !$("networkMeter").hidden && !document.hidden) {
+    gaps.update(now);
+    received++;
+  }
   latest = { ...m, arrival: now };
   if (m.phase === "fight" || now >= roundEndUntil) hideRoundEnd();
   controlHud(m,self,settings.prefs.theme,seat.spectator,!touch.on && !settings.action("KeyB"));
@@ -1346,6 +1382,7 @@ addEventListener("mouseup", (e) => release("Mouse" + e.button));
 addEventListener("blur", stopInput);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) stopInput();
+  else if (!$("networkMeter").hidden) resetMeter();
 });
 $("autofire").onmousedown = (e) => e.preventDefault();
 $("autofire").onclick = () => settings.toggleAutofire();

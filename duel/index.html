@@ -356,7 +356,12 @@
         <div id="liveRows"></div>
       </section>
       <div id="stats"></div>
-      <output id="networkMeter" hidden aria-live="off"></output>
+      <section id="networkMeter" hidden aria-label="Connection diagnostics" aria-live="off">
+        <output id="networkReadout"></output>
+        <div id="gapLegend"><span id="serverGap"></span><span id="frameGap"></span></div>
+        <canvas id="gapPlot" width="480" height="80" aria-hidden="true"></canvas>
+        <small>Longest gaps · Last 12s · Line at 100 ms</small>
+      </section>
       <div id="clock" hidden><b></b><span></span></div>
       <div id="countdown" role="status" hidden></div>
       <div id="meter" hidden></div>
@@ -417,6 +422,7 @@
       <label
         ><input type="checkbox" id="describe" /> Show ability descriptions</label
       >
+      <label><input type="checkbox" id="showNetwork"> Connection graph in matches (F3)</label>
       <label for="volume">Sound effects <span id="volumeText"></span></label>
       <input type="range" id="volume" min="0" max="100" step="5" />
       <label><input type="checkbox" id="motion"> Reduce motion</label>
