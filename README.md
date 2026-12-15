@@ -157,6 +157,13 @@ The host picks the **bot difficulty** in the waiting room before the match start
 | Mirage | 490 | An ambusher at speed 275 with 3% armor class. Its scattergun fires 5 pellets of 9 damage every 0.42s, about 107 per second up close, and they drop after 380 units. Opener: your first shot out of Fade deals 40% more. Other stealth openers deal 25% more. Decoy (E): a copy of your tank, name and health bar included, drives forward for 3s and bursts on the first hit or expiry for 60 damage to enemies within 110 units. Fade (R, 9s cooldown) makes you invisible for up to 4s, until you fire. Moving faster than half speed, averaged over about 0.4s, shows a faint shimmer. Flamer's stream and Tripwire still reveal you. |
 | Juggernaut | 640 | A rammer with 12% armor class. Momentum: driving straight builds speed from 200 to 300 over 1.5s, and turning sharply, stopping or a stun loses it. Ramming a tank deals 0.4 × your speed, 120 at full, and knocks it back; each tank once every 0.6s. You can't fire above 270. Its twin shotgun fires 4 pellets of 8 damage every 0.4s, 80 per second up close. Plow (E): your next ram within 5s pins the tank and carries it until you stop; driven into cover it's stunned for 0.8s and the cover is smashed. Brace (R): stop dead for 2s, take 30% less damage, heal 40, deal double gun damage, and nothing can push or pull you, then leave at full speed. |
 
+### Scrapyard
+
+During either assault the Mule is immune to forced movement, swaps, stuns and
+roots. You can still steer and drive it while taking damage. Tracker still
+marks it. Regular tanks in the gathering and defending phases keep their
+usual movement rules.
+
 ### Training
 
 Open the training panel, pick your tank and choose **Start drill**. The drill
