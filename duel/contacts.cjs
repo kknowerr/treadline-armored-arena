@@ -45,19 +45,21 @@ function sync(p) {
     id: p.id,
     friends: [...p.friends].map((id) => ({
       id,
-      online: !!players.get(id)?.socket,
+      account: players.get(id)?.account,
+      online: players.get(id)?.socket?.readyState === 1,
     })),
     requests: [...p.requests],
+    requestNames: Object.fromEntries([...p.requests].map(id => [id, players.get(id)?.account])),
   });
 }
 // Whether an invited friend would get a seat, perhaps a bot's.
 function canJoin(room) {
   const seated = [...room.players.values()];
-  if (room.training || room.ranked) return false;
+  if (room.training || room.ranked || room.mode === "scrapyard") return false;
   if (seated.some((p) => p.bot)) return true;
   return room.mode === "ffa"
     ? seated.length < Kit.ffaRules(room).seats
-    : !room.started && seated.length < 2 * room.teamSize;
+    : seated.length < 2 * room.teamSize;
 }
 function handle(ws, m, room) {
   // A private 128-bit key authenticates the account. The public friend code
@@ -95,6 +97,7 @@ function handle(ws, m, room) {
       reply("Unable to save the account. Try again later.");
     } else {
       sync(p);
+      for (const id of p.friends) sync(players.get(id));
       reply("Account created. Save your private sign-in key in a password manager.");
     }
     return true;
@@ -132,34 +135,65 @@ function handle(ws, m, room) {
     return false;
   const p = ws.contact,
     q = players.get(String(m.id).trim().toLowerCase());
-  if (!p || p.socket !== ws) return true;
-  if (!q || q === p) {
-    send(p, { type: "socialStatus", detail: "No player found for that code." });
+  const notice = detail => ws.send(JSON.stringify({type:"socialStatus", detail}));
+  if (!p || p.socket !== ws) {
+    notice("Use the most recently connected tab to manage friends.");
     return true;
   }
-  if (m.type === "friendRequest" && !p.friends.has(q.id)) {
-    q.requests.add(p.id);
-    send(p, { type: "socialStatus", detail: "Friend request sent." });
+  if (!q || q === p) {
+    notice("No player found for that code.");
+    return true;
   }
-  if (m.type === "friendAccept" && p.requests.delete(q.id)) {
+  if (m.type === "friendInvite") {
+    if (!p.friends.has(q.id)) notice("Only accepted friends can receive invites.");
+    else if (!room) notice("Create or join a room before inviting a friend.");
+    else if (!canJoin(room)) notice("This room is full or private.");
+    else if (q.socket?.readyState !== 1) notice("That friend is offline.");
+    else if ([...room.players.values()].some(other => other.ws?.contact === q))
+      notice("That friend is already in this room.");
+    else {
+      send(q, {type:"friendInvite", id:p.id, account:p.account, code:room.code});
+      notice("Invite sent to " + (q.account || q.id) + ".");
+    }
+    return true;
+  }
+  const before = [p,q].map(player => ({
+    friends:new Set(player.friends), requests:new Set(player.requests),
+  }));
+  let detail;
+  if (m.type === "friendRequest") {
+    if (p.friends.has(q.id)) detail = "You are already friends.";
+    else if (p.requests.has(q.id)) detail = "You already have a request from this pilot. Select Accept.";
+    else if (q.requests.has(p.id)) detail = "Friend request already pending.";
+    if (detail) {
+      notice(detail);
+      return true;
+    }
+    q.requests.add(p.id);
+    detail = "Friend request sent.";
+  } else if (m.type === "friendAccept") {
+    if (!p.requests.delete(q.id)) {
+      notice("This request is no longer available.");
+      return true;
+    }
     q.requests.delete(p.id);
     p.friends.add(q.id);
     q.friends.add(p.id);
-  }
-  if (m.type === "friendRemove") {
+    detail = "Friend added.";
+  } else {
+    detail = p.friends.has(q.id) ? "Friend removed." : "Request dismissed.";
     p.friends.delete(q.id);
     q.friends.delete(p.id);
     p.requests.delete(q.id);
     q.requests.delete(p.id);
   }
-  if (
-    m.type === "friendInvite" &&
-    p.friends.has(q.id) &&
-    room &&
-    canJoin(room)
-  )
-    send(q, { type: "friendInvite", id: p.id, code: room.code });
-  if (m.type !== "friendInvite") save();
+  if (!save()) {
+    Object.assign(p,before[0]);
+    Object.assign(q,before[1]);
+    notice("Could not save your friend list. Please try again.");
+    return true;
+  }
+  notice(detail);
   sync(p);
   sync(q);
   return true;

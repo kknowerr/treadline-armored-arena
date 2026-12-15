@@ -43,6 +43,28 @@ export function friends(send) {
   };
   $("requestFriend").onclick = () =>
     send({ type: "friendRequest", id: $("friendCode").value });
+  let invitation;
+  function showInvite(seat) {
+    $("roomInvitation").hidden = !invitation;
+    if (!invitation) return;
+    const who = invitation.account || invitation.id;
+    $("inviteFrom").textContent = who + " invited you to room " + invitation.code +
+      (seat ? ". Leave your current room first." : "");
+    $("reviewRoom").disabled = !!seat;
+  }
+  function dismissInvite() {
+    invitation = null;
+    $("roomInvitation").hidden = true;
+    $("friends").classList.remove("invited");
+  }
+  $("dismissRoom").onclick = dismissInvite;
+  $("reviewRoom").onclick = () => {
+    if (!invitation || $("reviewRoom").disabled || $("setup").hidden) return;
+    $("code").value = invitation.code;
+    dismissInvite();
+    $("friendsDialog").close();
+    $("openJoin").click();
+  };
   function receive(m, seat) {
     if (m.type === "rating") {
       const p = m.profile;
@@ -81,10 +103,8 @@ export function friends(send) {
       return true;
     }
     if (m.type === "friendInvite") {
-      const a = document.createElement("a");
-      a.href = "?room=" + encodeURIComponent(m.code);
-      a.textContent = "Open room " + m.code + " from " + m.id;
-      $("friendStatus").replaceChildren(a);
+      invitation = m;
+      showInvite(seat);
       $("friends").classList.add("invited");
       return true;
     }
@@ -97,25 +117,39 @@ export function friends(send) {
     $("playerName").readOnly = !!m.account;
     if (m.account) $("playerName").value = m.account;
     else if (!$("profileName").value) $("profileName").value = $("playerName").value;
+    if (invitation && (!m.friends.some(f => f.id === invitation.id) || seat?.code === invitation.code))
+      dismissInvite();
+    showInvite(seat);
     $("friendList").replaceChildren();
-    function row(id, text, actions) {
+    function row(id, account, text, actions) {
       const line = document.createElement("div");
-      line.textContent = id + " · " + text + " ";
+      const identity = document.createElement("span");
+      const label = document.createElement("strong");
+      const detail = document.createElement("small");
+      label.textContent = account || id;
+      detail.textContent = (account ? id + " · " : "") + text;
+      identity.append(label, detail);
+      line.append(identity);
       for (const [label, type] of actions) {
         const b = document.createElement("button");
         b.textContent = label;
-        b.onclick = () => send({ type, id });
+        b.setAttribute("aria-label", label + " " + (account || id));
+        b.onclick = () => {
+          if (!send({type,id})) $("friendStatus").textContent = "Reconnect to manage friends.";
+        };
         line.append(b);
       }
       $("friendList").append(line);
     }
     for (const id of m.requests)
-      row(id, "Request", [
+      row(id, m.requestNames?.[id], "Request", [
         ["Accept", "friendAccept"],
         ["Dismiss", "friendRemove"],
       ]);
-    for (const f of m.friends)
-      row(f.id, f.online ? "Online" : "Offline", [
+    const ordered = [...m.friends].sort((a,b) => Number(b.online) - Number(a.online) ||
+      (a.account || a.id).localeCompare(b.account || b.id));
+    for (const f of ordered)
+      row(f.id, f.account, f.online ? "Online" : "Offline", [
         ...(f.online && seat && !seat.ranked && !seat.spectator ? [["Invite", "friendInvite"]] : []),
         ["Remove", "friendRemove"],
       ]);
