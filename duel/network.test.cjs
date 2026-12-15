@@ -1277,7 +1277,7 @@ test("training starts alone, repairs tanks, and swaps tanks and items freely", (
   assert.deepEqual(p.items, []);
 
   send({ target: "enforcer", moves: true });
-  assert.equal(target.maxHp, 590);
+  assert.equal(target.maxHp, 550);
   const ys = [];
   for (let i = 0; i < 6; i++) {
     run(100 + i * 1000, 60);
@@ -2584,7 +2584,7 @@ test("Tracker hits harder with distance, and the bouncing round turns corners", 
   assert.equal(primaryDamage(62, 1040, "tracker"), 78);
   assert.equal(primaryDamage(62, 3000, "tracker"), 78);
   assert.equal(primaryDamage(62, 1040, "tracker", "hesh"), 78);
-  assert.equal(Math.round((1000 * Kit.classes.tracker.damage) / Kit.classes.tracker.fireRate), 70);
+  assert.equal(Math.round((1000 * Kit.classes.tracker.damage) / Kit.classes.tracker.fireRate), 65);
 
   const { a, b, r, use, advance } = duel("tracker", "soldier");
   arena.use(r.map, r.walls);
@@ -2601,8 +2601,8 @@ test("Tracker hits harder with distance, and the bouncing round turns corners", 
   use(a, "shoot", 1000, up);
   assert.equal(a.bounceReady, false);
   advance(1000, 60);
-  // 56 x 1.25 x the full 25% range bonus, less Soldier's 8% armor class.
-  assert.equal(b.maxHp - b.hp, Math.round(Math.round(56 * 1.25 * 1.25) * 0.92));
+  // 52 x 1.25 x the full 25% range bonus, less Soldier's 8% armor class.
+  assert.equal(b.maxHp - b.hp, Math.round(Math.round(52 * 1.25 * 1.25) * 0.92));
   // It flies at 60% speed and is gone after two seconds.
   Object.assign(b, { x: 3300, y: 1950 });
   use(a, "ricochet", 12000);
@@ -2634,7 +2634,7 @@ test("Mark spends its four-second window on the first shot, hit or miss", () => 
   use(a, "mark", 900);
   assert.equal(a.scan, null);
   assert.equal(a.markUntil, start + 4900);
-  assert.equal(shot(1800), Math.round((56 + 40) * 0.92));
+  assert.equal(shot(1800), Math.round((52 + 40) * 0.92));
   assert.equal(a.scan.id, b.id);
   assert.equal(a.markUntil, 0);
   const now = start + 1900;
@@ -3512,7 +3512,7 @@ test("Sapper: short rivets, Bunker, Rampart, Tripwire and Salvage", () => {
   s.angle = Math.atan2(block.y - s.y, block.x - s.x);
   foe.x = 3000;
   advance(4000, 13, s);
-  assert.equal(block.hp, Kit.demo.rampart.hp - 2 * 24);
+  assert.equal(block.hp, Kit.demo.rampart.hp - 2 * 28);
   // Salvage: a wall broken nearby takes 3s off Rampart.
   s.cooldowns.rampart = start + 14000;
   require("./walls.cjs").hurtRock(r, "r" + block.id, 1000);
@@ -3782,7 +3782,7 @@ test("Mirage: a 5-pellet scattergun, Fade until it fires or shimmers, Opener, Am
   const seen = (at) => (snapshot(r, at), !view.last.players.find((p) => p.id === a.id).hidden);
   use(a, "shoot", 0);
   assert.equal(r.bullets.length, 5);
-  assert(r.bullets.every((x) => x.damage === 9 && x.pellet));
+  assert(r.bullets.every((x) => x.damage === 10 && x.pellet));
   advance(0, 20);
   assert(b.hp < b.maxHp - 30);
   // Fade hides a still Mirage, but not one moving faster than half speed or lit by flames.
@@ -3797,22 +3797,22 @@ test("Mirage: a 5-pellet scattergun, Fade until it fires or shimmers, Opener, Am
   // The first shot from stealth gets the Opener bonus and ends Fade.
   r.bullets = [];
   use(a, "shoot", 1200);
-  assert.equal(r.bullets[0].damage, 9 * 1.4);
+  assert.equal(r.bullets[0].damage, 10 * 1.4);
   assert.equal(seen(start + 1300), true);
   r.bullets = [];
   use(a, "shoot", 1700);
-  assert.equal(r.bullets[0].damage, 9);
+  assert.equal(r.bullets[0].damage, 10);
   // Ambush: fully hidden, shimmer or not, then three shots deal 60% more.
   use(a, "ambush", 2000);
   a.pace = 300;
   assert.equal(seen(start + 2100), false);
   r.bullets = [];
   use(a, "shoot", 2200);
-  assert.equal(r.bullets[0].damage, 9 * 1.25 * 1.6);
+  assert.equal(r.bullets[0].damage, 10 * 1.25 * 1.6);
   assert.equal(a.ambushShots, 2);
   r.bullets = [];
   use(a, "shoot", 2700);
-  assert.equal(r.bullets[0].damage, 9 * 1.6);
+  assert.equal(r.bullets[0].damage, 10 * 1.6);
   // A Decoy drives on the way the hull faces, looks like the tank and bursts at a hit.
   b.y = 3000;
   use(a, "decoy", 3000);
@@ -4383,7 +4383,7 @@ test("arena balance keeps base shots and adjusts abilities", () => {
   use(a, "shield", 600);
   assert.equal(a.cooldowns.cut, start + 6500);
   assert.equal(a.cooldowns.shield, start + 11600);
-  assert.equal(Kit.classes.tracker.damage, 56);
+  assert.equal(Kit.classes.tracker.damage, 52);
   assert.equal(Kit.classes.tracker.abilities.second[2], 10000);
   assert.equal(Kit.classes.gunner.damage, 14);
   assert.equal(Kit.classes.tesla.hp, 470);

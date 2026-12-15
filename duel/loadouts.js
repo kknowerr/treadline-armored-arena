@@ -21,12 +21,12 @@ const DuelKit = (() => {
       second: ["Dielectric Breakdown", "breakdown", 24000],
       mode: ["Grenade mode", "grenadeMode"],
     }),
-    enforcer: chassis(590, 215, 483, 31, 1660, ["HAMMER TIME", "BULKY", "RUSHDOWN"], {
+    enforcer: chassis(550, 215, 483, 31, 1660, ["HAMMER TIME", "BULKY", "RUSHDOWN"], {
       first: ["Reckless Hammer", "hammer", 9000],
       second: ["Frenzy", "frenzy", 8000],
       mode: ["Blitzkrieg", "blitz", 22000],
     }),
-    flanker: chassis(440, 285, 100, 11, 1200, ["CROSSFIRE", "DUAL CONTROL", "FLASHOVER"], {
+    flanker: chassis(480, 285, 100, 11, 1200, ["CROSSFIRE", "DUAL CONTROL", "FLASHOVER"], {
       first: ["Switch", "relay", 3000],
       second: ["Pincer", "pincer", 6000],
     }),
@@ -39,11 +39,11 @@ const DuelKit = (() => {
       first: ["Remote charge", "charge", 8500],
       second: ["Blink", "blink", 7500],
     }),
-    gunner: chassis(510, 200, 133, 14, 1500, ["SELF-SUSTAINING", "FIREPOWER", "UNSTOPPABLE FORCE"], {
+    gunner: chassis(480, 200, 133, 14, 1500, ["SELF-SUSTAINING", "FIREPOWER", "UNSTOPPABLE FORCE"], {
       first: ["Incendiary Rounds", "incendiary", 9000],
       second: ["Field station", "station", 18000],
     }),
-    tracker: chassis(440, 255, 800, 56, 2300, ["HIGH CALIBER", "TRAPPING", "WELL-PREPARED"], {
+    tracker: chassis(440, 255, 800, 52, 2300, ["HIGH CALIBER", "TRAPPING", "WELL-PREPARED"], {
       first: ["Bouncing Round", "ricochet", 8000],
       second: ["Mark", "mark", 10000],
     }),
@@ -74,7 +74,7 @@ const DuelKit = (() => {
       mode: ["Overhaul", "overhaul", 25000],
     }),
     // A short-range rivet gun that tears through walls and deployables.
-    sapper: chassis(500, 220, 120, 12, 1500, ["FORTIFIED", "HUNKERED", "WALLED OFF"], {
+    sapper: chassis(530, 220, 120, 14, 1500, ["FORTIFIED", "HUNKERED", "WALLED OFF"], {
       first: ["Rampart", "rampart", 7000],
       second: ["Tripwire", "tripwire", 10000],
       mode: ["Bunker", "bunker", 26000],
@@ -93,7 +93,7 @@ const DuelKit = (() => {
       mode: ["Prism Spread", "prism", 24000],
     }),
     // A scattergun: each shot is several pellets, "damage" apiece.
-    mirage: chassis(490, 275, 420, 9, 1500, ["ELUSIVE", "AMBUSHING", "DECEPTIVE"], {
+    mirage: chassis(520, 275, 420, 10, 1500, ["ELUSIVE", "AMBUSHING", "DECEPTIVE"], {
       first: ["Decoy", "decoy", 9000],
       second: ["Fade", "fade", 9000],
       mode: ["Ambush", "ambush", 22000],
@@ -288,7 +288,7 @@ const DuelKit = (() => {
     lifesteal: { full: 0.15, low: 0.4 },
     // "steer" is how fast movement keys shift the landing point in the air.
     // "chase": ms the wing hunts enemies after a Pincer ends or a switch.
-    wing: { range: 860, hold: 4000, damage: 0.7, cadence: 280, rear: 0.25, chase: 5000 },
+    wing: { range: 860, hold: 4000, damage: 0.8, cadence: 280, rear: 0.25, chase: 5000 },
     hop: { range: 340, radius: 140, ticks: 48, steer: 150, damage: 85 },
     // Soldier leaps up to "range" and lands for "damage" within "radius". The
     // arena around the landing spot lasts "time". Inside it the Soldier gets
