@@ -263,3 +263,22 @@ Open **Scoreboard** during combat or hold **Tab** in the arena. The final report
 ## Font
 
 The game uses Black Ops One, Barlow and Barlow Condensed. The fonts and their SIL Open Font Licenses are stored in `duel/fonts/`.
+
+### Offline balance runs
+
+Adapted from Kai’s seeded simulator in PR #23. Run on an idle development machine.
+`npm run sim -- --duels 100 --seed 42 --workers 3 --modes 1v1,2v2`
+prints JSON. Use `npm run --silent sim -- ...` for redirection. Each mode gets
+the requested number of rounds. The paired item comparison adds extra fights.
+Workers default to three (maximum three), each at priority 19. Only
+`--write` replaces the tank page data, and requires 1v1 coverage of every
+selected class. The date identifies the source commit. Add `--include-retired`
+to include retired classes. Use a clean checkout for publishable results.
+
+Hard bots alternate sides on Yard. An odd final round is unpaired. Two-on-two
+compares the two featured tanks with an identical partner on either team.
+Item deltas compare a single eligible base item against an empty inventory
+with identical opponents and seed. Upgrades requiring a parent are excluded.
+Check sample counts before interpreting deltas. Run
+`TREADLINE_SIM_TEST=1 node --test duel/sim.test.cjs` when idle for an actual
+20-trial comparison across worker counts. Normal tests use scripted outcomes.
