@@ -1028,7 +1028,7 @@ const DuelKit = (() => {
   }
   const largeFfa = { ...demo.ffa, ...demo.ffa16 };
   const ffaRules = room => room.map === "freight" ? largeFfa : demo.ffa;
-  const retired = [];
+  const retired = ["mirage", "sapper"];
   const pickable = (id) => typeof id === "string" && Object.hasOwn(classes, id) && !retired.includes(id);
   return {
     polarPoint,
