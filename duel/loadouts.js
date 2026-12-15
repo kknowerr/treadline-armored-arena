@@ -135,7 +135,7 @@ const DuelKit = (() => {
       "Last stand · 15% more armor class below one-third health",
     ],
     flanker: [340, "Crossfire · both hulls deal 25% more gun damage from behind the enemy turret"],
-    artillery: [330, "Saturation · each blast on the same enemy boosts the next by 8%, up to 24%. Stacks expire after 3s without a blast"],
+    artillery: [330, "Saturation · each blast on the same enemy boosts the next by 8%, up to 30%. Stacks expire after 3s without a blast"],
     scout: [
       280,
       "Long-range ballistics · retain at least 60% shot damage",
@@ -300,9 +300,9 @@ const DuelKit = (() => {
     // It destroys anyone below the "execute" share of health outright.
     charge: { range: 200, radius: 150, fuse: 700, damage: 115, execute: 0.2 },
     volley: { windup: 250, interval: 75, recovery: 300 },
-    saturation: { bonus: 0.08, cap: 3, duration: 3000 },
+    saturation: { bonus: 0.08, cap: 4, maximum: 0.30, duration: 3000 },
     rocket: { range: 760, muzzle: 52, radius: 110.4 },
-    mine: { trigger: 76, radius: 118 },
+    mine: { trigger: 76, radius: 118, damage: 95 },
     // The loaded round bounces off cover for "time", with "bonus" more damage,
     // flying at "speed" times the usual round speed.
     ricochet: { time: 2000, bonus: 0.25, speed: 0.6 },
@@ -512,7 +512,7 @@ const DuelKit = (() => {
     pincer: "Send your partner to a point up to 860 units away for 4s. It aims and fires on its own, then hunts enemies for 5s",
     flashover: "Sets all your oil on fire for 4s. 2s speed boost that lays more",
     rocket: "Rocket for 74 damage with a 110.4-unit splash radius",
-    mine: "Hidden mine for 82 damage that can't be shot. Up to 3 at once",
+    mine: "Concealable mine for 95 damage. Can be destroyed. Up to 3 at once",
     volley: "After 0.25s, fire four homing missiles 75ms apart for 27 damage each",
     siege: "Zooms out over the arena. Place 4 shots that land after 0.5s for 100 damage each",
     charge: "Sticks in line of sight. Trigger again or wait 8.5s for auto-detonation. Deals 115 damage and finishes targets below 20% HP",

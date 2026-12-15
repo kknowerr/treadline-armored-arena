@@ -497,8 +497,8 @@ function stepField(r, f, p, now, hit, emit) {
     now - f.born >= 650 &&
     caught.some((o) => distance(f, o) <= (Kit.demo.mine.trigger * Kit.reach(p)) + 30)
   ) {
-    for (const o of caught) hit(r, o, 82, f.x, f.y, true);
-    Hive.zone(r, p, f.x, f.y, f.radius, 82, emit, now);
+    for (const o of caught) hit(r, o, Kit.demo.mine.damage, f.x, f.y, true);
+    Hive.zone(r, p, f.x, f.y, f.radius, Kit.demo.mine.damage, emit, now);
     Walls.crater(r, f, CRATERS.mine);
     emit(r, { type: "explosion", x: f.x, y: f.y, radius: f.radius });
     f.end = now;

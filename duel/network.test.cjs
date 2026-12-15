@@ -838,7 +838,7 @@ test("a triggered mine shows its blast to both players", () => {
   use(a, "mine");
   b.x = a.x + 70;
   advance(700, 2);
-  assert.equal(b.maxHp - b.hp, Math.round(82 * 0.92));
+  assert.equal(b.maxHp - b.hp, Math.round(95 * 0.92));
   const blasts = sent.filter(([, m]) => m.type === "explosion");
   assert.deepEqual(blasts.map(([p]) => p.id).sort(), [a.id, b.id].sort());
   assert.equal(blasts[0][1].radius, 118);
@@ -4325,7 +4325,8 @@ test("Saturation applies on follow-up blasts per enemy, caps and expires", (t) =
   assert.equal(hit(b), 50);
   assert.equal(hit(other), 50);
   clock += 2999;
-  assert.deepEqual([hit(b), hit(b), hit(b), hit(b)], [54, 58, 62, 62]);
+  assert.deepEqual([hit(b), hit(b), hit(b), hit(b)], [54, 58, 62, 65]);
+  assert.equal(hit(b), 65);
   clock += 1000;
   assert.equal(hit(b, false), 50);
   clock += 2000;
@@ -5143,4 +5144,21 @@ test("Thrusters respect movement locks and stop short of an occupied destination
   assert.equal(a.x, 2538);
   assert.equal(a.y, 2500);
   assert.equal(b.hp, b.maxHp);
+});
+
+test("Artillery mines a remembered bush entrance without a visible enemy", t => {
+  const Bots = require("./bots.cjs");
+  const {r,a,b,start} = duel("artillery","soldier");
+  const old = Math.random;
+  t.after(() => { Math.random = old; });
+  Math.random = () => 0.25;
+  Object.assign(a,{bot:true,x:2380,y:1970});
+  Object.assign(b,{x:4000,y:2500});
+  Bots.step(r,start);
+  assert.equal(r.fields.length,0);
+  Object.assign(a.mind,{seen:{x:2430,y:1970,bush:true},thinkAt:start});
+  Bots.step(r,start+200);
+  assert.equal(a.mind.target,null);
+  assert.equal(r.fields[0]?.mode,"mine");
+  assert.equal(r.fields[0].x,a.x);
 });
