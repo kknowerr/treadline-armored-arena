@@ -366,6 +366,7 @@ function snapshot(r, now = Date.now()) {
           near(r, viewer, o.wing) && (o.team === viewer.team ||
             (!(o.cloakUntil > now) && !unseen(o.wing, viewer, r.fields, now))))
           .map(o => Flanker.view(o, viewer, now)),
+        ...(!spectating && p.rankResult && {rankResult:p.rankResult}),
         ...(shopping(r, p) && { purchases: p.purchases }),
         ...(spectating && { spectating }),
         ...((r.mode === "ffa" || r.map === "depot") && {
@@ -783,6 +784,7 @@ function checkRound(r) {
     p.ready = false;
     p.queue.length = 0;
   }
+  if (r.phase === "finished") r.onVictory?.(r, "victory");
 }
 // A team that resigns loses the match on the spot.
 function resign(r, team) {

@@ -248,7 +248,11 @@ function settleRanked(room,reason) {
   if (!room.ranked || room.settled || room.phase !== "finished") return;
   try {
     const pilots = ratings.settle(room,reason);
-    for (const p of pilots) profile(p.ws);
+    for (const p of pilots) {
+      const {elo,history} = ratings.profile(p.pilotId);
+      p.rankResult = {elo,delta:history[0].delta};
+      profile(p.ws);
+    }
   } catch (e) {
     room.settled=true;
     console.error("Could not save ranked result:",e.message);
@@ -506,6 +510,7 @@ sockets.on("connection", (ws) => {
         room = {
           code,
           ranked,
+          onVictory: ranked ? settleRanked : undefined,
           players: new Map(),
           started: false,
           live: false,
@@ -718,7 +723,6 @@ setInterval(() => {
         Training.step(room, wall);
         Bots.step(room, wall);
         tick(room, wall);
-        settleRanked(room,"victory");
       }
       if (frame % (room.started || room.held ? 2 : 60) === 0) due.add(room);
     }
