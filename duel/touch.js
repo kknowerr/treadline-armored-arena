@@ -276,8 +276,8 @@ export function setupTouch({ press, release, aimAt }) {
       tilt(aimStick, drag);
       if (drag.pull >= DEAD) aimAt(drag.angle);
     },
-    finish() {
-      release("fire", "touch");
+    finish(cancelled) {
+      release("fire", "touch", cancelled);
       rest(aimStick);
     },
   });
