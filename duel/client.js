@@ -1,3 +1,4 @@
+import { orbitalScale } from "./orbital-camera.js";
 import {controlHud,drawControl} from "./control.js";
 import { drawFlightTrail } from "./renderers/projectiles.js";
 import { pingLabel, networkClock, snapshotGate, firstFlight, movementShare, launchLength } from "./network-clock.js";
@@ -529,6 +530,8 @@ function showGame(active) {
     scoreboard(false);
     $("receipt").hidden=true;
     overview = 0;
+    wideStrike = false;
+    strikeScale = 1;
     document.body.classList.remove("deployed");
     stopInput();
     frames = [];
@@ -1218,6 +1221,7 @@ function pressSlot(slot, code) {
     keys[slot] = true;
     return;
   }
+  if (slot === "orbitalZoom") return toggleStrikeZoom();
   if (slot === "autofire") {
     settings.toggleAutofire();
     return;
@@ -1290,6 +1294,7 @@ function castAimed(type, direction) {
 }
 field.onmousedown = (e) => {
   if (deployed()) {
+    if (settings.action("Mouse" + e.button) === "orbitalZoom") return toggleStrikeZoom();
     if (e.button === 0 && !settings.dialog.open)
       act("strike", worldPoint({ x: e.clientX, y: e.clientY }));
     return;
@@ -1350,6 +1355,14 @@ document.addEventListener("visibilitychange", () => {
 $("autofire").onmousedown = (e) => e.preventDefault();
 $("autofire").onclick = () => settings.toggleAutofire();
 // While Artillery is deployed the camera pulls back over the whole arena.
+let wideStrike = false, strikeScale = 1;
+const reduceZoom = matchMedia("(prefers-reduced-motion: reduce)");
+function toggleStrikeZoom() {
+  if (!deployed() || settings.dialog.open || latest?.held || tools.typing()) return;
+  wideStrike = !wideStrike;
+  $("strikeZoom").setAttribute("aria-pressed", String(wideStrike));
+}
+$("strikeZoom").onclick = toggleStrikeZoom;
 let overview = 0,
   strikeCursor = null;
 const deployed = () => !$("strike").hidden;
@@ -1367,10 +1380,18 @@ function updateStrike(local, serverTime) {
     serverTime < local.siegeEnd;
   if (open && !deployed() && document.pointerLockElement)
     document.exitPointerLock();
-  if (!open) strikeCursor = null;
+  if (!open) {
+    strikeCursor = null;
+    wideStrike = false;
+  } else if (!deployed()) {
+    strikeScale = 1;
+    $("strikeZoom").setAttribute("aria-pressed", "false");
+  }
   $("strike").hidden = !open;
   document.body.classList.toggle("deployed", open);
   if (!open) return;
+  const zoomLabel = (touch.on ? "" : keyName(settings.prefs.binds.orbitalZoom) + " · ") + "Wide view";
+  if ($("strikeZoom").textContent !== zoomLabel) $("strikeZoom").textContent = zoomLabel;
   const wait = local.siegeReadyAt - serverTime;
   $("strikeInfo").textContent =
     (touch.on ? "Tap" : "Click") +
@@ -1395,9 +1416,11 @@ function frameCamera(local, elapsed) {
       innerWidth / (w + 40),
       (innerHeight - 2 * margin) / h,
     );
-  zoom = baseZoom + (fit - baseZoom) * overview;
+  strikeScale = orbitalScale(strikeScale, wideStrike && deployed(), elapsed,
+    $("motion").checked || reduceZoom.matches);
+  zoom = (baseZoom + (fit - baseZoom) * overview) * strikeScale;
   const middle = (tank, arena, size) =>
-    Math.max(
+    size > 5000 && strikeScale !== 1 ? arena - size / 2 : Math.max(
       0,
       Math.min(5000 - size, tank + (arena - tank) * overview - size / 2),
     );
