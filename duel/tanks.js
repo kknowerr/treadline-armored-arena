@@ -14,7 +14,7 @@ for (const id of Kit.tankIds) picker.add(new Option(name(id), id));
 const wanted = location.hash.slice(1);
 if (Kit.pickable(wanted)) picker.value = wanted;
 
-const KEYS = { first: "E", second: "R", ultimate: "Q", secondary: "Right click", mode: "Q" };
+const KEYS = { first: "E", second: "R", ultimate: "F", secondary: "Right click", mode: "Q" };
 const seconds = (ms) => +(ms / 1000).toFixed(2) + "s";
 let sim = null;
 
@@ -87,16 +87,19 @@ function abilities(id) {
         el(
           "header",
           {},
-          el("span", { className: "key", textContent: isUlt ? "Q · Ultimate" : KEYS[slot] || slot }),
+          el("span", { className: "key", textContent: isUlt ? (KEYS[slot] || "F") + " · Ultimate" : KEYS[slot] || slot }),
           el("strong", { textContent: title }),
           el("span", { className: "cd", textContent: cooldown ? (type === "launch" ? "charge back in " : "cooldown ") + seconds(cooldown) : "" }),
         ),
         el("div", { textContent: Kit.describe[type] || "" }),
-        // A training drill for this ability goes here later.
-        el("span", { className: "try", textContent: "Try it · training drill coming", dataset: { tank: id, ability: type } }),
       ),
     );
   }
+  const drill = Kit.drillGuide[id];
+  if (drill) out.push(el("a", {
+    className:"practice", href:"/?practice=" + encodeURIComponent(id),
+    textContent:"Practice " + name(id) + " · " + drill.title + " →",
+  }));
   return out;
 }
 

@@ -864,6 +864,7 @@ function updateState(m, now) {
     m,
     self,
     m.players.find((p) => p.team !== self.team),
+    touch.on ? null : settings.prefs.binds,
   );
   setText($("leaveGame"), seat.spectator
     ? "Stop watching"
@@ -1134,7 +1135,8 @@ for (const [button,teamSize] of [["queueSolo",1],["queueDuo",2]]) {
     $("friendsDialog").close();
   };
 }
-function enter(type, classId) {
+function enter(type, classId, drill = false) {
+  if (seat || lifecycleBusy) return false;
   if (touch.on) goFullscreen();
   const code = $("code").value.trim().toUpperCase();
   if (type !== "create" && !/^[A-Z0-9]{4}$/.test(code)) {
@@ -1147,7 +1149,8 @@ function enter(type, classId) {
     classId,
     choose: true,
     name: $("playerName").value,
-    mode: $("mode").value,
+    mode: drill ? "training" : $("mode").value,
+    drill,
     teamSize: Number($("mode").dataset.size),
     map: $("mode").dataset.arena,
     winTarget: Number($("winTarget").value),

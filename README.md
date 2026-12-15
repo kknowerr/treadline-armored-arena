@@ -170,7 +170,9 @@ usual movement rules.
 
 ### Training
 
-Open the training panel, pick your tank and choose **Start drill**. The drill
+In **Tank Info**, select a tank and open **View abilities** to start its guided drill directly. Each tank’s stats page also links to this preview. Opening a preview does not reserve a seat. Keyboard and mouse prompts follow your saved controls.
+
+You can also open the training panel, pick your tank and choose **Start drill**. The drill
 resets the range and removes items. Your objective and progress appear above
 the arena. Reopen the panel to retry, switch tank or choose **Free practice**.
 Signed-in pilots keep completed drills across visits. Guest checkmarks last
