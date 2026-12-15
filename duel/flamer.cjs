@@ -123,6 +123,7 @@ function vent(r, p, now, hitBy, emit) {
     const a = d > 1 ? angleTo(p, o) : p.angle,
       slammed = push(o, a, (VENT.push * Kit.reach(p)));
     hitBy(p)(r, o, damage + (slammed ? VENT.slam : 0), o.x, o.y, true, { ult: false });
+    if (p.heat >= 50) r.training?.signal("hotVent");
     if (slammed) emit(r, { type: "slammed", id: o.id, x: o.x, y: o.y });
   }
   Hive.zone(r, p, p.x, p.y, (VENT.radius * Kit.reach(p)), damage, emit, now);

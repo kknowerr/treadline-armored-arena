@@ -173,6 +173,10 @@ function round(r, b, wall) {
     // Sapper's rivets do double damage to rocks, plates and Ramparts.
     const rivet = b.classId === "sapper" ? RIVET.deployables : 1;
     const scale = explosive ? ROCK.blast : type === "minigun" ? SPEC.minigunRock : Math.max(1, rounds[type] ?? 1);
+    if (r.training?.view?.drill && b.owner === r.training.target.id) {
+      const k = r.rocks?.find(k => "r"+k.id === wall.block);
+      if (k?.owner === r.training.player.id) r.training.signal(k.kind);
+    }
     return hurtRock(r, wall.block, b.damage * rivet * scale);
   }
   const amount = b.damage * (rounds[type] ?? guns[b.classId]) * (type === "shell" ? SPEC.shellWear : 1);

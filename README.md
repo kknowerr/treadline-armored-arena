@@ -134,6 +134,13 @@ The host picks the **bot difficulty** in the waiting room before the match start
 
 ### Training
 
+Open the training panel, pick your tank and choose **Start drill**. The drill
+resets the range and removes items. Your objective and progress appear above
+the arena. Reopen the panel to retry, switch tank or choose **Free practice**.
+Signed-in pilots keep completed drills across visits. Guest checkmarks last
+for the current training room. Scout gets five Railgun shots to hit a moving
+target three times. Lodestone starts with a marked target across a wall.
+
 Choose **Training** as the game mode to practice alone. It starts right away on its own map, with no rounds, credits or second player. The target is a full tank, so weapons, armor and items behave as they do in a duel. Press **P** or click **Training panel** to:
 
 - switch your tank or the target's tank at any time
