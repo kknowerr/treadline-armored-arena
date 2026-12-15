@@ -116,7 +116,7 @@ export function friends(send) {
       ]);
     for (const f of m.friends)
       row(f.id, f.online ? "Online" : "Offline", [
-        ...(f.online && seat ? [["Invite", "friendInvite"]] : []),
+        ...(f.online && seat && !seat.ranked && !seat.spectator ? [["Invite", "friendInvite"]] : []),
         ["Remove", "friendRemove"],
       ]);
     return true;

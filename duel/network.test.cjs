@@ -5621,3 +5621,103 @@ test("a winning hit settles ranked play before disconnect, once and privately", 
   assert.equal(a.ws.last.rankResult.elo,1016);
   assert(!b.ws.last.rankResult && !r.spectators[0].ws.last.rankResult);
 });
+
+test("host upload slots span rooms, cover spectators and never displace a bot on rejection", async t => {
+  const {open} = await liveHost(t, {TREADLINE_UPLOAD_MBPS:"3.9"});
+  const a = await open(), b = await open(), viewer = await open(), guest = await open();
+  a.send({type:"create",mode:"ffa16"});
+  await a.until(c => c.state?.lobby);
+  assert.deepEqual(a.state.lobby, {limit:3,free:2,reconnecting:[]});
+  const code = a.joined.code;
+  a.send({type:"bot",fill:true});
+  await a.until(c => c.state.players.length === 16);
+  assert.equal(a.state.lobby.free,2);
+  b.send({type:"create",mode:"6v6"});
+  await b.until(c => c.state?.lobby.free === 1);
+  viewer.send({type:"watch",code});
+  await viewer.until(c => c.state?.lobby.free === 0);
+  for (const type of ["join","watch","create"]) {
+    guest.error = null;
+    guest.send({type,code,mode:"duel"});
+    await guest.until(c => c.error?.detail.includes("upload limit"));
+    assert(!guest.joined);
+  }
+  viewer.send({type:"leave"});
+  await a.until(c => c.state.lobby.free === 1 && !c.state.spectators);
+  assert.equal(a.state.players.filter(p => p.bot).length,15);
+  guest.send({type:"join",code});
+  await guest.until(c => c.state?.lobby.free === 0);
+  assert.equal(guest.state.players.filter(p => p.bot).length,14);
+  a.send({type:"start"});
+  await guest.until(c => c.state.started);
+  assert.equal(guest.state.lobby,undefined);
+  viewer.error = null;
+  viewer.send({type:"join",code});
+  await viewer.until(c => c.error?.detail.includes("upload limit"));
+  b.send({type:"leave"});
+  // Synchronize with the server after leaving the other room.
+  b.send({type:"ping",sent:123});
+  await b.until(c => c.pong?.sent === 123);
+  viewer.send({type:"join",code});
+  await viewer.until(c => c.state?.started);
+  assert.equal(viewer.state.players.filter(p => p.bot).length,13);
+});
+
+test("ranked seats survive a full upload budget and report a pending reconnect", async t => {
+  const {open} = await liveHost(t, {...leagueFiles(t), TREADLINE_UPLOAD_MBPS:"2"});
+  const a = await open(), b = await open(), extra = await open();
+  for (const [client,letter] of [[a,"a"],[b,"b"],[extra,"c"]]) {
+    client.send({type:"identify",secret:letter.repeat(32)});
+    client.send({type:"accountCreate",name:"Pilot_"+letter});
+    client.send({type:"queueRanked",teamSize:1});
+    await client.until(c => c.joined || c.error);
+  }
+  assert(a.joined.ranked && b.joined.ranked);
+  assert.equal(a.joined.code,b.joined.code);
+  assert.match(extra.error.detail,/upload limit/);
+  a.send({type:"selectTank",classId:"scout"});
+  b.ws.terminate();
+  await a.until(c => c.state?.lobby?.reconnecting.includes(b.joined.id));
+  assert.equal(a.state.lobby.free,0);
+  const returning = await open();
+  returning.send({type:"identify",secret:"b".repeat(32)});
+  returning.send({type:"resume",code:b.joined.code,token:b.joined.token});
+  await returning.until(c => c.joined?.ranked && c.state?.lobby);
+  assert.equal(returning.joined.id,b.joined.id);
+  assert.deepEqual(returning.state.lobby.reconnecting,[]);
+  returning.send({type:"selectTank",classId:"soldier"});
+  await a.until(c => c.state.started);
+  assert(!a.state.lobby);
+});
+
+test("spectators regain a view when the pilot or bot they follow leaves Depot", async t => {
+  const {open,join} = await liveHost(t,{TREADLINE_UPLOAD_MBPS:"invalid"});
+  const a = await open(), viewer = await open();
+  a.send({type:"create",mode:"6v6"});
+  await a.until(c => c.state);
+  assert.equal(a.state.lobby.limit,16);
+  const code = a.joined.code;
+  const b = await join(code);
+  viewer.send({type:"watch",code});
+  await viewer.until(c => c.state?.spectating.follow === a.joined.id);
+  a.send({type:"leave"});
+  await viewer.until(c => c.state.spectating.follow === b.joined.id);
+  b.send({type:"bot",add:true});
+  await viewer.until(c => c.state.players.length === 2);
+  viewer.send({type:"follow",step:1});
+  await viewer.until(c => c.state.spectating.follow !== b.joined.id);
+  b.send({type:"bot",remove:viewer.state.spectating.follow});
+  await viewer.until(c => c.state.players.length === 1 && c.state.spectating.follow === b.joined.id);
+  b.send({type:"leave"});
+  await viewer.until(c => c.error?.roomClosed);
+  viewer.send({type:"create",mode:"ffa16"});
+  await viewer.until(c => c.joined && !c.joined.spectator && c.state?.map === "freight");
+});
+
+test("F3 distinguishes zero ping from an unanswered or stale probe", async () => {
+  const {pingLabel} = await import("./network-clock.js");
+  assert.equal(pingLabel(null,50),"Measuring ping…");
+  assert.equal(pingLabel({ms:0,at:10},10),"Ping 0 ms");
+  assert.equal(pingLabel({ms:63,at:100},4600),"Ping 63 ms");
+  assert.equal(pingLabel({ms:63,at:100},4601),"Ping delayed");
+});

@@ -1,3 +1,11 @@
+// A local round trip can legitimately round to zero. Don't display an old
+// sample as current if several consecutive probes went unanswered.
+export function pingLabel(sample, now) {
+  if (!sample) return "Measuring ping…";
+  if (now - sample.at > 4500) return "Ping delayed";
+  return "Ping " + sample.ms + " ms";
+}
+
 // Interpolate on server timestamps. A slow packet should not change tank speed.
 export function networkClock() {
   let last, origin, drawnAt, cursor = -Infinity;

@@ -5,7 +5,7 @@ const path = require("node:path");
 const os = require("node:os");
 const { WebSocketServer } = require("ws");
 const {
-  snapshot,
+  snapshot: sendSnapshot,
   roomCode,
   makePlayer,
   action,
@@ -33,6 +33,30 @@ const Tools = require("./match-tools.cjs");
 const Yard = require("./yard.cjs");
 const rooms = new Map(),
   grace = 30000;
+// Freight measures about 126 kB/s per recipient before compression. Budget
+// one Mbps per stream across all rooms, including reserved reconnect seats.
+const upload = Number(process.env.TREADLINE_UPLOAD_MBPS);
+const streamLimit = Number.isFinite(upload) && upload > 0 ? Math.max(1, Math.floor(upload)) : 16;
+function streamsLeft() {
+  let free = streamLimit;
+  for (const room of rooms.values()) {
+    free -= room.spectators?.length || 0;
+    for (const p of room.players.values()) if (!p.bot) free--;
+  }
+  return Math.max(0, free);
+}
+const fullMessage = "Host upload limit reached (" + streamLimit + " connections). Try again when someone leaves.";
+function snapshot(room, now) {
+  // A removed bot or departing pilot must not leave a spectator with no view.
+  for (const s of room.spectators || [])
+    if (!room.players.has(s.follow)) Tools.follow(room, s, 0);
+  // Only send lobby information while waiting, never on the combat hot path.
+  const lobby = room.started || room.held ? undefined : {
+    limit: streamLimit, free: streamsLeft(),
+    reconnecting: seated(room).filter(p => !connected(p)).map(p => p.id),
+  };
+  sendSnapshot(room, now, lobby);
+}
 const assets = new Set([
   "index.html",
   "garage.html",
@@ -420,7 +444,7 @@ function detach(room, player) {
   if (!seated(room).some((p) => !p.bot)) {
     rooms.delete(room.code);
     for (const s of room.spectators || [])
-      send(s.ws, { type: "error", detail: "Everyone left, so the room closed." });
+      send(s.ws, { type: "error", roomClosed: true, detail: "Everyone left, so the room closed." });
     room.spectators = [];
   }
   refresh(room);
@@ -433,7 +457,8 @@ function detach(room, player) {
       room,
       room.live
         ? "A player disconnected. Holding their seat for 30 seconds."
-        : "Seat open. Share the room link to play again.",
+        : room.ranked ? "Seat open. Waiting for another ranked pilot."
+          : "Seat open. Share the room link to play again.",
     );
 }
 sockets.on("connection", (ws) => {
@@ -452,6 +477,8 @@ sockets.on("connection", (ws) => {
       return;
     }
     if (!m || typeof m !== "object") return;
+    if (m.type === "friendInvite" && player && !streamsLeft())
+      return send(ws, {type:"socialStatus", detail:fullMessage});
     if (contacts.handle(ws, m, player ? room : null)) {
       if (["identify","accountCreate","friendRefresh"].includes(m.type)) profile(ws);
       return;
@@ -462,6 +489,8 @@ sockets.on("connection", (ws) => {
     if (["watch", "join"].includes(m.type) && rooms.get(String(m.code).toUpperCase())?.mode === "scrapyard")
       return error("Scrapyard rooms are solo.");
     if (m.type === "team" && room?.mode === "scrapyard") return error("Scrapyard rooms are solo.");
+    // The last pilot can close a room while a spectator is still online.
+    if (watcher && rooms.get(room.code) !== room) watcher = room = null;
     if (watcher) {
       if (m.type === "leave") {
         Tools.unwatch(room, ws);
@@ -475,6 +504,7 @@ sockets.on("connection", (ws) => {
     if (!player && m.type === "watch") {
       room = rooms.get(String(m.code).toUpperCase());
       if (!room) return error("Room not found. Check the code.");
+      if (!streamsLeft()) return error(fullMessage);
       const result = Tools.watch(room, ws, m);
       if (typeof result === "string") {
         room = null;
@@ -501,6 +531,9 @@ sockets.on("connection", (ws) => {
           map:"random",classId:m.classId,choose:true,botLevel:"hard",winTarget:5};
       }
       if (!["create", "join", "resume"].includes(m.type)) return;
+      // A resume already owns a stream. Check before creating a room or
+      // replacing a bot so rejected clients cannot change the roster.
+      if (m.type !== "resume" && !streamsLeft()) return error(fullMessage);
       if (m.type === "create") {
         let code;
         do {
@@ -586,6 +619,7 @@ sockets.on("connection", (ws) => {
         id: player.id,
         code: room.code,
         token: player.token,
+        ranked: room.ranked || undefined,
       });
       refresh(room);
       if (ws.contact) contacts.handle(ws, { type: "friendRefresh" }, room);

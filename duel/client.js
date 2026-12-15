@@ -1,6 +1,6 @@
 import {controlHud,drawControl} from "./control.js";
 import { drawFlightTrail } from "./renderers/projectiles.js";
-import { networkClock, snapshotGate, firstFlight, movementShare, launchLength } from "./network-clock.js";
+import { pingLabel, networkClock, snapshotGate, firstFlight, movementShare, launchLength } from "./network-clock.js";
 import { insignia, itemMarks } from "./armory-icons.js";
 import {
   drawYard,
@@ -71,7 +71,7 @@ let previous = performance.now(),
   dashFrame = null,
   smoothX = 0,
   smoothY = 0,
-  ping = 0,
+  ping = null,
   retry = 400;
 let netClock = networkClock(), acceptSnapshot = snapshotGate();
 let hostHz = 0, tickPeak = 0, lastMeter = 0, painted = 0, received = 0;
@@ -86,7 +86,7 @@ function networkMeter(now) {
   $("networkMeter").textContent = [
     rate(painted) + " FPS  ·  " + rate(received) + " updates/s",
     (receivedBytes / span).toFixed(1) + " kB/s received",
-    (ping || "…") + " ms ping  ·  " + netClock.jitter.toFixed(1) + " ms jitter",
+    pingLabel(ping, now) + "  ·  " + netClock.jitter.toFixed(1) + " ms jitter",
     Math.round(netClock.delay) + " ms buffer  ·  " + pending.length + " pending",
     (hostHz || "…") + " Hz host  ·  " + tickPeak.toFixed(2) + " ms peak step",
   ].join("\n");
@@ -100,7 +100,8 @@ addEventListener("keydown", e => {
   if (e.repeat) return;
   const panel = $("networkMeter");
   panel.hidden = !panel.hidden;
-  panel.textContent = "Measuring connection…";
+  panel.textContent = pingLabel(ping, performance.now());
+  if (!panel.hidden) probePing();
   lastMeter = performance.now();
   painted = received = receivedBytes = 0;
 }, true);
@@ -577,7 +578,9 @@ function connect() {
   );
   ws.onopen = () => {
     retry = 400;
-    ping = hostHz = tickPeak = 0;
+    ping = null;
+    hostHz = tickPeak = 0;
+    probePing();
     social.identify();
     $("net").textContent = "Connected";
     lifecycleBusy = !!seat;
@@ -606,15 +609,15 @@ function connect() {
     if (social.receive(m, seat)) return;
     if (tools.receive(m)) return;
     if (m.type === "pong") {
-      ping = Math.round(now - m.sent);
+      ping = {ms: Math.round(now - m.sent), at: now};
       hostHz = m.hz || 0;
       tickPeak = m.tickMs || 0;
       $("stats").textContent =
-        "Room " + (seat?.code || "") + " · " + ping + " ms";
+        "Room " + (seat?.code || "") + " · " + ping.ms + " ms";
       return;
     }
     if (m.type === "error") {
-      if (lifecycleBusy && seat) forget();
+      if (seat && (lifecycleBusy || m.roomClosed)) forget();
       menu.close();
       lifecycleBusy = false;
       buttons();
@@ -627,6 +630,7 @@ function connect() {
       seat = m.spectator
         ? { id: m.id, code: m.code, spectator: true }
         : { id: m.id, code: m.code, token: m.token };
+      seat.ranked = !!m.ranked;
       sessionStorage.setItem("treadline-seat", JSON.stringify(seat));
       lifecycleBusy = false;
       buttons();
@@ -944,6 +948,14 @@ function showWaiting(m, self) {
     mine = m.players.filter((p) => p.team === self.team).length,
     isHost = m.host === seat.id && !m.live && !seat.spectator,
     seats = isHost && m.mode !== "relay" ? hostSeats : null;
+  const capacity = $("roomCapacity");
+  capacity.hidden = !m.lobby;
+  if (m.lobby) {
+    const humans = m.players.filter(p => !p.bot).length;
+    capacity.textContent = humans + "/" + size + " pilots · " + (m.players.length - humans) +
+      " bots · " + (m.lobby.limit - m.lobby.free) + "/" + m.lobby.limit + " host connections";
+    if (!m.lobby.free && humans < size) capacity.textContent += " · Upload limit reached";
+  }
   $("botLevelRow").hidden = !seats || !!m.ranked;
   $("fillBots").hidden = !seats || open < 1;
   $("startMatch").hidden = !isHost || m.mode !== "ffa";
@@ -954,13 +966,14 @@ function showWaiting(m, self) {
   if (m.mode === "ffa") {
     showLineup($("lineup"), m.players, seat.id, size, seats, m.botLevel);
     $("switchTeam").hidden = true;
-    $("inviteHelp").textContent =
-      `Up to ${size} tanks can play. Friends can join with this link at any time, and take over a bot if the room is full.`;
+    $("inviteHelp").textContent = m.lobby?.free === 0
+      ? "Upload limit reached. Start with two or more tanks, or fill the remaining seats with bots."
+      : `Up to ${size} tanks can play. Friends can join with this link at any time, and take over a bot if the room is full.`;
     if (!m.live)
       $("status").textContent = !isHost
         ? "Waiting for the host to start…"
         : m.players.length < 2
-          ? "Invite someone or add a bot to start."
+          ? m.lobby?.free === 0 ? "Add a bot to start." : "Invite someone or add a bot to start."
           : picking ? "Waiting for tank selections…" : "Start when everyone is in.";
     return;
   }
@@ -978,6 +991,14 @@ function showWaiting(m, self) {
   if (!m.live && open > 0)
     $("status").textContent =
       open === 1 ? "Waiting for one more player…" : `Waiting for ${open} more players…`;
+  if (m.lobby?.reconnecting.length) {
+    const names = m.players.filter(p => m.lobby.reconnecting.includes(p.id)).map(p => p.name);
+    $("status").textContent = "Waiting for " + names.join(", ") + " to reconnect…";
+  } else if (!m.live && open && m.lobby?.free === 0) {
+    $("status").textContent = seats
+      ? "Host upload is full. Wait for a connection or fill the open seats with bots."
+      : "Host upload is full. Waiting for a connection.";
+  }
 }
 // Says how the round went before the shop opens over the arena.
 let roundEndUntil = 0;
@@ -1152,6 +1173,8 @@ $("copy").onclick = async () => {
   }
 };
 function leave() {
+  if (!seat?.spectator && latest?.ranked && latest.live && latest.phase !== "finished" &&
+      !window.confirm("Leaving now forfeits this ranked match for your team and affects Elo. Leave anyway?")) return;
   settings.dialog.close();
   send({ type: "leave" });
   forget();
@@ -2234,7 +2257,10 @@ function resize() {
 }
 resize();
 addEventListener("resize", resize);
-setInterval(() => send({ type: "ping", sent: performance.now() }), 1500);
+function probePing() {
+  send({ type: "ping", sent: performance.now() });
+}
+setInterval(probePing, 1500);
 function frame(now) {
   const elapsed = Math.min(100, now - previous);
   previous = now;
