@@ -512,7 +512,7 @@ const DuelKit = (() => {
     pincer: "Send your partner to a point up to 860 units away for 4s. It aims and fires on its own, then hunts enemies for 5s",
     flashover: "Sets all your oil on fire for 4s. 2s speed boost that lays more",
     rocket: "Rocket for 74 damage with a 110.4-unit splash radius",
-    mine: "Concealable mine for 95 damage. Can be destroyed. Up to 3 at once",
+    mine: "Hidden mine for 95 damage. Shots pass over it. Up to 3 at once",
     volley: "After 0.25s, fire four homing missiles 75ms apart for 27 damage each",
     siege: "Zooms out over the arena. Place 4 shots that land after 0.5s for 100 damage each",
     charge: "Sticks in line of sight. Trigger again or wait 8.5s for auto-detonation. Deals 115 damage and finishes targets below 20% HP",
