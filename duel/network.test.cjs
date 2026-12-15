@@ -4431,6 +4431,49 @@ test("Saturation markers stay private in a shared snapshot and clear on respawn"
   assert.equal(art.ws.enemy.saturationStacks, undefined);
 });
 
+test("account menu only copies public codes and clears the key after timeout, hiding or disconnect", async () => {
+  const {friends} = await import("./social.js");
+  const nodes = {}, sent = [], handlers = {}, copied = [];
+  const secret = "a".repeat(32), id = "c".repeat(12);
+  const node = id => nodes[id] ||= {
+    value:"", hidden:true, textContent:"", replaceChildren(){}, setAttribute(){}, select(){},
+    click(){this.onclick();}, addEventListener(name,fn){this[name]=fn;},
+  };
+  let hide;
+  // Keep the fake credentials, DOM and clipboard in a separate context.
+  const ui = require("node:vm").runInNewContext("("+friends.toString()+")(send)",{
+    localStorage:{duelIdentity:secret}, send:m=>sent.push(m),
+    document:{getElementById:node,hidden:true,addEventListener:(key,fn)=>handlers[key]=fn},
+    window:{addEventListener:(key,fn)=>handlers[key]=fn},
+    navigator:{clipboard:{writeText:async text=>copied.push(text)}},
+    setTimeout(fn,ms){assert.equal(ms,30000);hide=fn;return 1;},
+    clearTimeout(){hide=null;},
+  });
+  ui.receive({type:"contacts",id,account:"One",friends:[],requests:[]});
+  for (const clear of [()=>hide(), handlers.visibilitychange, handlers.pagehide, node("friendsDialog").close, ui.disconnected]) {
+    node("showPilotKey").click();
+    assert.equal(node("pilotKey").value,secret);
+    await node("copyFriendCode").onclick();
+    assert.equal(copied.at(-1),id);
+    clear();
+    assert(node("pilotKey").hidden && node("pilotKey").value === "");
+    assert.equal(hide,null);
+  }
+  const paste = text=>node("friendCode").onpaste({preventDefault(){},clipboardData:{getData:()=>text}});
+  paste(secret);
+  node("requestFriend").click();
+  node("restoreKey").value = id;
+  node("restorePilot").click();
+  assert.equal(sent.length,0);
+  paste("  ABCDEF012345  ");
+  node("requestFriend").click();
+  assert.equal(sent[0].id,"abcdef012345");
+  node("restoreKey").value = secret;
+  node("restoreKey").onkeydown({key:"Enter",preventDefault(){}});
+  assert.equal(sent[1].type,"accountRestore");
+  assert.equal(node("restoreKey").value,"");
+});
+
 test("private pilot keys restore callsigns and friends after restart without saving the key", t => {
   const fs = require("node:fs"), path = require("node:path");
   const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "pilot-test-"));

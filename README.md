@@ -2,7 +2,7 @@
 
 ### Pilot accounts and hangar
 
-Open **Friends · Account** to register a callsign and keep the current friend code and contacts. Save the private sign-in key in a password manager. Enter it on a second device to sign in. Anyone with that key can use the account. There is no email recovery. Sign out before leaving a shared browser. The host stores a verifier and callsign in the existing friends file. Back it up before updating, since older hosts may discard those fields on save. Settings remain local to each browser. Guests and the host's site password still work.
+Open **Friends · Account** to register a callsign and keep the current friend code and contacts. Use **Copy friend code** to share your 12-character public code. Save the 32-character private sign-in key in a password manager. The key display clears after 30 seconds, on disconnect, when switching tabs or when closing the dialog. Enter it on a second device to sign in. Anyone with that key can use the account. There is no email recovery. Sign out before leaving a shared browser. The host stores a verifier and callsign in the existing friends file. Back it up before updating, since older hosts may discard those fields on save. Settings remain local to each browser. Guests and the host's site password still work.
 
 ### Pilot cosmetics
 

@@ -7,7 +7,15 @@ export function friends(send) {
     ).join("");
     localStorage.duelIdentity = secret;
   }
-  let restoring = "";
+  let restoring = "", hideTimer;
+  const feedback = text => $("copyFeedback").textContent = text;
+  for (const [field, button] of [["profileName","registerPilot"],["restoreKey","restorePilot"],["friendCode","requestFriend"]]) {
+    $(field).onkeydown = event => {
+      if (event.key !== "Enter" || event.isComposing || event.repeat) return;
+      event.preventDefault();
+      $(button).click();
+    };
+  }
   const identify = () => send({ type: "identify", secret });
   const status = text => $("accountStatus").textContent = text;
   $("registerPilot").onclick = () => {
@@ -15,21 +23,39 @@ export function friends(send) {
   };
   $("restorePilot").onclick = () => {
     if (restoring) return;
-    restoring = $("restoreKey").value.trim().toLowerCase();
-    if (!restoring || !send({ type: "accountRestore", key: restoring })) {
+    const key = $("restoreKey").value.trim().toLowerCase();
+    if (!/^[0-9a-f]{32}$/.test(key)) {
+      status(/^[0-9a-f]{12}$/.test(key)
+        ? "That is a public friend code. Sign in with your 32-character private key."
+        : "Enter the 32-character private sign-in key.");
+      return;
+    }
+    restoring = key;
+    $("restoreKey").value = "";
+    if (!send({ type: "accountRestore", key: restoring })) {
       restoring = "";
       status("Connect and enter your private key.");
     }
   };
   function hideKey() {
+    clearTimeout(hideTimer);
     $("pilotKey").value = $("restoreKey").value = "";
+    $("keyHint").hidden = true;
+    $("showPilotKey").setAttribute("aria-expanded", "false");
     $("pilotKey").hidden = true;
     $("showPilotKey").textContent = "Show sign-in key";
   }
-  $("friendsDialog").addEventListener("close", hideKey);
+  $("friendsDialog").addEventListener("close", () => {
+    hideKey();
+    feedback("");
+  });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) hideKey(); });
+  window.addEventListener("pagehide", hideKey);
   $("showPilotKey").onclick = () => {
     if (!$("pilotKey").hidden) return hideKey();
-    $("pilotKey").hidden = false;
+    $("pilotKey").hidden = $("keyHint").hidden = false;
+    $("showPilotKey").setAttribute("aria-expanded", "true");
+    hideTimer = setTimeout(hideKey, 30000);
     $("pilotKey").value = secret;
     $("pilotKey").select();
     $("showPilotKey").textContent = "Hide key";
@@ -41,8 +67,39 @@ export function friends(send) {
     sessionStorage.removeItem("treadline-seat");
     location.reload();
   };
-  $("requestFriend").onclick = () =>
-    send({ type: "friendRequest", id: $("friendCode").value });
+  $("copyFriendCode").onclick = async () => {
+    const id = $("ownCode").textContent;
+    if (!/^[0-9a-f]{12}$/.test(id)) return;
+    try {
+      await navigator.clipboard.writeText(id);
+      feedback("Friend code copied.");
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents($("ownCode"));
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      feedback("Copy the selected public friend code.");
+    }
+  };
+  // Check before maxlength silently truncates a pasted private key.
+  $("friendCode").onpaste = event => {
+    const text = event.clipboardData?.getData("text/plain").trim();
+    if (!text) return;
+    event.preventDefault();
+    $("friendCode").value = "";
+    if (/^[0-9a-f]{12}$/i.test(text)) {
+      $("friendCode").value = text.toLowerCase();
+      feedback("");
+    } else feedback("Paste only a 12-character public friend code. Keep sign-in keys private.");
+  };
+  $("requestFriend").onclick = () => {
+    const id = $("friendCode").value.trim().toLowerCase();
+    if (!/^[0-9a-f]{12}$/.test(id)) return feedback("Enter a 12-character friend code.");
+    if (id === $("ownCode").textContent) return feedback("That is your own friend code.");
+    feedback("");
+    if (!send({type:"friendRequest",id})) feedback("Reconnect to add a friend.");
+  };
   function receive(m, seat) {
     if (m.type === "rating") {
       const p = m.profile;
@@ -89,7 +146,7 @@ export function friends(send) {
       return true;
     }
     if (m.type !== "contacts") return false;
-    $("requestFriend").disabled = false;
+    $("copyFriendCode").disabled = $("requestFriend").disabled = false;
     $("ownCode").textContent = m.id;
     $("profileGuest").hidden = !!m.account;
     $("profileMember").hidden = !m.account;
@@ -143,7 +200,7 @@ export function friends(send) {
   function disconnected() {
     restoring = "";
     hideKey();
-    $("requestFriend").disabled = true;
+    $("copyFriendCode").disabled = $("requestFriend").disabled = true;
     $("friendList").replaceChildren();
   }
   return { identify, receive, disconnected };
