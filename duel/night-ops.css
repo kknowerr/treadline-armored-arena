@@ -3606,3 +3606,41 @@ body.inFlow {
   #nightOps #choices.modeList button { padding: 4px; gap: 5px; line-height: 1.08; }
   #nightOps #choices.modeList svg { width: 22px; height: 20px; }
 }
+
+#nightOps #supporterBadge {
+  color: #ffdb89;
+  background: #3a3022;
+  padding: 4px 10px;
+  border: 1px solid #b88b43;
+  border-radius: 5px;
+}
+#nightOps #garagePaint h4 { margin: 12px 0 6px; }
+#nightOps #paintRack {
+  display: grid;
+  gap: 7px;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  margin-bottom: 6px;
+}
+#nightOps #paintRack button {
+  display: grid;
+  gap: 6px;
+  justify-items: stretch;
+  height: auto;
+  font-size: 14px;
+  padding: 7px;
+  color: #eaf5f7;
+  background: #182930;
+  border: 1px solid #536469;
+  border-radius: 6px;
+}
+#nightOps #paintRack button::before {
+  content: "";
+  display: block;
+  position: static;
+  width: 100%;
+  height: 23px;
+  border-radius: 3px;
+  background: linear-gradient(118deg,#142a38,var(--band) 26%,var(--shine) 40%,var(--band) 46% 72%,#162d3a);
+}
+#nightOps #paintRack button[aria-pressed=true] { border-color: #ffcf6a; color: #ffda84; }
+#nightOps #paintRack button:hover { border-color: white; }

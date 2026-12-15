@@ -613,6 +613,7 @@ sockets.on("connection", (ws) => {
         if (room.mode === "training") Training.start(room, player);
         if (room.live) joinLate(room, player);
       }
+      if (m.type !== "resume") contacts.outfit(ws, player);
       player.queue.length = 0;
       player.expires = 0;
       send(ws, {

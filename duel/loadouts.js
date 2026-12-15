@@ -1011,6 +1011,13 @@ const DuelKit = (() => {
   const pickable = (id) => typeof id === "string" && Object.hasOwn(classes, id) && !retired.includes(id);
   return {
     polarPoint,
+    // Paint only changes the enamel band. Team colors remain on both edges.
+    paints: {
+      factory: { name: "Factory", band: "#2aa7df", shine: "#7fd0ef" },
+      frost: { name: "Polar frost", band: "#c0d4df", shine: "#ffffff" },
+      brass: { name: "Burnished brass", band: "#ce8c39", shine: "#ffe9ab" },
+      graphite: { name: "Graphite", band: "#465260", shine: "#a5b3c7" },
+    },
     winTargets: [5, 10, 15, 30, 50, 100],
     classes,
     ffaRules, packPilot, expandPilot,

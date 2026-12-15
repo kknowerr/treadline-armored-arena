@@ -94,6 +94,25 @@ export function friends(send) {
     $("profileGuest").hidden = !!m.account;
     $("profileMember").hidden = !m.account;
     $("profileTitle").textContent = m.account || "Guest pilot";
+    $("supporterBadge").hidden = !m.supporter;
+    $("paintRack").replaceChildren();
+    $("paintHint").textContent = seat ? "Return to the hangar to change paint." : "Team colors stay visible on the trim.";
+    for (const id of m.ownedPaints || []) {
+      const finish = DuelKit.paints[id];
+      if (!finish) continue;
+      const b = document.createElement("button");
+      const equipped = id === m.paint;
+      b.type = "button";
+      b.disabled = !!seat;
+      b.setAttribute("aria-pressed", String(equipped));
+      b.style.setProperty("--band", finish.band);
+      b.style.setProperty("--shine", finish.shine);
+      b.textContent = finish.name + (equipped ? " ✓" : "");
+      b.onclick = () => {
+        if (!equipped && !send({type:"equipPaint",paint:id})) status("Reconnect to change paint.");
+      };
+      $("paintRack").append(b);
+    }
     $("playerName").readOnly = !!m.account;
     if (m.account) $("playerName").value = m.account;
     else if (!$("profileName").value) $("profileName").value = $("playerName").value;
