@@ -213,7 +213,7 @@ In 1v1 and 2v2, select **Choose arena** in the hangar. The preview shows blue an
 | Proving Ground | Wide gaps, isolated cover and distant spawns | Cross open ground in short bursts between outcrops. |
 | Four Corners | Four corner barricades around a contested courtyard | Take a side gate to support your teammate from another angle. |
 
-Each player can choose **Settings → Map theme** before or during a match. Default keeps the original artwork. Blue Steel, Pine Ridge, Red Mesa and Violet Hour change only how the arena looks on your screen. Your browser remembers your choice across modes and rematches. The same preference is available in **Choose arena**, where the thumbnails update as you try each theme.
+Each player can choose **Menu → Map theme** before or during a match. Default keeps the original artwork. Blue Steel, Pine Ridge, Red Mesa and Violet Hour change only how the arena looks on your screen. Your browser remembers your choice across modes and rematches. The same preference is available in **Choose arena**, where the thumbnails update as you try each theme.
 
 3v3 and Relay Hunt use Motor Pool. Training and Free-for-all keep their own maps.
 
@@ -275,9 +275,9 @@ Reactive Weave and Tracer Rounds are out of the shop for now.
 
 ### Controls and settings
 
-WASD moves and Space dashes as soon as you press it. **Settings → Dash direction** picks between your held movement keys (the default, using aim when you stand still) and your aim. Hold an ability to see its reach and affected area, then release to cast. On desktop, a row of buttons shows each ability with its key. A used ability goes dark, counts down the seconds and lights up again when it is ready. Primary weapons, including Artillery rockets, keep firing while held. Each round starts after a three-second countdown, and the first one shows both tanks beforehand. Press **T** or use **Settings → Autofire** to keep your primary weapon firing. The HUD lists the current tank's abilities, what they do and your bindings. You can hide the descriptions in Settings.
+WASD moves and Space dashes as soon as you press it. **Menu → Dash direction** picks between your held movement keys (the default, using aim when you stand still) and your aim. Hold an ability to see its reach and affected area, then release to cast. On desktop, a row of buttons shows each ability with its key. A used ability goes dark, counts down the seconds and lights up again when it is ready. Primary weapons, including Artillery rockets, keep firing while held. Each round starts after a three-second countdown, and the first one shows both tanks beforehand. Press **T** or use **Menu → Autofire** to keep your primary weapon firing. The HUD shows the round, score and credits. Turn on **Menu → Interface → Show ability descriptions** to list each ability, what it does and its binding.
 
-Press **Esc** or click **Settings** to remap keyboard and mouse buttons, switch aim mode or enable high-contrast sights and HUD. In trackpad mode, click the arena to capture the pointer and swipe to turn your turret. A reticle shows where it points. While aiming a grenade, remote charge or hop, scroll to change placement distance. In mouse mode, point at the target. **Sound effects** sets the volume of hits, kills and round results, and 0 turns them off. Settings persist in the same browser.
+Press **Esc** or tap **Menu** to open the menu. In a match it opens on **Match** (scoreboard, chat, autofire, votes, leave). **Controls** holds aim mode, dash direction and key bindings. **Video** holds map theme, vision shading, high contrast and reduced motion. **Audio** holds volume. **Interface** holds ability descriptions, the connection graph and hover previews. Maps carry no painted text; the HUD and minimap carry the information. In trackpad mode, click the arena to capture the pointer and swipe to turn your turret. A reticle shows where it points. While aiming a grenade, remote charge or hop, scroll to change placement distance. In mouse mode, point at the target. **Sound effects** sets the volume of hits, kills and round results, and 0 turns them off. Settings persist in the same browser.
 
 **Phones and tablets** get on-screen controls instead, and matches are played sideways. The left stick appears wherever your thumb lands and moves the tank. The right stick aims, and fires for as long as you hold it. Each ability has a button that shows its cooldown: tap to cast where you are aiming, or drag to aim and let go to cast. Drag back to the middle to cancel. Tesla's grenade button is different: tap it to switch between magnetic and electric, and drag to throw. The game goes full screen when you create or join a room, and the page does not zoom. Safari on iPhone cannot show web pages full screen, so tap **Share → Add to Home Screen** and open Treadline from the new icon. The view zooms out on small screens. Computers, including laptops with touchscreens, keep the keyboard and mouse controls.
 
@@ -285,7 +285,7 @@ Press **Esc** or click **Settings** to remap keyboard and mouse buttons, switch 
 
 Press **Enter** in a match, or tap **Chat** on a phone, to type a message of up to 140 characters. **Tab** switches between team chat and all-chat in team matches, Enter sends and Esc closes. Messages fade after 10 seconds. Anyone who sends more than five messages in 10 seconds has to wait.
 
-Open **Scoreboard** to vote on a pause, resume play or resign. To leave, open **Settings**.
+Open **Menu → Match** to vote on a pause, resume play, resign or leave.
 
 **Vote to pause** stops the match for up to 60 seconds. The pause starts only when most of the human players on every team vote yes, so one side can't freeze the other. In a 1v1 the other player has to agree. **Vote to resume** ends a pause early by the same rule. Each team can call two pauses a match. Bots don't vote. A vote stays open for 15 seconds, and whoever called a vote that failed waits 20 seconds before calling another.
 
@@ -307,7 +307,7 @@ Refresh or reconnect in the same tab within 30 seconds to reclaim your seat. Lea
 
 ### Multiplayer checks
 
-The host simulates combat at 60 steps per second and targets 30 snapshots per second during play. The browser sends inputs at up to 60 Hz and predicts local movement. Catch-up inputs travel together, and the host trims repeated commands during a backlog. Remote interpolation adjusts between 35 and 85 ms and smooths small timing corrections. These changes apply to both localhost and online rooms. The host uses measured latency to look back up to 65 ms for direct shell hits and Scout’s instant beam. Press F3 during play or choose **Settings → Connection graph** to see frame rate, updates, ping, jitter, buffer, pending inputs, host rate and peak simulation step time.
+The host simulates combat at 60 steps per second and targets 30 snapshots per second during play. The browser sends inputs at up to 60 Hz and predicts local movement. Catch-up inputs travel together, and the host trims repeated commands during a backlog. Remote interpolation adjusts between 35 and 85 ms and smooths small timing corrections. These changes apply to both localhost and online rooms. The host uses measured latency to look back up to 65 ms for direct shell hits and Scout’s instant beam. Press F3 during play or choose **Menu → Connection graph** to see frame rate, updates, ping, jitter, buffer, pending inputs, host rate and peak simulation step time.
 
 The graph tracks the longest gap between game updates (cyan) and between browser frames (gold) each second. The line marks 100 ms and bars cap at 200 ms. The numbers show the largest observed gaps over the last 12 samples. A cyan spike with steady frame times means updates arrived late. When both spike, the browser may also have stalled. These readings do not directly measure packet loss. Backgrounding the tab resets the graph on return.
 
@@ -315,7 +315,7 @@ The host checks bullet travel between simulation steps, applies damage falloff a
 
 ### Match scoreboard and honors
 
-Open **Scoreboard** during combat or hold **Tab** in the arena. The final report ranks tanks by kills and shows damage dealt and taken, damage per second of time alive in combat, effective healing, highest driving speed, ultimate activations and ultimate kills. Ultimate Abuser goes to the most ultimate kills. Those are kills made by an ultimate's own damage, by a hammer swing that Blitzkrieg empowered, or by anything Tesla does during Dielectric Breakdown. Light Treads measures actual driving speed, including movement buffs and excluding teleports and dashes. Healing counts only HP restored. Players can earn several honors, and positive ties share the award. Garbage Can on Wheels goes to anyone who leads no category.
+Hold **Tab** in the arena or open **Menu → Match → Scoreboard**. The final report ranks tanks by kills and shows damage dealt and taken, damage per second of time alive in combat, effective healing, highest driving speed, ultimate activations and ultimate kills. Ultimate Abuser goes to the most ultimate kills. Those are kills made by an ultimate's own damage, by a hammer swing that Blitzkrieg empowered, or by anything Tesla does during Dielectric Breakdown. Light Treads measures actual driving speed, including movement buffs and excluding teleports and dashes. Healing counts only HP restored. Players can earn several honors, and positive ties share the award. Garbage Can on Wheels goes to anyone who leads no category.
 
 ## Font
 

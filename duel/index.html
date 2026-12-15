@@ -374,11 +374,6 @@
       <button id="scoreToggle" aria-expanded="false" aria-controls="liveReport" title="Hold Tab during combat">Scoreboard</button>
       <section id="liveReport" hidden aria-label="Match scoreboard">
         <div class="reportTop"><h2>Match stats</h2><button id="closeBoard">Close</button></div>
-        <div id="matchMenu">
-          <button id="pauseVote" type="button" hidden>Vote to pause</button>
-          <button id="resumeVote" type="button" hidden>Vote to resume</button>
-          <button id="resignVote" type="button" hidden>Resign</button>
-        </div>
         <div id="liveRows"></div>
       </section>
       <div id="stats"></div>
@@ -419,45 +414,64 @@
       <p>If the screen doesn't turn, switch off rotation lock.</p>
       <button id="leaveTurn">Leave match</button>
     </div>
-    <button id="options" aria-label="Settings">⚙ Settings</button>
-    <dialog id="settings">
-      <header><h2>Settings</h2><button id="closeSettings">Done</button></header>
-      <div id="matchSettings" hidden>
-        <button id="autofire">Autofire off</button>
+    <button id="options" aria-label="Menu" title="Menu · Esc"><i aria-hidden="true"></i><span>Menu</span><kbd>Esc</kbd></button>
+    <dialog id="settings" aria-labelledby="menuHeading">
+      <header>
+        <div>
+          <small id="menuRoom" hidden></small>
+          <h2 id="menuHeading">Settings</h2>
+        </div>
+        <button id="closeSettings">Done</button>
+      </header>
+      <nav id="menuTabs" role="tablist" aria-label="Menu sections">
+        <button role="tab" data-tab="match" id="tabMatch" hidden>Match</button
+        ><button role="tab" data-tab="controls">Controls</button
+        ><button role="tab" data-tab="video">Video</button
+        ><button role="tab" data-tab="audio">Audio</button
+        ><button role="tab" data-tab="interface">Interface</button>
+      </nav>
+      <section class="pane" data-pane="match" id="matchSettings" role="tabpanel" hidden>
+        <div class="menuActions">
+          <button id="menuScore" type="button">Scoreboard <kbd>Tab</kbd></button>
+          <button id="menuChat" type="button">Chat <kbd>Enter</kbd></button>
+          <button id="autofire">Autofire off · T</button>
+          <button id="pauseVote" type="button" hidden>Vote to pause</button>
+          <button id="resumeVote" type="button" hidden>Vote to resume</button>
+          <button id="resignVote" type="button" hidden>Resign</button>
+        </div>
         <button id="leaveGame">Leave duel</button>
-      </div>
-      <label for="aimMode">Aim controls</label
-      ><select id="aimMode">
-        <option value="trackpad">Trackpad · tank-centered</option>
-        <option value="mouse">Mouse · point to aim</option>
-      </select>
-      <label for="mapTheme">Map theme · Your screen only</label>
-      <select id="mapTheme"></select>
-      <label for="dashMode">Dash direction</label
-      ><select id="dashMode">
-        <option value="move">Movement · aim when stationary</option>
-        <option value="mouse">Toward aim</option>
-      </select>
-      <label
-        ><input type="checkbox" id="contrast" /> High-contrast sights and
-        HUD</label
-      >
-      <label
-        ><input type="checkbox" id="shadows" /> Shade areas outside team vision</label
-      >
-      <label
-        ><input type="checkbox" id="describe" /> Show ability descriptions</label
-      >
-      <label><input type="checkbox" id="showNetwork"> Connection graph in matches (F3)</label>
-      <label for="volume">Sound effects <span id="volumeText"></span></label>
-      <input type="range" id="volume" min="0" max="100" step="5" />
-      <label><input type="checkbox" id="motion"> Reduce motion</label>
-      <label><input type="checkbox" id="hover"> Preview tanks on hover</label>
-      <details>
-        <summary>Key bindings</summary>
+      </section>
+      <section class="pane" data-pane="controls" role="tabpanel" hidden>
+        <label for="aimMode">Aim controls</label
+        ><select id="aimMode">
+          <option value="trackpad">Trackpad · tank-centered</option>
+          <option value="mouse">Mouse · point to aim</option>
+        </select>
+        <label for="dashMode">Dash direction</label
+        ><select id="dashMode">
+          <option value="move">Movement · aim when stationary</option>
+          <option value="mouse">Toward aim</option>
+        </select>
+        <h3>Key bindings</h3>
         <div id="bindings"></div>
         <button id="restore">Default bindings</button>
-      </details>
+      </section>
+      <section class="pane" data-pane="video" role="tabpanel" hidden>
+        <label for="mapTheme">Map theme · Your screen only</label>
+        <select id="mapTheme"></select>
+        <label class="toggle"><input type="checkbox" id="shadows" /> Shade areas outside team vision</label>
+        <label class="toggle"><input type="checkbox" id="contrast" /> High-contrast sights and HUD</label>
+        <label class="toggle"><input type="checkbox" id="motion"> Reduce motion</label>
+      </section>
+      <section class="pane" data-pane="audio" role="tabpanel" hidden>
+        <label for="volume">Sound effects <span id="volumeText"></span></label>
+        <input type="range" id="volume" min="0" max="100" step="5" />
+      </section>
+      <section class="pane" data-pane="interface" role="tabpanel" hidden>
+        <label class="toggle"><input type="checkbox" id="describe" /> Show ability descriptions</label>
+        <label class="toggle"><input type="checkbox" id="showNetwork"> Connection graph in matches (F3)</label>
+        <label class="toggle"><input type="checkbox" id="hover"> Preview tanks on hover</label>
+      </section>
     </dialog>
     <section id="strike" hidden aria-label="Orbital Strike">
       <p id="strikeInfo"></p>
