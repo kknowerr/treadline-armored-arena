@@ -75,6 +75,8 @@ let previous = performance.now(),
   retry = 400;
 let netClock = networkClock(), acceptSnapshot = snapshotGate();
 let hostHz = 0, tickPeak = 0, lastMeter = 0, painted = 0, received = 0;
+const meterEncoder = new TextEncoder();
+let receivedBytes = 0;
 function networkMeter(now) {
   if ($("networkMeter").hidden) return;
   painted++;
@@ -83,11 +85,12 @@ function networkMeter(now) {
   const rate = count => Math.round(count * 1000 / span);
   $("networkMeter").textContent = [
     rate(painted) + " FPS  ·  " + rate(received) + " updates/s",
+    (receivedBytes / span).toFixed(1) + " kB/s received",
     (ping || "…") + " ms ping  ·  " + netClock.jitter.toFixed(1) + " ms jitter",
     Math.round(netClock.delay) + " ms buffer  ·  " + pending.length + " pending",
     (hostHz || "…") + " Hz host  ·  " + tickPeak.toFixed(2) + " ms peak step",
   ].join("\n");
-  painted = received = 0;
+  painted = received = receivedBytes = 0;
   lastMeter = now;
 }
 addEventListener("keydown", e => {
@@ -99,7 +102,7 @@ addEventListener("keydown", e => {
   panel.hidden = !panel.hidden;
   panel.textContent = "Measuring connection…";
   lastMeter = performance.now();
-  painted = received = 0;
+  painted = received = receivedBytes = 0;
 }, true);
 const send = (m) => {
   if (ws?.readyState !== WebSocket.OPEN || ws.bufferedAmount > 65536)
@@ -597,6 +600,7 @@ function connect() {
     retry = Math.min(4000, retry * 2);
   };
   ws.onmessage = (e) => {
+    if (!$("networkMeter").hidden) receivedBytes += meterEncoder.encode(e.data).length;
     const m = JSON.parse(e.data),
       now = performance.now();
     if (social.receive(m, seat)) return;
@@ -643,6 +647,7 @@ function connect() {
     }
     if (!seat) return;
     if (m.type === "state") {
+      if (m.map === "freight" || m.map === "depot") m.players = m.players.map(DuelKit.expandPilot);
       updateState(m, now);
       return;
     }
@@ -933,7 +938,7 @@ $("botLevel").onchange = () => {
   send({ type: "bot", level });
 };
 function showWaiting(m, self) {
-  const size = m.mode === "ffa" ? demo.ffa.seats : 2 * m.teamSize,
+  const size = m.mode === "ffa" ? DuelKit.ffaRules(m).seats : 2 * m.teamSize,
     open = size - m.players.length,
     mine = m.players.filter((p) => p.team === self.team).length,
     isHost = m.host === seat.id && !m.live && !seat.spectator,
@@ -1391,7 +1396,7 @@ function updateCountdown(serverTime) {
 // Time left in the round, then how long until the storm closes.
 let stormSeen = false;
 function updateClock(local, serverTime, storm) {
-  const { time } = ffa() ? demo.ffa : demo.round,
+  const { time } = ffa() ? DuelKit.ffaRules(latest) : demo.round,
     { shrink, wait, close } = demo.storm,
     show = latest.phase === "fight" && latest.startsAt > 0 && !latest.training && !latest.control,
     left = storm
@@ -2091,7 +2096,7 @@ function render(now, elapsed) {
         ? ["Training"]
         : [
             ffa()
-              ? "First to " + demo.ffa.kills
+              ? "First to " + DuelKit.ffaRules(latest).kills
               : "Round " + latest.round,
             ffa()
               ? local.kills + (local.kills === 1 ? " kill" : " kills")

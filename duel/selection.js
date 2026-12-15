@@ -16,7 +16,7 @@ import {
 const { max, min, PI, cos, sin } = Math;
 const $ = (id) => document.getElementById(id),
   kit = DuelKit;
-const modeIndex = (m) => ({ ffa: 3, relay: 4, training: 5, zones: 6, scrapyard: 7 })[m.mode] ?? m.teamSize - 1;
+const modeIndex = (m) => m.map === "depot" ? m.teamSize+4 : m.map === "freight" ? 11 : ({ ffa: 3, relay: 4, training: 5, zones: 6, scrapyard: 7 })[m.mode] ?? m.teamSize - 1;
 export function setupSelection({
   ids,
   card,
@@ -78,6 +78,8 @@ export function setupSelection({
   function modeName(m) {
     if(m.mode==="scrapyard")return "Scrapyard · Solo trial · Foundry";
     if(m.mode==="zones")return "Control Zones · "+m.teamSize+"v"+m.teamSize+" · Switchyard";
+    if (m.map === "depot") return modes[modeIndex(m)] + " · Depot";
+    if (m.map === "freight") return "FFA 16 · Freight";
     const name = modes[modeIndex(m)];
     return m.mode === "duel" && m.teamSize <= 2 ? name + " · " + DuelMap.arenas[m.map].title : name;
   }
@@ -88,6 +90,7 @@ export function setupSelection({
     flow.hidden = false;
     flow.scrollTop = 0;
     reveal.hidden = !match;
+    flow.classList.toggle("largeMatch", n >= 8);
     flow.classList.toggle("showdown", match);
     flow.classList.toggle("calm", reduced());
     document.body.classList.add("inFlow");
@@ -252,7 +255,7 @@ export function setupSelection({
     }
   };
   function fighter(person, index) {
-    const delay = currentMode === 3 ? 0.06 * index : 0.35 + 0.17 * index + (person.red ? 0.25 : 0);
+    const delay = [3,11].includes(currentMode) ? 0.06 * index : 0.35 + 0.17 * index + (person.red ? 0.25 : 0);
     const el = document.createElement("div");
     el.className = "fighter";
     el.dataset.tank = title(person.id);
@@ -265,7 +268,7 @@ export function setupSelection({
       ? person.watching
         ? "Watching"
         : "You"
-      : currentMode === 3
+      : [3,11].includes(currentMode)
         ? "Rival"
         : person.red
           ? "Opponent"
@@ -369,7 +372,7 @@ export function setupSelection({
       open(m, true);
       $("round").textContent = m.mode==="scrapyard" ? "Foundry" : m.mode==="zones" ? "Switchyard" : ffa ? "Free-for-all" : "Round 01";
       $("objective").textContent = m.mode==="scrapyard" ? "Gather materials" : m.mode==="zones" ? "Earn 50% on A and B" : ffa
-        ? "First to " + kit.demo.ffa.kills + " kills"
+        ? "First to " + kit.ffaRules(m).kills + " kills"
         : currentMode === 4
           ? "Hunt the relay drones"
           : "First to " + (m.winTarget || 5) + " wins";

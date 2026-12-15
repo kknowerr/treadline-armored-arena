@@ -5144,3 +5144,84 @@ test("Thrusters respect movement locks and stop short of an occupied destination
   assert.equal(a.y, 2500);
   assert.equal(b.hp, b.maxHp);
 });
+
+test("large room options fill every seat and keep the original modes separate", {timeout:20000}, async t => {
+  const {open} = await liveHost(t);
+  for (const [mode,count,map] of [["4v4",8,"depot"],["5v5",10,"depot"],["6v6",12,"depot"],["ffa16",16,"freight"],["ffa",8,"field"]]) {
+    const c = await open();
+    c.send({type:"create",mode,classId:"soldier"});
+    await c.until(x=>x.state);
+    c.send({type:"bot",fill:true});
+    await c.until(x=>x.state.players.length===count);
+    if (mode.startsWith("ffa")) c.send({type:"start"});
+    await c.until(x=>x.state.started);
+    assert.equal(c.state.map,map);
+    assert.equal(c.state.players.filter(p=>p.bot).length,count-1);
+    assert.equal(new Set(c.state.players.map(p=>p.team)).size,mode.startsWith("ffa")?count:2);
+    c.send({type:"leave"});
+  }
+});
+
+test("Depot lanes and Freight spawn points are clear and separated", () => {
+  for (const map of ["depot","freight"]) {
+    arena.use(map);
+    for (const n of [4,5,6]) {
+      const spawns=map==="freight"?arena.spawns:[0,1].flatMap(team=>Array.from({length:n},(_,i)=>arena.spawnPoint(map,team,n,i)));
+      assert(spawns.length>=(map==="freight"?16:n*2));
+      for (const p of spawns) {
+        assert(arena.clear(p.x,p.y,40),JSON.stringify(p));
+        for (const q of spawns) if (q!==p) assert(Math.hypot(q.x-p.x,q.y-p.y)>100);
+      }
+    }
+  }
+  arena.use("yard");
+});
+
+test("Freight takes 25 kills or ten minutes and sends all 16 scoreboard entries", t => {
+  const {snapshot,applyDamage}=require("./combat.cjs");
+  const {r,tanks}=brawl(Array(16).fill("soldier"));
+  r.map="freight";
+  resetRound(r,true);
+  const [a,b]=tanks;
+  let bytes=0;
+  for(const p of tanks) p.ws.send=raw=>{bytes+=Buffer.byteLength(raw)};
+  for(let i=0;i<6;i++) snapshot(r);
+  bytes=0;
+  const timings=[];
+  for(let i=0;i<25;i++) {
+    const start=performance.now();
+    snapshot(r);
+    timings.push(performance.now()-start);
+  }
+  const median=timings.sort((a,b)=>a-b)[12];
+  t.diagnostic("Static 16-client Freight spawn, median snapshot "+median.toFixed(2)+" ms, "+Math.round(bytes*30/25/16/1000)+" kB/s per client at 30 Hz");
+  assert(median<4,"Median snapshot took "+median+" ms");
+  a.ws.send=raw=>{a.state=JSON.parse(raw)};
+  snapshot(r);
+  assert.equal(a.state.players.length,16);
+  assert(a.state.players.some(p=>p.hidden && p.x===undefined));
+  const now=r.startsAt+480001;
+  tick(r,now);
+  assert.equal(r.phase,"fight");
+  a.kills=24;
+  applyDamage(r,b,9999,b.x,b.y,false,{by:a,now});
+  assert.equal(r.phase,"finished");
+  assert.equal(a.kills,25);
+  resetRound(r,true);
+  tick(r,r.startsAt+600001);
+  assert.equal(r.phase,"finished");
+});
+
+test("large room snapshots restore public defaults without revealing hidden positions", () => {
+  const Kit = require("./loadouts.js"), { snapshot } = require("./combat.cjs");
+  const {r,tanks} = brawl(Kit.tankIds.slice(0,16));
+  const packets = new Map();
+  for (const p of tanks) p.ws.send = raw => packets.set(p,JSON.parse(raw).players.find(q=>q.id===p.id));
+  snapshot(r);
+  const original = new Map(packets);
+  r.map="freight";
+  snapshot(r);
+  for (const p of tanks) assert.deepEqual(Kit.expandPilot(packets.get(p)),original.get(p));
+  const hidden = {id:"out",hidden:true,kills:2,matchStats:original.get(tanks[0]).matchStats};
+  assert.deepEqual(Kit.expandPilot(Kit.packPilot(hidden)),hidden);
+});

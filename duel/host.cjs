@@ -264,7 +264,7 @@ function playerName(raw) {
 const seated = (room) => [...room.players.values()];
 const teamOf = (room, team) => seated(room).filter((p) => p.team === team);
 const seats = (room) =>
-  room.mode === "ffa" ? Kit.demo.ffa.seats : 2 * room.teamSize;
+  room.mode === "ffa" ? Kit.ffaRules(room).seats : 2 * room.teamSize;
 // A duel starts once every seat is taken. It then carries on short-handed for
 // as long as both teams have someone, and waits while anyone is disconnected.
 // Free-for-all starts when the host says so, needs only two tanks and never
@@ -294,7 +294,7 @@ function seat(room, player, team) {
   const taken = teamOf(room, team).map((p) => p.lane);
   player.team = team;
   player.teamSize = room.teamSize;
-  player.lane = [0, 1, 2, 3, 4].find((lane) => !taken.includes(lane));
+  player.lane = Array.from({length:room.teamSize},(_,i)=>i).find((lane) => !taken.includes(lane));
 }
 // Someone who fills a seat during a match plays from the next round, with the
 // credits their team has been paid so far.
@@ -455,15 +455,16 @@ sockets.on("connection", (ws) => {
         do {
           code = roomCode();
         } while (rooms.has(code));
+        const largeTeam = ["4v4","5v5","6v6"].includes(m.mode) ? Number(m.mode[0]) : 0;
         room = {
           code,
           players: new Map(),
           started: false,
           live: false,
-          teamSize: m.mode === "scrapyard" ? 3 : m.mode === "zones" ? ([3,4,5].includes(m.teamSize) ? m.teamSize : 3) : m.mode === "2v2" ? 2 : m.mode === "3v3" ? 3 : 1,
-          mode: ["zones", "scrapyard", "relay", "training", "ffa"].includes(m.mode) ? m.mode : "duel",
+          teamSize: largeTeam || (m.mode === "scrapyard" ? 3 : m.mode === "zones" ? ([3,4,5].includes(m.teamSize) ? m.teamSize : 3) : m.mode === "2v2" ? 2 : m.mode === "3v3" ? 3 : 1),
+          mode: m.mode === "ffa16" ? "ffa" : ["zones", "scrapyard", "relay", "training", "ffa"].includes(m.mode) ? m.mode : "duel",
           botLevel: Object.hasOwn(Bots.LEVELS, m.botLevel) ? m.botLevel : "normal",
-          map: m.mode === "scrapyard" ? "scrapyard" : m.mode === "zones" ? "switchyard" : m.mode === "training" ? "range" : m.mode === "ffa" ? "field" : "yard",
+          map: largeTeam ? "depot" : m.mode === "ffa16" ? "freight" : m.mode === "scrapyard" ? "scrapyard" : m.mode === "zones" ? "switchyard" : m.mode === "training" ? "range" : m.mode === "ffa" ? "field" : "yard",
           winTarget: Kit.winTargets.includes(m.winTarget) ? m.winTarget : 5,
           round: 1,
           phase: "fight",

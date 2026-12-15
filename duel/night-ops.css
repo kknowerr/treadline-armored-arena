@@ -3553,3 +3553,12 @@ body.inFlow {
 #nightOps #profileBox #pilotKey { width: 100%; font: 14px monospace; }
 #nightOps #accountStatus { color: var(--accent); }
 #nightOps #profileBox [hidden], #nightOps #matchLength[hidden] { display: none; }
+
+/* Leave space for eight pilots per side in the large room intro. */
+#flow.largeMatch.showdown .squad { padding: 8px 4vw; }
+#flow.largeMatch.showdown .fighter + .fighter { margin-top: 1px; }
+#flow.largeMatch.showdown .fighter canvas { width: min(8vw,8vh); height: min(8vw,8vh); }
+#flow.largeMatch.showdown .pilotId strong { font-size: clamp(12px,2.2vh,21px); }
+#flow.largeMatch.showdown .pilotId small { font-size: 10px; }
+#flow.largeMatch.showdown .pilotId i { display: none; }
+#flow.largeMatch #squads { max-height: 26vh; overflow-y: auto; }

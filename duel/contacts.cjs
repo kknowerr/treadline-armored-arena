@@ -56,7 +56,7 @@ function canJoin(room) {
   if (room.training) return false;
   if (seated.some((p) => p.bot)) return true;
   return room.mode === "ffa"
-    ? seated.length < Kit.demo.ffa.seats
+    ? seated.length < Kit.ffaRules(room).seats
     : !room.started && seated.length < 2 * room.teamSize;
 }
 function handle(ws, m, room) {
