@@ -1,5 +1,27 @@
 export function friends(send) {
   const $ = (id) => document.getElementById(id);
+  let invitation;
+  function showInvite(seat) {
+    $("roomInvitation").hidden = !invitation;
+    if (!invitation) return;
+    const who = invitation.account || invitation.id;
+    $("inviteFrom").textContent = who + " invited you to room " + invitation.code +
+      (seat ? ". Leave your current room first." : "");
+    $("reviewRoom").disabled = !!seat;
+  }
+  function dismissInvite() {
+    invitation = null;
+    $("roomInvitation").hidden = true;
+    $("friends").classList.remove("invited");
+  }
+  $("dismissRoom").onclick = dismissInvite;
+  $("reviewRoom").onclick = () => {
+    if (!invitation || $("reviewRoom").disabled || $("setup").hidden) return;
+    $("code").value = invitation.code;
+    dismissInvite();
+    $("friendsDialog").close();
+    $("openJoin").click();
+  };
   let secret = localStorage.duelIdentity;
   if (!secret) {
     secret = Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) =>
@@ -43,28 +65,6 @@ export function friends(send) {
   };
   $("requestFriend").onclick = () =>
     send({ type: "friendRequest", id: $("friendCode").value });
-  let invitation;
-  function showInvite(seat) {
-    $("roomInvitation").hidden = !invitation;
-    if (!invitation) return;
-    const who = invitation.account || invitation.id;
-    $("inviteFrom").textContent = who + " invited you to room " + invitation.code +
-      (seat ? ". Leave your current room first." : "");
-    $("reviewRoom").disabled = !!seat;
-  }
-  function dismissInvite() {
-    invitation = null;
-    $("roomInvitation").hidden = true;
-    $("friends").classList.remove("invited");
-  }
-  $("dismissRoom").onclick = dismissInvite;
-  $("reviewRoom").onclick = () => {
-    if (!invitation || $("reviewRoom").disabled || $("setup").hidden) return;
-    $("code").value = invitation.code;
-    dismissInvite();
-    $("friendsDialog").close();
-    $("openJoin").click();
-  };
   function receive(m, seat) {
     if (m.type === "rating") {
       const p = m.profile;
