@@ -4423,22 +4423,23 @@ test("Pincer reaches 860, and the partner hunts for 5s after a Pincer or a switc
     assert.equal(a.wing.chaseUntil, start + 6000 + Kit.demo.wing.chase);
 });
 
-test("Sapper and Mirage return to the tank page, shop and bot roster", () => {
+test("retired tanks can't be picked, switched to or given to bots", () => {
   const Kit = require("./loadouts.js"), Bots = require("./bots.cjs");
   const { shopAction } = require("./combat.cjs");
-  const { a, r } = duel("soldier","scout");
+  assert.deepEqual(Kit.retired, ["mirage", "sapper"]);
+  assert(!Kit.pickable("toString") && Kit.pickable("soldier"));
+  for (const id of ["sapper","mirage"]) assert(!Kit.pickable(id) && !Kit.tankIds.includes(id) && Kit.classes[id]);
   const pool = { players:new Map(), botLevel:"hard" };
-  for (const id of Kit.tankIds) {
-    const bot = Bots.makeBot(pool,0);
-    pool.players.set(bot.id,bot);
+  for (let i = 0; i < 40; i++) {
+    const bot = Bots.makeBot(pool,i % 2);
+    assert(!["sapper","mirage"].includes(bot.classId));
+    if (pool.players.size < 16) pool.players.set(bot.id,bot);
   }
-  assert(!Kit.pickable("toString"));
+  const { a, r } = duel("soldier","scout");
   r.phase = "finished";
   for (const id of ["sapper","mirage"]) {
-    assert(Kit.pickable(id) && Kit.tankIds.includes(id));
-    assert([...pool.players.values()].some(p => p.classId === id));
     shopAction(r,a,{type:"tank",classId:id,round:r.round});
-    assert.equal(a.classId,id);
+    assert.equal(a.classId,"soldier");
   }
 });
 
@@ -5546,7 +5547,8 @@ test("guide launch opens each matching drill and ordinary Training stays in free
   const Kit = require("./loadouts.js");
   const {open} = await liveHost(t,{TREADLINE_UPLOAD_MBPS:"1"});
   const c = await open();
-  assert.deepEqual(Object.keys(Kit.drillGuide).sort(),[...Kit.tankIds].sort());
+  // Retired tanks keep their guides for when they return.
+  assert.deepEqual(Object.keys(Kit.drillGuide).filter(Kit.pickable).sort(),[...Kit.tankIds].sort());
   for (const id of Kit.tankIds) {
     const lesson = Kit.drillGuide[id];
     assert(lesson.steps.length > 0);
