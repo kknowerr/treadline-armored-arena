@@ -286,10 +286,10 @@
             <h3 id="profileTitle">Guest pilot</h3>
             <div id="profileGuest">
               <p>Keep your callsign and friends on any device.</p>
-              <input id="profileName" maxlength="16" placeholder="Callsign" aria-label="Account callsign" autocomplete="off">
+              <input id="profileName" maxlength="16" autocapitalize="off" spellcheck="false" placeholder="Callsign" aria-label="Account callsign" autocomplete="off">
               <button id="registerPilot">Create account</button>
               <p>Already have a private sign-in key?</p>
-              <input type="password" id="restoreKey" autocomplete="off" placeholder="Private sign-in key" aria-label="Private sign-in key">
+              <input type="password" id="restoreKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="32-character private key" aria-label="Private sign-in key">
               <button id="restorePilot">Sign in</button>
             </div>
             <div id="profileMember" hidden>
@@ -300,16 +300,25 @@
                 <button id="queueDuo">Ranked 2v2</button>
                 <details><summary>Match history</summary><ol id="pilotHistory"></ol></details>
               </section>
-              <p>This key grants full access. Save it privately before signing out. Lost keys cannot be recovered.</p>
-              <button id="showPilotKey">Show sign-in key</button>
-              <button id="logoutPilot">Sign out</button>
-              <input id="pilotKey" hidden readonly aria-label="Private account key">
+              <div id="privateAccess">
+                <strong>Private sign-in key</strong>
+                <p>Anyone with this key can use your account. Save it in a password manager. Lost keys cannot be recovered.</p>
+                <button id="showPilotKey" aria-expanded="false" aria-controls="pilotKey">Show sign-in key</button>
+                <button id="logoutPilot">Sign out</button>
+                <input id="pilotKey" hidden readonly autocomplete="off" spellcheck="false" aria-label="Private account key">
+                <small id="keyHint" hidden>Hides after 30 seconds or when you switch tabs.</small>
+              </div>
             </div>
             <p role="status" id="accountStatus"></p>
           </section>
           <h3>Friends</h3>
-          <p>Your friend code <b id="ownCode"></b></p>
-          <input id="friendCode" maxlength="12" placeholder="Friend code" aria-label="Friend code" /><button
+          <div id="publicCode">
+            <span>Share this friend code</span>
+            <b id="ownCode"></b>
+            <button id="copyFriendCode" disabled>Copy friend code</button>
+          </div>
+          <p id="copyFeedback" role="status"></p>
+          <input id="friendCode" maxlength="12" placeholder="12-character friend code" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Friend code" /><button
             id="requestFriend"
             disabled
           >

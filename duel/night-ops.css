@@ -3552,7 +3552,32 @@ body.inFlow {
   padding: 9px 12px;
   border-radius: 5px;
 }
-#nightOps #profileBox #pilotKey { width: 100%; font: 14px monospace; }
+#nightOps #profileBox #pilotKey {
+  display: block;
+  width: 100%;
+  font: 14px monospace;
+  margin: 8px 0;
+}
+#nightOps #privateAccess {
+  margin-top: 12px;
+  border-left: 3px solid #e49c59;
+  padding-left: 12px;
+}
+#nightOps #privateAccess strong, #nightOps #keyHint { color: #ffc581; }
+#nightOps #privateAccess p { margin: 5px 0; line-height: 1.4; }
+#nightOps #publicCode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #173933;
+  border: 1px solid #477367;
+}
+#nightOps #ownCode { font: bold 16px monospace; letter-spacing: .07em; color: #adf0d3; user-select: all; }
+#nightOps #copyFeedback { margin: 6px 0; color: #adf0d3; }
+#nightOps #profileBox #pilotKey[hidden] { display: none; }
 #nightOps #accountStatus { color: var(--accent); }
 #nightOps #profileBox [hidden], #nightOps #matchLength[hidden] { display: none; }
 
