@@ -277,11 +277,12 @@ function seenBy(r, viewer, p, now, pub) {
 }
 // A Mirage's Decoy goes out looking like the tank itself.
 const decoyPublic = ({ id, owner, team, x, y, angle, bodyAngle, trackTravel }) => ({ id, owner, team, x, y, angle, bodyAngle, trackTravel });
-function snapshot(r, now = Date.now()) {
+function snapshot(r, now = Date.now(), lobby) {
   arena.use(r.map, r.walls);
   const { shown, fade } = DEMO.conceal;
   const state = {
     type: "state",
+    lobby,
     serverTime: now,
     seq: ++r.snapshotSeq,
     started: r.started,

@@ -102,9 +102,10 @@ export function setupSelection({
       ...m.players.filter((p) => p !== self && p.team === self.team),
       ...m.players.filter((p) => p.team !== self.team),
     ];
-    const stamp = JSON.stringify(
+    const stamp = JSON.stringify([
+      m.lobby?.reconnecting,
       players.map((p) => [p.id, p.name, p.team, p.classId, p.choosing, p.bot]),
-    );
+    ]);
     if (stamp === rosterStamp) return;
     if (rosterStamp) cueSound("menu");
     rosterStamp = stamp;
@@ -124,7 +125,7 @@ export function setupSelection({
       const name = document.createElement("b"),
         label = document.createElement("small");
       name.textContent = p.name;
-      label.textContent = p === self ? "You" : p.choosing ? "Picking" : p.bot ? "Bot" : "✓ Locked";
+      label.textContent = m.lobby?.reconnecting.includes(p.id) ? "Rejoining" : p === self ? "You" : p.choosing ? "Picking" : p.bot ? "Bot" : "✓ Locked";
       label.classList.toggle("pending", !!p.choosing);
       if (enemy || (p.choosing && p !== self))
         chip.innerHTML =
@@ -184,6 +185,9 @@ export function setupSelection({
   }
 
   function draft(m, self) {
+    $("tip").textContent = m.lobby && m.lobby.free === 0
+      ? "Host upload full · Bot seats still available"
+      : m.ranked ? "Hard bots count toward Elo" : "Arrow keys to browse · Enter to lock in";
     if (flow.hidden || !reveal.hidden) {
       close();
       open(m, false);

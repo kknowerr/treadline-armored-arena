@@ -118,7 +118,11 @@ The clock stops while a player is disconnected. Training has no clock or storm.
 
 **4v4, 5v5 and 6v6 Team Duel** use Depot, a mirrored arena with six staging lanes per side. The standard round wins, shop, storm and respawn rules apply.
 
-Press **F3** during a match to see incoming message size in kB/s, before any transport overhead. Large rooms omit inactive tank values and restore them when each update arrives.
+**Lobby capacity.** The default game upload budget is 16 Mbps. Set `TREADLINE_UPLOAD_MBPS` to the usable upload reserved for the game after allowing for other traffic and Wi-Fi fluctuations. The server allows one connection per whole Mbps, with a minimum of one. Missing or invalid budgets use the default. This is an estimate based on roughly 126 kB/s per Freight client before compression. It does not measure the connection or guarantee peak throughput.
+
+The lobby shows the shared count across rooms. Each human pilot, reconnect reservation and spectator uses one connection. Bots and idle hangar tabs use none. For example, a 10 Mbps budget lets ten people play 6v6 with two bots if no other rooms or spectators are using the host. An existing seat can reconnect even at the limit.
+
+Press **F3** during a match to see round-trip ping, jitter and incoming message size in kB/s before transport overhead. Ping shows as delayed after 4.5 seconds without a reply. Large rooms omit inactive tank values and restore them when each update arrives.
 
 **FFA 16** uses Freight, a 4000 × 2800 arena with twenty spawn points. First to 25 kills wins, or the leader at 10 minutes. The following payout, shop and return rules apply to both sizes.
 
