@@ -3513,11 +3513,11 @@ test("Sapper: short rivets, Bunker, Rampart, Tripwire and Salvage", () => {
   foe.x = 3000;
   advance(4000, 13, s);
   assert.equal(block.hp, Kit.demo.rampart.hp - 2 * 24);
-  // Salvage: a wall broken nearby takes 2s off Rampart.
+  // Salvage: a wall broken nearby takes 3s off Rampart.
   s.cooldowns.rampart = start + 14000;
   require("./walls.cjs").hurtRock(r, "r" + block.id, 1000);
   advance(4300, 1);
-  assert.equal(s.cooldowns.rampart, start + 12000);
+  assert.equal(s.cooldowns.rampart, start + 11000);
   // Tripwire: an enemy crossing it is slowed and seen.
   s.angle = 0;
   use(s, "tripwire", 41000, { range: 200 });
@@ -3797,8 +3797,11 @@ test("Mirage: a 5-pellet scattergun, Fade until it fires or shimmers, Opener, Am
   // The first shot from stealth gets the Opener bonus and ends Fade.
   r.bullets = [];
   use(a, "shoot", 1200);
-  assert.equal(r.bullets[0].damage, 9 * 1.25);
+  assert.equal(r.bullets[0].damage, 9 * 1.4);
   assert.equal(seen(start + 1300), true);
+  r.bullets = [];
+  use(a, "shoot", 1700);
+  assert.equal(r.bullets[0].damage, 9);
   // Ambush: fully hidden, shimmer or not, then three shots deal 60% more.
   use(a, "ambush", 2000);
   a.pace = 300;
@@ -3824,7 +3827,7 @@ test("Mirage: a 5-pellet scattergun, Fade until it fires or shimmers, Opener, Am
   Hive.hurt(r, Hive.targets(r, b).find((x) => x.kind === "decoy"), 10, null);
   assert.equal(r.decoys.length, 0);
   assert.equal(a.hp, hp);
-  // Unhit, it fades after 3s.
+  // Unhit, it bursts after 3s.
   a.cooldowns = {};
   use(a, "decoy", 5000);
   advance(5000, 10);
@@ -3956,7 +3959,7 @@ test("free-for-all hosts wait for tank picks, then explicitly start", { timeout:
   await host.until((c) => c.state.players.length === 3);
   assert.equal(host.state.live, false);
   assert(host.state.players.some((p) => p.choosing));
-  guest.send({ type: "selectTank", classId: "sapper" });
+  guest.send({ type: "selectTank", classId: "unknown" });
   guest.send({ type: "selectTank", classId: "tracker" });
   await host.until((c) => c.state.players.every((p) => !p.choosing));
   assert.equal(host.state.started, false);
@@ -4282,31 +4285,71 @@ test("Pincer reaches 860, and the partner hunts for 5s after a Pincer or a switc
     assert.equal(a.wing.chaseUntil, start + 6000 + Kit.demo.wing.chase);
 });
 
-test("retired tanks can't be picked, switched to or given to bots", () => {
-  const Kit = require("./loadouts.js"),
-    Bots = require("./bots.cjs"),
-    { shopAction } = require("./combat.cjs");
-  assert.deepEqual(Kit.retired, ["mirage", "sapper"]);
-  assert(!Kit.pickable("mirage") && Kit.pickable("soldier") && !Kit.pickable("toString"));
-  assert(!Kit.tankIds.includes("mirage"));
-  assert(!Kit.pickable("sapper") && !Kit.tankIds.includes("sapper"));
-  assert.equal(Kit.tankIds.length, Object.keys(Kit.classes).length - 2);
-  const r = { players: new Map(), botLevel: "hard" };
-  for (let i = 0; i < 40; i++) {
-    const bot = Bots.makeBot(r, i % 2);
-    assert.notEqual(bot.classId, "mirage");
-    assert.notEqual(bot.classId, "sapper");
-    if (r.players.size < 16) r.players.set(bot.id, bot);
+test("Sapper and Mirage return to the tank page, shop and bot roster", () => {
+  const Kit = require("./loadouts.js"), Bots = require("./bots.cjs");
+  const { shopAction } = require("./combat.cjs");
+  const { a, r } = duel("soldier","scout");
+  const pool = { players:new Map(), botLevel:"hard" };
+  for (const id of Kit.tankIds) {
+    const bot = Bots.makeBot(pool,0);
+    pool.players.set(bot.id,bot);
   }
-  const { a, r: room } = duel("soldier", "scout");
-  room.phase = "finished";
-  a.ready = false;
-  shopAction(room, a, { type: "tank", classId: "mirage", round: room.round });
-  assert.equal(a.classId, "soldier");
-  shopAction(room, a, { type: "tank", classId: "sapper", round: room.round });
-  assert.equal(a.classId, "soldier");
-  shopAction(room, a, { type: "tank", classId: "scout", round: room.round });
-  assert.equal(a.classId, "scout");
+  assert(!Kit.pickable("toString"));
+  r.phase = "finished";
+  for (const id of ["sapper","mirage"]) {
+    assert(Kit.pickable(id) && Kit.tankIds.includes(id));
+    assert([...pool.players.values()].some(p => p.classId === id));
+    shopAction(r,a,{type:"tank",classId:id,round:r.round});
+    assert.equal(a.classId,id);
+  }
+});
+
+test("Sapper resists damage only near their own live Rampart, once per hit", () => {
+  const { a,b,r,start,use } = duel("sapper","soldier");
+  const { applyDamage } = require("./combat.cjs");
+  Object.assign(a,{x:2400,y:2500});
+  use(a,"rampart");
+  const k = r.rocks[0];
+  assert.equal(k.hp,360);
+  assert.equal(a.cooldowns.rampart,start+7000);
+  function hit() {
+    a.hp=a.maxHp;
+    applyDamage(r,a,100,b.x,b.y,false,{by:b,now:start+1});
+    return a.maxHp-a.hp;
+  }
+  a.x=k.x-120;
+  assert.equal(hit(),83);
+  a.x--;
+  assert.equal(hit(),92);
+  a.x++;
+  k.owner=b.id;
+  assert.equal(hit(),92);
+  k.owner=a.id;
+  r.rocks.push({...k});
+  assert.equal(hit(),83);
+  k.hp=0;
+  r.rocks[1].end=start;
+  assert.equal(hit(),92);
+});
+
+test("Decoy bursts once on hit or expiry and respects the 110-unit boundary", () => {
+  const Hive = require("./hive.cjs"), Mirage = require("./mirage.cjs");
+  for (const expired of [true,false]) {
+    const { a,b,r,start,use } = duel("mirage","soldier");
+    use(a,"decoy");
+    const d=r.decoys[0];
+    Object.assign(b,{x:d.x+110,y:d.y});
+    const outside=makePlayer(null,"soldier",1);
+    Object.assign(outside,{x:d.x+111,y:d.y});
+    r.players.set(outside.id,outside);
+    if (expired) Mirage.step(r,start+3000);
+    else Hive.hurt(r,d,1,null,start+1);
+    Hive.hurt(r,d,1,null,start+3001);
+    assert.equal(b.maxHp-b.hp,55);
+    assert.equal(outside.hp,outside.maxHp);
+    assert.equal(a.hp,a.maxHp);
+    assert.equal(r.decoys.length,0);
+  }
 });
 
 test("Saturation applies on follow-up blasts per enemy, caps and expires", (t) => {
