@@ -122,9 +122,31 @@ import {salvage} from "./control.js"
 const badges=salvage.map(([name,f,path])=>'<svg aria-label="'+name+'" width="24" height="24" viewBox="0 0 32 32" fill="none" stroke="'+f+'" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="'+path+'"/></svg>')
 // Server values go into innerHTML below, so escape them first.
 const esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
-function inventory(v,b,sec,p){
+const clock=sec=>Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')
+function cellLine(z,p){
+ const c=z.cell
+ if(!c)return ''
+ if(c.state==='wait')return 'POWER CELL IN '+clock(Math.ceil(c.in/60))
+ if(c.state==='live')return 'POWER CELL ONLINE · CENTER'
+ if(c.state==='carried')return c.carrier===p.id?'CARRYING THE CELL · RETURN TO BASE':'POWER CELL TAKEN'
+ if(c.state==='banked')return (c.team===p.team?'YOUR TEAM':'ENEMY')+' BANKED THE CELL'
+ return 'POWER CELL LOST'
+}
+function inventory(v,b,sec,p,z){
  const fmt=n=>Math.floor(n*100)/100
- return '<div style="display:flex;align-items:center;gap:12px;font:700 12px/1.25 system-ui"><div style="color:'+(sec<=20?'#ff9b68':'#ffcf80')+'">GATHER<br><strong style="font-size:17px">'+esc(Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'))+'</strong></div><div style="text-align:right;font-size:10px;line-height:18px">CARGO<br><span style="color:#8ba5b8">BANK</span></div>'+salvage.map(([name,f],i)=>'<div style="display:flex;align-items:center;gap:5px;border-left:1px solid #344955;padding-left:9px">'+badges[i]+'<div style="text-align:left;color:'+f+'">'+esc(fmt(v[i]))+' '+name+'<br><span style="color:#b6c8d7">'+esc(fmt(b[i]))+'</span></div></div>').join('')+'<div style="border-left:1px solid #344955;padding-left:10px;color:#ffcf80">'+esc(p.credits)+' CR<br><span style="font-size:10px;color:#acf5dd">+'+esc(p.pendingCredits||0)+' AT HOME</span></div></div>'+(sec<=20?'BANK AT BLUE DEPOT BEFORE TIME EXPIRES':'')
+ return '<div style="display:flex;align-items:center;gap:12px;font:700 12px/1.25 system-ui"><div style="color:'+(sec<=20?'#ff9b68':'#ffcf80')+'">ROUND '+esc(z.round||1)+'/'+esc(z.rounds||1)+'<br><strong style="font-size:17px">'+esc(clock(sec))+'</strong></div><div style="text-align:right;font-size:10px;line-height:18px">CARGO<br><span style="color:#8ba5b8">BANK</span></div>'+salvage.map(([name,f],i)=>'<div style="display:flex;align-items:center;gap:5px;border-left:1px solid #344955;padding-left:9px">'+badges[i]+'<div style="text-align:left;color:'+f+'">'+esc(fmt(v[i]))+' '+name+'<br><span style="color:#b6c8d7">'+esc(fmt(b[i]))+'</span></div></div>').join('')+'<div style="border-left:1px solid #344955;padding-left:10px;color:#ffcf80">'+esc(p.credits)+' CR<br><span style="font-size:10px;color:#acf5dd">+6 PER ROUND</span></div></div>'
+  +'<div style="font-size:11px;color:#ffe681">'+esc(cellLine(z,p))+(z.teleport?' &nbsp;·&nbsp; <span style="color:#c7a2ff">TELEPORTER ONLINE</span>':'')+'</div>'+(sec<=20?'BANK AT BLUE DEPOT BEFORE TIME EXPIRES':'')
+}
+const HW={flux:'GRAVITATIONAL FLUX',hshsb:'HSHSB',backdoor:'INFINITE BACKDOOR'}
+function parts(h){
+ if(!h.parts)return ''
+ return Object.entries({tracks:'TRACKS',gun:'WEAPON',arm:'ATTACHMENT'}).map(([k,n])=>{
+  const q=h.parts[k]
+  return q.down?'<span style="color:#ff7a63">'+n+' DOWN '+Math.ceil(q.down/60)+'s</span>':'<span style="color:#9fe9c4">'+n+' '+Math.round(100*q.hp/300)+'%</span>'
+ }).join(' &nbsp; ')+(h.hw?' &nbsp; <span style="color:#ffe681">'+HW[h.hw]+(h.hwCd>0?' '+Math.ceil(h.hwCd/60)+'s':' READY')+'</span>':'')
+}
+function rounds(z){
+ return (z.history||[]).map(e=>'R'+e.round+' &nbsp; '+esc(e.damage[0])+' / '+esc(e.damage[1])).join('<br>')
 }
 let panel,frame,prev
 export function yardUI(z,p,send){
@@ -145,11 +167,12 @@ export function yardUI(z,p,send){
  }
  if(stage==='result'||stage==='break')panel.style.cssText+=';top:40%;padding:30px;font-size:21px;pointer-events:auto'
  }
- if(frame){frame.contentWindow.postMessage({bank:b,plan:z.plan,names:z.crew,name:p.name,left:z.left},location.origin);return}
+ if(frame){frame.contentWindow.postMessage({bank:b,plan:z.plan,names:z.crew,name:p.name,left:z.left,hw:z.hardware?.[0]||null,round:z.round,rounds:z.rounds},location.origin);return}
  let msg
- if(stage==='gather')msg=inventory(p.cargo||[0,0,0],b,sec,p)
- else if(stage==='break')msg=esc(z.reason)+'<br>BASE DAMAGE &nbsp; '+score+'<br>'+(z.side?'Results':'Defend the blue core')+' in '+sec
- else if(stage==='result')msg=(z.damage[0]===z.damage[1]?'DRAW':z.damage[0]>z.damage[1]?'VICTORY':'DEFEAT')+'<br>BASE DAMAGE &nbsp; '+score+'<br><a href="/" style="color:#ffbd58">Return to hangar</a>'
- else msg=(z.side?'DEFEND BLUE':'DESTROY RED BASE →')+' &nbsp; '+esc(sec)+'s &nbsp; BLUE '+esc(z.damage[0])+' / RED '+esc(z.damage[1])+'<br>'+(z.side?'Defend the reactor · The Mule resists all pushes and stuns':(matchMedia('(pointer: coarse)').matches?['DRIVER · Left stick','GUNNER · Right stick','SYSTEMS · Right stick for shield']:['DRIVER','GUNNER · Hold to fire',h.fit[3]<0?'SYSTEMS · No shield':'SYSTEMS · Hold to shield'])[h.seat]+' · '+esc(Math.ceil(p.hp))+' HP'+(h.fit[3]>=0?' · Shield '+esc(Math.round(100*h.energy))+'%':''))
+ if(stage==='gather')msg=inventory(p.cargo||[0,0,0],b,sec,p,z)
+ else if(stage==='shop')msg='ROUND '+esc(z.round)+' / '+esc(z.rounds)+' &nbsp; BUY PHASE &nbsp; '+esc(clock(sec))+'<br><span style="font-size:11px">'+esc(p.credits)+' CR · Open the shop to buy items. They stay for the whole match.</span>'
+ else if(stage==='break')msg=esc(z.reason)+'<br>BASE DAMAGE &nbsp; '+score+'<br>'+(z.side?(z.round<z.rounds?'Round '+esc(z.round+1)+' buy phase':'Results'):'Defend the blue core')+' in '+sec
+ else if(stage==='result')msg=(z.damage[0]===z.damage[1]?'DRAW':z.damage[0]>z.damage[1]?'VICTORY':'DEFEAT')+'<br>BASE DAMAGE &nbsp; '+score+'<br><span style="font-size:14px">'+rounds(z)+'</span><br><a href="/" style="color:#ffbd58">Return to hangar</a>'
+ else msg=(z.side?'DEFEND BLUE':'DESTROY RED BASE →')+' &nbsp; '+esc(sec)+'s &nbsp; BLUE '+esc(z.damage[0])+' / RED '+esc(z.damage[1])+'<br>'+(z.side?'Defend the reactor · Shoot the tracks, weapon or attachment to disable them':(matchMedia('(pointer: coarse)').matches?['DRIVER · Left stick','GUNNER · Right stick','SYSTEMS · Right stick for shield']:['DRIVER'+(h.fit[1]===2?' · Fire throws, dash pins':''),'GUNNER · Hold to fire',h.fit[3]<0?'SYSTEMS · No shield':'SYSTEMS · Hold to shield'])[h.seat]+' · '+esc(Math.ceil(p.hp))+' HP'+(h.fit[3]>=0?' · Shield '+esc(Math.round(100*h.energy))+'%':''))+'<br><span style="font-size:11px">'+parts(h)+'</span>'
  if(panel.dataset.msg!==msg){panel.innerHTML=msg;panel.dataset.msg=msg}
 }
