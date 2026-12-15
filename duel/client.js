@@ -1,6 +1,5 @@
 import {controlHud,drawControl} from "./control.js";
 import { drawFlightTrail } from "./renderers/projectiles.js";
-import { readSeat, reconnectLoop } from "./reconnect.js";
 import { pingLabel, networkClock, snapshotGate, firstFlight, movementShare, launchLength } from "./network-clock.js";
 import { insignia, itemMarks } from "./armory-icons.js";
 import {
@@ -12,6 +11,7 @@ import {
   drawStorm,
   drawStrikeMarks,
 } from "./renderers/arena.js";
+import { readSeat, reconnectLoop } from "./reconnect.js";
 import { friends } from "./social.js";
 import { setupMatchTools } from "./match-tools.js";
 import { setupSettings, keyName } from "./settings.js";
