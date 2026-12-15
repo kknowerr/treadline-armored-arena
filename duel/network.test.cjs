@@ -5263,13 +5263,13 @@ test("ERA gates hits before armor and recharges exactly eight seconds later", ()
   assert.equal(hit(20,0),18);
   assert.equal(hit(39,1,true),36);
   assert(!b.cooldowns.era);
-  assert.equal(hit(40,2),18);
+  assert.equal(hit(40,2),11);
   assert.equal(b.cooldowns.era,start+8002);
   assert.equal(hit(100,8001,true),92);
-  assert.equal(hit(100,8002,true),46);
+  assert.equal(hit(100,8002,true),28);
 });
 
-test("Sprint Drive and Smash & Dash boost speed only above half hull health", () => {
+test("Sprint Drive and Smash & Dash double their speed bonus at half hull health", () => {
   const Kit = require("./loadouts.js");
   const { a, start } = duel();
   const base = Kit.speed(a,start);
@@ -5279,9 +5279,9 @@ test("Sprint Drive and Smash & Dash boost speed only above half hull health", ()
     assert.equal(Kit.speed(a,start),base*1.06);
     a.hp--;
     a.barrierHp = 80;
-    assert.equal(Kit.speed(a,start),base);
+    assert.equal(Kit.speed(a,start),base*1.12);
     a.hp--;
-    assert.equal(Kit.speed(a,start),base);
+    assert.equal(Kit.speed(a,start),base*1.12);
   }
 });
 
