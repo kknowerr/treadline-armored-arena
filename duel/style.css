@@ -353,10 +353,14 @@ summary {
   pointer-events: none;
   white-space: nowrap;
 }
+#strikeZoom[aria-pressed="true"] { background: #183e35; color: #fff7d9; }
+@media (max-width: 760px) {
+  #strike { white-space: normal; width: 94%; font-size: 12px; }
+}
 #strikeInfo {
   margin: 0;
 }
-#strikeClose {
+#strikeZoom, #strikeClose {
   padding: 7px 12px;
   pointer-events: auto;
 }
@@ -690,7 +694,7 @@ summary {
     padding: 8px;
     white-space: normal;
   }
-  .touch #strikeClose {
+  .touch #strikeZoom, .touch #strikeClose {
     width: 100%;
     margin-top: 8px;
   }

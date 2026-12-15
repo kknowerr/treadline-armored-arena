@@ -63,6 +63,7 @@ const assets = new Set([
   "mule.js",
   "client.js",
   "network-clock.js",
+  "orbital-camera.js",
   "motion.js",
   "map.js",
   "renderers/arena.js",

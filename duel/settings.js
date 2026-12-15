@@ -21,6 +21,7 @@ const defaults = {
   dash: "Space",
   autofire: "KeyT",
   training: "KeyP",
+  orbitalZoom: "KeyZ",
 };
 const names = {
   up: "Move up",
@@ -43,6 +44,7 @@ const names = {
   dash: "Dash",
   autofire: "Autofire on/off",
   training: "Training panel",
+  orbitalZoom: "Orbital wide view",
 };
 export function keyName(k) {
   return (
