@@ -1526,6 +1526,7 @@ body.inFlow {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: clamp(7px, 0.85vw, 18px);
     flex: 1;
+    min-height: min-content;
     max-height: min(63svh, 39vw, 780px);
   }
   #choicesGrid .tank {
@@ -3327,7 +3328,8 @@ body.inFlow {
       padding-block: 10px;
     }
     #draft {
-      min-height: 410px;
+      min-height: min-content;
+      flex: none;
     }
     #profile {
       min-width: 0;
@@ -3585,3 +3587,22 @@ body.inFlow {
 #nightOps #pilotHistory li { padding: 8px 0; border-bottom: 1px solid #ffffff25; }
 .rankWin { color: #86ebbd; }
 .rankLoss { color: #ffab93; }
+
+#nightOps #choices.modeList {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(5px,1vh,10px);
+}
+#nightOps #choices.modeList button {
+  height: clamp(48px, 9vh, 78px);
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 6px 10px;
+  text-align: left;
+  font-size: clamp(13px, 1.3vw, 17px);
+}
+#nightOps #choices.modeList svg { width: 34px; height: 30px; flex: none; }
+@media (max-width: 520px) {
+  #nightOps #choices.modeList button { padding: 4px; gap: 5px; line-height: 1.08; }
+  #nightOps #choices.modeList svg { width: 22px; height: 20px; }
+}
