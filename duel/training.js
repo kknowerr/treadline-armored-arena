@@ -50,6 +50,11 @@ export function setupTraining(send) {
       b.dataset.trainItem = id;
     }
   }
+  $("lessonStart").onclick = () => {
+    command({drill:true});
+    $("training").hidden = true;
+  };
+  $("lessonFree").onclick = () => command({free:true});
   $("trainReset").onclick = () => command({ reset: true });
   $("trainClear").onclick = () => command({ clearItems: true });
   $("trainClose").onclick = $("trainingToggle").onclick = toggleTraining;
@@ -82,7 +87,23 @@ export function updateTraining(state, self, target) {
     $("training").hidden = true;
     return;
   }
+  const run = view.drill, completed = view.completed || [];
+  const status = !run ? "" : run.status === "passed"
+    ? (run.saved ? "Passed · Saved to pilot" : "Passed · Session only")
+    : run.status === "retry" ? "Try again · Open training" :
+      run.hits + "/" + run.goal + (run.limit ? " · " + run.tries + "/" + run.limit + " shots" : "");
+  const label = (id, text) => {
+    if ($(id).textContent !== text) $(id).textContent = text;
+  };
+  label("lessonCount", completed.filter(DuelKit.pickable).length + " / " + DuelKit.tankIds.length + " DRILLS COMPLETE");
+  label("lessonTank", title(self.classId) + (completed.includes(self.classId) ? " ✓" : ""));
+  label("lessonGoal", view.lesson || "Choose a tank to start.");
+  label("lessonStart", run ? "Retry drill" : "Start drill");
+  $("lessonStart").disabled = !view.lesson;
+  $("lessonFree").hidden = !run;
+  $("rangeOptions").hidden = !!run;
   $("meter").textContent = [
+    ...(run ? [run.title + " · " + status, ...(run.status === "active" ? [view.lesson] : [])] : []),
     burst("Dealt", view.dealt),
     ...(view.taken.hits ? [burst("Taken", view.taken)] : []),
     "Destroyed " +
@@ -90,6 +111,7 @@ export function updateTraining(state, self, target) {
       (view.killTime ? " · last took " + seconds(view.killTime) : ""),
   ].join("\n");
   for (const { b, pressed, disabled } of buttons) {
+    if (b.dataset.trainTank) b.classList.toggle("cleared",completed.includes(b.dataset.trainTank));
     const s = { self, target, view };
     b.setAttribute("aria-pressed", !!pressed(s));
     b.disabled = disabled(s);

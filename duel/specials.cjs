@@ -237,6 +237,7 @@ function packUp(p, now) {
 }
 // Resolve the release angle immediately, ignoring cover, armor and falloff.
 function fireRail(r, p, hit, emit, now) {
+  let landed = false;
   const ms = Latency.lookback(p);
   const spec = Kit.demo.rail,
     cos = Math.cos(p.angle),
@@ -252,8 +253,12 @@ function fireRail(r, p, hit, emit, now) {
       along <= (spec.range * Kit.reach(p)) &&
       Math.abs(dy * cos - dx * sin) <= 30 + (spec.width * Kit.reach(p)) / 2
     )
+    {
       hit(r, t, spec.damage, t.x, t.y, false, { pierce: true, ult: true });
+      landed = true;
+    }
   }
+  r.training?.signal("railResult",landed);
   Hive.line(r, p, p.angle, (spec.range * Kit.reach(p)), (spec.width * Kit.reach(p)) / 2, spec.damage, emit);
   Walls.beam(r, p, p.angle, (spec.range * Kit.reach(p)), CRATERS.railgun);
 }
@@ -286,6 +291,7 @@ function stepPlayer(r, p, now, hit, emit) {
       )
         continue;
       hit(r, t, 70, t.x, t.y, false, { ult: empowered });
+      if (t.mule) continue;
       t.stunnedUntil = now + (empowered ? 1400 : 800) * Kit.duration(p);
       t.dashTicks = 0;
     }
@@ -434,7 +440,7 @@ function stepField(r, f, p, now, hit, emit) {
     for (const o of foes)
       if (distance(f, o) < radius) {
         // Finishing off a weak tank ignores its armor.
-        if (o.hp < o.maxHp * execute) hit(r, o, o.hp + o.bonusHp, f.x, f.y, false, { pierce: true });
+        if (o.hp < o.maxHp * execute) hit(r, o, o.hp + o.bonusHp, f.x, f.y, false, { pierce: true, execution: true });
         else hit(r, o, damage, f.x, f.y, true);
       }
     Hive.zone(r, p, f.x, f.y, radius, damage, emit, now);
@@ -497,8 +503,8 @@ function stepField(r, f, p, now, hit, emit) {
     now - f.born >= 650 &&
     caught.some((o) => distance(f, o) <= (Kit.demo.mine.trigger * Kit.reach(p)) + 30)
   ) {
-    for (const o of caught) hit(r, o, 82, f.x, f.y, true);
-    Hive.zone(r, p, f.x, f.y, f.radius, 82, emit, now);
+    for (const o of caught) hit(r, o, Kit.demo.mine.damage, f.x, f.y, true);
+    Hive.zone(r, p, f.x, f.y, f.radius, Kit.demo.mine.damage, emit, now);
     Walls.crater(r, f, CRATERS.mine);
     emit(r, { type: "explosion", x: f.x, y: f.y, radius: f.radius });
     f.end = now;

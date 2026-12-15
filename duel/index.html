@@ -22,7 +22,7 @@
             <div class="logo"><b>TREADLINE</b></div>
             <nav>
               <button class="active" id="home">Hangar</button><button id="intel">Tank Info</button
-              ><button id="friends">Friends · Account</button>
+              ><button id="friends">Friends · Account <span id="rankBadge" hidden></span></button>
             </nav>
             <div class="tools">
               <button
@@ -74,7 +74,7 @@
                 <div class="rosterHeading">
                   <h2>Tank Info</h2>
                   <div class="rule"></div>
-                  <div class="controls"><span id="index">15 TANKS</span></div>
+                  <div class="controls"><span id="index">17 TANKS</span></div>
                 </div>
                 <div id="track" role="group" aria-label="Tank roster"></div>
               </section>
@@ -122,26 +122,27 @@
             <aside id="patches">
               <div class="noteHead">
                 <h2>Patch notes</h2>
-                <time datetime="2026-12-13">13 DEC 2026</time>
+                <time datetime="2026-12-14">14 DEC 2026</time>
               </div>
               <div class="note">
                 <canvas id="patchArt" width="300" height="182" aria-hidden="true"></canvas>
                 <div>
-                  <h3>Enemy gear</h3>
-                  <p>See what opponents bought between rounds.</p>
+                  <h3>Back in rotation</h3>
+                  <p>Try Mirage’s bursting Decoy and Sapper’s tougher Rampart.</p>
                 </div>
               </div>
               <div class="note">
                 <svg viewBox="0 0 50 50" aria-hidden="true">
-                  <g stroke="currentColor" fill="none" stroke-width="2">
-                    <circle cx="25" cy="25" r="18" stroke-dasharray="20 8.27" transform="rotate(13 25 25)" />
-                    <circle cx="25" cy="25" r="14" opacity=".35" />
+                  <g fill="none" stroke="currentColor" stroke-width="2.8">
+                    <circle cx="25" cy="25" r="18"/>
+                    <circle cx="25" cy="25" r="10" opacity=".55"/>
+                    <path d="M25 1v12m0 24v12M1 25h12m24 0h12"/>
                   </g>
-                  <path d="M28 6 13 28H23L20 44 37 21H26Z" fill="currentColor" />
+                  <circle cx="25" cy="25" r="4" fill="currentColor"/>
                 </svg>
                 <div>
-                  <h3>Tesla changes</h3>
-                  <p>Grenades recharge in 8s. Capacitor adds up to 25% damage.</p>
+                  <h3>Training drills</h3>
+                  <p>Practice a signature move for every tank.</p>
                 </div>
               </div>
               <div class="note">
@@ -154,8 +155,8 @@
                   />
                 </svg>
                 <div>
-                  <h3>Match honors</h3>
-                  <p>The final scoreboard now highlights top performers.</p>
+                  <h3>Ranked duels</h3>
+                  <p>Open Friends · Account to queue for 1v1 or 2v2.</p>
                 </div>
               </div>
               <button id="notes">Full patch notes <i data-icon="forward"></i></button>
@@ -291,6 +292,13 @@
               <button id="restorePilot">Sign in</button>
             </div>
             <div id="profileMember" hidden>
+              <section id="league" hidden>
+                <strong id="elo"></strong>
+                <p>First to 5 · Random arena · Hard bots count. Leaving a live game forfeits the match for your team.</p>
+                <button id="queueSolo">Ranked 1v1</button>
+                <button id="queueDuo">Ranked 2v2</button>
+                <details><summary>Match history</summary><ol id="pilotHistory"></ol></details>
+              </section>
               <p>This key grants full access. Save it privately before signing out. Lost keys cannot be recovered.</p>
               <button id="showPilotKey">Show sign-in key</button>
               <button id="logoutPilot">Sign out</button>
@@ -427,8 +435,15 @@
         <strong>Training</strong><button id="trainClose">Close</button>
       </div>
       <p><a href="tanks.html" target="_blank" rel="noopener">Tank Info and sim data ↗</a></p>
+      <section id="lesson">
+        <small id="lessonCount"></small>
+        <strong id="lessonTank"></strong>
+        <p id="lessonGoal"></p>
+        <div><button id="lessonStart">Start drill</button><button id="lessonFree">Free practice</button></div>
+      </section>
       <h3>Your tank</h3>
       <div id="trainTank"></div>
+      <section id="rangeOptions">
       <h3>Target tank</h3>
       <div id="trainTarget"></div>
       <h3>Options</h3>
@@ -437,6 +452,7 @@
       <h3>Your items · free</h3>
       <button id="trainClear">Remove all items</button>
       <div id="trainItems"></div>
+      </section>
     </aside>
     <section id="roundEnd" hidden role="status">
       <h2 id="roundResult"></h2>

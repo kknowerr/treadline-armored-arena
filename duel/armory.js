@@ -102,7 +102,7 @@ export function showArmory(state, self, send, destroyedBy) {
       ? ""
       : "  ·  next round pays " + DuelKit.roundCredits(state.round + 1));
   if (ffa) {
-    const { killPay, deathPay, kills } = DuelKit.demo.ffa;
+    const { killPay, deathPay, kills } = DuelKit.ffaRules(state);
     document.getElementById("result").textContent = finished
       ? won ? "Victory" : "Match complete"
       : destroyedBy
@@ -147,10 +147,18 @@ export function showArmory(state, self, send, destroyedBy) {
   $("showTanks").onclick = () => page("tank");
   $("showShop").onclick = () => page("shop");
   page(panel.dataset.page);
+  if (state.ranked && finished) {
+    $("shopPage").hidden = $("tankPage").hidden = true;
+    const rank = state.rankResult;
+    $("balance").textContent = rank
+      ? "Ranked · " + rank.elo + " Elo (" + (rank.delta > 0 ? "+" : "") + rank.delta + ") · History in Friends · Account"
+      : "Ranked match complete · Return to the hangar for your rating and history.";
+  }
   $("editLoadout").hidden = finished || !self.ready;
   $("editLoadout").onclick = () => send({ type: "edit", round: state.round });
   if (!finished) showShop(panel, state, self, send);
   const ready = document.getElementById("ready");
+  ready.hidden = !!state.ranked && finished;
   ready.disabled = self.ready;
   ready.textContent = self.ready
     ? `Waiting for ${waiting === 1 ? "one player" : waiting + " players"}…`

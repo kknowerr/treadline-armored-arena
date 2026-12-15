@@ -371,6 +371,18 @@ function jink(r, p, mind, now) {
     return;
   }
 }
+// Mines drop at the hull. Cover remembered bush entrances and narrow
+// crossings when passing through them, without consulting hidden enemies.
+function mineSite(r, p, entrance) {
+  const reach = Kit.demo.mine.trigger;
+  if (r.fields.some(f => f.mode === "mine" && f.owner === p.id && gap(f,p) < 2 * reach)) return false;
+  if (entrance?.bush && gap(p,entrance) <= reach) return true;
+  const blocked = (x,y) => !arena.clear(p.x+x, p.y+y, 30, p.id);
+  for (const [x,y] of [[reach,0],[0,reach]]) {
+    if (blocked(x,y) && blocked(-x,-y) && !blocked(-y,x) && !blocked(y,-x)) return true;
+  }
+  return false;
+}
 // Abilities and items. "use" sends the same message a key press would.
 function useKit(r, p, mind, now, aim) {
   const t = mind.target,
@@ -595,6 +607,7 @@ function drive(r, p, now) {
     mind.stuck = gap(p, mind) < think / 15 && mind.heading !== null ? mind.stuck + 3 : 0;
     mind.x = p.x;
     mind.y = p.y;
+    const entrance = mind.seen;
     chooseTarget(p, mind, visible, now);
     if(r.mode!=="scrapyard")mind.heading = steer(r, p, mind, now);
     if (r.control) {
@@ -630,7 +643,11 @@ function drive(r, p, now) {
       mind.misjudgeUntil = now + 600 + Math.random() * 900;
     }
     if (p.siegeReadyAt) shell(r, p, mind, now);
-    else if (Math.random() < kit) useKit(r, p, mind, now, aim);
+    else if (Math.random() < kit) {
+      if (artillery && ready(p, "mine", now) && mineSite(r, p, entrance))
+        action(r, p, { type: "mine", life: p.life, angle: aim }, now);
+      else useKit(r, p, mind, now, aim);
+    }
   }
   // A hidden Mirage creeps in short bursts so it doesn't shimmer.
   const creep = (r.control && mind.heading===null) || p.fadeUntil > now && (!t || d > 220) && (now / 150) % 5 >= 2;
@@ -685,6 +702,7 @@ const flameReach = (p, now) =>
   p.meltdownUntil > now ? Kit.demo.flame.range + 30 : p.heat > 85 ? 140 : Kit.demo.flame.range - 40;
 // Runs before each combat tick.
 function step(r, now) {
+  if (r.ranked && r.phase === "finished") return;
   if (r.training) return;
   arena.use(r.map, r.walls);
   const bots = [...r.players.values()].filter((p) => p.bot);

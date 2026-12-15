@@ -77,13 +77,14 @@ const DuelMap = (() => {
     room.rotation.splice(room.rotation.indexOf(id), 1);
     return id;
   }
-  const lanes = { 1: [0], 2: [-85, 85], 3: [-150, 0, 150] };
+  const lanes = { 1: [0], 2: [-85, 85], 3: [-150, 0, 150],
+    4: [-360,-120,120,360], 5: [-480,-240,0,240,480], 6: [-600,-360,-120,120,360,600] };
   function spawnPoint(name, team, teamSize, lane) {
     if (name==="switchyard" || name==="scrapyard") {
       const pad=zoneLayout(name).west[lane], x=team?5000-pad.x:pad.x, y=pad.y;
       return {x,y,spawnX:x,spawnY:y};
     }
-    const offset = (arenas[name] || arenas.yard).spawn;
+    const offset = (maps[name]?.spawn || arenas.yard.spawn);
     const x = 2500 + (team ? offset : -offset);
     const y = 2500 + lanes[teamSize][lane];
     return { x, y, spawnX: x, spawnY: y };
@@ -140,6 +141,21 @@ const DuelMap = (() => {
     { x: 1130, y: 3220 },
     { x: 3870, y: 3220 },
   ];
+  // Two freight yards share a perimeter. The team layout has protected
+  // staging lanes. The free-for-all opens the outer ring for respawns.
+  const stacks = [
+    [1020,1540,290,75], [1430,1780,80,260], [1710,1260,80,280],
+    [1910,1870,300,70], [2170,1430,220,80], [2450,1770,100,220],
+    [1650,2300,260,80], [2110,2150,75,185], [2420,2420,160,160]
+  ];
+  const weeds = [[750,1240,210,150],[1300,2170,180,155],[1820,1590,195,160],
+    [2210,1970,170,145],[2260,2400,125,200]];
+  const depot = layout("Depot", "Wide approaches around the loading bays",4000,2800,1740,[780,1650],
+    [...stacks,[1050,1840,80,310],[1190,2350,95,300]],weeds);
+  const freight = layout("Freight", "A loop around the container stacks",4000,2800,1740,[780,1650],
+    [...stacks,[1000,1960,240,75],[910,2370,75,260]],weeds);
+  freight.spawns = mirrored([[650,1250,0,0],[1480,1270,0,0],[1990,2130,0,0],
+    [680,2180,0,0],[1260,1790,0,0]]).map(([x,y]) => ({x,y}));
   // Switchyard uses the same world origin as the other arenas.
   const world = ([x,y,...size]) => [1300+x,1700+y,...size];
   const points = coords => coords.map(world).map(([x,y]) => ({x,y}));
@@ -184,7 +200,7 @@ const DuelMap = (() => {
     west:[{x:750,y:2410},{x:750,y:2590},{x:900,y:2500}],
   };
   scrap.walls.unshift(...frame(scrap.bounds));
-  const maps = { ...arenas, range, field, switchyard: control, scrapyard: scrap };
+  const maps = { ...arenas, range, field, depot, freight, switchyard: control, scrapyard: scrap };
   // The objective layout for a map name. Defaults to the map in use.
   const zoneLayout = (name = map.name) => name === "scrapyard" ? scrap : control;
   function setGates(walls, levels, layout = walls.map === scrap ? scrap : control) {
@@ -396,7 +412,11 @@ const DuelMap = (() => {
   // border has no number. "rocks" false lets the segment pass Rock Walls.
   function hit(x, y, ex, ey, rocks = true) {
     let best = null;
+    const left = Math.min(x,ex), right = Math.max(x,ex),
+      top = Math.min(y,ey), bottom = Math.max(y,ey);
     for (const group of map.groups) {
+      if (group[0] > right || group[1] > bottom ||
+          group[0]+group[2] < left || group[1]+group[3] < top) continue;
       if ((rocks === "sight" && group[7]) || (!rocks && group[6])) continue;
       const found = touch(group, x, y, ex, ey);
       if (!found || (best && found.t >= best.t)) continue;

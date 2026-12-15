@@ -58,6 +58,19 @@ export function drawSapper(ctx, p, s, { body, dark, light }, rect) {
 
 // The Bunker: a ring of sandbags round the tank.
 export function drawBunker(ctx, p, s) {
+  if (DuelKit.fortified(p, s.rocks, s.serverTime)) {
+    ctx.save();
+    ctx.translate(p.x - s.camera.x, p.y - s.camera.y);
+    ctx.strokeStyle = HAZARD;
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 4; i++) {
+      ctx.rotate(Math.PI / 2);
+      ctx.beginPath();
+      ctx.arc(0, 0, 38, -0.34, 0.34);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   if (!(p.bunkerUntil > s.serverTime)) return;
   const x = p.x - s.camera.x,
     y = p.y - s.camera.y,

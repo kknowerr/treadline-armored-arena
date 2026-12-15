@@ -369,6 +369,8 @@ export const wreckColors = {
   warden: "#67ffae",
   lodestone: "#78b4ff",
   lancer: "#ef92ff",
+  sapper: "#f2c230",
+  mirage: "#b28cff",
   juggernaut: "#ff8265",
 };
 export function drawWreck(c, e, age, s) {
@@ -587,6 +589,29 @@ export function drawWreck(c, e, age, s) {
         },
         q * 0.7,
       );
+      break;
+    case "sapper":
+      // The last barricade breaks into striped blocks.
+      repeat(6, (i) => {
+        c.translate(20 + q * (i % 2 ? 42 : 64), 0);
+        c.rotate((i % 2 ? 1 : -1) * t * 2);
+        plate(0, 0, 24, 14, "#24252a");
+        plate(0, 0, 21, 10, "#907956");
+        for (let j = -1; j <= 1; j++) stroke(color, 3, 6*j-2, 4, 6*j+2, -4);
+      });
+      break;
+    case "mirage":
+      // Three fading images split off into the veil.
+      repeat(3, () => {
+        c.translate(68*q, 0);
+        c.rotate(-t * 2);
+        light(0, 0, 32, color, 0.7*(1-t));
+        for (let j = -2; j <= 2; j++) {
+          const offset = 7 * Math.sin(t * 13 + j);
+          plate(offset, 7*j, 38 - 6*Math.abs(j), 4*(1-t), color);
+        }
+        arc(25, "#efe3ff", 2, t*4, t*4 + Math.PI);
+      }, 0.5*t);
       break;
     case "juggernaut":
       repeat(

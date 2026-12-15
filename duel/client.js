@@ -75,6 +75,8 @@ let previous = performance.now(),
   retry = 400;
 let netClock = networkClock(), acceptSnapshot = snapshotGate();
 let hostHz = 0, tickPeak = 0, lastMeter = 0, painted = 0, received = 0;
+const meterEncoder = new TextEncoder();
+let receivedBytes = 0;
 function networkMeter(now) {
   if ($("networkMeter").hidden) return;
   painted++;
@@ -83,11 +85,12 @@ function networkMeter(now) {
   const rate = count => Math.round(count * 1000 / span);
   $("networkMeter").textContent = [
     rate(painted) + " FPS  ·  " + rate(received) + " updates/s",
+    (receivedBytes / span).toFixed(1) + " kB/s received",
     (ping || "…") + " ms ping  ·  " + netClock.jitter.toFixed(1) + " ms jitter",
     Math.round(netClock.delay) + " ms buffer  ·  " + pending.length + " pending",
     (hostHz || "…") + " Hz host  ·  " + tickPeak.toFixed(2) + " ms peak step",
   ].join("\n");
-  painted = received = 0;
+  painted = received = receivedBytes = 0;
   lastMeter = now;
 }
 addEventListener("keydown", e => {
@@ -99,7 +102,7 @@ addEventListener("keydown", e => {
   panel.hidden = !panel.hidden;
   panel.textContent = "Measuring connection…";
   lastMeter = performance.now();
-  painted = received = 0;
+  painted = received = receivedBytes = 0;
 }, true);
 const send = (m) => {
   if (ws?.readyState !== WebSocket.OPEN || ws.bufferedAmount > 65536)
@@ -597,6 +600,7 @@ function connect() {
     retry = Math.min(4000, retry * 2);
   };
   ws.onmessage = (e) => {
+    if (!$("networkMeter").hidden) receivedBytes += meterEncoder.encode(e.data).length;
     const m = JSON.parse(e.data),
       now = performance.now();
     if (social.receive(m, seat)) return;
@@ -643,6 +647,7 @@ function connect() {
     }
     if (!seat) return;
     if (m.type === "state") {
+      if (m.map === "freight" || m.map === "depot") m.players = m.players.map(DuelKit.expandPilot);
       updateState(m, now);
       return;
     }
@@ -736,7 +741,7 @@ function speed(p, serverTime) {
 }
 // Mirrors how the host applies one input, including dashes.
 function simulate(p, input, others, serverTime) {if(p.mule){
-    if(p.drive)driveMule(p,p.drive,input.x,-input.y,serverTime)
+    if(p.drive)driveMule(p,p.drive,input.x,-input.y)
     return
   }
   if(p.grabbed||p.tossEnd)return;
@@ -933,12 +938,13 @@ $("botLevel").onchange = () => {
   send({ type: "bot", level });
 };
 function showWaiting(m, self) {
-  const size = m.mode === "ffa" ? demo.ffa.seats : 2 * m.teamSize,
+  $("invite").parentElement.hidden = !!m.ranked;
+  const size = m.mode === "ffa" ? DuelKit.ffaRules(m).seats : 2 * m.teamSize,
     open = size - m.players.length,
     mine = m.players.filter((p) => p.team === self.team).length,
     isHost = m.host === seat.id && !m.live && !seat.spectator,
     seats = isHost && m.mode !== "relay" ? hostSeats : null;
-  $("botLevelRow").hidden = !seats;
+  $("botLevelRow").hidden = !seats || !!m.ranked;
   $("fillBots").hidden = !seats || open < 1;
   $("startMatch").hidden = !isHost || m.mode !== "ffa";
   const picking = m.players.some((p) => p.choosing);
@@ -961,12 +967,13 @@ function showWaiting(m, self) {
   showMatchup($("lineup"), m.players, seat.id, m.teamSize, seats, m.botLevel);
   $("switchTeam").hidden =
     m.live ||
-    seat.spectator || m.teamSize === 1 || m.players.length - mine >= m.teamSize;
+    m.ranked || seat.spectator || m.teamSize === 1 || m.players.length - mine >= m.teamSize;
   $("inviteHelp").textContent =
     (m.teamSize === 1
       ? "Send this link to your opponent. The duel starts when both players lock in."
       : `Send this link to the other players. The match starts when all ${size} players lock in.`) +
     (seats ? " Bots can fill any seat." : "");
+  if (m.ranked) $("inviteHelp").textContent = "Queued for ranked · Waiting for pilots. Filling with hard bots also counts toward Elo.";
   if (!m.live && !open && picking) $("status").textContent = "Waiting for tank selections…";
   if (!m.live && open > 0)
     $("status").textContent =
@@ -1098,6 +1105,14 @@ function hideRoundEnd() {
   roundEndUntil = 0;
 }
 $("roundSkip").onclick = () => (roundEndUntil = 0);
+for (const [button,teamSize] of [["queueSolo",1],["queueDuo",2]]) {
+  $(button).onclick = () => {
+    if (seat || lifecycleBusy || !send({type:"queueRanked",teamSize})) return;
+    lifecycleBusy = true;
+    buttons();
+    $("friendsDialog").close();
+  };
+}
 function enter(type, classId) {
   if (touch.on) goFullscreen();
   const code = $("code").value.trim().toUpperCase();
@@ -1391,7 +1406,7 @@ function updateCountdown(serverTime) {
 // Time left in the round, then how long until the storm closes.
 let stormSeen = false;
 function updateClock(local, serverTime, storm) {
-  const { time } = ffa() ? demo.ffa : demo.round,
+  const { time } = ffa() ? DuelKit.ffaRules(latest) : demo.round,
     { shrink, wait, close } = demo.storm,
     show = latest.phase === "fight" && latest.startsAt > 0 && !latest.training && !latest.control,
     left = storm
@@ -1822,6 +1837,7 @@ function render(now, elapsed) {
       : players.filter((p) => p.alive && !p.decoy && p.team === watched.team));
   drawTrail(players, now);
   const scene = {
+    rocks: end.rocks,
     touch: touch.on,
     reducedMotion: $("motion").checked,
     camera,
@@ -1994,7 +2010,7 @@ function render(now, elapsed) {
     ctx.fillRect(-22, -5, 44, 10);
     for (let i = 0; i < demo.saturation.cap; i++) {
       ctx.fillStyle = i < p.saturationStacks ? "#ffac46" : "#516273";
-      ctx.fillRect(-19 + i * 13, -3, 11, 6);
+      ctx.fillRect(-19 + i * 10, -3, 8, 6);
     }
     ctx.restore();
   }
@@ -2084,14 +2100,15 @@ function render(now, elapsed) {
      {key:"Top",name:["Minigun","Heavy twin","Missile pod"][h.fit[0]]},
      {key:"Bumper",name:["Hull","Front guns","Grappler"][h.fit[1]]||"Empty",wait:Math.ceil(h.front/60)},
      {key:"Rear",name:["Boosters","Trap layer","Smoke"][h.fit[2]]||"Empty",wait:Math.ceil(h.rear/60)},
-     {key:"Shield",name:["Arc","Dome","Split"][h.fit[3]]||"Empty"}])
+     {key:"Shield",name:["Arc","Dome","Split"][h.fit[3]]||"Empty"},
+     {key:"Hull",name:"Immune to displacement and stuns"}])
   }else updateControls(
     [
       ...(latest.control ? [latest.control.ot?"Overtime · Center":latest.control.stage?"Scrapyard":"Control Zones",local.credits+" credits"] : latest.training
         ? ["Training"]
         : [
             ffa()
-              ? "First to " + demo.ffa.kills
+              ? "First to " + DuelKit.ffaRules(latest).kills
               : "Round " + latest.round,
             ffa()
               ? local.kills + (local.kills === 1 ? " kill" : " kills")

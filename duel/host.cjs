@@ -235,6 +235,30 @@ const sockets = new WebSocketServer({
 const send = (ws, m) => {
   if (ws?.readyState === 1) ws.send(JSON.stringify(m));
 };
+// Ranked rooms are opt-in. A pilot can hold one ranked seat, including
+// during the ordinary reconnect grace period.
+let ratings;
+try { ratings = require("./ratings.cjs").open(); }
+catch (e) { console.error("Ranked queue unavailable:",e.message); }
+function profile(ws, detail) {
+  if (!ws?.contact?.account) return;
+  send(ws,{ type:"rating", profile:ratings?.profile(ws.contact.id), detail });
+}
+function settleRanked(room,reason) {
+  if (!room.ranked || room.settled || room.phase !== "finished") return;
+  try {
+    const pilots = ratings.settle(room,reason);
+    for (const p of pilots) {
+      const {elo,history} = ratings.profile(p.pilotId);
+      p.rankResult = {elo,delta:history[0].delta};
+      profile(p.ws);
+    }
+  } catch (e) {
+    room.settled=true;
+    console.error("Could not save ranked result:",e.message);
+    for (const p of seated(room)) profile(p.ws,"Result could not be saved. Ratings unchanged.");
+  }
+}
 // What a passed vote does to the room.
 const effects = {
   paused(room) {
@@ -245,6 +269,7 @@ const effects = {
   },
   resigned(room, team) {
     resign(room, team);
+    settleRanked(room,"resigned");
   },
   notice(room, result) {
     const m = { type: "voted", ...result };
@@ -264,12 +289,16 @@ function playerName(raw) {
 const seated = (room) => [...room.players.values()];
 const teamOf = (room, team) => seated(room).filter((p) => p.team === team);
 const seats = (room) =>
-  room.mode === "ffa" ? Kit.demo.ffa.seats : 2 * room.teamSize;
+  room.mode === "ffa" ? Kit.ffaRules(room).seats : 2 * room.teamSize;
 // A duel starts once every seat is taken. It then carries on short-handed for
 // as long as both teams have someone, and waits while anyone is disconnected.
 // Free-for-all starts when the host says so, needs only two tanks and never
 // waits for anyone who disconnects.
 function refresh(room) {
+  if (room.ranked && room.phase === "finished") {
+    room.started = room.live = true;
+    return;
+  }
   if (room.mode === "ffa") {
     if (seated(room).length < 2) room.live = false;
     const here = seated(room).filter(connected);
@@ -281,7 +310,7 @@ function refresh(room) {
   }
   const manned = [0, 1].every((team) => teamOf(room, team).length);
   if (!manned) room.live = false;
-  else if (!room.live && seated(room).length === seats(room) && !seated(room).some((p) => p.choosing)) {
+  else if (!room.live && (!room.ranked || seated(room).every(connected)) && seated(room).length === seats(room) && !seated(room).some((p) => p.choosing)) {
     room.live = true;
     if (room.mode !== "training") resetRound(room, true);
   }
@@ -294,7 +323,7 @@ function seat(room, player, team) {
   const taken = teamOf(room, team).map((p) => p.lane);
   player.team = team;
   player.teamSize = room.teamSize;
-  player.lane = [0, 1, 2, 3, 4].find((lane) => !taken.includes(lane));
+  player.lane = Array.from({length:room.teamSize},(_,i)=>i).find((lane) => !taken.includes(lane));
 }
 // Someone who fills a seat during a match plays from the next round, with the
 // credits their team has been paid so far.
@@ -332,7 +361,7 @@ function botCommand(room, player, m) {
     room.live = true;
     resetRound(room, true);
   }
-  if (Object.hasOwn(Bots.LEVELS, m.level)) {
+  if (!room.ranked && Object.hasOwn(Bots.LEVELS, m.level)) {
     room.botLevel = m.level;
     for (const p of seated(room)) if (p.bot) p.botLevel = m.level;
   }
@@ -381,6 +410,11 @@ function tellWaiting(room, detail) {
   }
 }
 function detach(room, player) {
+  if (room.ranked && room.live && room.phase !== "finished") {
+    room.held = room.vote = null;
+    resign(room,player.team);
+    settleRanked(room,"forfeit");
+  }
   room.players.delete(player.id);
   killOwned(room, player.id);
   if (!seated(room).some((p) => !p.bot)) {
@@ -418,7 +452,10 @@ sockets.on("connection", (ws) => {
       return;
     }
     if (!m || typeof m !== "object") return;
-    if (contacts.handle(ws, m, player ? room : null)) return;
+    if (contacts.handle(ws, m, player ? room : null)) {
+      if (["identify","accountCreate","friendRefresh"].includes(m.type)) profile(ws);
+      return;
+    }
     const error = (detail) => send(ws, { type: "error", detail });
     if (m.type === "ping") return send(ws, { type: "pong", sent: m.sent, ...timing });
     // Scrapyard is a solo trial: nobody else joins, watches or swaps teams.
@@ -449,21 +486,38 @@ sockets.on("connection", (ws) => {
       return;
     }
     if (!player) {
+      const ranked = m.type === "queueRanked";
+      if (ranked) {
+        if (!ratings) return error("Ranked is unavailable.");
+        if (!ws.contact?.account) return error("Sign in to queue for ranked.");
+        if (![1,2].includes(m.teamSize)) return error("Ranked supports 1v1 or 2v2.");
+        const pending = [...rooms.values()].filter(q => q.ranked && q.phase !== "finished");
+        if (pending.some(q => seated(q).some(p => p.pilotId === ws.contact.id)))
+          return error("You already have a ranked seat.");
+        const match = pending.find(q => !q.live && q.teamSize === m.teamSize &&
+          seated(q).length < seats(q) && seated(q).every(connected));
+        // Pair only by team size. Use identical settings for every queue entry.
+        m = {type:match ? "join" : "create",code:match?.code,mode:m.teamSize===2?"2v2":"duel",
+          map:"random",classId:m.classId,choose:true,botLevel:"hard",winTarget:5};
+      }
       if (!["create", "join", "resume"].includes(m.type)) return;
       if (m.type === "create") {
         let code;
         do {
           code = roomCode();
         } while (rooms.has(code));
+        const largeTeam = ["4v4","5v5","6v6"].includes(m.mode) ? Number(m.mode[0]) : 0;
         room = {
           code,
+          ranked,
+          onVictory: ranked ? settleRanked : undefined,
           players: new Map(),
           started: false,
           live: false,
-          teamSize: m.mode === "scrapyard" ? 3 : m.mode === "zones" ? ([3,4,5].includes(m.teamSize) ? m.teamSize : 3) : m.mode === "2v2" ? 2 : m.mode === "3v3" ? 3 : 1,
-          mode: ["zones", "scrapyard", "relay", "training", "ffa"].includes(m.mode) ? m.mode : "duel",
+          teamSize: largeTeam || (m.mode === "scrapyard" ? 3 : m.mode === "zones" ? ([3,4,5].includes(m.teamSize) ? m.teamSize : 3) : m.mode === "2v2" ? 2 : m.mode === "3v3" ? 3 : 1),
+          mode: m.mode === "ffa16" ? "ffa" : ["zones", "scrapyard", "relay", "training", "ffa"].includes(m.mode) ? m.mode : "duel",
           botLevel: Object.hasOwn(Bots.LEVELS, m.botLevel) ? m.botLevel : "normal",
-          map: m.mode === "scrapyard" ? "scrapyard" : m.mode === "zones" ? "switchyard" : m.mode === "training" ? "range" : m.mode === "ffa" ? "field" : "yard",
+          map: largeTeam ? "depot" : m.mode === "ffa16" ? "freight" : m.mode === "scrapyard" ? "scrapyard" : m.mode === "zones" ? "switchyard" : m.mode === "training" ? "range" : m.mode === "ffa" ? "field" : "yard",
           winTarget: Kit.winTargets.includes(m.winTarget) ? m.winTarget : 5,
           round: 1,
           phase: "fight",
@@ -483,9 +537,15 @@ sockets.on("connection", (ws) => {
       } else room = rooms.get(String(m.code).toUpperCase());
       if (!room)
         return error("Room not found. Create a new room or check the code.");
+      if (room.ranked && !ranked && m.type !== "resume")
+        return error("Join ranked from Friends · Account.");
       if (m.type === "resume") {
         player = [...room.players.values()].find((p) => p.token === m.token);
         if (!player) return error("Your seat expired. Join the room again.");
+        if (room.ranked && (!ws.contact?.account || ws.contact.id !== player.pilotId)) {
+          player = null;
+          return error("Sign in with the pilot who reserved this seat.");
+        }
         const previous = player.ws;
         player.ws = ws;
         if (previous && previous !== ws) previous.close();
@@ -514,6 +574,7 @@ sockets.on("connection", (ws) => {
         // picked a tank and players joining a live match enter as before.
         player.choosing = m.choose === true && !room.live && room.mode !== "training";
         player.name = contacts.callsign(ws, playerName(m.name));
+        if (ranked) player.pilotId = ws.contact.id;
         room.players.set(player.id, player);
         if (room.mode === "training") Training.start(room, player);
         if (room.live) joinLate(room, player);
@@ -561,6 +622,7 @@ sockets.on("connection", (ws) => {
       snapshot(room);
       return;
     }
+    if (room.ranked && (m.type === "team" || room.phase === "finished")) return;
     if (m.type === "team") {
       const team = 1 - player.team;
       if (

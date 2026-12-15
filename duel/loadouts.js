@@ -75,7 +75,7 @@ const DuelKit = (() => {
     }),
     // A short-range rivet gun that tears through walls and deployables.
     sapper: chassis(500, 220, 120, 12, 1500, ["FORTIFIED", "HUNKERED", "WALLED OFF"], {
-      first: ["Rampart", "rampart", 8000],
+      first: ["Rampart", "rampart", 7000],
       second: ["Tripwire", "tripwire", 10000],
       mode: ["Bunker", "bunker", 26000],
     }),
@@ -135,7 +135,7 @@ const DuelKit = (() => {
       "Last stand · 15% more armor class below one-third health",
     ],
     flanker: [340, "Crossfire · both hulls deal 25% more gun damage from behind the enemy turret"],
-    artillery: [330, "Saturation · each blast on the same enemy boosts the next by 8%, up to 24%. Stacks expire after 3s without a blast"],
+    artillery: [330, "Saturation · each blast on the same enemy boosts the next by 8%, up to 30%. Stacks expire after 3s without a blast"],
     scout: [
       280,
       "Long-range ballistics · retain at least 60% shot damage",
@@ -146,10 +146,10 @@ const DuelKit = (() => {
     hive: [330, "Relay · your drones see for you and your team"],
     flamer: [330, "Running Hot · Firing builds Heat, which cools after 0.4s idle. Above 60 grants +10% armor class and at 100 the stream locks for 1.5s. Scorch reduces healing by 12% per stack and fades one stack at a time. Stores two dashes"],
     warden: [330, "Field Medic · healing you give heals you for 25% of it"],
-    sapper: [330, "Salvage · a wall destroyed near you takes 2s off Rampart"],
+    sapper: [330, "Salvage · walls destroyed within 300 units take 3s off Rampart. Gain 10% resistance within 120 units of your Rampart"],
     lodestone: [330, "Grounded · nothing can push or pull you"],
     lancer: [330, "Overheat · the beam shuts off for 1s after 6s of holding fire"],
-    mirage: [330, "Opener · your first shot from stealth deals 25% more"],
+    mirage: [330, "Opener · first shot from Fade deals 40% more, other stealth shots open with 25% more"],
     juggernaut: [330, "Momentum · driving straight builds speed from 200 to 300 over 1.5s. Rams deal 0.4 × your speed. You can't fire above 270"],
   };
   for (const [id, c] of Object.entries(classes)) {
@@ -185,6 +185,7 @@ const DuelKit = (() => {
     // Free-for-all: the first to "kills" wins, or whoever leads after "time".
     // A destroyed tank returns after "respawn", or "idle" if its player is
     // still shopping, and can't be hurt for "protect" or until it attacks.
+    ffa16: { seats: 16, kills: 25, time: 600000 },
     ffa: {
       seats: 8,
       kills: 15,
@@ -300,9 +301,9 @@ const DuelKit = (() => {
     // It destroys anyone below the "execute" share of health outright.
     charge: { range: 200, radius: 150, fuse: 700, damage: 115, execute: 0.2 },
     volley: { windup: 250, interval: 75, recovery: 300 },
-    saturation: { bonus: 0.08, cap: 3, duration: 3000 },
+    saturation: { bonus: 0.08, cap: 4, maximum: 0.30, duration: 3000 },
     rocket: { range: 760, muzzle: 52, radius: 110.4 },
-    mine: { trigger: 76, radius: 118 },
+    mine: { trigger: 76, radius: 118, damage: 95 },
     // The loaded round bounces off cover for "time", with "bonus" more damage,
     // flying at "speed" times the usual round speed.
     ricochet: { time: 2000, bonus: 0.25, speed: 0.6 },
@@ -383,14 +384,14 @@ const DuelKit = (() => {
     // mines. Rocks, plates and Ramparts take the gun's wall share.
     rivet: { range: 360, deployables: 2 },
     // Rampart: one block "size" across, "range" ahead, up to "max" at a time.
-    rampart: { range: 90, size: 50, hp: 300, time: 20000, max: 3 },
+    rampart: { range: 90, size: 50, hp: 360, guard: 0.10, guardRange: 120, time: 20000, max: 3 },
     // Tripwire: two posts "length" apart across the aim, up to "range" ahead.
     // An enemy crossing the laser is slowed by "slow" and seen for "effect".
     tripwire: { range: 220, length: 260, time: 15000, slow: 0.3, effect: 2000 },
     // Bunker: rooted for "time", "armor" more armor class, rivets fly "reach" times as far.
     bunker: { time: 8000, armor: 0.4, reach: 2 },
     // Salvage: a wall destroyed within "radius" takes "refund" ms off Rampart.
-    salvage: { radius: 350, refund: 2000 },
+    salvage: { radius: 300, refund: 3000 },
     // Lodestone. A polarity mark lasts "time". Attract pulls red-marked tanks
     // within "range" by "pull". Repel pushes blue-marked tanks within "near" by
     // "push", and a tank driven into cover is stunned for "stun". Polar Flip
@@ -412,10 +413,10 @@ const DuelKit = (() => {
     // until you fire, and moving faster than "shimmer" of your speed, averaged
     // over "pace" ms, shows a shimmer. Ambush hides you fully for "time", then "shots" shots within
     // "window" deal "bonus" more. Opener: the first shot from stealth deals "bonus" more.
-    decoy: { time: 3000, radius: 34 },
+    decoy: { time: 3000, radius: 34, damage: 60, burst: 110 },
     fade: { time: 4000, shimmer: 0.5, pace: 400 },
     ambush: { time: 3000, shots: 3, bonus: 0.6, window: 3000 },
-    opener: { bonus: 0.25 },
+    opener: { bonus: 0.25, fade: 0.4 },
     // Juggernaut. Momentum builds speed from "min" to "max" over "build" ms of
     // driving straight; a turn of "turn" radians or more loses all of it. A ram
     // deals "ram" × speed and knocks the tank "knock" away, once per tank every
@@ -445,7 +446,7 @@ const DuelKit = (() => {
     apt: { time: 3000, bonus: 0.2, cone: Math.PI / 4 },
     // Assault Turbine: "dealt" damage within "window" gives "pen" for "time".
     assault: { dealt: 250, window: 5000, pen: 0.08, time: 4000 },
-    era: { cooldown: 7000 },
+    era: { minimum: 40, cooldown: 8000 },
     // HESH splash reaches tanks behind cover up to "thin" units thick, at "through" strength.
     heshBlast: { thin: 24, through: 0.5 },
     reserve: { shield: 50, time: 5000 },
@@ -512,7 +513,7 @@ const DuelKit = (() => {
     pincer: "Send your partner to a point up to 860 units away for 4s. It aims and fires on its own, then hunts enemies for 5s",
     flashover: "Sets all your oil on fire for 4s. 2s speed boost that lays more",
     rocket: "Rocket for 74 damage with a 110.4-unit splash radius",
-    mine: "Hidden mine for 82 damage that can't be shot. Up to 3 at once",
+    mine: "Hidden mine for 95 damage. Shots pass over it. Up to 3 at once",
     volley: "After 0.25s, fire four homing missiles 75ms apart for 27 damage each",
     siege: "Zooms out over the arena. Place 4 shots that land after 0.5s for 100 damage each",
     charge: "Sticks in line of sight. Trigger again or wait 8.5s for auto-detonation. Deals 115 damage and finishes targets below 20% HP",
@@ -538,7 +539,7 @@ const DuelKit = (() => {
     tether: "Link to the teammate nearest your aim for 5s. You take 30% of the damage they take",
     bulkhead: "Drop a wall of 3 plates ahead of you, 250 health each, for 8s",
     overhaul: "Heal every teammate within 400 for 180 and clear burn, slows, stuns, Cold and Scorch",
-    rampart: "Place a 300-health wall block ahead of you for 20s. Up to 3 at once",
+    rampart: "Place a 360-health wall block ahead of you for 20s. Up to 3 at once",
     tripwire: "Two posts with a laser between them for 15s. An enemy crossing it is slowed 30% and seen for 2s",
     attract: "After 250 ms, deal 25 damage to red-marked enemies within 450 and pull them up to 200 toward you over 300 ms",
     repel: "After 250 ms, push every enemy you've marked blue within 450 up to 250 away over 300 ms and slow them 25% for 0.7s. Into cover, it's stunned for 0.6s",
@@ -546,7 +547,7 @@ const DuelKit = (() => {
     lens: "For 3s your beam reaches 50% farther and keeps its ramp when you switch targets or lose sight",
     pane: "Place a 100-wide light pane within 150 for 4s. Your beams through it reach +25% peak damage in the same 2.5s, including Prism at full power, and deal +60% to map cover (+30% to deployed walls)",
     prism: "For 4s your beam splits into 3, each at full ramp",
-    decoy: "Send out a copy of your tank that drives forward for 3s. Enemies can't tell which is real until it's hit",
+    decoy: "Send out a copy of your tank that drives forward for 3s. Bursts on hit or expiry for 60 damage within 110 units",
     fade: "Invisible for up to 4s, until you fire. Moving faster than half speed shows a shimmer",
     ambush: "Fully invisible for 3s, then your next 3 shots deal 60% more",
     plow: "Your next ram within 5s pins the tank and carries it until you stop. Driven into cover, it's stunned for 0.8s and the cover is smashed",
@@ -575,7 +576,7 @@ const DuelKit = (() => {
       "Each gun hit adds 1% movement speed, up to 15% after 15 hits. Lost 3s after your last hit",
       "Utility",
     ],
-    sprint: ["Sprint Drive", 2, 4, "Dashes go 15% further and recharge 10% faster", "Utility"],
+    sprint: ["Sprint Drive", 2, 4, "Dashes go 15% further and recharge 10% faster. Move 6% faster above half health", "Utility"],
     smash: [
       "Smash & Dash",
       3,
@@ -626,7 +627,7 @@ const DuelKit = (() => {
       "Explosive Reactive Armor",
       3,
       6,
-      "Halve one incoming blast every 7s",
+      "Halve the next hit of 40+ damage before armor every 8s. Cannot prevent executions",
       "Sustain",
     ],
     aps: [
@@ -793,7 +794,10 @@ const DuelKit = (() => {
     1 - shares.reduce((left, share) => left * (1 - share), 1);
   // Armor class is the share of damage a tank ignores. Sources combine, so a
   // full build gets close to immunity but never reaches it.
-  const armor = (p, now = 0) =>
+  const fortified = (p, rocks, now) => p.classId === "sapper" && rocks?.some(k =>
+    k.kind === "rampart" && k.owner === p.id && k.hp > 0 && k.end > now &&
+    Math.hypot(k.x - p.x, k.y - p.y) <= demo.rampart.guardRange);
+  const armor = (p, now = 0, rocks) =>
     combine([
       classes[p.classId].armor,
       has(p, "bulwarkPlate") ? 0.15 : has(p, "fidelity") ? 0.07 : 0,
@@ -803,6 +807,7 @@ const DuelKit = (() => {
       p.capacitorUntil > now ? demo.capacitor.armor : 0,
       p.classId === "flamer" && p.heat > demo.heat.hot ? demo.heat.armor : 0,
       p.bunkerUntil > now ? demo.bunker.armor : 0,
+      fortified(p, rocks, now) ? demo.rampart.guard : 0,
     ]);
   // Only items give penetration. The combined total is subtracted from armor
   // class, which can go negative and add damage.
@@ -911,6 +916,7 @@ const DuelKit = (() => {
       (p.shrapnelSlowUntil > now ? 1 - demo.shrapnel.slow : 1) *
       (p.hammerReadied ? 1.12 : 1) *
       (has(p, "treads") ? 1.06 : 1) *
+      (p.hp > p.maxHp / 2 && (has(p, "sprint") || has(p, "smash")) ? 1.06 : 1) *
       (has(p, "turbine") ? 1.1 : 1) *
       (1 + hermesBonus(p, now)) *
       (now < p.breakdownUntil ? 1.15 : 1) *
@@ -961,13 +967,53 @@ const DuelKit = (() => {
       done: t === 1,
     };
   }
-  // Tanks taken out of play for now. Their kits stay so they can come back.
-  const retired = ["mirage", "sapper"];
+  // Stateless wire defaults for large arenas. Only public values are listed.
+  // Hidden scoreboard rows have no hull state, so never expand them.
+  const hullDefaults = Object.freeze({
+    ...Object.fromEntries((
+      "lossStreak credits frenzyUntil cloakUntil hermesStacks hermesUntil blitzStart blitzEnd " +
+      "stunnedUntil snaredUntil supplyUntil bonusHp guardHp barrierHp barrierUntil iceUntil icicles " +
+      "cold coldUntil vaultUntil vaultBoostUntil launchRechargeAt screenUntil heat overheatUntil " +
+      "flameAt scorch scorchUntil shockUntil litUntil meltdownUntil beamAt tetherUntil bunkerUntil " +
+      "repelSlowUntil tripUntil polUntil lanceAt lanceRamp lanceOffUntil lensUntil prismUntil " +
+      "fadeUntil ambushUntil ambushShots ambushShotsUntil pace momentum plowReady braceUntil " +
+      "stampedeUntil empUntil fixUntil assaultUntil shrapnelSlowUntil goopUntil feedbackUntil " +
+      "naniteUntil weakUntil weakAngle slamUntil slamX slamY electricUntil dashTicks dashAngle " +
+      "volleyEnd siegeReadyAt siegeRounds siegeEnd airUntil hopTicks hopX hopY rushUntil slowUntil " +
+      "stationBuff breachUntil seekingUntil incendiaryUntil firepowerStart firepowerUntil railReadyAt " +
+      "railUntil railFireAt miniSpin miniAngle burnUntil burnStacks angle bodyAngle trackTravel " +
+      "respawnAt spawnProtectedUntil shieldUntil capacitorUntil breakdownUntil capacitorAmp ampUntil " +
+      "grenadeRechargeAt lastProcessedInput"
+    ).split(" ").map(k => [k,0])),
+    hammerReadied:false, hammerEmpowered:false, blitzLock:null, bounceReady:false,
+    beamTarget:null, tetherTo:null, pol:null, polBy:null, lanceHits:null, plowTarget:null,
+    stampeding:false, thrusting:false, barrel:1, grenadeMode:"magnetic", grenadeCharges:2, launchCharges:3,
+  });
+  const statKeys = ["dealt","taken","healed","peak","ultimates","ultKills","scoringTicks","dps"];
+  function packPilot(p) {
+    const row = {};
+    for (const key in p) {
+      if (key === "matchStats") row.stats = statKeys.map(k => p.matchStats[k]);
+      else if (p[key] !== hullDefaults[key]) row[key] = p[key];
+    }
+    return row;
+  }
+  function expandPilot(row) {
+    if (!row.stats) return row;
+    const p = row.hidden && !Object.hasOwn(row,"x") ? {...row} : {...hullDefaults,...row};
+    p.matchStats = Object.fromEntries(statKeys.map((key,i) => [key,row.stats[i]]));
+    delete p.stats;
+    return p;
+  }
+  const largeFfa = { ...demo.ffa, ...demo.ffa16 };
+  const ffaRules = room => room.map === "freight" ? largeFfa : demo.ffa;
+  const retired = [];
   const pickable = (id) => typeof id === "string" && Object.hasOwn(classes, id) && !retired.includes(id);
   return {
     polarPoint,
     winTargets: [5, 10, 15, 30, 50, 100],
     classes,
+    ffaRules, packPilot, expandPilot,
     retired,
     pickable,
     tankIds: Object.keys(classes).filter(pickable),
@@ -988,7 +1034,7 @@ const DuelKit = (() => {
     hermesBonus,
     fits,
     inArena,
-    armor,
+    armor, fortified,
     penetration,
     parentItem, abilityCooldown, reach, duration, abilityPower, shieldCos,
     ultCooldown,

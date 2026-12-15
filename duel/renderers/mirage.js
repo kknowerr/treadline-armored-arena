@@ -67,7 +67,7 @@ export function drawMirageEvent(ctx, e, age, s) {
     ctx.lineWidth = 3;
     for (let i = 0; i < 3; i++) {
       ctx.beginPath();
-      ctx.arc(x, y, 20 + 50 * t + i * 9, 0, Math.PI * 2);
+      ctx.arc(x, y, (e.radius || 110) * (1 - (1 - t) ** 3) * (1 - i * 0.12), 0, Math.PI * 2);
       ctx.stroke();
     }
     ctx.restore();

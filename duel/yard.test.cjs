@@ -40,6 +40,7 @@ a.x=4200;step();assert.equal(z.damage[0],0)
 a.x=3500;z.shots=[{kind:1,x:4100,y:2500,speed:1650,a:0,life:30,dmg:215}];step()
 assert.equal(z.core.hp,3935.5);assert.equal(z.damage[0],64.5);assert.equal(a.maxHp,1440)
 C.resetRound(r,true);z=r.control;map.use(r.map,r.walls)
+assert.equal(a.mule,false)
 for(const load of [[20,0,0],[0,4,0],[0,0,3],[5,1,0],[5,1,0]]){
  a.cargo=load.slice();step()
 }
@@ -68,9 +69,10 @@ step(720)
 assert.equal(raw,80*12);assert.equal(alone-a.hp,20*Math.round(48*.92));C.applyDamage=original
 assert.ok(!z.core.charge)
 const {driveMule}=require('./motion.js')
-const chassis={a:0,v:0,up:[false,false,false]},pos={x:2450,y:2500}
-const run=(n,turn,gas)=>{while(n--)driveMule(pos,chassis,turn,gas,r.combatTime)}
+const chassis={a:0,v:0,up:[false,false,false]},pos={x:2450,y:2500,stunnedUntil:Infinity,snaredUntil:Infinity}
+const run=(n,turn,gas)=>{while(n--)driveMule(pos,chassis,turn,gas)}
 run(1,1,1);assert.ok(chassis.steer>0&&chassis.steer<1)
+assert.ok(chassis.a>0&&pos.x>2450)
 run(30,0,1);assert.equal(chassis.v,240)
 run(16,0,-1);assert.ok(chassis.v<0)
 run(30,0,-1);assert.equal(chassis.v,-240)

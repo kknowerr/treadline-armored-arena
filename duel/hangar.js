@@ -37,13 +37,19 @@ const svg = (n) =>
 document
   .querySelectorAll("#nightOps [data-icon]")
   .forEach((e) => e.insertAdjacentHTML("afterbegin", svg(e.dataset.icon)));
-const modes = ["1v1 Duel", "2v2 Team Duel", "3v3 Team Duel", "Free-for-all", "Relay Hunt", "Training", "Control Zones", "Scrapyard"];
+const modes = ["1v1 Duel", "2v2 Team Duel", "3v3 Team Duel", "Free-for-all", "Relay Hunt", "Training", "Control Zones", "Scrapyard", "4v4 Team Duel", "5v5 Team Duel", "6v6 Team Duel", "FFA 16"];
 function modeBadge(n) {
   const wrap = (art) =>
     '<svg viewBox="0 0 64 52" aria-hidden="true" fill="currentColor" stroke-linejoin="round" stroke-linecap="round">' +
     art +
     "</svg>";
   const mirror = (art) => '<g transform="translate(64 0) scale(-1 1)">' + art + "</g>";
+  if (n === 11) return modeBadge(3);
+  if (n >= 8) {
+    const dots = Array.from({length:n-4},(_,i) =>
+      '<circle cx="'+(i%2?18:7)+'" cy="'+(14+Math.floor(i/2)*12)+'" r="4.4"/>').join("");
+    return wrap(dots+mirror(dots)+'<path d="M31 6h2v40h-2z"/>');
+  }
   // Scrapyard: a gear behind a wrench.
   if (n === 7) return wrap('<g fill="none" stroke="currentColor" stroke-width="4"><circle cx="32" cy="26" r="12"/><path d="M32 6v6M32 40v6M12 26h6M46 26h6M18 12l4 4M42 36l4 4M18 40l4-4M42 16l4-4"/></g><circle cx="32" cy="26" r="5"/>');
   if (n === 6) return wrap('<path d="M32 3v46M11 26h42" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="26" r="16" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="32" cy="26" r="7"/>');
@@ -101,7 +107,7 @@ function modeBadge(n) {
   );
 }
 
-const rules = ["duel", "2v2", "3v3", "ffa", "relay", "training", "zones", "scrapyard"];
+const rules = ["duel", "2v2", "3v3", "ffa", "relay", "training", "zones", "scrapyard", "4v4", "5v5", "6v6", "ffa16"];
 const roles = {
   soldier: "Frontline",
   tesla: "Area control",
@@ -253,7 +259,7 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
     });
   });
   function selectMode(n) {
-    $("matchLength").hidden = n === 3 || n >= 5;
+    $("matchLength").hidden = n === 3 || (n >= 5 && n <= 7) || n === 11;
     const b = $("mode");
     b.value = rules[n];
     b.innerHTML = modeBadge(n) + "<span>" + modes[n] + "</span>" + svg("down");
@@ -338,7 +344,10 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
   }
   function modePicker() {
     modal("Hangar", "Game mode", '<div id="choices"></div>');
-    modes.forEach((name, i) => {
+    $("choices").classList.add("modeList");
+    // Keep the protocol order stable while grouping related sizes together.
+    [0,1,2,8,9,10,3,11,6,4,7,5].forEach(i => {
+      const name = modes[i];
       const b = document.createElement("button");
       b.type = "button";
       b.setAttribute("aria-pressed", rules[i] === $("mode").value);
@@ -449,11 +458,17 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
   }
   function notes() {
     modal(
-      "13 December 2026",
+      "14 December 2026",
       "Patch notes",
       `
- <div class="row"><b>Artillery · Saturation</b><p>Hit the same enemy again within 3s for 8% more blast damage per stack, up to 24%. Watch the three marks under your target. Volley launches after 0.25s and recharges in 9s. Rockets splash farther and Orbital Strike lands after 0.5s.</p></div>
- <div class="row"><b>Between rounds</b><p>Check enemy gear in the shop. Cancel ready to change your tank or purchases while others are deciding. Sapper and Mirage are out of rotation.</p></div>
+ <div class="row"><b>Scrapyard · Mule</b><p>Keep driving through pushes, pulls, swaps, stuns and roots. The Mule still takes damage.</p></div>
+ <div class="row"><b>Sapper and Mirage return</b><p>Sapper takes 10% less damage near a friendly Rampart they built. Mirage’s Decoy bursts for 60 damage on hit or expiry. The first shot from Fade hits 40% harder.</p></div>
+ <div class="row"><b>Training drills</b><p>Pick a tank in the Training panel and start its drill. Sign in to keep your checkmarks across devices.</p></div>
+ <div class="row"><b>Ranked duels</b><p>Open Friends · Account to queue for 1v1 or 2v2. Ratings start at 1000. Hard bots count toward Elo. Leaving a live ranked match forfeits it for your team.</p></div>
+ <div class="row"><b>Two larger arenas</b><p>Play 4v4, 5v5 or 6v6 on Depot. Race to 25 kills on Freight in FFA 16. Press F3 during a match to see incoming data use.</p></div>
+ <div class="row"><b>Artillery · Saturation</b><p>Mines deal 95 damage. Chain blasts within 3s for up to 30% more damage. Watch the four marks under your target.</p></div>
+ <div class="row"><b>Defensive gear</b><p>Reactive Armor halves hits of 40 or more every 8s. Sprint Drive and Smash &amp; Dash add 6% movement speed above half health.</p></div>
+ <div class="row"><b>Between rounds</b><p>Check enemy gear in the shop. Cancel ready to change your tank or purchases while others are deciding.</p></div>
  <div class="row"><b>Lodestone and Juggernaut</b><p>Both magnetic abilities reach 450. Attract deals 25 damage. Repel slows by 25% for 0.7s. Brace heals 40 and doubles gun damage.</p></div>
  <div class="row"><b>Cooldowns and damage</b><p>Soldier’s Cut reaches 10% less and recharges in 6.5s. Shield takes 11s. Mountaineer’s base gun DPS falls 6%. Tracker’s Mark takes 10s and Bouncing Round lasts 2s at 60% speed. Tesla grenades take 8s and Capacitor caps at +25% damage. Gunner’s station heals 10% less and its minigun lasts 6s. Scorch now fades in stages.</p></div>
  <div class="row"><b>Line of sight</b><p>Enemies behind cover disappear from your screen and minimap until you or a teammate can see them.</p></div>
@@ -533,7 +548,7 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
     });
     control.addEventListener("pointerleave", () => control.style.removeProperty("--pointer"));
   }
-  drawTile($("patchArt"), "gunner");
+  drawTile($("patchArt"), "mirage");
 
   $("friends").onclick = () => {
     $("friends").classList.remove("invited");

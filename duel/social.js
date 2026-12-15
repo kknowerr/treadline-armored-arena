@@ -44,6 +44,27 @@ export function friends(send) {
   $("requestFriend").onclick = () =>
     send({ type: "friendRequest", id: $("friendCode").value });
   function receive(m, seat) {
+    if (m.type === "rating") {
+      const p = m.profile;
+      $("rankBadge").hidden = $("league").hidden = !p;
+      if (m.detail) status(m.detail);
+      if (!p) return true;
+      $("rankBadge").textContent = p.elo;
+      $("elo").textContent = "Ranked · " + p.elo + " Elo";
+      const history = $("pilotHistory");
+      history.replaceChildren();
+      if (!p.history.length) history.textContent = "No ranked matches yet.";
+      for (const row of p.history) {
+        const li = document.createElement("li"), result = document.createElement("b");
+        result.textContent = (row.win ? "Win " : "Loss ") + (row.delta>0?"+":"") + row.delta;
+        result.className = row.win ? "rankWin" : "rankLoss";
+        const date = new Date(row.date).toLocaleDateString();
+        li.append(result," · "+row.elo+" Elo · "+date+" · "+(DuelMap.arenas[row.map]?.title || row.map),
+          document.createElement("br"),row.tank+" vs "+row.opponents.join(" + ")+" · "+row.damage+" damage · "+row.reason);
+        history.append(li);
+      }
+      return true;
+    }
     if (m.type === "accountStatus") {
       restoring = "";
       status(m.detail);

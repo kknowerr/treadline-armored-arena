@@ -125,7 +125,7 @@ function simulation(id) {
     el("table", {}, ...vs.map(([foe, v]) => el("tr", {}, el("td", { textContent: name(foe) }), el("td", { className: "n", textContent: v + "%" }), el("td", {}, bar(v, v < 50))))),
     el("h2", { textContent: "Items" }),
     el("div", { className: "items" }, items("Helps most", t.best), items("Helps least", t.worst, true)),
-    el("p", { className: "note", textContent: "Win rate with the item minus without it, at the same credit budget." }),
+    el("p", { className: "note", textContent: sim.itemNote || "Win rate with the item minus without it, at the same credit budget." }),
     el("p", { className: "note", textContent: `${sim.note} ${sim.duels.toLocaleString()} duels · build ${sim.build} · ${sim.date}` }),
   ];
 }

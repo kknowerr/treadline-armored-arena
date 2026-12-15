@@ -27,6 +27,10 @@ const Juggernaut = require("./juggernaut.cjs");
 const CRATERS = DEMO.wall.craters;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const broadcast = (r, o, confirmTo, incoming) => {
+  if (r.training?.view?.drill && ["ignite","snare","pickHit","droneShot","plowed"].includes(o.type))
+    r.training.signal(o.type);
+  if (r.training && o.type === "ability" && o.name === "relay" && r.training.player.cooldowns.pincer)
+    r.training.signal("flankSwap");
   const msg = JSON.stringify(o);
   for (const p of r.players.values())
     if (p.ws?.readyState === 1 && p.ws.bufferedAmount < 65536) p.ws.send(p === confirmTo ? JSON.stringify({ ...o, confirmed: true, incoming }) : msg);
@@ -43,7 +47,7 @@ function playerPublic(p) {
     name: p.name,
     team: p.team,
     classId: p.classId,
-    ...(p.choosing && { choosing: true }),
+    choosing: p.choosing || undefined,
     lossStreak: p.lossStreak,
     credits: p.credits,
     bot: p.bot,
@@ -194,7 +198,7 @@ const eyes = (r, p) =>
 // In free-for-all, nothing farther away than this is sent: it is off screen.
 const FAR = 1700;
 const near = (r, viewer, o) =>
-  r.mode !== "ffa" ||
+  (r.mode !== "ffa" && r.map !== "depot") ||
   viewer.siegeReadyAt > 0 ||
   Math.hypot(o.x - viewer.x, o.y - viewer.y) < FAR;
 // Hive drones and a tripped Tripwire show a tank to the other team.
@@ -244,7 +248,7 @@ function seenBy(r, viewer, p, now, pub) {
       alive,
       life,
       ready,
-      ...(state.choosing && { choosing: true }),
+      choosing: state.choosing,
       matchStats: state.matchStats,
       hidden: true,
     };
@@ -253,7 +257,7 @@ function seenBy(r, viewer, p, now, pub) {
     p.team === viewer.team ||
     !p.alive ||
     (r.phase && r.phase !== "fight") ||
-    (!unseen(p, viewer, r.fields, now) && inSight(r, viewer, p, now)) ||
+    (near(r, viewer, p) && !unseen(p, viewer, r.fields, now) && inSight(r, viewer, p, now)) ||
     revealed(r, viewer, p, now)
   )
     return state;
@@ -284,6 +288,7 @@ function snapshot(r, now = Date.now()) {
     phase: r.phase || "fight",
     round: r.round || 1,
     winTarget: r.winTarget || 5,
+    ranked: r.ranked || undefined,
     winner: r.winner,
     resigned: r.resigned ?? null,
     startsAt: r.startsAt || 0,
@@ -321,6 +326,15 @@ function snapshot(r, now = Date.now()) {
   // Build each tank's public state once, not once per viewer: in an 8-player
   // free-for-all this was 64 large objects every snapshot.
   const pub = new Map(tanks(r).map((q) => [q, playerPublic(q)]));
+  const compact = r.map === "freight" || r.map === "depot";
+  const packed = new Map();
+  function encode(row) {
+    // A hidden FFA row has only scoreboard fields. Never reuse one
+    // viewer's private marks or a visible hull for another viewer.
+    const key = row.hidden && r.mode === "ffa" ? row.id : row;
+    if (!packed.has(key)) packed.set(key, Kit.packPilot(row));
+    return packed.get(key);
+  }
   for (const [p, ws, spectating] of views) {
     if (!p || ws?.readyState !== 1 || ws.bufferedAmount >= 65536) continue;
     const viewer = eyes(r, p),
@@ -332,7 +346,7 @@ function snapshot(r, now = Date.now()) {
       : undefined;
     const fields = r.fields.filter(
       (f) =>
-        near(r, viewer, f) &&
+        (near(r, viewer, f) || (r.map === "depot" && ours(f.owner))) &&
         // Only Scout tracks its device when the carrier is behind cover.
         ((f.mode === "charge" && f.owner === p.id && !spectating) ||
           (ours(f.owner) &&
@@ -352,9 +366,10 @@ function snapshot(r, now = Date.now()) {
           near(r, viewer, o.wing) && (o.team === viewer.team ||
             (!(o.cloakUntil > now) && !unseen(o.wing, viewer, r.fields, now))))
           .map(o => Flanker.view(o, viewer, now)),
+        ...(!spectating && p.rankResult && {rankResult:p.rankResult}),
         ...(shopping(r, p) && { purchases: p.purchases }),
         ...(spectating && { spectating }),
-        ...(r.mode === "ffa" && {
+        ...((r.mode === "ffa" || r.map === "depot") && {
           bullets: r.bullets.filter((b) => near(r, viewer, b)),
           missiles: r.missiles.filter((m) => near(r, viewer, m)),
           grenades: r.grenades.filter((g) => near(r, viewer, g)),
@@ -362,7 +377,7 @@ function snapshot(r, now = Date.now()) {
           decoys: (r.decoys || []).filter((d) => near(r, viewer, d)).map(decoyPublic),
           hive: (r.hive || []).filter((d) => near(r, viewer, d)).map(({ id, kind, owner, team, x, y, hp, maxHp, angle, screen }) => ({ id, kind, owner, team, x, y, hp, maxHp, angle, screen })),
         }),
-        players,
+        players: compact ? players.map(encode) : players,
         fields,
         ping: !spectating && p.ping?.until > now ? p.ping : null,
       }),
@@ -578,7 +593,7 @@ function applyDamage(
   x,
   y,
   blast = false,
-  { pen = 0, pierce = false, by = null, incoming, ult = false, ability = false, nanite = false, now = Date.now() } = {},
+  { pen = 0, pierce = false, by = null, incoming, ult = false, ability = false, nanite = false, execution = false, now = Date.now() } = {},
 ) {
   if (
     !p.alive ||
@@ -605,7 +620,7 @@ function applyDamage(
     const { bonus, cap, duration } = DEMO.saturation;
     const mark = by.saturation.get(p);
     const stacks = mark?.until > now && mark.life === p.life ? mark.stacks : 0;
-    amount *= 1 + stacks * bonus;
+    amount *= 1 + Math.min(DEMO.saturation.maximum, stacks * bonus);
     by.saturation.set(p, { stacks: Math.min(cap, stacks + 1), until: now + duration, life: p.life });
   }
   // A Warden's Tether moves part of the damage onto the Warden.
@@ -619,7 +634,7 @@ function applyDamage(
   }
   // Brace takes a share off everything.
   if (p.braceUntil > now) amount *= 1 - DEMO.brace.cut;
-  if (blast && Kit.has(p, "era") && !(p.cooldowns.era > now)) {
+  if (!execution && amount >= DEMO.era.minimum && Kit.has(p, "era") && !(p.cooldowns.era > now)) {
     amount *= 0.5;
     p.cooldowns.era = now + DEMO.era.cooldown;
   }
@@ -629,7 +644,7 @@ function applyDamage(
       without = Kit.armor({ ...p, capacitorUntil: 0 }, now);
     p.capacitorAmp = Math.min(max, p.capacitorAmp + taken(without) * (p.breakdownUntil > now ? breakdownPerPoint : perPoint));
   }
-  if (!nanite) amount = Math.max(1, Math.round(taken(Kit.armor(p, now))));
+  if (!nanite) amount = Math.max(1, Math.round(taken(Kit.armor(p, now, r.rocks))));
   // Arena guard goes first, then item shields, then supply health, then the hull.
   const guarded = Math.min(p.guardHp, amount),
     shielded = Math.min(p.barrierHp, amount - guarded),
@@ -688,7 +703,7 @@ const hitBy =
   (r, p, amount, x, y, blast, options) =>
     applyDamage(r, p, amount, x, y, blast, { ability, now: r.combatTime, ...options, by: owner });
 function scoreKill(r, p, by, now) {
-  const { kills, killPay, deathPay } = DEMO.ffa;
+  const { kills, killPay, deathPay } = Kit.ffaRules(r);
   p.deaths++;
   p.credits += deathPay;
   leaveField(p, now);
@@ -743,7 +758,7 @@ function stepFfa(r, now) {
     if (now >= r.rematchAt) resetRound(r, true);
     return;
   }
-  if (now >= r.startsAt + DEMO.ffa.time) return finishFfa(r, now);
+  if (now >= r.startsAt + Kit.ffaRules(r).time) return finishFfa(r, now);
   for (const p of tanks(r)) {
     const { respawn: wait, idle } = DEMO.ffa,
       due = p.ready ? p.respawnAt : p.respawnAt + idle - wait;
@@ -769,6 +784,7 @@ function checkRound(r) {
     p.ready = false;
     p.queue.length = 0;
   }
+  if (r.phase === "finished") r.onVictory?.(r, "victory");
 }
 // A team that resigns loses the match on the spot.
 function resign(r, team) {
@@ -843,7 +859,9 @@ function respawn(p, keep, map) {
 const shopping = (r, p) =>
   (r.control && r.phase === "fight" && arena.atShop(p,r.control.ot,arena.zoneLayout(r.map))) ||
   r.phase === "buy" || (r.mode === "ffa" && r.phase === "fight" && !p.alive);
-function shopAction(r, p, m) {if(r.control?.stage&&r.control.stage!=="gather")return;
+function shopAction(r, p, m) {
+  if (r.ranked && r.phase === "finished") return;
+  if(r.control?.stage&&r.control.stage!=="gather")return;
   if (r.control && r.phase==="fight" &&
       (m.type!=="buy" || m.life!==p.life || !r.control.elapsed)) return;
   if (
@@ -901,6 +919,7 @@ function shopAction(r, p, m) {if(r.control?.stage&&r.control.stage!=="gather")re
   }
 }
 function checkReady(r) {
+  if (r.ranked && r.phase === "finished") return;
   const here = tanks(r).filter((t) => r.mode !== "ffa" || connected(t));
   if (["buy", "finished"].includes(r.phase) && here.every((t) => t.ready))
     resetRound(r, r.phase === "finished");
@@ -1061,9 +1080,11 @@ function action(r, p, m, now = Date.now()) {if(p.toss||p.mule||p.grabbed&&m.type
     if (Kit.tooFast(p, now)) return;
     p.lastShot = late < 25 ? now - late : now;
     p.barrel *= -1;
+    const fadeShot = r.training && p.fadeUntil > now;
     Ballistics.shoot(
       r, p, now, p, false,
       p.classId === "mirage" ? Mirage.shotBonus(p, now) : p.braceUntil > now ? Kit.demo.brace.gun : 1,
+      fadeShot,
     );
     broadcast(r, { type: "shot", id: p.id });
     if (p.classId === "mountaineer") {
@@ -1304,7 +1325,10 @@ function tick(r, now) {
           Math.hypot(o.x - p.x, o.y - p.y) <= DEMO.cut.reach * Kit.reach(p) &&
           Math.cos(a) >= Math.cos(DEMO.cut.halfAngle * Kit.reach(p))
         )
+        {
           hitBy(p)(r, o, 120);
+          r.training?.signal("cutHit");
+        }
       }
       if (p.alive) Hive.arc(r, p, p.cutAngle, DEMO.cut.reach * Kit.reach(p), DEMO.cut.halfAngle * Kit.reach(p), 120, broadcast, now);
       if (p.alive)
@@ -1396,7 +1420,7 @@ function tick(r, now) {
   for (const p of r.players.values())
     if (p.alive && p.classId === "flanker") Flanker.step(r, p, now);
   Juggernaut.step(r, now, hitBy, broadcast);
-  Mirage.step(r, now);
+  Mirage.step(r, now, broadcast);
   stepStorm(r, now);
   for (const p of r.players.values()) Latency.record(p, now);
   Ballistics.step(r, now, applyDamage, broadcast);
@@ -1466,7 +1490,8 @@ function tick(r, now) {
             y: struck.y,
             full: since <= dodge,
           });
-        if (since > dodge)
+        if (since > dodge) {
+          r.training?.signal("missileHit");
           hitBy(owner)(
             r,
             struck,
@@ -1475,6 +1500,7 @@ function tick(r, now) {
             m.y,
             true,
           );
+        }
       }
       broadcast(r, {
         type: "explosion",
@@ -1546,6 +1572,7 @@ function tick(r, now) {
         if (Math.hypot(target.x - f.x, target.y - f.y) > f.radius + 30)
           continue;
         hitBy(owner)(r, target, 100, f.x, f.y, true, { ult: true });
+        if (target.mule) continue; // Orbital damage still lands.
         const angle = Math.atan2(target.y - f.y, target.x - f.x);
         arena.slide(
           target,

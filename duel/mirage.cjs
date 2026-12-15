@@ -50,7 +50,7 @@ function shotBonus(p, now) {
   let bonus = 1;
   const stealth = p.fadeUntil > now || p.ambushUntil > now || p.cloakUntil > now;
   if (stealth && !p.openerSpent) {
-    bonus *= 1 + OPENER.bonus;
+    bonus *= 1 + (p.fadeUntil > now ? OPENER.fade : OPENER.bonus);
     p.openerSpent = true;
   }
   if (p.ambushShots > 0 && p.ambushShotsUntil > now) {
@@ -62,9 +62,12 @@ function shotBonus(p, now) {
 }
 
 // Decoys drive straight on at a Mirage's speed and slide along cover.
-function step(r, now) {
+function step(r, now, emit) {
   if (!r.decoys?.length) return;
-  r.decoys = r.decoys.filter((d) => d.end > now && r.players.get(d.owner)?.alive);
+  for (const d of [...r.decoys]) {
+    if (d.end <= now) burst(r, d, emit, now);
+  }
+  r.decoys = r.decoys.filter(d => r.players.get(d.owner)?.alive);
   const run = Kit.classes.mirage.speed * STEP,
     tanks = [...r.players.values()].filter((t) => t.alive),
     // Tanks stop a Decoy, as they would the tank, but it can always drive clear.
@@ -87,4 +90,19 @@ function step(r, now) {
   }
 }
 
-module.exports = { use, step, shotBonus };
+// Remove before applying damage so overlapping projectiles cannot pop it twice.
+function burst(r, d, emit, now) {
+  if (!r.decoys?.includes(d)) return;
+  r.decoys = r.decoys.filter(other => other !== d);
+  d.alive = false;
+  const by = r.players.get(d.owner);
+  if (!by?.alive) return;
+  emit?.(r, { type: "decoyPop", id: d.id, owner: d.owner, x: d.x, y: d.y, radius: DECOY.burst });
+  const { applyDamage } = require("./combat.cjs");
+  for (const target of r.players.values()) {
+    if (target.alive && target.team !== d.team && Math.hypot(target.x-d.x,target.y-d.y) <= DECOY.burst)
+      applyDamage(r,target,DECOY.damage,d.x,d.y,true,{ by, now, ability:true });
+  }
+}
+
+module.exports = { use, step, shotBonus, burst };

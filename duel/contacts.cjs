@@ -10,7 +10,7 @@ const players = new Map(
   (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : []).map(
     (p) => [
       p.id,
-      { id: p.id, account: p.account, verifier: p.verifier, friends: new Set(p.friends), requests: new Set(p.requests) },
+      { id: p.id, drills: p.drills || [], account: p.account, verifier: p.verifier, friends: new Set(p.friends), requests: new Set(p.requests) },
     ],
   ),
 );
@@ -22,7 +22,7 @@ function save() {
     .filter((p) => p.account || p.friends.size || p.requests.size || requestedBy.has(p.id))
     .map((p) => ({
       id: p.id,
-      account: p.account, verifier: p.verifier,
+      account: p.account, verifier: p.verifier, drills: p.drills || [],
       friends: [...p.friends],
       requests: [...p.requests],
     }));
@@ -53,10 +53,10 @@ function sync(p) {
 // Whether an invited friend would get a seat, perhaps a bot's.
 function canJoin(room) {
   const seated = [...room.players.values()];
-  if (room.training) return false;
+  if (room.training || room.ranked) return false;
   if (seated.some((p) => p.bot)) return true;
   return room.mode === "ffa"
-    ? seated.length < Kit.demo.ffa.seats
+    ? seated.length < Kit.ffaRules(room).seats
     : !room.started && seated.length < 2 * room.teamSize;
 }
 function handle(ws, m, room) {
@@ -175,4 +175,14 @@ function callsign(ws, guest) {
   const taken = [...players.values()].some(p => p.account?.toLowerCase() === guest.toLowerCase());
   return taken ? "Guest " + guest.slice(0, 10) : guest;
 }
-module.exports = { handle, disconnect, callsign };
+function completeDrill(ws, id) {
+  const p = ws?.contact;
+  if (!p?.account || !Kit.pickable(id)) return false;
+  p.drills ||= [];
+  if (p.drills.includes(id)) return true;
+  p.drills.push(id);
+  if (save()) return true;
+  p.drills.pop();
+  return false;
+}
+module.exports = { handle, disconnect, callsign, completeDrill };

@@ -471,7 +471,7 @@ test("each chassis has an ultimate; the new class effects change actual combat",
   }
 });
 
-test("shrapnel hits harder and slows up close, HESH splashes, and both blast defenses have cooldowns", () => {
+test("shrapnel hits harder and slows up close, HESH splashes, and small blasts leave ERA ready", () => {
   const Kit = require("./loadouts.js");
   const { a, b, r, use, advance, start } = duel("soldier", "gunner");
   a.x = 2150;
@@ -496,7 +496,7 @@ test("shrapnel hits harder and slows up close, HESH splashes, and both blast def
   b.items = ["era"];
   use(a, "shoot", 500);
   advance(500, 10);
-  assert(b.hp < b.maxHp && b.cooldowns.era > Date.now());
+  assert(b.hp < b.maxHp && !b.cooldowns.era);
   assert(r.drones[0].hp < 55);
   r.drones=[];
   const hp = b.hp;
@@ -838,7 +838,7 @@ test("a triggered mine shows its blast to both players", () => {
   use(a, "mine");
   b.x = a.x + 70;
   advance(700, 2);
-  assert.equal(b.maxHp - b.hp, Math.round(82 * 0.92));
+  assert.equal(b.maxHp - b.hp, Math.round(95 * 0.92));
   const blasts = sent.filter(([, m]) => m.type === "explosion");
   assert.deepEqual(blasts.map(([p]) => p.id).sort(), [a.id, b.id].sort());
   assert.equal(blasts[0][1].radius, 118);
@@ -1930,9 +1930,9 @@ test("the host chooses the arena for both sides and other modes retain their map
 });
 
 // Runs a host on a free port and opens players on it.
-async function liveHost(t) {
+async function liveHost(t, extraEnv = {}) {
   const proc = spawn(process.execPath, [require.resolve("./host.cjs")], {
-    env: { ...process.env, PORT: "0", HOST: "127.0.0.1", TREADLINE_FRIENDS_FILE: require("node:path").join(require("node:os").tmpdir(), "treadline-team-test.json") },
+    env: { ...process.env, PORT: "0", HOST: "127.0.0.1", TREADLINE_FRIENDS_FILE: require("node:path").join(require("node:os").tmpdir(), "treadline-team-test.json"), ...extraEnv },
     stdio: ["ignore", "pipe", "inherit"],
   });
   const clients = [];
@@ -3513,11 +3513,11 @@ test("Sapper: short rivets, Bunker, Rampart, Tripwire and Salvage", () => {
   foe.x = 3000;
   advance(4000, 13, s);
   assert.equal(block.hp, Kit.demo.rampart.hp - 2 * 24);
-  // Salvage: a wall broken nearby takes 2s off Rampart.
+  // Salvage: a wall broken nearby takes 3s off Rampart.
   s.cooldowns.rampart = start + 14000;
   require("./walls.cjs").hurtRock(r, "r" + block.id, 1000);
   advance(4300, 1);
-  assert.equal(s.cooldowns.rampart, start + 12000);
+  assert.equal(s.cooldowns.rampart, start + 11000);
   // Tripwire: an enemy crossing it is slowed and seen.
   s.angle = 0;
   use(s, "tripwire", 41000, { range: 200 });
@@ -3797,8 +3797,11 @@ test("Mirage: a 5-pellet scattergun, Fade until it fires or shimmers, Opener, Am
   // The first shot from stealth gets the Opener bonus and ends Fade.
   r.bullets = [];
   use(a, "shoot", 1200);
-  assert.equal(r.bullets[0].damage, 9 * 1.25);
+  assert.equal(r.bullets[0].damage, 9 * 1.4);
   assert.equal(seen(start + 1300), true);
+  r.bullets = [];
+  use(a, "shoot", 1700);
+  assert.equal(r.bullets[0].damage, 9);
   // Ambush: fully hidden, shimmer or not, then three shots deal 60% more.
   use(a, "ambush", 2000);
   a.pace = 300;
@@ -3824,7 +3827,7 @@ test("Mirage: a 5-pellet scattergun, Fade until it fires or shimmers, Opener, Am
   Hive.hurt(r, Hive.targets(r, b).find((x) => x.kind === "decoy"), 10, null);
   assert.equal(r.decoys.length, 0);
   assert.equal(a.hp, hp);
-  // Unhit, it fades after 3s.
+  // Unhit, it bursts after 3s.
   a.cooldowns = {};
   use(a, "decoy", 5000);
   advance(5000, 10);
@@ -3956,7 +3959,7 @@ test("free-for-all hosts wait for tank picks, then explicitly start", { timeout:
   await host.until((c) => c.state.players.length === 3);
   assert.equal(host.state.live, false);
   assert(host.state.players.some((p) => p.choosing));
-  guest.send({ type: "selectTank", classId: "sapper" });
+  guest.send({ type: "selectTank", classId: "unknown" });
   guest.send({ type: "selectTank", classId: "tracker" });
   await host.until((c) => c.state.players.every((p) => !p.choosing));
   assert.equal(host.state.started, false);
@@ -4282,31 +4285,71 @@ test("Pincer reaches 860, and the partner hunts for 5s after a Pincer or a switc
     assert.equal(a.wing.chaseUntil, start + 6000 + Kit.demo.wing.chase);
 });
 
-test("retired tanks can't be picked, switched to or given to bots", () => {
-  const Kit = require("./loadouts.js"),
-    Bots = require("./bots.cjs"),
-    { shopAction } = require("./combat.cjs");
-  assert.deepEqual(Kit.retired, ["mirage", "sapper"]);
-  assert(!Kit.pickable("mirage") && Kit.pickable("soldier") && !Kit.pickable("toString"));
-  assert(!Kit.tankIds.includes("mirage"));
-  assert(!Kit.pickable("sapper") && !Kit.tankIds.includes("sapper"));
-  assert.equal(Kit.tankIds.length, Object.keys(Kit.classes).length - 2);
-  const r = { players: new Map(), botLevel: "hard" };
-  for (let i = 0; i < 40; i++) {
-    const bot = Bots.makeBot(r, i % 2);
-    assert.notEqual(bot.classId, "mirage");
-    assert.notEqual(bot.classId, "sapper");
-    if (r.players.size < 16) r.players.set(bot.id, bot);
+test("Sapper and Mirage return to the tank page, shop and bot roster", () => {
+  const Kit = require("./loadouts.js"), Bots = require("./bots.cjs");
+  const { shopAction } = require("./combat.cjs");
+  const { a, r } = duel("soldier","scout");
+  const pool = { players:new Map(), botLevel:"hard" };
+  for (const id of Kit.tankIds) {
+    const bot = Bots.makeBot(pool,0);
+    pool.players.set(bot.id,bot);
   }
-  const { a, r: room } = duel("soldier", "scout");
-  room.phase = "finished";
-  a.ready = false;
-  shopAction(room, a, { type: "tank", classId: "mirage", round: room.round });
-  assert.equal(a.classId, "soldier");
-  shopAction(room, a, { type: "tank", classId: "sapper", round: room.round });
-  assert.equal(a.classId, "soldier");
-  shopAction(room, a, { type: "tank", classId: "scout", round: room.round });
-  assert.equal(a.classId, "scout");
+  assert(!Kit.pickable("toString"));
+  r.phase = "finished";
+  for (const id of ["sapper","mirage"]) {
+    assert(Kit.pickable(id) && Kit.tankIds.includes(id));
+    assert([...pool.players.values()].some(p => p.classId === id));
+    shopAction(r,a,{type:"tank",classId:id,round:r.round});
+    assert.equal(a.classId,id);
+  }
+});
+
+test("Sapper resists damage only near their own live Rampart, once per hit", () => {
+  const { a,b,r,start,use } = duel("sapper","soldier");
+  const { applyDamage } = require("./combat.cjs");
+  Object.assign(a,{x:2400,y:2500});
+  use(a,"rampart");
+  const k = r.rocks[0];
+  assert.equal(k.hp,360);
+  assert.equal(a.cooldowns.rampart,start+7000);
+  function hit() {
+    a.hp=a.maxHp;
+    applyDamage(r,a,100,b.x,b.y,false,{by:b,now:start+1});
+    return a.maxHp-a.hp;
+  }
+  a.x=k.x-120;
+  assert.equal(hit(),83);
+  a.x--;
+  assert.equal(hit(),92);
+  a.x++;
+  k.owner=b.id;
+  assert.equal(hit(),92);
+  k.owner=a.id;
+  r.rocks.push({...k});
+  assert.equal(hit(),83);
+  k.hp=0;
+  r.rocks[1].end=start;
+  assert.equal(hit(),92);
+});
+
+test("Decoy bursts once on hit or expiry and respects the 110-unit boundary", () => {
+  const Hive = require("./hive.cjs"), Mirage = require("./mirage.cjs");
+  for (const expired of [true,false]) {
+    const { a,b,r,start,use } = duel("mirage","soldier");
+    use(a,"decoy");
+    const d=r.decoys[0];
+    Object.assign(b,{x:d.x+110,y:d.y});
+    const outside=makePlayer(null,"soldier",1);
+    Object.assign(outside,{x:d.x+111,y:d.y});
+    r.players.set(outside.id,outside);
+    if (expired) Mirage.step(r,start+3000);
+    else Hive.hurt(r,d,1,null,start+1);
+    Hive.hurt(r,d,1,null,start+3001);
+    assert.equal(b.maxHp-b.hp,55);
+    assert.equal(outside.hp,outside.maxHp);
+    assert.equal(a.hp,a.maxHp);
+    assert.equal(r.decoys.length,0);
+  }
 });
 
 test("Saturation applies on follow-up blasts per enemy, caps and expires", (t) => {
@@ -4325,7 +4368,8 @@ test("Saturation applies on follow-up blasts per enemy, caps and expires", (t) =
   assert.equal(hit(b), 50);
   assert.equal(hit(other), 50);
   clock += 2999;
-  assert.deepEqual([hit(b), hit(b), hit(b), hit(b)], [54, 58, 62, 62]);
+  assert.deepEqual([hit(b), hit(b), hit(b), hit(b)], [54, 58, 62, 65]);
+  assert.equal(hit(b), 65);
   clock += 1000;
   assert.equal(hit(b, false), 50);
   clock += 2000;
@@ -5043,6 +5087,68 @@ test("primary rounds ignore ability items while repeated small ability hits carr
   assert.equal(before - b.hp, 11);
 });
 
+test("Scrapyard Mule resists forced movement and hard stops but takes damage and marks", () => {
+  for (const role of ["enforcer", "tracker", "soldier", "lodestone"]) {
+    const { a, b, r, use, advance, start } = duel(role, "soldier");
+    Object.assign(a, { x: 2420, y: 2500, angle: 0 });
+    Object.assign(b, { x: 2580, y: 2500, mule: true });
+    if (role === "enforcer") {
+      use(a, "hammer");
+      use(a, "hammer", 565);
+      tick(r, start + 590);
+    } else if (role === "tracker") {
+      use(a, "mark");
+      use(a, "shoot", 900);
+      advance(900, 10);
+      assert.equal(a.scan?.id, b.id);
+    } else if (role === "soldier") {
+      r.fields.push({ mode: "orbital", owner: a.id, x: 2540, y: 2500, radius: 120, end: start });
+      tick(r, start + 1);
+    } else {
+      const magnet = require("./lodestone.cjs");
+      magnet.shove(r, b, 0, 60, start);
+      magnet.mark(b, a, "red", start);
+      use(a, "attract");
+      advance(0, 30);
+      assert(!b.polarMove);
+    }
+    assert(b.hp < b.maxHp, role);
+    assert.deepEqual([b.x, b.y, b.stunnedUntil, b.snaredUntil], [2580, 2500, 0, 0], role);
+  }
+});
+
+test("the Mule resists magnetic fields, swaps, Heat Vent and Plow", () => {
+  for (const role of ["tesla","lodestone","flamer","juggernaut"]) {
+    const { a,b,r,start,use,advance } = duel(role,"soldier");
+    Object.assign(a,{x:2250,y:2500,angle:0,bodyAngle:0});
+    Object.assign(b,{x:2400,y:2500,mule:true});
+    if (role === "tesla") {
+      r.fields.push({mode:"magnetic",owner:a.id,x:2380,y:2500,radius:160,born:start,end:start+1500});
+      advance(0,10);
+      assert(!b.magneticUntil);
+    } else if (role === "lodestone") {
+      require("./lodestone.cjs").mark(b,a,"red",start);
+      use(a,"flip");
+      advance(0,50);
+      assert(!b.polarMove && !a.polarMove);
+      assert.equal(a.x,2250);
+      assert(b.hp < b.maxHp);
+    } else if (role === "flamer") {
+      use(a,"heatvent");
+      assert(b.hp < b.maxHp);
+    } else {
+      use(a,"plow");
+      for(let i=0;i<48;i++) {
+        a.queue.push({seq:i+1,x:1,y:0,angle:0});
+        tick(r,start+i*1000/60);
+      }
+      assert(b.hp < b.maxHp);
+      assert(!a.plowTarget);
+    }
+    assert.deepEqual([b.x,b.y,b.stunnedUntil,b.snaredUntil],[2400,2500,0,0],role);
+  }
+});
+
 // Scrapyard (Kai's Tier 1 trial) is a separate solo mode on the Foundry map.
 test("Scrapyard rooms are solo, start on Foundry and keep Control Zones unchanged", {timeout:15000}, async t => {
   const {open}=await liveHost(t);
@@ -5143,4 +5249,375 @@ test("Thrusters respect movement locks and stop short of an occupied destination
   assert.equal(a.x, 2538);
   assert.equal(a.y, 2500);
   assert.equal(b.hp, b.maxHp);
+});
+
+test("ERA gates hits before armor and recharges exactly eight seconds later", () => {
+  const { applyDamage } = require("./combat.cjs");
+  const { a, b, r, start } = duel("soldier", "soldier");
+  b.items = ["era"];
+  const hit = (amount, age, blast = false) => {
+    const hp = b.hp;
+    applyDamage(r, b, amount, a.x, a.y, blast, { now:start + age, by:a });
+    return hp - b.hp;
+  };
+  assert.equal(hit(20,0),18);
+  assert.equal(hit(39,1,true),36);
+  assert(!b.cooldowns.era);
+  assert.equal(hit(40,2),18);
+  assert.equal(b.cooldowns.era,start+8002);
+  assert.equal(hit(100,8001,true),92);
+  assert.equal(hit(100,8002,true),46);
+});
+
+test("Sprint Drive and Smash & Dash boost speed only above half hull health", () => {
+  const Kit = require("./loadouts.js");
+  const { a, start } = duel();
+  const base = Kit.speed(a,start);
+  for (const id of ["sprint","smash"]) {
+    a.items = [id];
+    a.hp = a.maxHp / 2 + 1;
+    assert.equal(Kit.speed(a,start),base*1.06);
+    a.hp--;
+    a.barrierHp = 80;
+    assert.equal(Kit.speed(a,start),base);
+    a.hp--;
+    assert.equal(Kit.speed(a,start),base);
+  }
+});
+
+test("Artillery mines a remembered bush entrance without a visible enemy", t => {
+  const Bots = require("./bots.cjs");
+  const {r,a,b,start} = duel("artillery","soldier");
+  const old = Math.random;
+  t.after(() => { Math.random = old; });
+  Math.random = () => 0.25;
+  Object.assign(a,{bot:true,x:2380,y:1970});
+  Object.assign(b,{x:4000,y:2500});
+  Bots.step(r,start);
+  assert.equal(r.fields.length,0);
+  Object.assign(a.mind,{seen:{x:2430,y:1970,bush:true},thinkAt:start});
+  Bots.step(r,start+200);
+  assert.equal(a.mind.target,null);
+  assert.equal(r.fields[0]?.mode,"mine");
+  assert.equal(r.fields[0].x,a.x);
+});
+
+test("training lessons can be completed with normal inputs for every available class", async t => {
+  const Training = require("./training.cjs"), Kit = require("./loadouts.js");
+  const first = {soldier:"cut",tesla:"capacitor",enforcer:"hammer",flanker:"pincer",
+    artillery:"volley",scout:"railgun",gunner:"incendiary",tracker:"mark",mountaineer:"icerang",
+    hive:"launch",warden:"bulkhead",sapper:"rampart",lodestone:"attract",lancer:"lens",
+    mirage:"fade",juggernaut:"plow"};
+  for (const id of Kit.tankIds) await t.test(id, () => {
+    const p=makePlayer(null,id,0);
+    const r={started:true,mode:"training",phase:"fight",map:"range",players:new Map([[p.id,p]]),
+      fields:[],grenades:[],bullets:[],missiles:[],round:1};
+    Training.start(r,p);
+    const {view,target}=r.training;
+    const send = m => Training.command(r,p,m);
+    send({drill:true});
+    assert.equal(view.drill.status,"active");
+    send({item:"plating",noCooldowns:true,moves:false});
+    assert.deepEqual(p.items,[]);
+    const start=Date.now();
+    for (let i=0;i<380 && view.drill.status==="active";i++) {
+      const now=start+i*1000/60;
+      const angle=Math.atan2(target.y-p.y,target.x-p.x);
+      const press=type=>action(r,p,{type,angle,life:p.life},now);
+      Training.step(r,now);
+      if (!i && first[id]) press(first[id]);
+      if (id==="enforcer" && i===36) press("hammer");
+      if (id==="flanker" && i===42) press("relay");
+      if (id==="scout") {
+        if (i && i%90===0) press("railgun");
+        if (i%90===66) press("shoot");
+      }
+      if (id==="flamer" && p.heat>=55) press("heatvent");
+      if (["tracker","lancer","gunner","flamer","mirage"].includes(id)) press("shoot");
+      if (id==="juggernaut") p.queue.push({seq:i+1,x:1,y:0,angle:0});
+      tick(r,now);
+    }
+    assert.equal(view.drill.status,"passed",JSON.stringify(view.drill));
+    assert.deepEqual(view.completed,[id]);
+    send({drill:true});
+    assert.equal(view.drill.hits,0);
+    send({free:true});
+    assert(!view.drill && !view.fires && !view.moves && !view.noCooldowns);
+  });
+});
+
+test("Scout drill counts misses, stops after five shots and resets on retry", () => {
+  const Training = require("./training.cjs");
+  const p = makePlayer(null,"scout",0);
+  const r = {started:true,mode:"training",phase:"fight",map:"range",players:new Map([[p.id,p]]),round:1};
+  Training.start(r,p);
+  const retry = () => Training.command(r,p,{drill:true});
+  retry();
+  const {view} = r.training;
+  const start = Date.now();
+  for (let i=0; i<5; i++) {
+    const now = start+i*1800;
+    Training.step(r,now);
+    action(r,p,{type:"railgun",angle:Math.PI,life:p.life},now);
+    action(r,p,{type:"shoot",angle:Math.PI,life:p.life},now+1100);
+    tick(r,now+1220);
+  }
+  assert.equal(view.drill.tries,5);
+  assert.equal(view.drill.status,"retry");
+  assert.equal(view.drill.hits,0);
+  assert.deepEqual(view.completed,[]);
+  retry();
+  assert.equal(view.drill.tries,0);
+  assert.equal(view.drill.status,"active");
+});
+
+test("pilot drill progress survives a restart and stays private to each account", t => {
+  const fs = require("node:fs"), path = require("node:path");
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(),"tl-pilots-"));
+  t.after(() => fs.rmSync(dir,{recursive:true,force:true}));
+  const env = {...process.env,TREADLINE_FRIENDS_FILE:path.join(dir,"pilots.json")};
+  const run = code => require("node:child_process").execFileSync(process.execPath,["-e",`
+    const assert=require("node:assert/strict"), contacts=require("./contacts.cjs");
+    function connect(c) {
+      const ws={send(){}};
+      contacts.handle(ws,{type:"identify",secret:c.repeat(32)});
+      return ws;
+    }
+    const a=connect("a"), b=connect("b");
+    ${code}
+  `],{cwd:__dirname,env});
+  run(`
+    assert(!contacts.completeDrill(a,"scout"));
+    contacts.handle(a,{type:"accountCreate",name:"RangeOne"});
+    contacts.handle(b,{type:"accountCreate",name:"RangeTwo"});
+    assert(contacts.completeDrill(a,"scout"));
+    assert(contacts.completeDrill(a,"scout"));
+    assert(contacts.completeDrill(b,"tracker"));
+  `);
+  run(`
+    assert.deepEqual(a.contact.drills,["scout"]);
+    assert.deepEqual(b.contact.drills,["tracker"]);
+  `);
+});
+
+test("large room options fill every seat and keep the original modes separate", {timeout:20000}, async t => {
+  const {open} = await liveHost(t);
+  for (const [mode,count,map] of [["4v4",8,"depot"],["5v5",10,"depot"],["6v6",12,"depot"],["ffa16",16,"freight"],["ffa",8,"field"]]) {
+    const c = await open();
+    c.send({type:"create",mode,classId:"soldier"});
+    await c.until(x=>x.state);
+    c.send({type:"bot",fill:true});
+    await c.until(x=>x.state.players.length===count);
+    if (mode.startsWith("ffa")) c.send({type:"start"});
+    await c.until(x=>x.state.started);
+    assert.equal(c.state.map,map);
+    assert.equal(c.state.players.filter(p=>p.bot).length,count-1);
+    assert.equal(new Set(c.state.players.map(p=>p.team)).size,mode.startsWith("ffa")?count:2);
+    c.send({type:"leave"});
+  }
+});
+
+test("Depot lanes and Freight spawn points are clear and separated", () => {
+  for (const map of ["depot","freight"]) {
+    arena.use(map);
+    for (const n of [4,5,6]) {
+      const spawns=map==="freight"?arena.spawns:[0,1].flatMap(team=>Array.from({length:n},(_,i)=>arena.spawnPoint(map,team,n,i)));
+      assert(spawns.length>=(map==="freight"?16:n*2));
+      for (const p of spawns) {
+        assert(arena.clear(p.x,p.y,40),JSON.stringify(p));
+        for (const q of spawns) if (q!==p) assert(Math.hypot(q.x-p.x,q.y-p.y)>100);
+      }
+    }
+  }
+  arena.use("yard");
+});
+
+test("Freight takes 25 kills or ten minutes and sends all 16 scoreboard entries", t => {
+  const {snapshot,applyDamage}=require("./combat.cjs");
+  const {r,tanks}=brawl(Array(16).fill("soldier"));
+  r.map="freight";
+  resetRound(r,true);
+  const [a,b]=tanks;
+  let bytes=0;
+  for(const p of tanks) p.ws.send=raw=>{bytes+=Buffer.byteLength(raw)};
+  for(let i=0;i<6;i++) snapshot(r);
+  bytes=0;
+  const timings=[];
+  for(let i=0;i<25;i++) {
+    const start=performance.now();
+    snapshot(r);
+    timings.push(performance.now()-start);
+  }
+  const median=timings.sort((a,b)=>a-b)[12];
+  t.diagnostic("Static 16-client Freight spawn, median snapshot "+median.toFixed(2)+" ms, "+Math.round(bytes*30/25/16/1000)+" kB/s per client at 30 Hz");
+  assert(median<4,"Median snapshot took "+median+" ms");
+  a.ws.send=raw=>{a.state=JSON.parse(raw)};
+  snapshot(r);
+  assert.equal(a.state.players.length,16);
+  assert(a.state.players.some(p=>p.hidden && p.x===undefined));
+  const now=r.startsAt+480001;
+  tick(r,now);
+  assert.equal(r.phase,"fight");
+  a.kills=24;
+  applyDamage(r,b,9999,b.x,b.y,false,{by:a,now});
+  assert.equal(r.phase,"finished");
+  assert.equal(a.kills,25);
+  resetRound(r,true);
+  tick(r,r.startsAt+600001);
+  assert.equal(r.phase,"finished");
+});
+
+test("large room snapshots restore public defaults without revealing hidden positions", () => {
+  const Kit = require("./loadouts.js"), { snapshot } = require("./combat.cjs");
+  const {r,tanks} = brawl(Kit.tankIds.slice(0,16));
+  const packets = new Map();
+  for (const p of tanks) p.ws.send = raw => packets.set(p,JSON.parse(raw).players.find(q=>q.id===p.id));
+  snapshot(r);
+  const original = new Map(packets);
+  r.map="freight";
+  snapshot(r);
+  for (const p of tanks) assert.deepEqual(Kit.expandPilot(packets.get(p)),original.get(p));
+  const hidden = {id:"out",hidden:true,kills:2,matchStats:original.get(tanks[0]).matchStats};
+  assert.deepEqual(Kit.expandPilot(Kit.packPilot(hidden)),hidden);
+});
+
+function leagueFiles(t) {
+  const fs = require("node:fs"), path = require("node:path");
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(),"tl-league-"));
+  t.after(() => fs.rmSync(dir,{recursive:true,force:true}));
+  return {TREADLINE_FRIENDS_FILE:path.join(dir,"pilots.json"),TREADLINE_RATINGS_FILE:path.join(dir,"ratings.json")};
+}
+test("Elo is team based, counts bots at 1000 and keeps fifty unique matches", t => {
+  const {delta,open} = require("./ratings.cjs");
+  assert.equal(delta(1000,1000,true),16);
+  assert.equal(delta(1000,1000,false),-16);
+  assert.equal(delta(1400,1000,true),3);
+  const file = leagueFiles(t).TREADLINE_RATINGS_FILE;
+  const store = open(file);
+  const {a,b,r} = duel("tracker","tesla");
+  a.pilotId="alpha";
+  b.pilotId="beta";
+  Object.assign(r,{ranked:true,phase:"finished",winner:1,teamSize:2,map:"yard"});
+  for(const team of [0,1]) {
+    const bot=makePlayer(null,"scout",team);
+    bot.bot=true;
+    r.players.set(bot.id,bot);
+  }
+  for(let i=0;i<54;i++) {
+    r.settled=false;
+    a.matchStats.dealt=i;
+    store.settle(r,"victory");
+    store.settle(r,"victory");
+    if (!i) assert.equal(store.profile("alpha").elo,984);
+  }
+  const fresh = open(file);
+  const left=fresh.profile("alpha"), right=fresh.profile("beta");
+  assert.equal(left.elo+right.elo,2000);
+  assert.equal(left.history.length,50);
+  assert.equal(left.history[49].damage,4);
+  assert.deepEqual(left.history[0].opponents,["tesla","scout"]);
+  assert.equal(left.history[0].id,right.history[0].id);
+});
+
+test("ranked queue requires accounts, survives reconnects and saves three matches across hosts", {timeout:20000}, async t => {
+  const env = leagueFiles(t);
+  const host = await liveHost(t,env);
+  const guest=await host.open();
+  const queue={type:"queueRanked",teamSize:1};
+  guest.send(queue);
+  await guest.until(c=>c.error?.detail.includes("Sign in"));
+  const keys=["a".repeat(32),"b".repeat(32)];
+  async function login(h,i,create=false) {
+    const c=await h.open();
+    c.send({type:"identify",secret:keys[i]});
+    if(create)c.send({type:"accountCreate",name:"League"+i});
+    await c.until(x=>x.rating?.profile);
+    return c;
+  }
+  let a=await login(host,0,true), b=await login(host,1,true);
+  for (let i=0;i<3;i++) {
+    for(const c of [a,b]) {
+      c.joined=null;
+      c.state=null;
+      c.send(queue);
+      await c.until(x=>x.joined);
+      c.send({type:"selectTank",classId:c===a?"soldier":"tracker"});
+    }
+    await a.until(x=>x.state?.started);
+    assert.equal(a.joined.code,b.joined.code);
+    assert(a.state.ranked);
+    if(!i) {
+      const {code,token}=a.joined;
+      a.ws.close();
+      await once(a.ws,"close");
+      a=await login(host,0);
+      a.send({type:"resume",code,token});
+      await a.until(x=>x.state?.started);
+      assert.equal(a.rating.profile.history.length,0);
+    }
+    if(i===1) b.send({type:"leave"});
+    else a.send({type:"vote",kind:"resign"});
+    for(const c of [a,b]) {
+      await c.until(x=>x.rating.profile.history.length===i+1);
+      if (c!==b || i!==1) c.send({type:"leave"});
+    }
+  }
+  a.ws.close(); b.ws.close();
+  const restarted=await liveHost(t,env);
+  for(let i=0;i<2;i++) {
+    const c=await login(restarted,i);
+    const {history,elo}=c.rating.profile;
+    assert.equal(history.length,3);
+    assert.deepEqual(history.map(h=>h.reason),["resigned","forfeit","resigned"]);
+    assert.equal(elo,1000+history.reduce((n,h)=>n+h.delta,0));
+    assert.equal(history[0].tank,i?"tracker":"soldier");
+    assert.equal(history[0].win,!!i);
+  }
+});
+
+test("ranked 2v2 reserves one seat per pilot and scores a bot-filled forfeit once", {timeout:15000}, async t => {
+  const {open}=await liveHost(t,leagueFiles(t));
+  const a=await open(), twin=await open(), visitor=await open();
+  const key="c".repeat(32);
+  const queue={type:"queueRanked",teamSize:2};
+  a.send({type:"identify",secret:key});
+  a.send({type:"accountCreate",name:"DuoPilot"});
+  a.send(queue);
+  await a.until(x=>x.joined);
+  twin.send({type:"identify",secret:key});
+  twin.send(queue);
+  await twin.until(x=>x.error?.detail.includes("already"));
+  visitor.send({type:"join",code:a.joined.code});
+  await visitor.until(x=>x.error?.detail.includes("ranked"));
+  a.send({type:"bot",fill:true,level:"easy"});
+  a.send({type:"selectTank",classId:"scout"});
+  await a.until(x=>x.state?.started);
+  assert.equal(a.state.botLevel,"hard");
+  assert.equal(a.state.players.filter(p=>p.bot).length,3);
+  a.send({type:"leave"});
+  await a.until(c=>c.rating?.profile.history.length===1);
+  assert.equal(a.rating.profile.elo,984);
+  assert.equal(a.rating.profile.history[0].opponents.length,2);
+  assert.equal(a.rating.profile.history[0].reason,"forfeit");
+});
+
+test("a winning hit settles ranked play before disconnect, once and privately", t => {
+  const {applyDamage,snapshot,checkRound}=require("./combat.cjs");
+  const ratings=require("./ratings.cjs").open(leagueFiles(t).TREADLINE_RATINGS_FILE);
+  const {r,a,b,start}=duel("soldier","scout");
+  Object.assign(r,{ranked:true,live:true,winTarget:1,map:"yard",teamSize:1,onVictory:ratings.settle});
+  a.pilotId="winner";
+  b.pilotId="loser";
+  applyDamage(r,b,9999,b.x,b.y,false,{by:a,now:start});
+  assert(r.settled);
+  checkRound(r);
+  assert.equal(ratings.profile(a.pilotId).history.length,1);
+  assert.equal(ratings.profile(a.pilotId).history[0].damage,b.maxHp);
+  const capture=()=>({readyState:1,bufferedAmount:0,send(data){this.last=JSON.parse(data)}});
+  a.ws=capture(); b.ws=capture();
+  a.rankResult={elo:1016,delta:16};
+  r.spectators=[{follow:a.id,ws:capture()}];
+  snapshot(r);
+  assert.equal(a.ws.last.rankResult.elo,1016);
+  assert(!b.ws.last.rankResult && !r.spectators[0].ws.last.rankResult);
 });
