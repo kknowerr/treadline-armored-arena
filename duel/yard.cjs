@@ -1,4 +1,4 @@
-const {driveMule}=require('./motion.js')
+const {driveMule,muleGap}=require('./motion.js')
 const map=require('./map.js')
 const Walls=require('./walls.cjs')
 const all=r=>[...r.players.values()],gap=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y),angle=(p,q)=>Math.atan2(q.y-p.y,q.x-p.x)
@@ -15,7 +15,7 @@ const T={
  assault:3600,      // 60 s assault and defense (was 45 s)
  pause:180,         // 3 s between phases
  cellAt:3600,       // the power cell spawns 60 s into gathering
- cellChannel:120,   // PLACEHOLDER: 2 s to pick the cell up
+ cellChannel:60,    // 1 s to pick the cell up (Jacob halved pickups)
  teleport:2700,     // teleporters open with 45 s of gathering left
  credits:6,         // every player, after each completed round
  muleHp:1680,       // PLACEHOLDER: was 1440 for a 45 s assault
@@ -250,7 +250,7 @@ function gather(r){
  if(!p||p.id!==n.carrier)n.progress=0
  n.carrier=p?.id
  if(!p)continue
- if(++n.progress>=[1,180,480][n.k]){
+ if(++n.progress>=[1,90,240][n.k]){
  z.events.push({x:n.x,y:n.y,k:n.k,t:z.elapsed,label:['+5 SCREWS','+1 CIRCUIT','+2 INGOTS'][n.k]})
  p.cargo[n.k]+=[5,1,2][n.k];n.progress=0;n.carrier=null
  n.ready=z.elapsed+[2400,2400,240][n.k]
@@ -287,28 +287,32 @@ function validDefense(d){
 }
 function build(r,p,m){
  const z=r.control
- if(!z||z.stage!=='build'||p.bot)return
+ if(!z||z.stage!=='build'||p.bot||p.team)return
  const {fit,up,seat}=m,b=z.bank[0]
  if(!Array.isArray(fit)||fit.length!==4||!fit.every((x,i)=>Number.isInteger(x)&&x>=(i?-1:0)&&x<3)||!Array.isArray(up)||up.length!==3||!up.every(x=>typeof x==='boolean')||![0,1,2].includes(seat))return
  const def=m.def===undefined?noDefense():m.def
  if(!validDefense(def))return
  const hw=z.hardware[0]?(HARDWARE.includes(m.hw)?m.hw:z.hardware[0]):null
  if(!within(sum(fitCost(fit,up),defenseCost(def)),b))return
- r.blue={fit,up,seat,def:{...def,guns:def.guns.slice()},hw};if(m.type!=="saveFit")launch(r,0)
+ // Only the crew lead, who drives the Mule entity, picks their seat.
+ const lead=all(r).find(o=>!o.team&&!o.bot)
+ r.blue={fit,up,seat:p===lead?seat:r.blue?.seat??z.plan?.seat??seat,def:{...def,guns:def.guns.slice()},hw};if(m.type!=="saveFit")launch(r,0)
 }
 function launch(r,side){
  const z=r.control,{respawn}=require('./combat.cjs')
  const q=side?preset(z.bank[1],z.hardware[1]):r.blue||preset(z.bank[0],z.hardware[0])
  const guard=side?(r.blue||preset(z.bank[0])).def:preset(z.bank[1]).def
  if(!side)z.hardware[0]=q.hw||z.hardware[0]
- const riders=all(r).filter(p=>p.team===side),m=riders[0]
- const names=riders.slice(1).map(p=>p.name);names.splice(q.seat,0,m.name)
+ const riders=all(r).filter(p=>p.team===side),m=riders.find(p=>!p.bot)||riders[0]
+ // Other pilots on the attacking team escort the Mule in their own tanks.
+ const crew=riders.filter(p=>p!==m&&p.bot)
+ const names=crew.map(p=>p.name);names.splice(Math.min(q.seat,names.length),0,m.name)
  for(let k of ['bullets','fields','grenades','missiles','picks','hive','rocks','trips','panes','decoys','trails'])r[k]=[]
  for(let p of all(r)){
  if(!side)p.saved={classId:p.classId,items:p.items,credits:p.credits,kills:p.kills,deaths:p.deaths,matchStats:p.matchStats}
  p.classId=p===m?'soldier':p.saved.classId
  respawn(p,p===m?{}:p.saved,r.map);p.mule=false;p.grabbed=false;p.ramReady=0;p.muleTouch=false;p.toss=null;p.cargo=empty();p.cell=false;p.input=null
- if(p.team===side&&p!==m){p.alive=false;p.respawnAt=1e9}
+ if(p.team===side&&p!==m&&p.bot){p.alive=false;p.respawnAt=1e9}
  }
  const hp=T.muleHp+T.frameHp*q.up[0]
  const part=()=>({hp:T.partHp,down:0})
@@ -482,6 +486,20 @@ function ram(r,p,h,foes,damage,ox,oy){
   z.events.push({x:tip.x,y:tip.y,a:h.a,t:z.elapsed,big:true})
  }
 }
+// Nothing sits inside the Mule's hull: tanks it drives into are pushed clear.
+function shoulder(r,p){
+ for(const o of all(r)){
+  if(o===p||!o.alive||o.grabbed)continue
+  const g=muleGap(p,o.x,o.y)
+  if(g>=30)continue
+  const a=p.bodyAngle||0,dx=o.x-p.x,dy=o.y-p.y
+  const along=dx*Math.cos(a)+dy*Math.sin(a),lateral=dy*Math.cos(a)-dx*Math.sin(a)
+  // Out through the nearer side of the hull.
+  const out=Math.abs(along)-69>Math.abs(lateral)-42?[Math.cos(a)*Math.sign(along||1),Math.sin(a)*Math.sign(along||1)]:[-Math.sin(a)*Math.sign(lateral||1),Math.cos(a)*Math.sign(lateral||1)]
+  const push=30-g+.5
+  map.slide(o,o.x+out[0]*push,o.y+out[1]*push)
+ }
+}
 function land(r){
  for(const o of all(r)){
    const q=o.toss
@@ -584,7 +602,9 @@ function assault(r){
  let [top,front,rear,shield]=h.fit
  const foes=all(r).filter(o=>o.team!==p.team&&o.alive).sort((u,v)=>gap(p,u)-gap(p,v))
  z.events=z.events.filter(e=>z.elapsed-e.t<24)
- for(const part of Object.values(h.parts||{}))if(part.down&&!--part.down)part.hp=T.partHp/2
+ // Escorts beside the Mule speed up repairs: 3x with one, 5x with two.
+ const escorts=all(r).filter(o=>o.team===p.team&&o!==p&&o.alive&&gap(o,p)<160).length
+ for(const part of Object.values(h.parts||{}))if(part.down){part.down=Math.max(0,part.down-1-2*escorts);if(!part.down)part.hp=T.partHp/2}
  const open=o=>!map.hit(p.x,p.y,o.x,o.y)
  const buildings=[...z.guns,z.core].filter(o=>o.hp>0).sort((a,b)=>gap(p,a)-gap(p,b))
  const structure=buildings.find(open),enemy=foes.find(o=>open(o)&&now>=o.spawnProtectedUntil)
@@ -610,6 +630,7 @@ function assault(r){
  h.before=h.v
  driveMule(p,h,turn,gas)
  ram(r,p,h,foes,applyDamage,ox,oy)
+ shoulder(r,p)
  h.stuck=gas&&Math.hypot(p.x-p.fromX,p.y-p.fromY)<.4?(h.stuck||0)+1:0
 
  h.gun=seat===1?aim:auto;p.angle=h.gun
@@ -692,4 +713,16 @@ function pause(r){
  }
  return true
 }
-module.exports={loss,start,step,pause,goal,build,preset,wear,respawnDelay,smoked,T,DEFENSE,HARDWARE,WORTH,defenseCost,fitCost}
+// Live enemy structures an escort's rounds can hit.
+function structures(r,owner){
+ const z=r.control
+ if(!z?.rig||!z.guns||owner.team!==z.side||owner.mule)return []
+ return [...z.guns,z.core].filter(u=>u.hp>0)
+}
+// An escort's round on a structure. PLACEHOLDER: the same 30% a Mule round deals.
+function strike(r,u,amount){
+ const z=r.control
+ if(!z?.rig||u.hp<=0)return 0
+ return hurt(z,u,amount)
+}
+module.exports={structures,strike,loss,start,step,pause,goal,build,preset,wear,respawnDelay,smoked,T,DEFENSE,HARDWARE,WORTH,defenseCost,fitCost}

@@ -228,10 +228,13 @@ function step(r, now, hit, emit) {
     const ms = (rewinds.get(b) || 0) * Math.max(0, 1 - (now - b.born) / 150);
     for (const foe of foes) {
       const pos = ms ? Latency.position(foe, now, ms) : foe;
-      consider(foe, 37, pos !== foe && arena.hit(x, y, foe.x, foe.y) ? foe : pos);
+      // The Mule's hull is wider than a tank. Rounds hit it at its edge.
+      consider(foe, foe.mule ? 60 : 37, pos !== foe && arena.hit(x, y, foe.x, foe.y) ? foe : pos);
     }
     for (const d of r.drones || []) consider(d, 18);
     for (const d of Hive.targets(r, owner)) consider(d, Hive.size(r, d, now));
+    const yard = r.mode === "scrapyard" ? require("./yard.cjs").structures(r, owner) : [];
+    for (const u of yard) consider(u, u.core ? 88 : 52);
     // Mines can't be shot: rounds pass over them.
     const t = Math.min(1, first);
     b.x = x + dx * t;
@@ -265,6 +268,7 @@ function step(r, now, hit, emit) {
     const ping = b.tracer && target && target.mode !== "mine";
     if (ping) owner.ping = { x: target.x, y: target.y, until: now + 2500 };
     function damage(entity, amount, blast = false) {
+      if (yard.includes(entity)) return require("./yard.cjs").strike(r, entity, amount);
       // Rivets tear through drones.
       if (owner.classId === "sapper" && !foes.includes(entity)) amount *= Kit.demo.rivet.deployables;
       if (entity.kind === "drone" || entity.kind === "decoy") return Hive.hurt(r, entity, amount, emit, now);

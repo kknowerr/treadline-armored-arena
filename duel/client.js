@@ -1041,12 +1041,13 @@ function showWaiting(m, self) {
   showMatchup($("lineup"), m.players, seat.id, m.teamSize, seats, m.botLevel);
   $("switchTeam").hidden =
     m.live ||
-    m.ranked || seat.spectator || m.teamSize === 1 || m.players.length - mine >= m.teamSize;
+    m.ranked || seat.spectator || m.teamSize === 1 || m.mode === "scrapyard" || m.players.length - mine >= m.teamSize;
   $("inviteHelp").textContent =
     (m.teamSize === 1
       ? "Send this link to your opponent. The duel starts when both players lock in."
       : `Send this link to the other players. The match starts when all ${size} players lock in.`) +
     (seats ? " Bots can fill any seat." : "");
+  if (m.mode === "scrapyard") $("inviteHelp").textContent = "Invite up to 2 friends to your blue crew. Fill with bots to start. Red is always bots.";
   if (m.ranked) $("inviteHelp").textContent = "Queued for ranked · Waiting for pilots. Filling with hard bots also counts toward Elo.";
   if (!m.live && !open && picking) $("status").textContent = "Waiting for tank selections…";
   if (!m.live && open > 0)

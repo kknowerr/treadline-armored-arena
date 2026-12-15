@@ -88,7 +88,7 @@ function loot(c,n,t){
  }
  bevel(c,-52,39,104,22,4,'#0c1a26')
  stencil(c,n.cargo?'SALVAGE':['5 SCREWS','1 CIRCUIT','2 INGOTS'][k],0,51,14,f)
- if(n.progress){box(c,-50,-39,100,8,'#0a151f',2);box(c,-50,-39,100*n.progress/[1,180,480][k],8,f,2)}
+ if(n.progress){box(c,-50,-39,100,8,'#0a151f',2);box(c,-50,-39,100*n.progress/[1,90,240][k],8,f,2)}
  c.restore()
 }
 
@@ -269,7 +269,7 @@ export function drawControl(c, camera, z, theme) {
         c.save();c.translate(x,y-(cell.state==='carried'?40:0));c.rotate(t*1.4)
         bevel(c,-15,-22,30,44,7,ink);bevel(c,-11,-18,22,36,5,f);box(c,-4,-12,8,24,'#fffbe0',2)
         c.restore()
-        if(cell.progress)box(c,x-50,y-60,100*cell.progress/120,8,f,2)
+        if(cell.progress)box(c,x-50,y-60,100*cell.progress/60,8,f,2)
       }
     }
     if(z.focus){

@@ -99,8 +99,9 @@ function ram(r, p, now, cos, sin, hitBy, emit) {
     }
   for (const o of r.players.values()) {
     if (!o.alive || o.team === p.team || o.id === p.plowTarget) continue;
-    const d = gap(p, o);
-    if (d > reach || (o.x - p.x) * cos + (o.y - p.y) * sin < d * 0.5) continue;
+    // The Mule's hull is longer than a tank, so measure to its surface.
+    const d = o.mule ? Math.min(gap(p, o), require("./motion.js").muleGap(o, p.x, p.y) + 30) : gap(p, o);
+    if (d > reach || (o.x - p.x) * cos + (o.y - p.y) * sin < Math.min(d, gap(p, o)) * 0.5) continue;
     if (now - (p.rams[o.id] || 0) < MOM.rest) continue;
     p.rams[o.id] = now;
     const damage = p.stampeding ? STAMPEDE.ram : Math.round(MOM.ram * p.driveSpeed);
