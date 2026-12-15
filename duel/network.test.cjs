@@ -5144,3 +5144,101 @@ test("Thrusters respect movement locks and stop short of an occupied destination
   assert.equal(a.y, 2500);
   assert.equal(b.hp, b.maxHp);
 });
+
+test("training lessons can be completed with normal inputs for every available class", async t => {
+  const Training = require("./training.cjs"), Kit = require("./loadouts.js");
+  const first = {soldier:"cut",tesla:"capacitor",enforcer:"hammer",flanker:"pincer",
+    artillery:"volley",scout:"railgun",gunner:"incendiary",tracker:"mark",mountaineer:"icerang",
+    hive:"launch",warden:"bulkhead",sapper:"rampart",lodestone:"attract",lancer:"lens",
+    mirage:"fade",juggernaut:"plow"};
+  for (const id of Kit.tankIds) await t.test(id, () => {
+    const p=makePlayer(null,id,0);
+    const r={started:true,mode:"training",phase:"fight",map:"range",players:new Map([[p.id,p]]),
+      fields:[],grenades:[],bullets:[],missiles:[],round:1};
+    Training.start(r,p);
+    const {view,target}=r.training;
+    const send = m => Training.command(r,p,m);
+    send({drill:true});
+    assert.equal(view.drill.status,"active");
+    send({item:"plating",noCooldowns:true,moves:false});
+    assert.deepEqual(p.items,[]);
+    const start=Date.now();
+    for (let i=0;i<380 && view.drill.status==="active";i++) {
+      const now=start+i*1000/60;
+      const angle=Math.atan2(target.y-p.y,target.x-p.x);
+      const press=type=>action(r,p,{type,angle,life:p.life},now);
+      Training.step(r,now);
+      if (!i && first[id]) press(first[id]);
+      if (id==="enforcer" && i===36) press("hammer");
+      if (id==="flanker" && i===42) press("relay");
+      if (id==="scout") {
+        if (i && i%90===0) press("railgun");
+        if (i%90===66) press("shoot");
+      }
+      if (id==="flamer" && p.heat>=55) press("heatvent");
+      if (["tracker","lancer","gunner","flamer","mirage"].includes(id)) press("shoot");
+      if (id==="juggernaut") p.queue.push({seq:i+1,x:1,y:0,angle:0});
+      tick(r,now);
+    }
+    assert.equal(view.drill.status,"passed",JSON.stringify(view.drill));
+    assert.deepEqual(view.completed,[id]);
+    send({drill:true});
+    assert.equal(view.drill.hits,0);
+    send({free:true});
+    assert(!view.drill && !view.fires && !view.moves && !view.noCooldowns);
+  });
+});
+
+test("Scout drill counts misses, stops after five shots and resets on retry", () => {
+  const Training = require("./training.cjs");
+  const p = makePlayer(null,"scout",0);
+  const r = {started:true,mode:"training",phase:"fight",map:"range",players:new Map([[p.id,p]]),round:1};
+  Training.start(r,p);
+  const retry = () => Training.command(r,p,{drill:true});
+  retry();
+  const {view} = r.training;
+  const start = Date.now();
+  for (let i=0; i<5; i++) {
+    const now = start+i*1800;
+    Training.step(r,now);
+    action(r,p,{type:"railgun",angle:Math.PI,life:p.life},now);
+    action(r,p,{type:"shoot",angle:Math.PI,life:p.life},now+1100);
+    tick(r,now+1220);
+  }
+  assert.equal(view.drill.tries,5);
+  assert.equal(view.drill.status,"retry");
+  assert.equal(view.drill.hits,0);
+  assert.deepEqual(view.completed,[]);
+  retry();
+  assert.equal(view.drill.tries,0);
+  assert.equal(view.drill.status,"active");
+});
+
+test("pilot drill progress survives a restart and stays private to each account", t => {
+  const fs = require("node:fs"), path = require("node:path");
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(),"tl-pilots-"));
+  t.after(() => fs.rmSync(dir,{recursive:true,force:true}));
+  const env = {...process.env,TREADLINE_FRIENDS_FILE:path.join(dir,"pilots.json")};
+  const run = code => require("node:child_process").execFileSync(process.execPath,["-e",`
+    const assert=require("node:assert/strict"), contacts=require("./contacts.cjs");
+    function connect(c) {
+      const ws={send(){}};
+      contacts.handle(ws,{type:"identify",secret:c.repeat(32)});
+      return ws;
+    }
+    const a=connect("a"), b=connect("b");
+    ${code}
+  `],{cwd:__dirname,env});
+  run(`
+    assert(!contacts.completeDrill(a,"scout"));
+    contacts.handle(a,{type:"accountCreate",name:"RangeOne"});
+    contacts.handle(b,{type:"accountCreate",name:"RangeTwo"});
+    assert(contacts.completeDrill(a,"scout"));
+    assert(contacts.completeDrill(a,"scout"));
+    assert(contacts.completeDrill(b,"tracker"));
+  `);
+  run(`
+    assert.deepEqual(a.contact.drills,["scout"]);
+    assert.deepEqual(b.contact.drills,["tracker"]);
+  `);
+});

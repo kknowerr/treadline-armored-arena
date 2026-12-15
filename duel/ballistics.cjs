@@ -33,7 +33,7 @@ function primaryDamage(base, travel, cls = "soldier", kind = "shell") {
 // "bonus" multiplies the damage, for a Mirage's Ambush and Opener.
 const Latency = require("./latency.cjs");
 const rewinds = new WeakMap();
-function shoot(r, p, now, from = p, turret = false, bonus = 1) {
+function shoot(r, p, now, from = p, turret = false, bonus = 1, fadeShot = false) {
   const c = Kit.classes[p.classId],
     rocket = !turret && p.classId === "artillery";
   const a = from.angle,
@@ -94,6 +94,7 @@ function shoot(r, p, now, from = p, turret = false, bonus = 1) {
           ? (1000 * Kit.demo.rivet.range * (p.bunkerUntil > now ? Kit.demo.bunker.reach : 1)) / speed
           : 1800,
       // Counts bounces, and "turn" is where the last one happened.
+      ...(fadeShot && { opener:true }),
       ...(marked && i === 0 && { marked: true }),
       ...(bounces && { bounces: 0, turn: null }),
       tracer,
@@ -289,6 +290,7 @@ function step(r, now, hit, emit) {
           blast,
           { now, ability: b.miniGun, pen: Kit.penetration(owner, now), by: owner, incoming: !blast && ["shell", "minigun", "turret"].includes(b.kind) ? b.angle : undefined, ult: b.breach || b.miniGun },
         );
+        if (dealt && b.opener) r.training?.signal("openerHit");
         if (dealt && marked) {
           require("./ability-items.cjs").contact(owner, foe, now, Math.min(dealt, mark.damage * Kit.abilityPower(owner)));
           owner.scan = { id: foe.id, life: foe.life, until: now + mark.time * Kit.duration(owner) };

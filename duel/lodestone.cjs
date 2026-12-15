@@ -62,6 +62,7 @@ function advance(r, now, emit, hitBy) {
       const distance = m.distance * (next.u - (m.progress || 0));
       m.progress = next.u;
       const blocked = !stopped && shove(r, o, m.angle, distance, now);
+      if (blocked && m.type === "attract") r.training?.signal("pullBlocked");
       if (blocked && m.type === "repel") {
         o.stunnedUntil = Math.max(o.stunnedUntil || 0, now + POL.stun);
         emit(r, { type: "slammed", id: o.id, x: o.x, y: o.y });

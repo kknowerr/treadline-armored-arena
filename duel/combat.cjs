@@ -27,6 +27,10 @@ const Juggernaut = require("./juggernaut.cjs");
 const CRATERS = DEMO.wall.craters;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const broadcast = (r, o, confirmTo, incoming) => {
+  if (r.training?.view?.drill && ["ignite","snare","pickHit","droneShot","plowed"].includes(o.type))
+    r.training.signal(o.type);
+  if (r.training && o.type === "ability" && o.name === "relay" && r.training.player.cooldowns.pincer)
+    r.training.signal("flankSwap");
   const msg = JSON.stringify(o);
   for (const p of r.players.values())
     if (p.ws?.readyState === 1 && p.ws.bufferedAmount < 65536) p.ws.send(p === confirmTo ? JSON.stringify({ ...o, confirmed: true, incoming }) : msg);
@@ -1061,9 +1065,11 @@ function action(r, p, m, now = Date.now()) {if(p.toss||p.mule||p.grabbed&&m.type
     if (Kit.tooFast(p, now)) return;
     p.lastShot = late < 25 ? now - late : now;
     p.barrel *= -1;
+    const fadeShot = r.training && p.fadeUntil > now;
     Ballistics.shoot(
       r, p, now, p, false,
       p.classId === "mirage" ? Mirage.shotBonus(p, now) : p.braceUntil > now ? Kit.demo.brace.gun : 1,
+      fadeShot,
     );
     broadcast(r, { type: "shot", id: p.id });
     if (p.classId === "mountaineer") {
@@ -1304,7 +1310,10 @@ function tick(r, now) {
           Math.hypot(o.x - p.x, o.y - p.y) <= DEMO.cut.reach * Kit.reach(p) &&
           Math.cos(a) >= Math.cos(DEMO.cut.halfAngle * Kit.reach(p))
         )
+        {
           hitBy(p)(r, o, 120);
+          r.training?.signal("cutHit");
+        }
       }
       if (p.alive) Hive.arc(r, p, p.cutAngle, DEMO.cut.reach * Kit.reach(p), DEMO.cut.halfAngle * Kit.reach(p), 120, broadcast, now);
       if (p.alive)
@@ -1466,7 +1475,8 @@ function tick(r, now) {
             y: struck.y,
             full: since <= dodge,
           });
-        if (since > dodge)
+        if (since > dodge) {
+          r.training?.signal("missileHit");
           hitBy(owner)(
             r,
             struck,
@@ -1475,6 +1485,7 @@ function tick(r, now) {
             m.y,
             true,
           );
+        }
       }
       broadcast(r, {
         type: "explosion",

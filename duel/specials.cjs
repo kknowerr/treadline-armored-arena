@@ -237,6 +237,7 @@ function packUp(p, now) {
 }
 // Resolve the release angle immediately, ignoring cover, armor and falloff.
 function fireRail(r, p, hit, emit, now) {
+  let landed = false;
   const ms = Latency.lookback(p);
   const spec = Kit.demo.rail,
     cos = Math.cos(p.angle),
@@ -252,8 +253,12 @@ function fireRail(r, p, hit, emit, now) {
       along <= (spec.range * Kit.reach(p)) &&
       Math.abs(dy * cos - dx * sin) <= 30 + (spec.width * Kit.reach(p)) / 2
     )
+    {
       hit(r, t, spec.damage, t.x, t.y, false, { pierce: true, ult: true });
+      landed = true;
+    }
   }
+  r.training?.signal("railResult",landed);
   Hive.line(r, p, p.angle, (spec.range * Kit.reach(p)), (spec.width * Kit.reach(p)) / 2, spec.damage, emit);
   Walls.beam(r, p, p.angle, (spec.range * Kit.reach(p)), CRATERS.railgun);
 }

@@ -10,7 +10,7 @@ const players = new Map(
   (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : []).map(
     (p) => [
       p.id,
-      { id: p.id, account: p.account, verifier: p.verifier, friends: new Set(p.friends), requests: new Set(p.requests) },
+      { id: p.id, drills: p.drills || [], account: p.account, verifier: p.verifier, friends: new Set(p.friends), requests: new Set(p.requests) },
     ],
   ),
 );
@@ -22,7 +22,7 @@ function save() {
     .filter((p) => p.account || p.friends.size || p.requests.size || requestedBy.has(p.id))
     .map((p) => ({
       id: p.id,
-      account: p.account, verifier: p.verifier,
+      account: p.account, verifier: p.verifier, drills: p.drills || [],
       friends: [...p.friends],
       requests: [...p.requests],
     }));
@@ -175,4 +175,14 @@ function callsign(ws, guest) {
   const taken = [...players.values()].some(p => p.account?.toLowerCase() === guest.toLowerCase());
   return taken ? "Guest " + guest.slice(0, 10) : guest;
 }
-module.exports = { handle, disconnect, callsign };
+function completeDrill(ws, id) {
+  const p = ws?.contact;
+  if (!p?.account || !Kit.pickable(id)) return false;
+  p.drills ||= [];
+  if (p.drills.includes(id)) return true;
+  p.drills.push(id);
+  if (save()) return true;
+  p.drills.pop();
+  return false;
+}
+module.exports = { handle, disconnect, callsign, completeDrill };

@@ -410,6 +410,20 @@ summary {
   background: #fafcfd;
   border-right: 2px solid #99a9b0;
 }
+#lesson {
+  background: linear-gradient(135deg,#203e34,#142c27);
+  color: #fff6db;
+  padding: 14px;
+  border-radius: 9px;
+  border-top: 3px solid #efbe60;
+}
+#lesson small { display: block; color: #ffce73; letter-spacing: .1em; font-size: 10px; }
+#lesson strong { display: block; font-size: 19px; margin-top: 7px; }
+#lesson p { margin: 6px 0 12px; font: 14px/1.4 system-ui; }
+#training #lessonStart { background: #ffcf72; color: #192f29; border-color: #dba446; }
+#lessonStart:only-child, #lessonStart:has(+ [hidden]) { grid-column: 1/-1; }
+#trainTank .cleared::after { content: " ✓"; }
+#meter { max-width: min(470px, 70vw); pointer-events: none; }
 #training h3 {
   font-size: 14px;
   margin: 14px 0 6px;
