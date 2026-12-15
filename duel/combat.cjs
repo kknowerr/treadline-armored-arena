@@ -636,7 +636,7 @@ function applyDamage(
   // Brace takes a share off everything.
   if (p.braceUntil > now) amount *= 1 - DEMO.brace.cut;
   if (!execution && amount >= DEMO.era.minimum && Kit.has(p, "era") && !(p.cooldowns.era > now)) {
-    amount *= 0.5;
+    amount *= 1 - DEMO.era.reduction;
     p.cooldowns.era = now + DEMO.era.cooldown;
   }
   const taken = (armor) => amount * (pierce ? 1 : 1 - armor + pen);
