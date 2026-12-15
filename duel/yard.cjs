@@ -1,5 +1,6 @@
 const {driveMule,muleGap}=require('./motion.js')
 const map=require('./map.js')
+const crew=require('./yard-ai.cjs')
 const Walls=require('./walls.cjs')
 const all=r=>[...r.players.values()],gap=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y),angle=(p,q)=>Math.atan2(q.y-p.y,q.x-p.x)
 const bases=[{x:800,y:2500},{x:4200,y:2500}]
@@ -103,19 +104,24 @@ function nextRound(r){
  gatherStart(r)
  z.stage='shop';z.left=T.shop
 }
-function goal(r,p){
+function goal(r,p,reach=1000){
  const z=r.control
- if(z.rig)return r.players.get(z.rig.id)
+ if(z.rig){
+  const mule=r.players.get(z.rig.id)
+  return mule.team===p.team?mule:crew.defend(p,mule,z.rig,reach)
+ }
  const b=bases[p.team],loaded=p.cargo.some(Boolean)
  if(p.cell)return b
  const cell=z.cell
  if(cell&&['live','carried'].includes(cell.state)){
   const holder=cell.carrier&&r.players.get(cell.carrier)
-  // The nearest bot goes for the cell. Once a mate has it, one bot escorts.
-  if(cell.state==='live'||holder?.team!==p.team){
-   const mates=all(r).filter(o=>o.team===p.team&&o.alive&&o.bot&&!o.returning)
-   const first=mates.sort((u,v)=>gap(u,cell)-gap(v,cell))[0]
-   if(first===p&&!loaded)return cell
+  if(cell.channel===p.id)return cell
+  const first=all(r).filter(o=>o.team===p.team&&o.alive&&o.bot&&!o.returning&&
+    o.hp>=o.maxHp*.4&&!o.cargo.some(Boolean)&&o!==holder)
+    .sort((u,v)=>gap(u,cell)-gap(v,cell))[0]
+  if(first===p){
+   if(holder?.team===p.team)return gap(p,holder)<150?{x:p.x,y:p.y}:holder
+   if(r.players.get(cell.channel)?.team!==p.team)return cell
   }
  }
  if(p.hp<p.maxHp*.4||loaded&&(z.left<1200||p.cargo[0]>=10||p.cargo[1]>=2||p.cargo[2]>=2||p.cargo.filter(Boolean).length>1))p.returning=true
@@ -607,22 +613,11 @@ function assault(r){
  for(const part of Object.values(h.parts||{}))if(part.down){part.down=Math.max(0,part.down-1-2*escorts);if(!part.down)part.hp=T.partHp/2}
  const open=o=>!map.hit(p.x,p.y,o.x,o.y)
  const buildings=[...z.guns,z.core].filter(o=>o.hp>0).sort((a,b)=>gap(p,a)-gap(p,b))
- const structure=buildings.find(open),enemy=foes.find(o=>open(o)&&now>=o.spawnProtectedUntil)
- const target=structure&&gap(p,structure)<1250?structure:enemy||structure
- const auto=target?angle(p,target):h.a
- // Stay on the wide center road until the last pair of walls is behind us.
- const dir=z.side?-1:1
- const road={x:p.x+dir*360,y:2500}
- let desired=gap(p,base)>940?road:structure||base
- if(h.stuck>=12||!open(desired)){
-   h.detour=require('./bots.cjs').waypoint(p,base)
-   h.until=z.elapsed+48;h.stuck=0
- }
- if(h.until>z.elapsed&&gap(p,h.detour)>42)desired=h.detour
-   const delta=Math.atan2(Math.sin(angle(p,desired)-h.a),Math.cos(angle(p,desired)-h.a))
- let turn=seat===0?(input.x||0):Math.max(-1,Math.min(1,delta*5))
-
- let gas=seat===0?-(input.y||0):(!structure||gap(p,structure)>530)&&Math.abs(delta)<1.1?.95:0
+ const enemy=foes.find(o=>open(o)&&now>=o.spawnProtectedUntil&&!smoked(r,p,o))
+ const {structure,target,delta,turn:steer,gas:throttle}=crew.plan(r,p,base,buildings,enemy,open,front===0&&works(h,'arm'))
+ const speed=[1350,1650,950][top]
+ let turn=seat===0?(input.x||0):steer
+ let gas=seat===0?-(input.y||0):throttle
  if(!works(h,'tracks')){turn=0;gas=0;h.jet=0}
  if(h.slowUntil>z.elapsed)gas*=.5
  for(let k of ['front','rear','nose'])if(h[k]>0)h[k]--
@@ -631,22 +626,22 @@ function assault(r){
  driveMule(p,h,turn,gas)
  ram(r,p,h,foes,applyDamage,ox,oy)
  shoulder(r,p)
- h.stuck=gas&&Math.hypot(p.x-p.fromX,p.y-p.fromY)<.4?(h.stuck||0)+1:0
+ h.stuck=seat!==0&&gas>.25&&Math.hypot(p.x-ox,p.y-oy)<.4?(h.stuck||0)+1:0
 
- h.gun=seat===1?aim:auto;p.angle=h.gun
- const incoming=r.bullets.filter(b=>b.owner!==p.id&&gap(p,b)<430&&Math.cos(angle(b,p)-b.angle)>.87).concat(z.shots.filter(s=>[3,5,7,8].includes(s.kind)&&gap(p,s)<390)).sort((a,b)=>gap(p,a)-gap(p,b))[0]
+ h.gun=seat===1?aim:target?crew.aim(p,target,speed,open):h.a;p.angle=h.gun
+ const incoming=crew.incoming(r,p)
  const danger=incoming||enemy||structure
  h.shield=seat===2?aim:danger?angle(p,danger):h.a
  if(h.energy<.012)h.empty=true
  if(h.energy>.35)h.empty=false
- if(incoming||danger&&gap(p,danger)<380)h.guard=z.elapsed+16
+ if(incoming)h.guard=z.elapsed+16
  h.active=shield>=0&&!h.empty&&(seat===2?!!input.fire:h.guard>z.elapsed)
   h.energy=Math.max(0,Math.min(1,h.energy+(h.active?-[.25,.42,.3][shield]:.18)/60))
- if(works(h,'gun')&&z.elapsed-h.last>=[5,33,66][top]&&(seat===1?input.fire:!!target)){
+ if(works(h,'gun')&&z.elapsed-h.last>=[5,33,66][top]&&(seat===1?input.fire:target&&gap(p,target)<62+speed*99/60)){
  h.last=z.elapsed;h.barrel=-(h.barrel||1)
  const muzzle={x:p.x+62*Math.cos(h.gun)-(top===1?h.barrel*11:0)*Math.sin(h.gun),y:p.y+62*Math.sin(h.gun)+(top===1?h.barrel*11:0)*Math.cos(h.gun)}
  if(!open(muzzle))Object.assign(muzzle,{x:p.x,y:p.y})
- for(let offset of top===2?[-.15,0,.15]:[0])fire(z,muzzle,h.gun+offset,[1350,1650,950][top],[24,215,125][top],top)
+ for(let offset of top===2?[-.15,0,.15]:[0])fire(z,muzzle,h.gun+offset,speed,[24,215,125][top],top)
  }
  const armOk=works(h,'arm')
  if(armOk&&front===1&&!h.nose){for(let f of [-.06,.06])fire(z,p,h.a+f,1100,27,4);h.nose=33}
