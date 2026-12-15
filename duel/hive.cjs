@@ -181,8 +181,7 @@ function stepMicro(r, d, owner, now, hitBy, emit) {
 function hurt(r, d, amount, emit, now = Date.now()) {
   // A Mirage's Decoy bursts at the first hit.
   if (d.kind === "decoy") {
-    r.decoys = (r.decoys || []).filter((x) => x !== d);
-    emit?.(r, { type: "decoyPop", id: d.id, owner: d.owner, x: d.x, y: d.y });
+    require("./mirage.cjs").burst(r, d, emit, now);
     return;
   }
   d.hp -= amount;

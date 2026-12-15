@@ -95,8 +95,7 @@ function ram(r, p, now, cos, sin, hitBy, emit) {
   // A Decoy bursts when rammed.
   for (const d of [...(r.decoys || [])])
     if (d.team !== p.team && gap(p, d) < reach) {
-      r.decoys = r.decoys.filter((x) => x !== d);
-      emit(r, { type: "decoyPop", id: d.id, owner: d.owner, x: d.x, y: d.y });
+      require("./mirage.cjs").burst(r, d, emit, now);
     }
   for (const o of r.players.values()) {
     if (!o.alive || o.team === p.team || o.id === p.plowTarget) continue;

@@ -629,7 +629,7 @@ function applyDamage(
       without = Kit.armor({ ...p, capacitorUntil: 0 }, now);
     p.capacitorAmp = Math.min(max, p.capacitorAmp + taken(without) * (p.breakdownUntil > now ? breakdownPerPoint : perPoint));
   }
-  if (!nanite) amount = Math.max(1, Math.round(taken(Kit.armor(p, now))));
+  if (!nanite) amount = Math.max(1, Math.round(taken(Kit.armor(p, now, r.rocks))));
   // Arena guard goes first, then item shields, then supply health, then the hull.
   const guarded = Math.min(p.guardHp, amount),
     shielded = Math.min(p.barrierHp, amount - guarded),
@@ -1396,7 +1396,7 @@ function tick(r, now) {
   for (const p of r.players.values())
     if (p.alive && p.classId === "flanker") Flanker.step(r, p, now);
   Juggernaut.step(r, now, hitBy, broadcast);
-  Mirage.step(r, now);
+  Mirage.step(r, now, broadcast);
   stepStorm(r, now);
   for (const p of r.players.values()) Latency.record(p, now);
   Ballistics.step(r, now, applyDamage, broadcast);
