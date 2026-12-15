@@ -295,7 +295,7 @@ To watch a match, enter its room code and choose **Watch**. Up to eight spectato
 
 ### Friends and reconnects
 
-Open **Friends** in the lobby and share your friend code. Once the other player accepts, you can see their online status and invite them to a waiting room. A direct room link also works. Your identity is stored in your browser for that host address. The desktop toggle saves contacts to `.treadline-host/friends.json` in the host’s home folder. Manual hosting defaults to `.treadline-friends.json` in the project. Set `TREADLINE_FRIENDS_FILE` to a persistent file location when hosting on an ephemeral service.
+Open **Friends** in the lobby and share your friend code. Once the other player accepts, you can see their online status and invite them to a waiting room. Online pilots appear first. Requests and accepted friends show registered callsigns alongside their public codes. **Review room** opens the join dialog with the code filled in. You can dismiss an invitation without leaving your current match. A direct room link also works. Your identity is stored in your browser for that host address. The desktop toggle saves contacts to `.treadline-host/friends.json` in the host’s home folder. Manual hosting defaults to `.treadline-friends.json` in the project. Set `TREADLINE_FRIENDS_FILE` to a persistent file location when hosting on an ephemeral service.
 
 Refresh or reconnect in the same tab within 30 seconds to reclaim your seat. Leaving explicitly frees it immediately.
 

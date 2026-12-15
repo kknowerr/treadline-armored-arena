@@ -1966,6 +1966,76 @@ async function liveHost(t, extraEnv = {}) {
   };
   return { open, join };
 }
+test("friend names, requests, invitation delivery and offline status stay consistent", async t => {
+  const {open,join} = await liveHost(t,{...leagueFiles(t), TREADLINE_UPLOAD_MBPS:"8"});
+  const a = await open(), b = await open(), outsider = await open();
+  for (const [c,letter,name] of [[a,"a","Alpha"],[b,"b","Bravo"],[outsider,"c","Charlie"]]) {
+    c.send({type:"identify",secret:letter.repeat(32)});
+    c.send({type:"accountCreate",name});
+    await c.until(x=>x.contacts?.account===name);
+  }
+  async function notify(c,type,q,match) {
+    c.socialStatus = null;
+    c.send({type,id:q.contacts.id});
+    await c.until(x=>match.test(x.socialStatus?.detail || ""));
+  }
+  await notify(a,"friendRequest",b,/sent/);
+  await b.until(c=>c.contacts.requestNames?.[a.contacts.id]==="Alpha");
+  await notify(a,"friendRequest",b,/pending/);
+  await notify(b,"friendRequest",a,/Select Accept/);
+  assert(!a.contacts.friends.length);
+  await notify(b,"friendAccept",a,/added/);
+  await a.until(c=>c.contacts.friends[0]?.account==="Bravo");
+  assert.deepEqual(Object.keys(a.contacts.friends[0]).sort(),["account","id","online"]);
+  assert.equal(b.contacts.requests.length,0);
+  assert.equal(outsider.contacts.friends.length,0);
+  await notify(a,"friendInvite",b,/room before/);
+  a.send({type:"create",mode:"duel"});
+  await a.until(c=>c.joined);
+  await notify(a,"friendInvite",outsider,/accepted/);
+  assert(!outsider.friendInvite);
+  await notify(a,"friendInvite",b,/sent to Bravo/);
+  await b.until(c=>c.friendInvite);
+  assert.deepEqual(b.friendInvite,{type:"friendInvite",account:"Alpha",id:a.contacts.id,code:a.joined.code});
+  const guest = await join(a.joined.code);
+  await notify(a,"friendInvite",b,/full or private/);
+  guest.send({type:"leave"});
+  await a.until(c=>c.state.players.length===1);
+  a.send({type:"leave"});
+  a.joined = null;
+  a.send({type:"queueRanked",teamSize:1});
+  await a.until(c=>c.joined?.ranked);
+  await notify(a,"friendInvite",b,/full or private/);
+  a.send({type:"leave"});
+  a.joined = null;
+  a.send({type:"create",mode:"6v6"});
+  await a.until(c=>c.joined);
+  b.ws.close();
+  await a.until(c=>c.contacts.friends[0]?.online===false);
+  await notify(a,"friendInvite",b,/offline/);
+  await notify(a,"friendRemove",b,/removed/);
+  await a.until(c=>!c.contacts.friends.length);
+});
+
+test("a failed friend-list save leaves both contact lists unchanged", async t => {
+  const env = leagueFiles(t);
+  const {open} = await liveHost(t,env);
+  const a = await open(), b = await open();
+  for (const [c,id] of [[a,"a"],[b,"b"]]) {
+    c.send({type:"identify",secret:id.repeat(32)});
+    await c.until(x=>x.contacts);
+  }
+  // The temporary filename being a directory reliably prevents the test write.
+  require("node:fs").mkdirSync(env.TREADLINE_FRIENDS_FILE+".tmp");
+  a.send({type:"friendRequest",id:b.contacts.id});
+  await a.until(c=>c.socialStatus?.detail.includes("Could not save"));
+  b.contacts = null;
+  b.send({type:"friendRefresh"});
+  await b.until(c=>c.contacts);
+  assert.deepEqual(b.contacts.requests,[]);
+  assert.deepEqual(a.contacts.friends,[]);
+});
+
 test("a 2v2 room fills both teams, survives a leaver and seats a late joiner", { timeout: 15000 }, async (t) => {
   const { open, join } = await liveHost(t);
   const a = await open();

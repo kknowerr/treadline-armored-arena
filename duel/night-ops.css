@@ -3125,14 +3125,27 @@ body.inFlow {
   #social button {
     margin: 4px;
   }
-  #friendStatus a {
-    color: var(--accent);
-    margin-top: 14px;
+  #friendStatus { color: var(--accent); }
+  #roomInvitation:not([hidden]) {
+    margin-top: 12px;
+    padding: 10px;
+    background: #203b3b;
+    border: 1px solid #619987;
+    border-radius: 7px;
   }
+  #inviteFrom { display: block; margin-bottom: 5px; }
   #friendList > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    border-top: 1px solid var(--line);
+    padding: 10px 0;
     font-size: 15px;
-    margin: 12px auto;
+    margin: 0 auto;
   }
+  #friendList span { margin-right: auto; }
+  #friendList small { display: block; color: var(--muted); }
   #waiting {
     margin: auto;
     width: min(96%, 1080px);
