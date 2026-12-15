@@ -118,12 +118,6 @@ function drawLanes(ctx, x, w) {
     ctx.fillRect(99, -2, i % 8 ? 5 : 15, 4);
     ctx.rotate(Math.PI / 16);
   }
-  const index = Object.keys(DuelMap.arenas).indexOf(DuelMap.name);
-  if (index >= 0) {
-    ctx.font = "56px 'Black Ops One', system-ui";
-    ctx.textAlign = "center";
-    ctx.fillText("0" + (index + 1), 0, 17);
-  }
   ctx.restore();
   if (DuelMap.spawns) return;
   for (const side of [0, 1]) {
