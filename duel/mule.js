@@ -150,6 +150,6 @@ export function yardUI(z,p,send){
  if(stage==='gather')msg=inventory(p.cargo||[0,0,0],b,sec,p)
  else if(stage==='break')msg=esc(z.reason)+'<br>BASE DAMAGE &nbsp; '+score+'<br>'+(z.side?'Results':'Defend the blue core')+' in '+sec
  else if(stage==='result')msg=(z.damage[0]===z.damage[1]?'DRAW':z.damage[0]>z.damage[1]?'VICTORY':'DEFEAT')+'<br>BASE DAMAGE &nbsp; '+score+'<br><a href="/" style="color:#ffbd58">Return to hangar</a>'
- else msg=(z.side?'DEFEND BLUE':'DESTROY RED BASE →')+' &nbsp; '+esc(sec)+'s &nbsp; BLUE '+esc(z.damage[0])+' / RED '+esc(z.damage[1])+'<br>'+(z.side?'Protect both turrets and the reactor':(matchMedia('(pointer: coarse)').matches?['DRIVER · Left stick','GUNNER · Right stick','SYSTEMS · Right stick for shield']:['DRIVER','GUNNER · Hold to fire',h.fit[3]<0?'SYSTEMS · No shield':'SYSTEMS · Hold to shield'])[h.seat]+' · '+esc(Math.ceil(p.hp))+' HP'+(h.fit[3]>=0?' · Shield '+esc(Math.round(100*h.energy))+'%':''))
+ else msg=(z.side?'DEFEND BLUE':'DESTROY RED BASE →')+' &nbsp; '+esc(sec)+'s &nbsp; BLUE '+esc(z.damage[0])+' / RED '+esc(z.damage[1])+'<br>'+(z.side?'Defend the reactor · The Mule resists all pushes and stuns':(matchMedia('(pointer: coarse)').matches?['DRIVER · Left stick','GUNNER · Right stick','SYSTEMS · Right stick for shield']:['DRIVER','GUNNER · Hold to fire',h.fit[3]<0?'SYSTEMS · No shield':'SYSTEMS · Hold to shield'])[h.seat]+' · '+esc(Math.ceil(p.hp))+' HP'+(h.fit[3]>=0?' · Shield '+esc(Math.round(100*h.energy))+'%':''))
  if(panel.dataset.msg!==msg){panel.innerHTML=msg;panel.dataset.msg=msg}
 }

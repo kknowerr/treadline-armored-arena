@@ -2084,7 +2084,8 @@ function render(now, elapsed) {
      {key:"Top",name:["Minigun","Heavy twin","Missile pod"][h.fit[0]]},
      {key:"Bumper",name:["Hull","Front guns","Grappler"][h.fit[1]]||"Empty",wait:Math.ceil(h.front/60)},
      {key:"Rear",name:["Boosters","Trap layer","Smoke"][h.fit[2]]||"Empty",wait:Math.ceil(h.rear/60)},
-     {key:"Shield",name:["Arc","Dome","Split"][h.fit[3]]||"Empty"}])
+     {key:"Shield",name:["Arc","Dome","Split"][h.fit[3]]||"Empty"},
+     {key:"Hull",name:"Immune to displacement and stuns"}])
   }else updateControls(
     [
       ...(latest.control ? [latest.control.ot?"Overtime · Center":latest.control.stage?"Scrapyard":"Control Zones",local.credits+" credits"] : latest.training

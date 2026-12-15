@@ -5073,6 +5073,38 @@ test("Scrapyard Mule resists forced movement and hard stops but takes damage and
   }
 });
 
+test("the Mule resists magnetic fields, swaps, Heat Vent and Plow", () => {
+  for (const role of ["tesla","lodestone","flamer","juggernaut"]) {
+    const { a,b,r,start,use,advance } = duel(role,"soldier");
+    Object.assign(a,{x:2250,y:2500,angle:0,bodyAngle:0});
+    Object.assign(b,{x:2400,y:2500,mule:true});
+    if (role === "tesla") {
+      r.fields.push({mode:"magnetic",owner:a.id,x:2380,y:2500,radius:160,born:start,end:start+1500});
+      advance(0,10);
+      assert(!b.magneticUntil);
+    } else if (role === "lodestone") {
+      require("./lodestone.cjs").mark(b,a,"red",start);
+      use(a,"flip");
+      advance(0,50);
+      assert(!b.polarMove && !a.polarMove);
+      assert.equal(a.x,2250);
+      assert(b.hp < b.maxHp);
+    } else if (role === "flamer") {
+      use(a,"heatvent");
+      assert(b.hp < b.maxHp);
+    } else {
+      use(a,"plow");
+      for(let i=0;i<48;i++) {
+        a.queue.push({seq:i+1,x:1,y:0,angle:0});
+        tick(r,start+i*1000/60);
+      }
+      assert(b.hp < b.maxHp);
+      assert(!a.plowTarget);
+    }
+    assert.deepEqual([b.x,b.y,b.stunnedUntil,b.snaredUntil],[2400,2500,0,0],role);
+  }
+});
+
 // Scrapyard (Kai's Tier 1 trial) is a separate solo mode on the Foundry map.
 test("Scrapyard rooms are solo, start on Foundry and keep Control Zones unchanged", {timeout:15000}, async t => {
   const {open}=await liveHost(t);
