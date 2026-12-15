@@ -674,7 +674,9 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
     if (!$("scenery").hidden && !$("menuScreens").hidden && !$("setup").hidden) paintVista();
   }).observe($("scenery"));
   document.fonts.ready.then(fitTitle);
-  const practice = new URLSearchParams(location.search).get("practice");
+  // Route only roster-owned IDs to the guide, never query text.
+  const requested = new URLSearchParams(location.search).get("practice");
+  const practice = ids.find(id => id === requested);
   const fromGuide = !resuming && !$("code").value && kit.pickable(practice);
   page(fromGuide || location.hash === "#tank-info");
   if ($("code").value && !resuming) $("openJoin").click();
