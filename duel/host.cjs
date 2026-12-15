@@ -62,6 +62,7 @@ const assets = new Set([
   "garage.html",
   "mule.js",
   "client.js",
+  "reconnect.js",
   "network-clock.js",
   "motion.js",
   "map.js",
@@ -581,7 +582,9 @@ sockets.on("connection", (ws) => {
         }
         const previous = player.ws;
         player.ws = ws;
-        if (previous && previous !== ws) previous.close();
+        // A duplicated tab can inherit the same session. Tell the old tab
+        // to stand down instead of repeatedly reclaiming this live seat.
+        if (previous && previous !== ws) previous.close(4001, "Seat moved to another tab");
       } else if (room.players.size >= seats(room) && room.live) {
         if (room.training || !seated(room).some((p) => p.bot))
           return error("Every seat in this room is taken.");

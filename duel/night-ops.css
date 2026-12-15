@@ -3123,6 +3123,15 @@ body.inFlow {
     font-size: 15px;
     margin: 12px auto;
   }
+  #recovery {
+    margin: auto;
+    width: min(94%, 560px);
+    padding: 32px 16px;
+    text-align: center;
+  }
+  #recovery h1 { font-size: clamp(30px, 5vw, 54px); margin: 10px 0; }
+  #recovery p { margin: 12px 0 24px; color: var(--muted); line-height: 1.5; }
+  #recovery button { padding: 12px 24px; }
   #waiting {
     margin: auto;
     width: min(96%, 1080px);

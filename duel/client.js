@@ -1,5 +1,6 @@
 import {controlHud,drawControl} from "./control.js";
 import { drawFlightTrail } from "./renderers/projectiles.js";
+import { readSeat, reconnectLoop } from "./reconnect.js";
 import { pingLabel, networkClock, snapshotGate, firstFlight, movementShare, launchLength } from "./network-clock.js";
 import { insignia, itemMarks } from "./armory-icons.js";
 import {
@@ -47,7 +48,7 @@ const query = new URLSearchParams(location.search),
   keys = {},
   camera = { x: 0, y: 0 };
 let ws,
-  seat = JSON.parse(sessionStorage.getItem("treadline-seat") || "null");
+  seat = readSeat(sessionStorage.getItem("treadline-seat"));
 if (query.has("room") && seat?.code !== query.get("room").toUpperCase())
   seat = null;
 $("code").value = (query.get("room") || "").toUpperCase().slice(0, 4);
@@ -71,8 +72,7 @@ let previous = performance.now(),
   dashFrame = null,
   smoothX = 0,
   smoothY = 0,
-  ping = null,
-  retry = 400;
+  ping = null;
 let netClock = networkClock(), acceptSnapshot = snapshotGate();
 let hostHz = 0, tickPeak = 0, lastMeter = 0, painted = 0, received = 0;
 const meterEncoder = new TextEncoder();
@@ -563,6 +563,7 @@ function forget() {
   seat = null;
   tools.reset();
   document.body.classList.remove("watching");
+  $("recovery").hidden = true;
   sessionStorage.removeItem("treadline-seat");
   predicted = latest = null;
   frames = [];
@@ -570,14 +571,30 @@ function forget() {
   seq = 0;
   showGame(false);
 }
+const reconnect = reconnectLoop(connect);
+addEventListener("online", reconnect.retry);
+function recovery(moved) {
+  $("setup").hidden = $("waiting").hidden = $("home").hidden = $("intel").hidden = true;
+  $("recovery").hidden = false;
+  $("recoveryRoom").textContent = moved ? "Session moved" : "Room " + seat.code;
+  $("recoveryTitle").textContent = moved ? "Playing in another tab" : "Reconnecting…";
+  $("recoveryDetail").textContent = moved
+    ? "Your match is still open there. You can close this tab or return to the hangar."
+    : seat.spectator ? "Trying to restore your spectator view."
+      : "Trying to rejoin automatically. The server holds your seat for 30 seconds after a disconnect.";
+  $("retryConnection").textContent = moved ? "Return to hangar" : "Retry now";
+  $("retryConnection").onclick = moved ? () => location.replace(location.pathname) : reconnect.retry;
+  $("retryConnection").disabled = false;
+}
 function connect() {
+  $("retryConnection").disabled = true;
   ws = new WebSocket(
     (location.protocol === "https:" ? "wss://" : "ws://") +
       location.host +
       "/play",
   );
   ws.onopen = () => {
-    retry = 400;
+    reconnect.connected();
     ping = null;
     hostHz = tickPeak = 0;
     probePing();
@@ -589,18 +606,17 @@ function connect() {
     else if (seat) send({ type: "resume", code: seat.code, token: seat.token });
     else $("status").textContent = "";
   };
-  ws.onclose = () => {
+  ws.onclose = (event) => {
     social.disconnected();
     menu.reset();
     stopInput();
     showGame(false);
     buttons();
-    $("net").textContent = "Reconnecting…";
-    $("status").textContent = seat
-      ? "Connection interrupted. Rejoining your room…"
-      : "Connecting to the game server…";
-    setTimeout(connect, retry);
-    retry = Math.min(4000, retry * 2);
+    const moved = !reconnect.closed(event.code);
+    if (moved) forget();
+    $("net").textContent = moved ? "Inactive tab" : "Reconnecting…";
+    $("status").textContent = moved || seat ? "" : "Connecting to the game server…";
+    if (seat || moved) recovery(moved);
   };
   ws.onmessage = (e) => {
     if (!$("networkMeter").hidden) receivedBytes += meterEncoder.encode(e.data).length;
@@ -625,6 +641,7 @@ function connect() {
       return;
     }
     if (m.type === "joined") {
+      $("recovery").hidden = true;
       acceptSnapshot = snapshotGate();
       netClock = networkClock();
       seat = m.spectator
