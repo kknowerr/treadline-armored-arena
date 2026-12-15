@@ -97,11 +97,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 -->
 <style>body{overflow:auto}#clock{position:fixed;z-index:10;top:6px;right:8px;padding:10px;background:#ffbf53;color:#11202b;font:bold 14px monospace}footer{position:sticky;bottom:0;background:#101a23;padding:8px}#go:disabled{opacity:.55}main{padding-top:36px}canvas{max-height:39vh;object-fit:contain}</style><div id="clock"></div><main><header><div><small><b>/// TREADLINE</b>　 SCRAPYARD　 /　 CREW TRIAL</small><h1>MULE <b>MK II</b></h1></div><div><small>CALLSIGN </small><input id="nameBox" value="Kai" maxlength=10></div></header>
 <canvas id="field" width=1600 height=760></canvas>
-<div id="bay"><div id="bill"></div><div id="mount"></div><div id="info"></div></div>
+<div id="bay"><div id="bill"></div><div id="mount"></div><div id="info"></div><div id="defense"></div></div>
 <style>
 #bill,#mount{display:grid;gap:6px;grid-template-columns:repeat(3,1fr)}#bill{margin:6px 0 14px}#bill div{background:#182730;padding:10px;border-left:3px solid #ffc35a;font:700 13px monospace}#bill b{float:right}#mount{grid-template-columns:repeat(5,1fr)}#mount article{display:flex;flex-direction:column;gap:4px}#mount button{text-align:left;font:700 14px system-ui;letter-spacing:0;padding:9px;border-radius:2px}#mount button b{float:right;font:700 13px monospace}#mount button[aria-pressed=true]{background:#eab557;color:#101b20}#mount button[aria-pressed=true] b{color:#101b20}#mount small{margin-bottom:4px}#info{color:#c4d3dc;font-size:14px;padding:12px 0}main{padding-top:15px}canvas{margin:8px 0}#bay[hidden]{display:none}
 @media(max-width:850px){#mount{display:block}#mount article{display:grid;grid-template-columns:75px repeat(3,1fr);align-items:center;margin:4px 0}#mount button{font-size:11px;padding:5px;height:100%}#mount button b{float:none;display:block}#bill div{font-size:10px;padding:6px}#bill b{display:block;float:none}}
-</style><section id="roles"></section><footer><button id="reset">↻ RESET DRILL</button><button id="skill">SPACE • BOOST</button><button id="go">START ASSAULT →</button></footer><p id="hint"></p>
+#defense{display:grid;gap:6px;grid-template-columns:repeat(4,1fr);margin-top:12px}#defense article{display:flex;flex-direction:column;gap:4px}#defense button{text-align:left;font:700 13px system-ui;letter-spacing:0;padding:8px}#defense button b{float:right}#defense button[aria-pressed=true]{background:#ffc35a;color:#0b151a}#defense small{color:#9fb4c0}@media(max-width:850px){#defense{grid-template-columns:1fr 1fr}#defense button{font-size:11px;padding:5px}}</style><section id="roles"></section><footer><button id="reset">↻ RESET DRILL</button><button id="skill">SPACE • BOOST</button><button id="go">START ASSAULT →</button></footer><p id="hint"></p>
 <small id="stats"></small>
 <p><b>Assault drill</b>　The Mule takes damage but cannot be pushed, pulled, swapped, stunned or rooted. Shoot the enemy turrets and reactor to score. Then defend your base in your gathering tank alongside two allied tanks. Highest base damage wins.</p>
 </main><style>nav{display:flex;gap:6px;align-items:center;margin-bottom:14px}nav button{flex:1;padding:12px 2px;font-size:clamp(9px,1.3vw,13px);letter-spacing:0}nav button[aria-pressed=true]{background:#ffc35a;color:#0b151a}nav small{margin-right:14px}@media(max-width:600px){nav small{display:none}}</style>
@@ -616,7 +616,7 @@ function drawCut(ctx, p, s, x, y, e) {
 const $=id=>document.getElementById(id),c=$('field'),g=c.getContext('2d'),colors=['#ffc35a','#56e3ee','#b7a0ff'],roles=['Driver','Gunner','Systems'],parts=['Drive + bumper','Top attachment','Shield + rear'],hints=['W/S drive, A/D turn. Front guns fire automatically. Space grabs or throws when fitted.','Aim and hold to fire the top attachment.','Hold to raise your shield. Aim the directional arc with your pointer. Space activates the rear attachment.'],tau=Math.PI*2;
 let seat=0,phase=0,t=0,x,y,a,v,hp,mouse=[820,220],down=false,keys={},cd,active,shots,targets,kills,flash;
 let crew=['…','…'];function names(){let n=crew.slice();n.splice(seat,0,$('nameBox').value.trim()||'Kai');return n}
-function save(){if(plan&&!$('go').disabled)parent.postMessage({type:'saveFit',fit,up,seat},location.origin)}
+function save(){if(plan&&!$('go').disabled)parent.postMessage({type:'saveFit',fit,up,seat,def:guard,hw},location.origin)}
 function select(i){if(phase)return;seat=i;save();down=false;[...$('roles').children].forEach((b,j)=>b.className=i===j?'on':'');$('hint').textContent=hints[i]+' Bots fill the other two seats until the assault ends.'}
 roles.forEach((r,i)=>{let b=document.createElement('button');b.style.setProperty('--c',colors[i]);b.innerHTML='0'+(i+1)+' / '+['FRONT','CENTER','REAR'][i]+'<strong>'+r+'</strong>'+parts[i];b.onclick=()=>select(i);$('roles').append(b)})
 onkeyup=e=>keys[e.code]=false;onblur=()=>{keys={};down=false}
@@ -642,14 +642,30 @@ const slots=[
  ['CHASSIS',['Frame',5,'+144 HP'],['Engine',5,'+24 speed'],['Steering',5,'+15°/s turn']]
 ]
 let fit=[0,0,0,0],up=[false,false,false],arm=0,trail=[],nose=0,jet=0,smoke=0
+// Base defenses share the team's materials with the Mule. [screws, circuits, ingots]. Keep in step with DEFENSE in yard.cjs.
+const guns=[['Heavy cannon',[0,0,0],'48 per shot · steady'],['Rapid-fire',[15,0,0],'14 per shot · very fast'],['Guided missiles',[20,1,0],'70 · homing · smoke breaks lock'],['Disruptor',[10,2,0],'22 · drains shield, slows the Mule']]
+const extras=[['plate','Reinforce',[0,0,5],'+25% turret and reactor health'],['shield','Reactor shield',[0,3,0],'Soaks the first 600 damage'],['tracking','Tracking',[0,2,0],'Longer range, leads the target'],['barricades','Barricades',[10,0,0],'Block the road and narrow the flanks']]
+const hardware=[['flux','Gravitational Flux','Gravity well drags tanks and eats turret shots'],['hshsb','HSHSB','Six heat-seeking rounds'],['backdoor','Infinite Backdoor','Hacks a turret to fire on its own side']]
+let guard={guns:[0,0],plate:false,shield:false,tracking:false,barricades:false},hw=null,unlocked=null
+function defCost(){let c=[0,0,0],add=v=>v.forEach((n,i)=>c[i]+=n);guard.guns.forEach(g=>add(guns[g][1]));extras.forEach(([k,,v])=>{if(guard[k])add(v)});return c}
+const tag=v=>v.map((n,i)=>n?n+['S','C','I'][i]:'').filter(Boolean).join(' ')||'FREE'
+function defense(){
+ const box=$('defense');box.innerHTML=''
+ const row=(title,items)=>{let a=document.createElement('article');a.innerHTML='<small>'+title+'</small>';items.forEach(b=>a.append(b));box.append(a)}
+ const button=(label,price,tip,on,click)=>{let b=document.createElement('button');b.innerHTML='<b>'+price+'</b>'+label;b.title=tip;b.setAttribute('aria-pressed',on);b.onclick=()=>{if(phase)return;click();refresh()};return b}
+ for(const i of [0,1])row('TURRET '+'AB'[i],guns.map(([n,c,tip],g)=>button(n,tag(c),tip,guard.guns[i]===g,()=>guard.guns[i]=g)))
+ row('BASE',extras.map(([k,n,c,tip])=>button(n,tag(c),tip,guard[k],()=>guard[k]=!guard[k])))
+ row(unlocked?'HARDWARE · POWER CELL':'HARDWARE · BANK THE CELL',unlocked?hardware.map(([k,n,tip])=>button(n,'',tip,hw===k,()=>hw=k)):[Object.assign(document.createElement('button'),{disabled:true,textContent:'Locked'})])
+}
 let bank=[0,0,0],plan;function refresh(){
  mod=fit[0]+1
- let cost=fit.map((j,i)=>j<0?0:slots[i][j+1][1]),total=cost[0]+cost[1]+cost[2]
- $('go').disabled=total>bank[0]||cost[3]>bank[1]||up.filter(Boolean).length*5>bank[2];$('go').textContent=$('go').disabled?'OVER BUDGET':'DEPLOY →';
- save();$('bill').innerHTML=['SCREWS','CIRCUITS','INGOTS'].map((k,i)=>'<div>'+k+'<b>'+[total,cost[3],up.filter(Boolean).length*5][i]+' / '+(Math.floor(bank[i]*100)/100)+'</b></div>').join('')
+ let cost=fit.map((j,i)=>j<0?0:slots[i][j+1][1]),total=cost[0]+cost[1]+cost[2],d=defCost()
+ const need=[total+d[0],cost[3]+d[1],up.filter(Boolean).length*5+d[2]]
+ $('go').disabled=need.some((v,i)=>v>bank[i]);$('go').textContent=$('go').disabled?'OVER BUDGET':'DEPLOY →';
+ save();defense();$('bill').innerHTML=['SCREWS','CIRCUITS','INGOTS'].map((k,i)=>'<div>'+k+'<b>'+need[i]+' / '+(Math.floor(bank[i]*100)/100)+'</b></div>').join('')
  document.querySelectorAll('#mount button').forEach((b,k)=>b.setAttribute('aria-pressed',k>=12?up[k-12]:fit[Math.floor(k/3)]===k%3))
  $('info').textContent=fit.map((j,i)=>j<0?'Empty':slots[i][j+1][2]).join('   ·   ')
- $('stats').textContent='TIER 1  /  '+(1440+144*up[0])+' HP    •    '+(240+24*up[1])+' SPEED    •    '+(150+15*up[2])+'°/S TURN   •   CLICK AGAIN TO REMOVE'
+ $('stats').textContent='TIER 1  /  '+(1680+168*up[0])+' HP    •    '+(240+24*up[1])+' SPEED    •    '+(150+15*up[2])+'°/S TURN   •   CLICK AGAIN TO REMOVE'
 }
 slots.forEach(([title,...items],i)=>{
  let row=document.createElement('article');row.innerHTML='<small>'+title+'</small>'
@@ -747,11 +763,11 @@ function init(p){
  else $('hint').textContent=p===3?'Both runs complete. Reset to try another position.':def?'SOLDIER  /  WASD to move. Aim and hold to shoot. On touch, drag an empty area to drive with auto-aim. Space to dash.':hints[seat]+' Reach the red ring to drain the base.'
 }
 init(0);refresh()
-$('reset').onclick=()=>{if(plan){fit=plan.fit.slice();up=plan.up.slice();select(plan.seat);refresh()}}
-$('go').onclick=()=>parent.postMessage({type:'assemble',fit,up,seat},location.origin)
+$('reset').onclick=()=>{if(plan){fit=plan.fit.slice();up=plan.up.slice();if(plan.def)guard={...plan.def,guns:plan.def.guns.slice()};hw=plan.hw||unlocked;select(plan.seat);refresh()}}
+$('go').onclick=()=>parent.postMessage({type:'assemble',fit,up,seat,def:guard,hw},location.origin)
 onmessage=e=>{if(e.source!==parent||!e.data.plan)return
- if(!plan){crew=e.data.names;bank=e.data.bank;plan=e.data.plan;$('nameBox').value=e.data.name;$('nameBox').disabled=true;$('reset').click()}
- $('reset').textContent='AUTO FIT';$('clock').textContent='ASSEMBLY   /   '+Math.ceil(e.data.left/60)+'s'
+ if(!plan){crew=e.data.names;bank=e.data.bank;plan=e.data.plan;unlocked=e.data.hw||null;$('nameBox').value=e.data.name;$('nameBox').disabled=true;$('reset').click()}
+ $('reset').textContent='AUTO FIT';$('clock').textContent='ROUND '+(e.data.round||1)+'/'+(e.data.rounds||1)+'   /   ASSEMBLY   /   '+Math.ceil(e.data.left/60)+'s'
 }
 function skill(){
  if(!live)return

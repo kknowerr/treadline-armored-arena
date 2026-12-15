@@ -253,7 +253,25 @@ export function drawControl(c, camera, z, theme) {
     stencil(c,y<2500?'NORTH   /   SALVAGE':'SOUTH   /   SALVAGE',2500,y+42,24,'#493960bc')
   }
   if(!z.rig){
-    bevel(c,2434,2470,132,60,12,ink);stencil(c,'SHOP',2500,2500,31,gold)
+    for(const [i,{pad,exit}] of (map.teleporters||[]).entries()){
+      const f=colors[i],on=z.teleport
+      ring(c,pad.x,pad.y,46,ink,12);ring(c,pad.x,pad.y,42,on?f:'#4a5a66',4)
+      if(on){light(c,pad.x,pad.y,70+8*Math.sin(t*5),f);ring(c,exit.x,exit.y,40+6*Math.sin(t*5),f+'88',3)}
+      for(let j=0;j<3;j++)line(c,pad.x+(i?18:-18)-j*(i?-12:12),pad.y-10,pad.x+(i?8:-8)-j*(i?-12:12),pad.y,on?f:'#4a5a66',3)
+    }
+    const cell=z.cell
+    if(cell){
+      bevel(c,2440,2440,120,120,18,ink);bevel(c,2450,2450,100,100,14,'#263a48')
+      if(cell.state==='wait'){stencil(c,String(Math.ceil(cell.in/60)),2500,2500,34,gold);stencil(c,'POWER CELL',2500,2580,14,gold)}
+      if(['live','carried'].includes(cell.state)){
+        const {x,y}=cell,f='#ffe681'
+        light(c,x,y,64+8*Math.sin(t*7),f)
+        c.save();c.translate(x,y-(cell.state==='carried'?40:0));c.rotate(t*1.4)
+        bevel(c,-15,-22,30,44,7,ink);bevel(c,-11,-18,22,36,5,f);box(c,-4,-12,8,24,'#fffbe0',2)
+        c.restore()
+        if(cell.progress)box(c,x-50,y-60,100*cell.progress/120,8,f,2)
+      }
+    }
     if(z.focus){
       const {x,y}=z.focus
       stencil(c,'RALLY',x,y-63,16,'#10314a')
@@ -280,7 +298,8 @@ export function drawControl(c, camera, z, theme) {
         for(let j=0;j<9;j++){c.rotate(2.4);box(c,3+j*3,-7,13,14,'#46525c',3)}
         c.restore();continue
       }
-      box(c,-R+5,-R+5,2*R-10,2*R-10,z.elapsed-u.hit<5?'#fff':steel,12)
+      box(c,-R+5,-R+5,2*R-10,2*R-10,z.elapsed-u.hit<5?'#fff':u.hacked>z.elapsed?'#5b3d86':steel,12)
+      if(u.shield>0)ring(c,0,0,R+18,'#8fe7ff'+(u.shield>u.shieldMax/2?'cc':'66'),4)
       for(let j of [-1,1])for(let d of [-1,1])box(c,j*(R-14)-5,d*(R-14)-5,10,10,f,2)
       for(let j of [-1,1]){
         bevel(c,-R+19,j*(R-10)-5,2*R-38,10,3,'#617d8b')
@@ -328,10 +347,15 @@ export function drawControl(c, camera, z, theme) {
         for(let j=-2;j<=2;j++)line(c,-16,5*j,-5,5*j,'#718995',2)
         light(c,3,0,22,f);c.restore()
       }
-      box(c,-67,-R-39,134,30,ink,4);stencil(c,(u.core?'REACTOR ':'TURRET ')+Math.ceil(u.hp),0,-R-25,15,'#fff')
+      box(c,-67,-R-39,134,30,ink,4);stencil(c,(u.core?'REACTOR ':({rapid:'RAPID ',guided:'MISSILE ',disruptor:'DISRUPTOR '}[u.type]||'TURRET '))+Math.ceil(u.hp),0,-R-25,15,u.hacked>z.elapsed?'#d7b5ff':'#fff')
       box(c,-65,-R-14,130*u.hp/u.max,5,f,1);c.restore()
     }
     for(let u of z.pads)if(!u.fog)ring(c,u.x,u.y,40,'#ffbd54',7)
+    for(const w of z.wells||[]){
+      if(w.warn>0){ring(c,w.x,w.y,w.radius,'#b993ff66',3);continue}
+      light(c,w.x,w.y,w.radius*.5,'#8b5cff')
+      for(let j=0;j<3;j++)ring(c,w.x,w.y,w.radius*(1-((t*.8+j/3)%1)),'#c6a8ff',3)
+    }
     for(const s of z.shots){
       c.save();c.translate(s.x,s.y);c.rotate(s.a)
       if(s.kind===5){
@@ -345,6 +369,9 @@ export function drawControl(c, camera, z, theme) {
         c.fillStyle=grad;c.fillRect(-150,-6,155,12)
         c.shadowColor='#ff6b00';c.shadowBlur=18;line(c,-68,0,6,0,'#fff2c1',7)
         c.scale(.4,1);ring(c,-18,0,14,'#ffaf44',3)
+      }else if(s.kind>=6){
+        const f={6:'#fff09a',7:'#ff563c',8:'#7fb6ff',9:'#c98bff'}[s.kind]
+        line(c,-26,0,0,0,f+'88',6);box(c,-8,-4,14,8,f,3)
       }else{line(c,-32,0,0,0,s.kind===3?'#ff563c':'#ffb535',7);line(c,-13,0,2,0,'#fff',4)}
       c.restore()
     }
@@ -373,12 +400,12 @@ export function controlHud(m, self, theme, watching, shortcut) {
   rail.hidden = !z || !!z.stage;
   document.body.classList.toggle("zones", !!z);
   button.hidden =
-    !z || (!!z.stage && z.stage!=="gather") ||
+    !z || (!!z.stage && !["gather","shop"].includes(z.stage)) ||
     watching ||
     !m.started ||
     !z.elapsed ||
     m.phase !== "fight" ||
-    !DuelMap.atShop(self, z.ot);
+    !(z.stage === "shop" || DuelMap.atShop(self, z.ot));
   if (button.hidden) button.dataset.open = "";
   if (!z) return;
   button.textContent =

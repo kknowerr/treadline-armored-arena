@@ -610,7 +610,10 @@ function applyDamage(
   if(p.mule&&r.control?.rig){
     const h=r.control.rig,a=Number.isFinite(incoming)?incoming+Math.PI:Math.atan2(y-p.y,x-p.x),f=Math.cos(a-h.a)
     if(h.active&&[Math.cos(a-h.shield)>.43,true,Math.abs(f)>.66][h.fit[3]])return
-    if(h.fit[1]===0&&f>.55)amount*=.5
+    if(h.fit[1]===0&&f>.55&&!h.parts?.arm.down)amount*=.5
+    // A ram impact leaves the hull exposed for two seconds.
+    if(h.exposed>r.control.elapsed)amount*=1.25
+    require("./yard.cjs").wear(r.control,amount,f)
   }
   // Preserve fractional bonuses across rapid hits without changing default rounding.
   const power = ability && by ? Kit.abilityPower(by) : 1;
@@ -862,11 +865,11 @@ function respawn(p, keep, map) {
 }
 // Free-for-all players shop while their tank is out.
 const shopping = (r, p) =>
-  (r.control && r.phase === "fight" && arena.atShop(p,r.control.ot,arena.zoneLayout(r.map))) ||
+  (r.control && r.phase === "fight" && (r.control.stage === "shop" || arena.atShop(p,r.control.ot,arena.zoneLayout(r.map)))) ||
   r.phase === "buy" || (r.mode === "ffa" && r.phase === "fight" && !p.alive);
 function shopAction(r, p, m) {
   if (r.ranked && r.phase === "finished") return;
-  if(r.control?.stage&&r.control.stage!=="gather")return;
+  if(r.control?.stage&&!["gather","shop"].includes(r.control.stage))return;
   if (r.control && r.phase==="fight" &&
       (m.type!=="buy" || m.life!==p.life || !r.control.elapsed)) return;
   if (

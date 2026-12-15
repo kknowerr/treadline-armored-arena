@@ -186,17 +186,29 @@ const DuelMap = (() => {
     west:points([[108,731],[108,864],[278,800],[265,695],[265,905]]),
   };
   control.walls.unshift(...frame(control.bounds));
-  // Scrapyard (Kai's Tier 1 trial) runs on its own wide Foundry layout.
+  // Scrapyard: a compact arena built around a contested middle. Bases sit far
+  // enough apart that nobody shoots into the center from spawn. A gate of cover
+  // in front of each base leaves a direct road plus two covered flanks.
   const scrap = {
-    bounds:{x:500,y:1350,w:4000,h:2300},
+    bounds:{x:500,y:1750,w:4000,h:1500},
     radius:165,centerRadius:205,shopRadius:175,
-    points:[{x:2500,y:1570},{x:2500,y:3430}],
-    shops:[{x:800,y:2500},{x:2500,y:2500},{x:4200,y:2500}],
-    vents:[{x:2030,y:2500},{x:2500,y:1785},{x:2970,y:2500},{x:2500,y:3215}],
-    gates:[[2000,1710,70,215],[2000,3075,70,215],[2930,1710,70,215],[2930,3075,70,215]],
-    corridors:[[1570,1640,1860,300],[1570,3060,1860,300]],
-    walls:mirrored([[2040,1550,345,76],[2280,1950,220,70],[1600,1940,248,68],[650,1860,340,74],[1130,1350,76,330],[1160,2040,80,250],[1390,2160,290,72],[1530,1560,330,74],[1830,2010,77,245],[2140,2130,225,68],[2240,1350,70,120]]),
-    grass:mirrored([[820,1980,170,120],[1350,1750,160,170],[1670,2280,155,100],[2100,1630,135,125],[2280,1900,180,120],[1030,2320,180,90]]),
+    points:[],
+    shops:[{x:800,y:2500},{x:4200,y:2500}],
+    vents:[{x:2150,y:2500},{x:2850,y:2500},{x:2500,y:1900},{x:2500,y:3100}],
+    gates:[],
+    corridors:[],
+    // Circuits and ingots spawn here. Screws spread over the wider ring.
+    core:{x:1950,y:2080,w:1100,h:840},
+    ring:{x:1250,y:1830,w:2500,h:1340},
+    cell:{x:2500,y:2500},
+    // One-way teleporters: base pad to the exit nearer the middle.
+    teleporters:[{pad:{x:620,y:2500},exit:{x:1750,y:2500}},{pad:{x:4380,y:2500},exit:{x:3250,y:2500}}],
+    walls:mirrored([
+      [1080,2150,70,230],[1280,1950,240,70],[1350,2250,70,130],[1560,2230,190,70],
+      [1800,1830,70,190],[2050,2150,220,70],[2250,1980,70,130],[2445,2210,110,60],
+      [2000,1750,90,60],
+    ]),
+    grass:mirrored([[1400,2040,170,120],[1650,1780,180,110],[2250,1780,160,110],[2270,2440,110,120],[870,1830,160,120],[1880,2330,100,110]]),
     west:[{x:750,y:2410},{x:750,y:2590},{x:900,y:2500}],
   };
   scrap.walls.unshift(...frame(scrap.bounds));

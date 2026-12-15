@@ -30,12 +30,12 @@ function death(r, p, by) {
     p.grabbed = false;
   }
   p.deaths++;
-  p.credits++;
-  p.respawnAt = r.control.elapsed + (!scrapyard(r) ? spawnDelay(r.control.elapsed)
-    : r.control.rig ? 420 : 60 * (5 + Math.min(2, Math.floor(r.control.elapsed / 2400))));
+  // Scrapyard pays a flat 6 credits per round instead of per kill or death.
+  if (!scrapyard(r)) p.credits++;
+  p.respawnAt = r.control.elapsed + (!scrapyard(r) ? spawnDelay(r.control.elapsed) : Yard.respawnDelay(r.control));
   if (by && by.team !== p.team) {
     by.kills++;
-    by.credits += 2;
+    if (!scrapyard(r)) by.credits += 2;
   }
 }
 function environment(r, now) {

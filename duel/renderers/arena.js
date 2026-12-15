@@ -559,6 +559,11 @@ export function drawRadar(ctx, local, players, drones, ping, now, between, storm
       const a=control.focus
       ctx.beginPath();ctx.arc((a.x-bounds.x)*scale,(a.y-bounds.y)*scale,7,0,Math.PI*2);ctx.strokeStyle='#8deeff';ctx.lineWidth=2;ctx.stroke()
     }
+    const cell=control.cell
+    if(!control.rig&&cell&&['live','carried'].includes(cell.state)){
+      ctx.beginPath();ctx.arc((cell.x-bounds.x)*scale,(cell.y-bounds.y)*scale,4.5,0,Math.PI*2);ctx.fillStyle='#ffe681';ctx.fill()
+      ctx.strokeStyle='#10202d';ctx.lineWidth=1.5;ctx.stroke()
+    }
     for(const p of control.rig?[control.core,...control.guns].filter(u=>u.hp):[...control.nodes,...control.drops,map.shops[0]]){
       const x=(p.x-bounds.x)*scale,y=(p.y-bounds.y)*scale;
       if(p.ready>control.elapsed)continue;

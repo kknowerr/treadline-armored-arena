@@ -5416,7 +5416,7 @@ test("Scrapyard rooms are solo, start on Foundry and keep Control Zones unchange
   assert.deepEqual(zones.state.control.scores,[[0,0],[0,0]]);
 });
 
-test("a Scrapyard cycle with bots runs gather, assemble, both assaults and a result", {timeout:60000}, () => {
+test("a Scrapyard match with bots runs three rounds of gather, assemble, both assaults, then a result", {timeout:120000}, () => {
   const Bots=require("./bots.cjs"), Yard=require("./yard.cjs"), real=Date.now;
   let clock=real();
   Date.now=()=>clock;
@@ -5431,15 +5431,17 @@ test("a Scrapyard cycle with bots runs gather, assemble, both assaults and a res
     resetRound(r,true);
     for (const p of r.players.values()) Object.assign(p,arena.spawnPoint("scrapyard",p.team,3,p.lane));
     const seen=new Set();
-    for (let i=0;i<60*600 && r.control.stage!=="result";i++) {
+    for (let i=0;i<60*1100 && r.control.stage!=="result";i++) {
       clock+=1000/60;
       seen.add(r.control.stage);
       if (Yard.pause(r)) continue;
       Bots.step(r,clock);
       tick(r,clock);
     }
-    for (const stage of ["gather","build","attack","break","defend"]) assert.ok(seen.has(stage),stage);
+    for (const stage of ["shop","gather","build","attack","break","defend"]) assert.ok(seen.has(stage),stage);
     assert.equal(r.control.stage,"result");
+    assert.equal(r.control.history.length,3);
+    assert.equal(human.credits,12);
     assert.ok(r.control.bank[0].some(v=>v>0)||r.control.bank[1].some(v=>v>0));
   } finally {
     Date.now=real;
