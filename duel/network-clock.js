@@ -110,3 +110,28 @@ export function snapshotGate() {
     return true;
   };
 }
+
+// One bar per meter refresh. Keep gaps between consecutive game updates
+// separate from gaps between browser frames. Neither is a packet-loss count.
+export function gapHistory() {
+  let previousFrame, previousUpdate, framePeak = 0, updatePeak = 0;
+  const history = [];
+  return {
+    frame(now) {
+      if (previousFrame != null) framePeak = Math.max(framePeak, now - previousFrame);
+      previousFrame = now;
+    },
+    update(now) {
+      if (previousUpdate != null) updatePeak = Math.max(updatePeak, now - previousUpdate);
+      previousUpdate = now;
+    },
+    read(now) {
+      // Count an ongoing stall even if a new snapshot hasn't arrived yet.
+      const updates = Math.max(updatePeak, now - (previousUpdate ?? now));
+      history.push({updates:Math.round(updates), frames:Math.round(framePeak)});
+      if (history.length > 12) history.shift();
+      updatePeak = framePeak = 0;
+      return history;
+    },
+  };
+}

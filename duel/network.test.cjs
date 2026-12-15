@@ -1373,6 +1373,29 @@ test(
   },
 );
 
+test("diagnostics distinguish update stalls from frame stalls and retire old peaks", async () => {
+  const {gapHistory} = await import("./network-clock.js");
+  const h = gapHistory();
+  h.frame(0); h.update(0);
+  for (let n=1; n<=50; n++) h.frame(n*20);
+  h.update(35);
+  assert.deepEqual(h.read(1000).at(-1),{updates:965,frames:20});
+  h.update(1050);
+  h.frame(1160);
+  assert.deepEqual(h.read(1160).at(-1),{updates:1015,frames:160});
+  let rows;
+  for (let i=0;i<12;i++) {
+    for (let tick=1;tick<=40;tick++) {
+      const now = 1160 + i*1000 + tick*25;
+      h.frame(now); h.update(now);
+    }
+    rows = h.read(2160 + i*1000);
+  }
+  assert.equal(rows.length,12);
+  assert(rows.every(row=>row.updates<150 && row.frames===25));
+  assert.deepEqual(gapHistory().read(90000),[{updates:0,frames:0}]);
+});
+
 test("a duel keeps its own walls while a training room is running", () => {
   const { a, r, start } = duel("soldier", "scout");
   r.map = "yard";
