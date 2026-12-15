@@ -259,7 +259,7 @@ function chooseTarget(p, mind, visible, now) {
     250 * (t.hp / t.maxHp) +
     (open(p, t) ? 0 : 350) +
     (t.spawnProtectedUntil > now ? 600 : 0) -
-    (t === mind.target ? 150 : 0);
+    (t === mind.target ? 150 : 0) - (p.task && gap(t,p.task)<230 ? 240 : 0);
   const target = [...visible].sort((a, b) => cost(a) - cost(b))[0] || null;
   if (target && target !== mind.target) mind.noticed = now;
   mind.target = target;
@@ -596,13 +596,19 @@ function drive(r, p, now) {
     mind.x = p.x;
     mind.y = p.y;
     chooseTarget(p, mind, visible, now);
-    mind.heading = steer(r, p, mind, now);
+    if(r.mode!=="scrapyard")mind.heading = steer(r, p, mind, now);
     if (r.control) {
-      const scores = r.control.scores[p.team];
-      let index = p.lane % 2;
-      if (scores[index] >= 50) index = 1-index;
-      const goal = r.control.ot ? arena.control.shops[1] : arena.control.points[index];
-      const dest = {x:goal.x+(p.team?55:-55),y:goal.y+((p.lane>>1)-1)*78};
+      let dest;
+      if (r.mode === "scrapyard") {
+        dest = require("./yard.cjs").goal(r,p);
+        p.task = r.control.rig ? null : dest;
+      } else {
+        const scores = r.control.scores[p.team];
+        let index = p.lane % 2;
+        if (scores[index] >= 50) index = 1-index;
+        const goal = r.control.ot ? arena.control.shops[1] : arena.control.points[index];
+        dest = {x:goal.x+(p.team?55:-55),y:goal.y+((p.lane>>1)-1)*78};
+      }
       mind.heading = gap(p,dest)<32 ? null : toward(p,waypoint(p,dest));
     }
     else if (mate && gap(p, mate) > 120) mind.heading = toward(p, waypoint(p, mate));
@@ -616,7 +622,7 @@ function drive(r, p, now) {
     // A Plow carry drives straight on, into whatever cover is ahead.
     if (p.plowTarget) mind.heading = p.bodyAngle;
     dodge(r, p, mind, now);
-    jink(r, p, mind, now);
+    if(!r.control?.nodes?.some(n=>n.carrier===p.id))jink(r, p, mind, now);
     // Like a player, its read of your movement is never quite right.
     if (now > mind.misjudgeUntil) {
       const m = skill(p).misjudge || 0;
@@ -682,10 +688,10 @@ function step(r, now) {
   if (r.training) return;
   arena.use(r.map, r.walls);
   const bots = [...r.players.values()].filter((p) => p.bot);
-  for (const p of bots) {
+  for (const p of bots) {if(p.mule||p.toss)continue;
     if (r.control && r.phase==="fight") {
       if (!p.alive || now<r.startsAt) continue;
-      if (p.credits && arena.atShop(p,r.control.ot) && p.lastShopLife!==p.life) {
+      if (p.credits && arena.atShop(p,r.control.ot,arena.zoneLayout(r.map)) && p.lastShopLife!==p.life) {
         shop(r,p);
         p.lastShopLife=p.life;
       }

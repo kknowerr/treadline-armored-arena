@@ -79,8 +79,8 @@ const DuelMap = (() => {
   }
   const lanes = { 1: [0], 2: [-85, 85], 3: [-150, 0, 150] };
   function spawnPoint(name, team, teamSize, lane) {
-    if (name==="switchyard") {
-      const pad=control.west[lane], x=team?5000-pad.x:pad.x, y=pad.y;
+    if (name==="switchyard" || name==="scrapyard") {
+      const pad=zoneLayout(name).west[lane], x=team?5000-pad.x:pad.x, y=pad.y;
       return {x,y,spawnX:x,spawnY:y};
     }
     const offset = (arenas[name] || arenas.yard).spawn;
@@ -170,17 +170,33 @@ const DuelMap = (() => {
     west:points([[108,731],[108,864],[278,800],[265,695],[265,905]]),
   };
   control.walls.unshift(...frame(control.bounds));
-  const maps = { ...arenas, range, field, switchyard: control };
-  function setGates(walls, levels) {
+  // Scrapyard (Kai's Tier 1 trial) runs on its own wide Foundry layout.
+  const scrap = {
+    bounds:{x:500,y:1350,w:4000,h:2300},
+    radius:165,centerRadius:205,shopRadius:175,
+    points:[{x:2500,y:1570},{x:2500,y:3430}],
+    shops:[{x:800,y:2500},{x:2500,y:2500},{x:4200,y:2500}],
+    vents:[{x:2030,y:2500},{x:2500,y:1785},{x:2970,y:2500},{x:2500,y:3215}],
+    gates:[[2000,1710,70,215],[2000,3075,70,215],[2930,1710,70,215],[2930,3075,70,215]],
+    corridors:[[1570,1640,1860,300],[1570,3060,1860,300]],
+    walls:mirrored([[2040,1550,345,76],[2280,1950,220,70],[1600,1940,248,68],[650,1860,340,74],[1130,1350,76,330],[1160,2040,80,250],[1390,2160,290,72],[1530,1560,330,74],[1830,2010,77,245],[2140,2130,225,68],[2240,1350,70,120]]),
+    grass:mirrored([[820,1980,170,120],[1350,1750,160,170],[1670,2280,155,100],[2100,1630,135,125],[2280,1900,180,120],[1030,2320,180,90]]),
+    west:[{x:750,y:2410},{x:750,y:2590},{x:900,y:2500}],
+  };
+  scrap.walls.unshift(...frame(scrap.bounds));
+  const maps = { ...arenas, range, field, switchyard: control, scrapyard: scrap };
+  // The objective layout for a map name. Defaults to the map in use.
+  const zoneLayout = (name = map.name) => name === "scrapyard" ? scrap : control;
+  function setGates(walls, levels, layout = walls.map === scrap ? scrap : control) {
     const mask = levels.map(v=>Number(v>0)).join("");
     if (walls.mask === mask) return;
     walls.mask = mask;
-    walls.gates = control.gates.filter((_,i)=>levels[i]>0);
+    walls.gates = layout.gates.filter((_,i)=>levels[i]>0);
     collect(walls);
   }
-  function atShop(p, overtime) {
-    return p.alive && control.shops.some(({x,y},i)=>
-      !(overtime && i===1) && Math.hypot(p.x-x,p.y-y)<=control.shopRadius);
+  function atShop(p, overtime, layout = zoneLayout()) {
+    return p.alive && layout.shops.some(({x,y},i)=>
+      !(overtime && i===1) && Math.hypot(p.x-x,p.y-y)<=layout.shopRadius);
   }
   // Side to side, then up and down, then corner to corner.
   const PAIRINGS = [
@@ -417,7 +433,7 @@ const DuelMap = (() => {
     };
   }
   const map = {
-    control, setGates, atShop,
+    control, scrapyard: scrap, zoneLayout, setGates, atShop,
     arenas,
     nextArena,
     spawnPoint,

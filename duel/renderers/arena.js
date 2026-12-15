@@ -542,16 +542,28 @@ export function drawRadar(ctx, local, players, drones, ping, now, between, storm
   const bounds = DuelMap.bounds,
     w = between ? Math.max(68, Math.min(86, innerHeight * 0.2)) : Math.min(170, innerWidth * 0.29);
   ctx.save();
-  if (between) ctx.translate((innerWidth - w) / 2, DuelMap.name==="switchyard"?20:14);
+  if (between) ctx.translate((innerWidth - w) / 2, ["switchyard","scrapyard"].includes(DuelMap.name)?20:14);
   else ctx.translate(innerWidth - w - 15, top);
   const scale = drawMap(ctx, w, local, players, drones);
-  if(control){
+  if(control&&!control.stage){
     const map=DuelMap.control;
     const ot=control.ot;
     for(const p of ot?[map.shops[1]]:map.points){
       const x=(p.x-bounds.x)*scale,y=(p.y-bounds.y)*scale;
       ctx.beginPath();ctx.arc(x,y,(ot?map.centerRadius:map.radius)*scale,0,2*Math.PI);
       ctx.strokeStyle="#ffcd6c";ctx.lineWidth=1.5;ctx.stroke();
+    }
+  }else if(control){
+    const map=DuelMap.scrapyard;
+    if(!control.rig&&control.focus){
+      const a=control.focus
+      ctx.beginPath();ctx.arc((a.x-bounds.x)*scale,(a.y-bounds.y)*scale,7,0,Math.PI*2);ctx.strokeStyle='#8deeff';ctx.lineWidth=2;ctx.stroke()
+    }
+    for(const p of control.rig?[control.core,...control.guns].filter(u=>u.hp):[...control.nodes,...control.drops,map.shops[0]]){
+      const x=(p.x-bounds.x)*scale,y=(p.y-bounds.y)*scale;
+      if(p.ready>control.elapsed)continue;
+      ctx.beginPath();ctx.arc(x,y,control.rig?p.core?5:3:3,0,2*Math.PI);
+      ctx.fillStyle=p.cargo?'#ffe681':p===map.shops[0]?'#56daff':['#ffb452','#4de6dc','#cfa3ff'][p.k]||'#ff7060';ctx.fill()
     }
   }
   if (storm) {

@@ -517,7 +517,7 @@ $("zoneShop").onclick = () => {
   $("zoneShop").dataset.open="yes";
 };
 function showGame(active) {
-  if(!active)controlHud(null);
+  if(!active){controlHud(null);yardUI(null)}
   if (active !== started) {
     scoreboard(false);
     $("receipt").hidden=true;
@@ -732,7 +732,11 @@ function speed(p, serverTime) {
   return DuelKit.speed(p, serverTime);
 }
 // Mirrors how the host applies one input, including dashes.
-function simulate(p, input, others, serverTime) {
+function simulate(p, input, others, serverTime) {if(p.mule){
+    if(p.drive)driveMule(p,p.drive,input.x,-input.y,serverTime)
+    return
+  }
+  if(p.grabbed||p.tossEnd)return;
   if (p.polarMove) return;
   if (Number.isFinite(input.dash)) startDash(p, input.dash, serverTime);
   dashStep(p, others, serverTime);
@@ -764,6 +768,7 @@ function rebuildCover(m, now) {
       play("crumble");
   }
 }
+import {yardUI,drawRig} from "./mule.js";
 function updateState(m, now) {
   if (!acceptSnapshot(m.seq)) return;
   // A spectator sees through whichever tank it follows.
@@ -774,6 +779,7 @@ function updateState(m, now) {
   document.body.classList.toggle("watching", !!seat.spectator);
   const self = m.players.find((p) => p.id === seat.id);
   if (!self) return;
+  if(m.control?.stage)yardUI(m.control,self,send);else yardUI(null);
   // As in the tank art, the viewer's allies are always blue.
   if (m.control && self.team === 1) {
     m.control.scores.reverse();
@@ -810,6 +816,7 @@ function updateState(m, now) {
   pending = pending.filter((i) => i.seq > self.lastProcessedInput);
   const next = { ...self, cooldowns: { ...self.cooldowns } },
     others = tanksAround(m.players);
+  if(self.mule&&m.control?.rig?.seat===0&&m.control.stage==='attack')next.drive={...m.control.rig}
   // Replay each unacknowledged step at its own simulation time. This lets
   // slows and stuns end mid-replay on a higher-latency connection.
   for (let i = 0; i < pending.length; i++)
@@ -850,7 +857,7 @@ function updateState(m, now) {
     ? "Stop watching"
     : m.training
       ? "Leave training"
-      : "Leave duel");
+      : m.mode === "scrapyard" ? "Leave Scrapyard" : "Leave duel");
   tools.update(m, m.serverTime);
   setText($("trainingToggle"),
     "Training panel" +
@@ -893,7 +900,7 @@ function showBars(m, self) {
     tanks.forEach((p, i) => {
       const [label, bar] = box.children[i].children;
       box.children[i].classList.toggle("out", !p.alive);
-      setText(label.firstChild, p.name + " · " + p.classId.toUpperCase());
+      setText(label.firstChild, p.name + " · " + (p.mule?"MULE":p.classId.toUpperCase()));
       setText(label.lastChild,
         p.hp +
         (p.bonusHp + p.guardHp + p.barrierHp ? " +" + (p.bonusHp + p.guardHp + p.barrierHp) : "") +
@@ -1366,7 +1373,7 @@ function updateCountdown(serverTime) {
   $("countdown").classList.toggle("zoneStart", !!latest.control && wait <= 3000);
   $("countdown").classList.toggle("go", wait <= 0);
   if (show) {
-    const label = wait > 3000 ? "Get ready" : wait > 0 ? String(Math.ceil(wait / 1000)) : latest.control ? "Capture" : "Fight";
+    const label = wait > 3000 ? "Get ready" : wait > 0 ? String(Math.ceil(wait / 1000)) : latest.control ? (!latest.control.stage ? "Capture" : latest.control.rig ? "Assault" : "Gather") : "Fight";
     const el = $("countdown");
     if (el.textContent !== label) {
       el.textContent = label;
@@ -1519,6 +1526,33 @@ function updateAbilities(local, kit, items, serverTime) {
   );
 }
 // Rebuilds the ability list only when something on it changes.
+function muleControls(h,now){
+ const key=s=>keyName(settings.prefs.binds[s]),specs=[]
+ function add(type,name,bind,kind='normal',ticks=0,active=false,badge=''){
+   specs.push({slot:'yard'+name,type,name,key:bind,kind,until:ticks?now+ticks*1000/60:0,active,badge})
+ }
+ const [top,front,rear,shield]=h.fit
+ if(h.seat===0){
+   add('motor','Drive',key('up')+' / '+key('down'),'dash',0,Math.abs(h.v)>10)
+   add('wheel','Steer',key('left')+' / '+key('right'))
+   if(front===2)add('claws',h.claw?.id?'Throw':'Grab',key('dash'),'ultimate',h.claw?.id?0:h.front,!!h.claw?.id)
+   if(front===1)add('twins','Front guns','AUTO','ultimate',h.nose)
+   if(front===0)add('plateHull','Hull','PASSIVE','item')
+ }else if(h.seat===1){
+   add('sights','Aim','Mouse','dash')
+   add(['gatling','twins','salvo'][top],['Minigun','Heavy twin','Missiles'][top],key('fire'),'ultimate',0,fire||settings.prefs.autofire)
+   add('cycleFire',settings.prefs.autofire?'Auto on':'Auto off',key('autofire'),'item',0,settings.prefs.autofire)
+ }else{
+   if(shield>=0)add(['arcWall','bubble','splitWall'][shield],['Aim arc','Dome','Split'][shield],key('fire'),'normal',0,h.active,Math.round(h.energy*100)+'%')
+   if(rear>=0)add(['thrusters','snarePad','fogBank'][rear],['Boost','Trap','Smoke'][rear],key('dash'),'ultimate',h.rear,!!h.jet)
+   if(!specs.length)add('plateHull','No gear','—')
+ }
+ if(touch.on){
+   showSkills(false)
+   touch.update(true,specs.filter(s=>['claws','thrusters','snarePad','fogBank'].includes(s.type)).map(s=>({...s,slot:'dash',caption:s.name})),now)
+ }else showSkills(true,specs,now)
+}
+
 let controlsStamp = "";
 const status = (r) =>
   r.locked ? ` (locked ${r.locked}s)` : r.wait ? ` (${r.wait}s)` : "";
@@ -1612,7 +1646,7 @@ function inputStep(now) {
     return;
   aimAtMouse();
   const artillery = predicted.classId === "artillery",
-    firing = fire || settings.prefs.autofire;
+    firing = fire || (settings.prefs.autofire&&(!predicted.mule||latest.control.rig.seat===1));
   const i = {
     seq: ++seq,
     ...steering(),
@@ -1624,7 +1658,7 @@ function inputStep(now) {
   const stepTime = latest.serverTime + (pending.length + 1) * (1000 / 60);
   simulate(predicted, i, tanksAround(latest.players), Math.max(serverNow(now), stepTime));
   pending.push(i);
-  outbox.push(i);
+  outbox.push(i);if(predicted.mule||predicted.tossEnd)return;
   const time = serverNow(now);
   // Rockets are sent one by one. The margin keeps jitter from wasting a shot.
   const busy = artillery && (predicted.siegeReadyAt || predicted.volleyEnd > time);
@@ -1901,7 +1935,17 @@ function render(now, elapsed) {
   }
   for (const p of players)
     if (p.alive)
-      drawPlayerTank(ctx, p, { ...scene, isLocal: p.team === local.team });
+      if(p.mule)drawRig(ctx,p,scene,latest.control)
+      else if(p.tossEnd&&!p.hidden){
+        const progress=Math.max(0,Math.min(1,1-(p.tossEnd-latest.control.elapsed)/30))
+        const lift=4*progress*(1-progress)
+        const X=p.x-camera.x,Y=p.y-camera.y
+        ctx.save();ctx.fillStyle='#0d1d2b70';ctx.beginPath();ctx.ellipse(X,Y,33,18,0,0,2*Math.PI);ctx.fill()
+        ctx.translate(X,Y-(scene.reducedMotion?12:55)*lift)
+        ctx.scale(1+.15*lift,1+.15*lift);ctx.translate(-X,-Y)
+        drawPlayerTank(ctx,p,{...scene,isLocal:p.team===local.team})
+        ctx.restore()
+      }else drawPlayerTank(ctx,p,{...scene,isLocal:p.team===local.team})
   // The stored angle is the incoming round's heading. Show the entry side.
   for (const p of players) {
     if (!p.alive || p.hidden || !(p.weakUntil > scene.serverTime)) continue;
@@ -2014,9 +2058,16 @@ function render(now, elapsed) {
     text: "Quick burst of speed",
   });
   const foes = enemiesIn(latest.players);
-  updateControls(
+  if(local.mule){
+    const h=latest.control.rig
+    updateControls("MULE   /   "+["DRIVER","GUNNER","SYSTEMS"][h.seat],[
+     {key:"Top",name:["Minigun","Heavy twin","Missile pod"][h.fit[0]]},
+     {key:"Bumper",name:["Hull","Front guns","Grappler"][h.fit[1]]||"Empty",wait:Math.ceil(h.front/60)},
+     {key:"Rear",name:["Boosters","Trap layer","Smoke"][h.fit[2]]||"Empty",wait:Math.ceil(h.rear/60)},
+     {key:"Shield",name:["Arc","Dome","Split"][h.fit[3]]||"Empty"}])
+  }else updateControls(
     [
-      ...(latest.control ? [latest.control.ot?"Overtime · Center":"Control Zones",local.credits+" credits"] : latest.training
+      ...(latest.control ? [latest.control.ot?"Overtime · Center":latest.control.stage?"Scrapyard":"Control Zones",local.credits+" credits"] : latest.training
         ? ["Training"]
         : [
             ffa()
@@ -2086,8 +2137,8 @@ function render(now, elapsed) {
   updateCountdown(serverNow(now));
   showFeed(now);
   updateClock(local, scene.serverTime, storm);
-  updateAbilities(local, kit, activeItems, scene.serverTime);
-  const down = !local.alive && latest.phase === "fight" && !latest.training && !ffa();
+  if(local.mule)muleControls(latest.control.rig,scene.serverTime);else updateAbilities(local, kit, activeItems, scene.serverTime);
+  const down = !local.mule && !local.alive && latest.phase === "fight" && !latest.training && !ffa();
   $("respawn").hidden = !down;
   if (down) {
     const remaining = latest.control && Math.max(0, Math.ceil((local.respawnAt-latest.control.elapsed)/60));
