@@ -5388,12 +5388,18 @@ test("the Mule resists magnetic fields, swaps, Heat Vent and Plow", () => {
   }
 });
 
-// Scrapyard (Kai's Tier 1 trial) is a separate solo mode on the Foundry map.
-test("Scrapyard rooms are solo, start on Foundry and keep Control Zones unchanged", {timeout:15000}, async t => {
+// Scrapyard: friends crew the blue team together, bots fill the rest and play red.
+test("Scrapyard friends join the blue crew before and during a match on Foundry, and Control Zones stays unchanged", {timeout:15000}, async t => {
   const {open}=await liveHost(t);
   const c=await open();
   c.send({type:"create",mode:"scrapyard",teamSize:5,classId:"soldier"});
   await c.until(x=>x.joined);
+  const friend=await open();
+  friend.send({type:"join",code:c.joined.code,classId:"scout"});
+  await friend.until(x=>x.joined);
+  friend.send({type:"team"});
+  await friend.until(x=>x.error);
+  assert.match(friend.error.detail,/blue/);
   c.send({type:"bot",fill:true});
   await c.until(x=>x.state?.started);
   const m=c.state;
@@ -5402,11 +5408,18 @@ test("Scrapyard rooms are solo, start on Foundry and keep Control Zones unchange
   assert.equal(m.teamSize,3);
   assert.equal(m.players.length,6);
   assert.equal(m.control.stage,"gather");
-  const other=await open();
-  other.send({type:"join",code:c.joined.code,classId:"soldier"});
-  await other.until(x=>x.error);
-  assert.match(other.error.detail,/solo/);
-  assert.equal(other.joined,undefined);
+  const humans=m.players.filter(p=>!p.bot);
+  assert.equal(humans.length,2);
+  assert(humans.every(p=>p.team===0));
+  const late=await open();
+  late.send({type:"join",code:c.joined.code,classId:"soldier"});
+  await late.until(x=>x.joined);
+  await c.until(x=>x.state?.players.filter(p=>!p.bot).length===3);
+  assert(c.state.players.filter(p=>!p.bot).every(p=>p.team===0));
+  const extra=await open();
+  extra.send({type:"join",code:c.joined.code,classId:"soldier"});
+  await extra.until(x=>x.error);
+  assert.match(extra.error.detail,/full/);
   const zones=await open();
   zones.send({type:"create",mode:"zones",teamSize:3,classId:"soldier"});
   await zones.until(x=>x.joined);

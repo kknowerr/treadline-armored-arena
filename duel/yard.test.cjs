@@ -243,3 +243,27 @@ for(let round=2;round<=3;round++){
 assert.equal(z.stage,'result');assert.equal(z.history.length,3)
 assert.ok(a.items.includes('treads'),'items persist')
 console.log('Round checks passed')
+
+// A second pilot on blue escorts the Mule in their own tank.
+{
+ const f=C.makePlayer(null,'scout',0,1,3,r.map);f.name='Friend';r.players.set(f.id,f)
+ fresh()
+ z.bank[0]=[80,10,15];z.left=1;step()
+ Y.build(r,f,{type:'saveFit',fit:[0,-1,-1,-1],seat:0,up:[false,false,false]})
+ assert.equal(r.blue.seat,z.plan.seat,'only the crew lead picks their seat')
+ Y.build(r,a,{type:'assemble',fit:[0,-1,-1,-1],seat:2,up:[false,false,false]})
+ assert.ok(a.mule);assert.equal(r.blue.seat,2)
+ assert.ok(f.alive&&!f.mule&&f.classId==='scout')
+ r.combatTime=r.startsAt+2000
+ // Escort rounds hit turrets for the same 30% a Mule round deals.
+ const u=z.guns[0],hp=u.hp
+ assert.deepEqual(require('./yard.cjs').structures(r,f).length,3)
+ assert.deepEqual(require('./yard.cjs').structures(r,b).length,0)
+ Y.strike(r,u,100);assert.equal(hp-u.hp,30);assert.equal(z.damage[0],27)
+ // Repairs run three times as fast with the escort beside the Mule.
+ z.rig.parts.tracks.down=T.partDown;f.x=a.x+100;f.y=a.y;b.alive=false;b.respawnAt=1e9
+ z.guns.forEach(u=>u.hp=0);z.core.range=0
+ step(10);assert.equal(z.rig.parts.tracks.down,T.partDown-30)
+ r.players.delete(f.id)
+ console.log('Escort checks passed')
+}

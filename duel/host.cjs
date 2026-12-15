@@ -360,6 +360,14 @@ function joinLate(room, player) {
     player.ready = true;
     return;
   }
+  if (room.mode === "scrapyard") {
+    // A late crew member starts with the round credits paid so far and
+    // rolls out at base on the next tick.
+    player.credits = 6 * ((room.control?.round || 1) - 1);
+    player.alive = false;
+    player.respawnAt = 0;
+    return;
+  }
   const mate = teamOf(room, player.team).find((p) => p !== player);
   player.wins = mate.wins;
   player.lossStreak = mate.lossStreak;
@@ -413,7 +421,7 @@ function botCommand(room, player, m) {
 // A destroyed bot goes first, so nobody has to take over in the middle of a
 // fight if they can avoid it.
 function takeOver(room, ws, m) {
-  const bots = seated(room).filter((p) => p.bot),
+  const bots = (room.mode === "scrapyard" ? teamOf(room, 0) : seated(room)).filter((p) => p.bot),
     player = bots.find((p) => !p.alive) || bots[0];
   player.bot = false;
   player.ws = ws;
@@ -488,10 +496,8 @@ sockets.on("connection", (ws) => {
     }
     const error = (detail) => send(ws, { type: "error", detail });
     if (m.type === "ping") return send(ws, { type: "pong", sent: m.sent, ...timing });
-    // Scrapyard is a solo trial: nobody else joins, watches or swaps teams.
-    if (["watch", "join"].includes(m.type) && rooms.get(String(m.code).toUpperCase())?.mode === "scrapyard")
-      return error("Scrapyard rooms are solo.");
-    if (m.type === "team" && room?.mode === "scrapyard") return error("Scrapyard rooms are solo.");
+    // Scrapyard pilots crew the blue team together. Red is always bots.
+    if (m.type === "team" && room?.mode === "scrapyard") return error("Scrapyard crews stay on blue.");
     // The last pilot can close a room while a spectator is still online.
     if (watcher && rooms.get(room.code) !== room) watcher = room = null;
     if (watcher) {
@@ -587,18 +593,21 @@ sockets.on("connection", (ws) => {
         // A duplicated tab can inherit the same session. Tell the old tab
         // to stand down instead of repeatedly reclaiming this live seat.
         if (previous && previous !== ws) previous.close(4001, "Seat moved to another tab");
+      } else if (room.mode === "scrapyard" && m.type === "join" && !teamOf(room, 0).some((p) => p.bot) && teamOf(room, 0).length >= room.teamSize) {
+        return error("This Scrapyard crew is full.");
       } else if (room.players.size >= seats(room) && room.live) {
         if (room.training || !seated(room).some((p) => p.bot))
           return error("Every seat in this room is taken.");
         player = takeOver(room, ws, m);
       } else {
-        if (room.players.size >= seats(room)) {
-          const bot = seated(room).findLast((p) => p.bot);
+        const crew = room.mode === "scrapyard";
+        if (room.players.size >= seats(room) || (crew && teamOf(room, 0).length >= room.teamSize)) {
+          const bot = (crew ? teamOf(room, 0) : seated(room)).findLast((p) => p.bot);
           if (!bot) return error("Every seat in this room is taken.");
           room.players.delete(bot.id);
         }
-        // New players fill the smaller team.
-        const team = openTeam(room);
+        // New players fill the smaller team. In Scrapyard they join the blue crew.
+        const team = crew ? 0 : openTeam(room);
         player = makePlayer(
           ws,
           Kit.pickable(m.classId)
@@ -651,8 +660,7 @@ sockets.on("connection", (ws) => {
       player.classId = m.classId;
       player.choosing = false;
       respawn(player, {}, room.map);
-      if (room.mode === "scrapyard") botCommand(room, player, { fill: true });
-      else refresh(room);
+      refresh(room);
       snapshot(room);
       return;
     }

@@ -76,7 +76,7 @@ export function setupSelection({
     $("panel").close();
   }
   function modeName(m) {
-    if(m.mode==="scrapyard")return "Scrapyard · Solo trial · Foundry";
+    if(m.mode==="scrapyard")return "Scrapyard · Crew of 3 · Foundry";
     if(m.mode==="zones")return "Control Zones · "+m.teamSize+"v"+m.teamSize+" · Switchyard";
     if (m.map === "depot") return modes[modeIndex(m)] + " · Depot";
     if (m.map === "freight") return "FFA 16 · Freight";

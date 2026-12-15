@@ -232,6 +232,8 @@ function step(r, now, hit, emit) {
     }
     for (const d of r.drones || []) consider(d, 18);
     for (const d of Hive.targets(r, owner)) consider(d, Hive.size(r, d, now));
+    const yard = r.mode === "scrapyard" ? require("./yard.cjs").structures(r, owner) : [];
+    for (const u of yard) consider(u, u.core ? 88 : 52);
     // Mines can't be shot: rounds pass over them.
     const t = Math.min(1, first);
     b.x = x + dx * t;
@@ -265,6 +267,7 @@ function step(r, now, hit, emit) {
     const ping = b.tracer && target && target.mode !== "mine";
     if (ping) owner.ping = { x: target.x, y: target.y, until: now + 2500 };
     function damage(entity, amount, blast = false) {
+      if (yard.includes(entity)) return require("./yard.cjs").strike(r, entity, amount);
       // Rivets tear through drones.
       if (owner.classId === "sapper" && !foes.includes(entity)) amount *= Kit.demo.rivet.deployables;
       if (entity.kind === "drone" || entity.kind === "decoy") return Hive.hurt(r, entity, amount, emit, now);

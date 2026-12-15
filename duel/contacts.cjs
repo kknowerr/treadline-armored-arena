@@ -69,7 +69,10 @@ function sync(p) {
 // Whether an invited friend would get a seat, perhaps a bot's.
 function canJoin(room) {
   const seated = [...room.players.values()];
-  if (room.training || room.ranked || room.mode === "scrapyard") return false;
+  if (room.training || room.ranked) return false;
+  // Scrapyard friends join the blue crew, in an open seat or a bot's.
+  if (room.mode === "scrapyard")
+    return seated.filter((p) => p.team === 0 && !p.bot).length < room.teamSize;
   if (seated.some((p) => p.bot)) return true;
   return room.mode === "ffa"
     ? seated.length < Kit.ffaRules(room).seats
