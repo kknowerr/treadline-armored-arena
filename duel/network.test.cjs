@@ -471,7 +471,7 @@ test("each chassis has an ultimate; the new class effects change actual combat",
   }
 });
 
-test("shrapnel hits harder and slows up close, HESH splashes, and both blast defenses have cooldowns", () => {
+test("shrapnel hits harder and slows up close, HESH splashes, and small blasts leave ERA ready", () => {
   const Kit = require("./loadouts.js");
   const { a, b, r, use, advance, start } = duel("soldier", "gunner");
   a.x = 2150;
@@ -496,7 +496,7 @@ test("shrapnel hits harder and slows up close, HESH splashes, and both blast def
   b.items = ["era"];
   use(a, "shoot", 500);
   advance(500, 10);
-  assert(b.hp < b.maxHp && b.cooldowns.era > Date.now());
+  assert(b.hp < b.maxHp && !b.cooldowns.era);
   assert(r.drones[0].hp < 55);
   r.drones=[];
   const hp = b.hp;
@@ -5143,4 +5143,38 @@ test("Thrusters respect movement locks and stop short of an occupied destination
   assert.equal(a.x, 2538);
   assert.equal(a.y, 2500);
   assert.equal(b.hp, b.maxHp);
+});
+
+test("ERA gates hits before armor and recharges exactly eight seconds later", () => {
+  const { applyDamage } = require("./combat.cjs");
+  const { a, b, r, start } = duel("soldier", "soldier");
+  b.items = ["era"];
+  const hit = (amount, age, blast = false) => {
+    const hp = b.hp;
+    applyDamage(r, b, amount, a.x, a.y, blast, { now:start + age, by:a });
+    return hp - b.hp;
+  };
+  assert.equal(hit(20,0),18);
+  assert.equal(hit(39,1,true),36);
+  assert(!b.cooldowns.era);
+  assert.equal(hit(40,2),18);
+  assert.equal(b.cooldowns.era,start+8002);
+  assert.equal(hit(100,8001,true),92);
+  assert.equal(hit(100,8002,true),46);
+});
+
+test("Sprint Drive and Smash & Dash boost speed only above half hull health", () => {
+  const Kit = require("./loadouts.js");
+  const { a, start } = duel();
+  const base = Kit.speed(a,start);
+  for (const id of ["sprint","smash"]) {
+    a.items = [id];
+    a.hp = a.maxHp / 2 + 1;
+    assert.equal(Kit.speed(a,start),base*1.06);
+    a.hp--;
+    a.barrierHp = 80;
+    assert.equal(Kit.speed(a,start),base);
+    a.hp--;
+    assert.equal(Kit.speed(a,start),base);
+  }
 });

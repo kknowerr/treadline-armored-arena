@@ -203,13 +203,13 @@ The Utility items change how you move and what the other player can see:
 | Rocket Thrusters | 2 | 5 | Hop 400 units along your aim over cover every 20s. A blocked landing moves back along the same line. No impact damage or crater. |
 | Smoke Canisters | 2 | 5 | Every 11.2s, leave a 170-unit smoke cloud where you stand for 3s. Anyone inside is hidden from tanks outside it. Shots pass through. |
 | Hermes Rounds | 2 | 5 | Each gun hit on a tank adds 1% movement speed, up to 15% after 15 hits. The bonus ends 3s after your last hit. Shrapnel fragments and turret rounds don't count. |
-| Sprint Drive | 2 | 4 | Dashes go 15% further and recharge 10% faster. |
+| Sprint Drive | 2 | 4 | Dashes go 15% further and recharge 10% faster. Move 6% faster above half health. |
 | Smash & Dash | 3 | 7 (3 after Sprint Drive), needs Sprint Drive | Dashes pass through the other tank and deal 40 damage, once per dash. A hit gives you a 25-health shield for 4s. Keeps Sprint Drive's bonuses. |
 | Double Dash | 3 | 8 (6 after Dash Coupler), needs Dash Coupler | Store two dashes, which recharge one at a time, 13% faster. |
 | EMP | 2 | 5 | Every 25s, send out a pulse that spreads 280 units in 0.4s. Enemies it reaches can't use abilities, ultimates or items, and move 20% slower, for 2.75s. Guns and dashes still work. |
 | Saboflage | 3 | 8 | Every 25s, turn invisible for 4s. Any damage ends it. The other tank still sees you within 300 units. Firing doesn't reveal you, but your shots are visible. |
 
-Explosive Reactive Armor (6) halves one blast every 7 seconds. Active Protection System (6) intercepts one nearby rocket or missile and blocks one gun round on separate 12-second cooldowns.
+Explosive Reactive Armor (6) halves the next hit of 40 or more damage before armor every 8 seconds. Scout’s low-health execution still applies. Active Protection System (6) intercepts one nearby rocket or missile and blocks one gun round on separate 12-second cooldowns.
 
 Other items, with the numbers from `store` in `duel/loadouts.js`:
 

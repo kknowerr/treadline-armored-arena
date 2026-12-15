@@ -434,7 +434,7 @@ function stepField(r, f, p, now, hit, emit) {
     for (const o of foes)
       if (distance(f, o) < radius) {
         // Finishing off a weak tank ignores its armor.
-        if (o.hp < o.maxHp * execute) hit(r, o, o.hp + o.bonusHp, f.x, f.y, false, { pierce: true });
+        if (o.hp < o.maxHp * execute) hit(r, o, o.hp + o.bonusHp, f.x, f.y, false, { pierce: true, execution: true });
         else hit(r, o, damage, f.x, f.y, true);
       }
     Hive.zone(r, p, f.x, f.y, radius, damage, emit, now);
