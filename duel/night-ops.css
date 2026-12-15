@@ -3553,3 +3553,26 @@ body.inFlow {
 #nightOps #profileBox #pilotKey { width: 100%; font: 14px monospace; }
 #nightOps #accountStatus { color: var(--accent); }
 #nightOps #profileBox [hidden], #nightOps #matchLength[hidden] { display: none; }
+
+#nightOps #rankBadge:not([hidden]) {
+  padding: 2px 7px;
+  border: 1px solid #efbe60;
+  border-radius: 5px;
+  color: #fbc66d;
+  background: #18292b;
+  font-variant-numeric: tabular-nums;
+}
+#nightOps #league {
+  margin: 12px 0;
+  padding: 14px;
+  color: #f9f4dd;
+  border-radius: 9px;
+  background: #16332f;
+  border-top: 3px solid #efbe60;
+}
+#nightOps #league p { color: #c4dbd6; line-height: 1.35; }
+#nightOps #league summary { margin-top: 12px; cursor: pointer; }
+#nightOps #pilotHistory { padding: 0; max-height: 230px; overflow-y: auto; font-size: 14px; }
+#nightOps #pilotHistory li { padding: 8px 0; border-bottom: 1px solid #ffffff25; }
+.rankWin { color: #86ebbd; }
+.rankLoss { color: #ffab93; }

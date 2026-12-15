@@ -53,7 +53,7 @@ function sync(p) {
 // Whether an invited friend would get a seat, perhaps a bot's.
 function canJoin(room) {
   const seated = [...room.players.values()];
-  if (room.training) return false;
+  if (room.training || room.ranked) return false;
   if (seated.some((p) => p.bot)) return true;
   return room.mode === "ffa"
     ? seated.length < Kit.demo.ffa.seats

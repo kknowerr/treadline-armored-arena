@@ -933,12 +933,13 @@ $("botLevel").onchange = () => {
   send({ type: "bot", level });
 };
 function showWaiting(m, self) {
+  $("invite").parentElement.hidden = !!m.ranked;
   const size = m.mode === "ffa" ? demo.ffa.seats : 2 * m.teamSize,
     open = size - m.players.length,
     mine = m.players.filter((p) => p.team === self.team).length,
     isHost = m.host === seat.id && !m.live && !seat.spectator,
     seats = isHost && m.mode !== "relay" ? hostSeats : null;
-  $("botLevelRow").hidden = !seats;
+  $("botLevelRow").hidden = !seats || !!m.ranked;
   $("fillBots").hidden = !seats || open < 1;
   $("startMatch").hidden = !isHost || m.mode !== "ffa";
   const picking = m.players.some((p) => p.choosing);
@@ -961,12 +962,13 @@ function showWaiting(m, self) {
   showMatchup($("lineup"), m.players, seat.id, m.teamSize, seats, m.botLevel);
   $("switchTeam").hidden =
     m.live ||
-    seat.spectator || m.teamSize === 1 || m.players.length - mine >= m.teamSize;
+    m.ranked || seat.spectator || m.teamSize === 1 || m.players.length - mine >= m.teamSize;
   $("inviteHelp").textContent =
     (m.teamSize === 1
       ? "Send this link to your opponent. The duel starts when both players lock in."
       : `Send this link to the other players. The match starts when all ${size} players lock in.`) +
     (seats ? " Bots can fill any seat." : "");
+  if (m.ranked) $("inviteHelp").textContent = "Queued for ranked · Waiting for pilots. Filling with hard bots also counts toward Elo.";
   if (!m.live && !open && picking) $("status").textContent = "Waiting for tank selections…";
   if (!m.live && open > 0)
     $("status").textContent =
@@ -1098,6 +1100,14 @@ function hideRoundEnd() {
   roundEndUntil = 0;
 }
 $("roundSkip").onclick = () => (roundEndUntil = 0);
+for (const [button,teamSize] of [["queueSolo",1],["queueDuo",2]]) {
+  $(button).onclick = () => {
+    if (seat || lifecycleBusy || !send({type:"queueRanked",teamSize})) return;
+    lifecycleBusy = true;
+    buttons();
+    $("friendsDialog").close();
+  };
+}
 function enter(type, classId) {
   if (touch.on) goFullscreen();
   const code = $("code").value.trim().toUpperCase();

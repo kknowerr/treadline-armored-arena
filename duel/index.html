@@ -22,7 +22,7 @@
             <div class="logo"><b>TREADLINE</b></div>
             <nav>
               <button class="active" id="home">Hangar</button><button id="intel">Tank Info</button
-              ><button id="friends">Friends · Account</button>
+              ><button id="friends">Friends · Account <span id="rankBadge" hidden></span></button>
             </nav>
             <div class="tools">
               <button
@@ -291,6 +291,13 @@
               <button id="restorePilot">Sign in</button>
             </div>
             <div id="profileMember" hidden>
+              <section id="league" hidden>
+                <strong id="elo"></strong>
+                <p>First to 5 · Random arena · Hard bots count. Leaving a live game forfeits the match for your team.</p>
+                <button id="queueSolo">Ranked 1v1</button>
+                <button id="queueDuo">Ranked 2v2</button>
+                <details><summary>Match history</summary><ol id="pilotHistory"></ol></details>
+              </section>
               <p>This key grants full access. Save it privately before signing out. Lost keys cannot be recovered.</p>
               <button id="showPilotKey">Show sign-in key</button>
               <button id="logoutPilot">Sign out</button>

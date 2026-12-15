@@ -78,7 +78,7 @@ export function setupSelection({
   function modeName(m) {
     if(m.mode==="scrapyard")return "Scrapyard · Solo trial · Foundry";
     if(m.mode==="zones")return "Control Zones · "+m.teamSize+"v"+m.teamSize+" · Switchyard";
-    const name = modes[modeIndex(m)];
+    const name = (m.ranked ? "Ranked · " : "") + modes[modeIndex(m)];
     return m.mode === "duel" && m.teamSize <= 2 ? name + " · " + DuelMap.arenas[m.map].title : name;
   }
   function open(room, match) {
@@ -186,7 +186,7 @@ export function setupSelection({
       open(m, false);
       draftId = self.classId;
       $("lock").disabled = false;
-      $("copyDraft").hidden = currentMode === 5;
+      $("copyDraft").hidden = currentMode === 5 || !!m.ranked;
       $("copyDraft").textContent = "Room " + $("roomName").textContent + " · Copy invite";
       $("pickStatus").textContent = "";
       roster(m, self);
