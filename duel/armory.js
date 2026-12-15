@@ -102,7 +102,7 @@ export function showArmory(state, self, send, destroyedBy) {
       ? ""
       : "  ·  next round pays " + DuelKit.roundCredits(state.round + 1));
   if (ffa) {
-    const { killPay, deathPay, kills } = DuelKit.demo.ffa;
+    const { killPay, deathPay, kills } = DuelKit.ffaRules(state);
     document.getElementById("result").textContent = finished
       ? won ? "Victory" : "Match complete"
       : destroyedBy

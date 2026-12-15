@@ -37,13 +37,19 @@ const svg = (n) =>
 document
   .querySelectorAll("#nightOps [data-icon]")
   .forEach((e) => e.insertAdjacentHTML("afterbegin", svg(e.dataset.icon)));
-const modes = ["1v1 Duel", "2v2 Team Duel", "3v3 Team Duel", "Free-for-all", "Relay Hunt", "Training", "Control Zones", "Scrapyard"];
+const modes = ["1v1 Duel", "2v2 Team Duel", "3v3 Team Duel", "Free-for-all", "Relay Hunt", "Training", "Control Zones", "Scrapyard", "4v4 Team Duel", "5v5 Team Duel", "6v6 Team Duel", "FFA 16"];
 function modeBadge(n) {
   const wrap = (art) =>
     '<svg viewBox="0 0 64 52" aria-hidden="true" fill="currentColor" stroke-linejoin="round" stroke-linecap="round">' +
     art +
     "</svg>";
   const mirror = (art) => '<g transform="translate(64 0) scale(-1 1)">' + art + "</g>";
+  if (n === 11) return modeBadge(3);
+  if (n >= 8) {
+    const dots = Array.from({length:n-4},(_,i) =>
+      '<circle cx="'+(i%2?18:7)+'" cy="'+(14+Math.floor(i/2)*12)+'" r="4.4"/>').join("");
+    return wrap(dots+mirror(dots)+'<path d="M31 6h2v40h-2z"/>');
+  }
   // Scrapyard: a gear behind a wrench.
   if (n === 7) return wrap('<g fill="none" stroke="currentColor" stroke-width="4"><circle cx="32" cy="26" r="12"/><path d="M32 6v6M32 40v6M12 26h6M46 26h6M18 12l4 4M42 36l4 4M18 40l4-4M42 16l4-4"/></g><circle cx="32" cy="26" r="5"/>');
   if (n === 6) return wrap('<path d="M32 3v46M11 26h42" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="26" r="16" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="32" cy="26" r="7"/>');
@@ -101,7 +107,7 @@ function modeBadge(n) {
   );
 }
 
-const rules = ["duel", "2v2", "3v3", "ffa", "relay", "training", "zones", "scrapyard"];
+const rules = ["duel", "2v2", "3v3", "ffa", "relay", "training", "zones", "scrapyard", "4v4", "5v5", "6v6", "ffa16"];
 const roles = {
   soldier: "Frontline",
   tesla: "Area control",
@@ -253,7 +259,7 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
     });
   });
   function selectMode(n) {
-    $("matchLength").hidden = n === 3 || n >= 5;
+    $("matchLength").hidden = n === 3 || (n >= 5 && n <= 7) || n === 11;
     const b = $("mode");
     b.value = rules[n];
     b.innerHTML = modeBadge(n) + "<span>" + modes[n] + "</span>" + svg("down");

@@ -185,6 +185,7 @@ const DuelKit = (() => {
     // Free-for-all: the first to "kills" wins, or whoever leads after "time".
     // A destroyed tank returns after "respawn", or "idle" if its player is
     // still shopping, and can't be hurt for "protect" or until it attacks.
+    ffa16: { seats: 16, kills: 25, time: 600000 },
     ffa: {
       seats: 8,
       kills: 15,
@@ -966,13 +967,53 @@ const DuelKit = (() => {
       done: t === 1,
     };
   }
-  // Tanks taken out of play for now. Their kits stay so they can come back.
+  // Stateless wire defaults for large arenas. Only public values are listed.
+  // Hidden scoreboard rows have no hull state, so never expand them.
+  const hullDefaults = Object.freeze({
+    ...Object.fromEntries((
+      "lossStreak credits frenzyUntil cloakUntil hermesStacks hermesUntil blitzStart blitzEnd " +
+      "stunnedUntil snaredUntil supplyUntil bonusHp guardHp barrierHp barrierUntil iceUntil icicles " +
+      "cold coldUntil vaultUntil vaultBoostUntil launchRechargeAt screenUntil heat overheatUntil " +
+      "flameAt scorch scorchUntil shockUntil litUntil meltdownUntil beamAt tetherUntil bunkerUntil " +
+      "repelSlowUntil tripUntil polUntil lanceAt lanceRamp lanceOffUntil lensUntil prismUntil " +
+      "fadeUntil ambushUntil ambushShots ambushShotsUntil pace momentum plowReady braceUntil " +
+      "stampedeUntil empUntil fixUntil assaultUntil shrapnelSlowUntil goopUntil feedbackUntil " +
+      "naniteUntil weakUntil weakAngle slamUntil slamX slamY electricUntil dashTicks dashAngle " +
+      "volleyEnd siegeReadyAt siegeRounds siegeEnd airUntil hopTicks hopX hopY rushUntil slowUntil " +
+      "stationBuff breachUntil seekingUntil incendiaryUntil firepowerStart firepowerUntil railReadyAt " +
+      "railUntil railFireAt miniSpin miniAngle burnUntil burnStacks angle bodyAngle trackTravel " +
+      "respawnAt spawnProtectedUntil shieldUntil capacitorUntil breakdownUntil capacitorAmp ampUntil " +
+      "grenadeRechargeAt lastProcessedInput"
+    ).split(" ").map(k => [k,0])),
+    hammerReadied:false, hammerEmpowered:false, blitzLock:null, bounceReady:false,
+    beamTarget:null, tetherTo:null, pol:null, polBy:null, lanceHits:null, plowTarget:null,
+    stampeding:false, thrusting:false, barrel:1, grenadeMode:"magnetic", grenadeCharges:2, launchCharges:3,
+  });
+  const statKeys = ["dealt","taken","healed","peak","ultimates","ultKills","scoringTicks","dps"];
+  function packPilot(p) {
+    const row = {};
+    for (const key in p) {
+      if (key === "matchStats") row.stats = statKeys.map(k => p.matchStats[k]);
+      else if (p[key] !== hullDefaults[key]) row[key] = p[key];
+    }
+    return row;
+  }
+  function expandPilot(row) {
+    if (!row.stats) return row;
+    const p = row.hidden && !Object.hasOwn(row,"x") ? {...row} : {...hullDefaults,...row};
+    p.matchStats = Object.fromEntries(statKeys.map((key,i) => [key,row.stats[i]]));
+    delete p.stats;
+    return p;
+  }
+  const largeFfa = { ...demo.ffa, ...demo.ffa16 };
+  const ffaRules = room => room.map === "freight" ? largeFfa : demo.ffa;
   const retired = [];
   const pickable = (id) => typeof id === "string" && Object.hasOwn(classes, id) && !retired.includes(id);
   return {
     polarPoint,
     winTargets: [5, 10, 15, 30, 50, 100],
     classes,
+    ffaRules, packPilot, expandPilot,
     retired,
     pickable,
     tankIds: Object.keys(classes).filter(pickable),

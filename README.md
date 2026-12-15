@@ -97,6 +97,12 @@ The clock stops while a player is disconnected. Training has no clock or storm.
 - You always see your teammates and their mines. You don't see enemies that only a teammate can see.
 - If someone leaves, the match goes on as long as both teams have a player. Whoever takes the seat joins in the next round, with the credits paid so far.
 
+**4v4, 5v5 and 6v6 Team Duel** use Depot, a mirrored arena with six staging lanes per side. The standard round wins, shop, storm and respawn rules apply.
+
+Press **F3** during a match to see incoming message size in kB/s, before any transport overhead. Large rooms omit inactive tank values and restore them when each update arrives.
+
+**FFA 16** uses Freight, a 4000 × 2800 arena with twenty spawn points. First to 25 kills wins, or the leader at 10 minutes. The following payout, shop and return rules apply to both sizes.
+
 **Free-for-all** puts up to 8 tanks in a larger arena, everyone for themselves. The host starts it once at least two tanks are in and everyone has locked in, and people can join while it runs.
 
 - The first to 15 kills wins, or whoever leads after 8 minutes. Deaths break ties.
@@ -104,7 +110,7 @@ The clock stops while a player is disconnected. Training has no clock or storm.
 - You keep your equipment and cooldowns when you return. You can't be hurt for 2 seconds, or until you attack.
 - There is no storm. If someone disconnects, the match carries on without them.
 
-**Bots** can take empty seats in 1v1, 2v2, 3v3 and free-for-all. The host adds or removes them in the waiting room. They use the same tanks, abilities, shop and rules as players, and only know about tanks they can see. A friend who joins a full room takes over a bot, with its tank, equipment and score.
+**Bots** can take empty seats in 1v1 through 6v6 and both free-for-all sizes. The host adds or removes them in the waiting room. They use the same tanks, abilities, shop and rules as players, and only know about tanks they can see. A friend who joins a full room takes over a bot, with its tank, equipment and score.
 
 Between rounds, bots buy items that suit their tank and answer the tanks they face, and may change tanks after poor results. The shop lists what each bot did. Hard bots sometimes misjudge your movement or swerve when a shot approaches. Warden bots stay near teammates between heals.
 

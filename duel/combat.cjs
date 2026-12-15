@@ -47,7 +47,7 @@ function playerPublic(p) {
     name: p.name,
     team: p.team,
     classId: p.classId,
-    ...(p.choosing && { choosing: true }),
+    choosing: p.choosing || undefined,
     lossStreak: p.lossStreak,
     credits: p.credits,
     bot: p.bot,
@@ -198,7 +198,7 @@ const eyes = (r, p) =>
 // In free-for-all, nothing farther away than this is sent: it is off screen.
 const FAR = 1700;
 const near = (r, viewer, o) =>
-  r.mode !== "ffa" ||
+  (r.mode !== "ffa" && r.map !== "depot") ||
   viewer.siegeReadyAt > 0 ||
   Math.hypot(o.x - viewer.x, o.y - viewer.y) < FAR;
 // Hive drones and a tripped Tripwire show a tank to the other team.
@@ -248,7 +248,7 @@ function seenBy(r, viewer, p, now, pub) {
       alive,
       life,
       ready,
-      ...(state.choosing && { choosing: true }),
+      choosing: state.choosing,
       matchStats: state.matchStats,
       hidden: true,
     };
@@ -257,7 +257,7 @@ function seenBy(r, viewer, p, now, pub) {
     p.team === viewer.team ||
     !p.alive ||
     (r.phase && r.phase !== "fight") ||
-    (!unseen(p, viewer, r.fields, now) && inSight(r, viewer, p, now)) ||
+    (near(r, viewer, p) && !unseen(p, viewer, r.fields, now) && inSight(r, viewer, p, now)) ||
     revealed(r, viewer, p, now)
   )
     return state;
@@ -325,6 +325,15 @@ function snapshot(r, now = Date.now()) {
   // Build each tank's public state once, not once per viewer: in an 8-player
   // free-for-all this was 64 large objects every snapshot.
   const pub = new Map(tanks(r).map((q) => [q, playerPublic(q)]));
+  const compact = r.map === "freight" || r.map === "depot";
+  const packed = new Map();
+  function encode(row) {
+    // A hidden FFA row has only scoreboard fields. Never reuse one
+    // viewer's private marks or a visible hull for another viewer.
+    const key = row.hidden && r.mode === "ffa" ? row.id : row;
+    if (!packed.has(key)) packed.set(key, Kit.packPilot(row));
+    return packed.get(key);
+  }
   for (const [p, ws, spectating] of views) {
     if (!p || ws?.readyState !== 1 || ws.bufferedAmount >= 65536) continue;
     const viewer = eyes(r, p),
@@ -336,7 +345,7 @@ function snapshot(r, now = Date.now()) {
       : undefined;
     const fields = r.fields.filter(
       (f) =>
-        near(r, viewer, f) &&
+        (near(r, viewer, f) || (r.map === "depot" && ours(f.owner))) &&
         // Only Scout tracks its device when the carrier is behind cover.
         ((f.mode === "charge" && f.owner === p.id && !spectating) ||
           (ours(f.owner) &&
@@ -358,7 +367,7 @@ function snapshot(r, now = Date.now()) {
           .map(o => Flanker.view(o, viewer, now)),
         ...(shopping(r, p) && { purchases: p.purchases }),
         ...(spectating && { spectating }),
-        ...(r.mode === "ffa" && {
+        ...((r.mode === "ffa" || r.map === "depot") && {
           bullets: r.bullets.filter((b) => near(r, viewer, b)),
           missiles: r.missiles.filter((m) => near(r, viewer, m)),
           grenades: r.grenades.filter((g) => near(r, viewer, g)),
@@ -366,7 +375,7 @@ function snapshot(r, now = Date.now()) {
           decoys: (r.decoys || []).filter((d) => near(r, viewer, d)).map(decoyPublic),
           hive: (r.hive || []).filter((d) => near(r, viewer, d)).map(({ id, kind, owner, team, x, y, hp, maxHp, angle, screen }) => ({ id, kind, owner, team, x, y, hp, maxHp, angle, screen })),
         }),
-        players,
+        players: compact ? players.map(encode) : players,
         fields,
         ping: !spectating && p.ping?.until > now ? p.ping : null,
       }),
@@ -692,7 +701,7 @@ const hitBy =
   (r, p, amount, x, y, blast, options) =>
     applyDamage(r, p, amount, x, y, blast, { ability, now: r.combatTime, ...options, by: owner });
 function scoreKill(r, p, by, now) {
-  const { kills, killPay, deathPay } = DEMO.ffa;
+  const { kills, killPay, deathPay } = Kit.ffaRules(r);
   p.deaths++;
   p.credits += deathPay;
   leaveField(p, now);
@@ -747,7 +756,7 @@ function stepFfa(r, now) {
     if (now >= r.rematchAt) resetRound(r, true);
     return;
   }
-  if (now >= r.startsAt + DEMO.ffa.time) return finishFfa(r, now);
+  if (now >= r.startsAt + Kit.ffaRules(r).time) return finishFfa(r, now);
   for (const p of tanks(r)) {
     const { respawn: wait, idle } = DEMO.ffa,
       due = p.ready ? p.respawnAt : p.respawnAt + idle - wait;
