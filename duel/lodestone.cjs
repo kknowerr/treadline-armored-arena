@@ -7,9 +7,9 @@ const { polarity: POL } = Kit.demo;
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const off = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
-// Grounded: nothing moves a Lodestone, or a Juggernaut in Brace or Stampede.
+// Grounded: nothing moves the Scrapyard Mule, a Lodestone, or a Juggernaut in Brace or Stampede.
 const grounded = (o, now = Date.now()) =>
-  o.classId === "lodestone" || o.braceUntil > now || !!o.stampeding;
+  !!o.mule || o.classId === "lodestone" || o.braceUntil > now || !!o.stampeding;
 
 // Drives a tank "distance" along "a" in small steps until cover or a tank
 // stops it. Returns whether it hit something.

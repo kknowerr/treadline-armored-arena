@@ -286,6 +286,7 @@ function stepPlayer(r, p, now, hit, emit) {
       )
         continue;
       hit(r, t, 70, t.x, t.y, false, { ult: empowered });
+      if (t.mule) continue;
       t.stunnedUntil = now + (empowered ? 1400 : 800) * Kit.duration(p);
       t.dashTicks = 0;
     }

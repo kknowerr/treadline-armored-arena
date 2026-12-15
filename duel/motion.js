@@ -4,22 +4,22 @@ const dashKit =
   typeof module !== "undefined" ? require("./loadouts.js") : DuelKit;
 const STEP = 1 / 60;
 // Shared by the authoritative Mule and client input replay. One step is 1/60 s.
-function driveMule(p,h,turn,gas,now){
+function driveMule(p,h,turn,gas){
  const old=h.v,x=p.x,y=p.y
- const locked=p.stunnedUntil>now||p.snaredUntil>now
+ // The assault chassis keeps steering and driving through hard control.
  if(h.jet>0)h.jet--
  const target=h.jet?405:gas*(240+24*h.up[1])
  const braking=target*old<0||Math.abs(target)<Math.abs(old)
  const limit=braking?18:12
  const change=Math.max(-limit,Math.min(limit,target-old))
  h.acc=(h.acc||0)+(change-(h.acc||0))*(braking?.65:.32)
- h.v=locked?0:old+Math.sign(change)*Math.min(Math.abs(change),Math.max(0,Math.sign(change)*h.acc))
- if(Math.abs(target-h.v)<.45){h.v=locked?0:target;h.acc=0}
+ h.v=old+Math.sign(change)*Math.min(Math.abs(change),Math.max(0,Math.sign(change)*h.acc))
+ if(Math.abs(target-h.v)<.45){h.v=target;h.acc=0}
  h.steer=(h.steer||0)+(turn-(h.steer||0))*(turn?.32:.52)
  if(Math.abs(h.steer)<.005)h.steer=0
- if(!locked)h.a+=h.steer*(150+15*h.up[2])*Math.PI/10800
+ h.a+=h.steer*(150+15*h.up[2])*Math.PI/10800
  const c=Math.cos(h.a),s=Math.sin(h.a)
- if(!locked)terrain.slide(p,x+c*h.v/60,y+s*h.v/60,46)
+ terrain.slide(p,x+c*h.v/60,y+s*h.v/60,46)
  const travel=(p.x-x)*c+(p.y-y)*s
  if(Math.abs(travel)<.001&&Math.abs(h.v)>1)h.v=h.acc=0
  h.pitch=(h.pitch||0)*.8+Math.max(-1,Math.min(1,(h.v-old)/15))*.2

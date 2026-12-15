@@ -736,7 +736,7 @@ function speed(p, serverTime) {
 }
 // Mirrors how the host applies one input, including dashes.
 function simulate(p, input, others, serverTime) {if(p.mule){
-    if(p.drive)driveMule(p,p.drive,input.x,-input.y,serverTime)
+    if(p.drive)driveMule(p,p.drive,input.x,-input.y)
     return
   }
   if(p.grabbed||p.tossEnd)return;

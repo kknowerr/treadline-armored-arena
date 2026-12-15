@@ -1546,6 +1546,7 @@ function tick(r, now) {
         if (Math.hypot(target.x - f.x, target.y - f.y) > f.radius + 30)
           continue;
         hitBy(owner)(r, target, 100, f.x, f.y, true, { ult: true });
+        if (target.mule) continue; // Orbital damage still lands.
         const angle = Math.atan2(target.y - f.y, target.x - f.x);
         arena.slide(
           target,

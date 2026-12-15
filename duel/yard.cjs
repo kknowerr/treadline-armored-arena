@@ -24,7 +24,7 @@ function start(r){
  r.blue=null
  const z=r.control
  Object.assign(z,{stage:'gather',left:7200,bank:[[20,2,5],[20,2,5]],nodes:[],damage:[0,0],events:[],drops:[]})
- for(const p of all(r)){p.cargo=empty();p.returning=false;p.task=null;p.repair=0;p.salvageUnits=0;p.pendingCredits=0}
+ for(const p of all(r)){p.mule=false;p.cargo=empty();p.returning=false;p.task=null;p.repair=0;p.salvageUnits=0;p.pendingCredits=0}
 }
 function goal(r,p){
  const z=r.control
@@ -268,7 +268,7 @@ function assault(r){
  let gas=seat===0?-(input.y||0):(!structure||gap(p,structure)>530)&&Math.abs(delta)<1.1?.95:0
  for(let k of ['front','rear','nose'])if(h[k]>0)h[k]--
  const ox=p.x,oy=p.y
- driveMule(p,h,turn,gas,now)
+ driveMule(p,h,turn,gas)
  ram(r,p,h,foes,applyDamage,ox,oy)
  h.stuck=gas&&Math.hypot(p.x-p.fromX,p.y-p.fromY)<.4?(h.stuck||0)+1:0
 

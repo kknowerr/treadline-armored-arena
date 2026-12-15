@@ -292,9 +292,11 @@ function step(r, now, hit, emit) {
         if (dealt && marked) {
           require("./ability-items.cjs").contact(owner, foe, now, Math.min(dealt, mark.damage * Kit.abilityPower(owner)));
           owner.scan = { id: foe.id, life: foe.life, until: now + mark.time * Kit.duration(owner) };
-          foe.snaredUntil = now + mark.snare * Kit.duration(owner);
-          foe.dashTicks = 0;
-          emit(r, { type: "snare", id: foe.id, x: foe.x, y: foe.y });
+          if (!foe.mule) {
+            foe.snaredUntil = now + mark.snare * Kit.duration(owner);
+            foe.dashTicks = 0;
+            emit(r, { type: "snare", id: foe.id, x: foe.x, y: foe.y });
+          }
         }
         if (dealt && owner.classId === "hive") owner.droneTarget = foe.id;
         if (dealt && b.pol) Lodestone.mark(foe, owner, b.pol, now);

@@ -5043,6 +5043,36 @@ test("primary rounds ignore ability items while repeated small ability hits carr
   assert.equal(before - b.hp, 11);
 });
 
+test("Scrapyard Mule resists forced movement and hard stops but takes damage and marks", () => {
+  for (const role of ["enforcer", "tracker", "soldier", "lodestone"]) {
+    const { a, b, r, use, advance, start } = duel(role, "soldier");
+    Object.assign(a, { x: 2420, y: 2500, angle: 0 });
+    Object.assign(b, { x: 2580, y: 2500, mule: true });
+    if (role === "enforcer") {
+      use(a, "hammer");
+      use(a, "hammer", 565);
+      tick(r, start + 590);
+    } else if (role === "tracker") {
+      use(a, "mark");
+      use(a, "shoot", 900);
+      advance(900, 10);
+      assert.equal(a.scan?.id, b.id);
+    } else if (role === "soldier") {
+      r.fields.push({ mode: "orbital", owner: a.id, x: 2540, y: 2500, radius: 120, end: start });
+      tick(r, start + 1);
+    } else {
+      const magnet = require("./lodestone.cjs");
+      magnet.shove(r, b, 0, 60, start);
+      magnet.mark(b, a, "red", start);
+      use(a, "attract");
+      advance(0, 30);
+      assert(!b.polarMove);
+    }
+    assert(b.hp < b.maxHp, role);
+    assert.deepEqual([b.x, b.y, b.stunnedUntil, b.snaredUntil], [2580, 2500, 0, 0], role);
+  }
+});
+
 // Scrapyard (Kai's Tier 1 trial) is a separate solo mode on the Foundry map.
 test("Scrapyard rooms are solo, start on Foundry and keep Control Zones unchanged", {timeout:15000}, async t => {
   const {open}=await liveHost(t);
