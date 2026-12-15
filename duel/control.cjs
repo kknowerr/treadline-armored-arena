@@ -36,6 +36,8 @@ function death(r, p, by) {
   if (by && by.team !== p.team) {
     by.kills++;
     if (!scrapyard(r)) by.credits += 2;
+    // Scrapyard: a kill heals the killer, 25% of max health (10% for the Mule).
+    else if (by.alive) by.hp = Math.min(by.maxHp, by.hp + Math.round(by.maxHp * (by.mule ? 0.1 : 0.25)));
   }
 }
 function environment(r, now) {

@@ -284,3 +284,12 @@ console.log('Round checks passed')
  assert.ok(muleGap(a,b.x,b.y)>=29.9,'pushed clear')
  console.log('Mule hull checks passed')
 }
+
+// A kill heals the killer: 25% of max health, or 10% for the Mule.
+{
+ fresh()
+ a.hp=100;b.alive=true
+ C.applyDamage(r,b,9999,b.x,b.y,false,{by:a,now:r.combatTime+2000})
+ assert.ok(!b.alive);assert.equal(a.hp,100+Math.round(a.maxHp*.25))
+ console.log('Heal on kill checks passed')
+}
