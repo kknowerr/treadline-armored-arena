@@ -584,6 +584,51 @@ test("Scout blinks through cover but never lands inside it", () => {
   assert(b.a.x < 1915 && arena.clear(b.a.x, b.a.y));
 });
 
+test("on touch the railgun fires when the finger lifts, aimed where it let go", async () => {
+  const { railTap } = await import("./rail-tap.js");
+  const t = railTap();
+  // Without the railgun, the aim stick holds the trigger as before.
+  assert.equal(t.press(false), false);
+  assert.equal(t.release(), false);
+  assert.equal(t.take(true), false);
+  // Pressing never fires. Lifting fires once.
+  assert.equal(t.press(true), true);
+  assert.equal(t.take(true), false);
+  assert.equal(t.release(), true);
+  assert.equal(t.take(true), true);
+  assert.equal(t.take(true), false);
+  // A tap during the swap-in waits for the gun, then fires once.
+  t.press(true);
+  t.release();
+  assert.equal(t.take(true, false), false);
+  assert.equal(t.take(true, true), true);
+  // A cancelled touch, or a gun that is gone, never fires.
+  t.press(true);
+  t.release(true);
+  assert.equal(t.take(true), false);
+  t.press(true);
+  t.release();
+  assert.equal(t.take(false), false);
+  assert.equal(t.take(true), false);
+  t.press(true);
+  t.reset();
+  assert.equal(t.release(), false);
+
+  // One fire sample on release, after aiming while held, hits along that aim.
+  const { a, b, r, use, start } = duel("scout", "gunner");
+  a.x = 2200;
+  b.x = 2400;
+  a.y = b.y = 2200;
+  use(a, "railgun", 0, 0);
+  a.queue.push({ seq: 1, x: 0, y: 0, angle: 0, fire: true });
+  tick(r, start + 1017);
+  assert(a.railFireAt > 0);
+  a.queue.push({ seq: 2, x: 0, y: 0, angle: 0, fire: false });
+  tick(r, start + 1150);
+  assert.equal(b.maxHp - b.hp, 125);
+  assert.equal(a.railUntil, 0);
+});
+
 test("railgun swaps in for 1s, then fires 0.1s after a click along the aim and pierces cover for 125", () => {
   for (const [angle, damage] of [
     [0, 125],

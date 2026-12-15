@@ -19,6 +19,7 @@ import { setupSettings, keyName } from "./settings.js";
 import { showArmory } from "./armory.js";
 import { setupHangar } from "./hangar.js";
 import { setupTouch, goFullscreen } from "./touch.js";
+import { railTap } from "./rail-tap.js";
 import { setupTraining, toggleTraining, updateTraining } from "./training.js";
 import {
   drawPlayerTank,
@@ -67,6 +68,8 @@ let pending = [],
   aimY = 0,
   fire = false,
   lastShot = -Infinity,
+  // On touch the Railgun fires when the finger lifts off the aim stick.
+  rail = railTap(),
   dashQueued = null;
 let previous = performance.now(),
   debt = 0,
@@ -501,6 +504,7 @@ function stopInput() {
   for (const key of Object.keys(keys)) delete keys[key];
   touch.reset();
   fire = false;
+  rail.reset();
   dashQueued = null;
   preview = null;
   aimTrace = null;
@@ -1295,6 +1299,7 @@ function pressSlot(slot, code) {
   // While deployed, clicks place Orbital Strike shots instead.
   if (slot === "fire" && predicted.siegeReadyAt) return;
   if (slot === "fire") {
+    if (code === "touch" && rail.press(predicted.railUntil > serverNow(performance.now()))) return;
     fire = true;
     return;
   }
@@ -1324,7 +1329,10 @@ function pressSlot(slot, code) {
 const release = (code) => releaseSlot(settings.action(code), code);
 function releaseSlot(slot, code, cancel = false) {
   delete keys[slot];
-  if (slot === "fire") fire = false;
+  if (slot === "fire") {
+    fire = false;
+    if (code === "touch" && rail.release(cancel)) return;
+  }
   if (preview?.code !== code) return;
   const { type, angle } = preview;
   preview = null;
@@ -1767,7 +1775,7 @@ function inputStep(now) {
     return;
   aimAtMouse();
   const artillery = predicted.classId === "artillery",
-    firing = fire || (settings.prefs.autofire&&(!predicted.mule||latest.control.rig.seat===1));
+    firing = fire || rail.take(predicted.railUntil > serverNow(now), predicted.railReadyAt <= serverNow(now)) || (settings.prefs.autofire&&(!predicted.mule||latest.control.rig.seat===1));
   const i = {
     seq: ++seq,
     ...steering(),
@@ -2230,7 +2238,7 @@ function render(now, elapsed) {
         : []),
       ...(local.ambushShots > 0 && local.ambushShotsUntil > scene.serverTime ? ["Shots +60% ×" + local.ambushShots] : []),
       ...(local.railUntil > scene.serverTime
-        ? [local.railReadyAt > scene.serverTime ? "Railgun swapping in…" : "Railgun ready · click to fire " + Math.ceil((local.railUntil - scene.serverTime) / 1000) + "s"]
+        ? [local.railReadyAt > scene.serverTime ? "Railgun swapping in…" : "Railgun ready · " + (touch.on ? "tap and release" : "click") + " to fire " + Math.ceil((local.railUntil - scene.serverTime) / 1000) + "s"]
         : []),
       ...(local.classId === "juggernaut"
         ? [
