@@ -69,22 +69,35 @@ function depot(c,i,t,active){
  }
  c.restore()
 }
+// Grounded salvage: shared artwork for battlefield objects and inventory badges.
 function loot(c,n,t){
- const {x,y,k}=n,f=n.cargo?'#ffe681':salvage[k][1]
+ const {x,y,k}=n,f=n.cargo?'#ffe681':salvage[k]?.[1]||'#ffe681'
  c.save();c.translate(x,y)
- c.save();c.scale(1,.33);ring(c,0,50,30,'#10202dbb',17);ring(c,0,50,35,f,3);c.restore()
- light(c,0,0,58,f)
- for(let j=0;j<5;j++){
-   const q=(t*.6+j*.2+x)%1
-   c.globalAlpha=1-q;box(c,Math.sin(j*19+x)*31,12-q*70,3,5,f,1)
+ bevel(c,-29,-19,58,44,8,'#101b24aa')
+ bevel(c,-28,-23,56,43,7,'#253540')
+ bevel(c,-25,-21,50,37,5,'#465762')
+ for(const j of [-1,1]){box(c,j*21-2,-17,4,4,'#a0aab0');box(c,j*21-2,10,4,4,'#a0aab0')}
+ box(c,-13,17,26,3,f)
+ if(n.cargo){
+ bevel(c,-19,-17,38,30,5,'#182731');box(c,-17,-5,34,5,'#a68c53');box(c,-3,-14,6,24,'#c5aa68')
+ }else if(k===0){
+ for(const [dx,dy,a] of [[-12,-5,-.7],[9,1,.65],[2,-10,-.2]]){
+ c.save();c.translate(dx,dy);c.rotate(a)
+ bevel(c,-5,-15,10,13,3,'#9aa6ae');box(c,-3,-3,6,21,'#647681');box(c,-3,-3,2,20,'#c0c9ce')
+ for(let j=0;j<4;j++)line(c,-3,3+j*4,3,1+j*4,'#263742',1.5)
+ c.restore()}
+ }else if(k===1){
+ c.save();c.rotate(-.12);bevel(c,-20,-16,40,31,3,'#183d38')
+ for(let j=0;j<5;j++){line(c,-16,-10+j*5,15,-10+j*5,'#a58b55',1);box(c,-18,-11+j*5,3,3,'#c5ad72')}
+ bevel(c,-8,-8,16,16,2,'#17242b');box(c,-5,-5,10,10,'#354b52');box(c,11,-10,4,4,'#75d8b5');c.restore()
+ }else{
+ for(const [dx,dy] of [[-8,4],[7,-4],[-4,-12]]){
+ bevel(c,dx-14,dy-5,28,14,3,'#53636e')
+ bevel(c,dx-14,dy-9,28,12,3,'#a0adb6')
+ box(c,dx-10,dy-7,19,2,'#d0d8db');box(c,dx+6,dy-6,4,6,'#a58dbd')
  }
- c.globalAlpha=1;c.translate(0,-9+4*Math.sin(t*3+x))
- bevel(c,-26,-26,52,52,10,'#0a1721');bevel(c,-24,-24,48,48,9,f);bevel(c,-22,-22,44,44,8,'#182c39')
- if(n.cargo)stencil(c,'+',0,0,32,f)
- else{
- c.save();c.translate(-18,-18);c.scale(1.125,1.125);c.strokeStyle=f;c.lineWidth=2.2;c.lineJoin=c.lineCap='round';c.stroke(glyphs[k]);c.restore()
  }
- if(n.progress){box(c,-50,-39,100,8,'#0a151f',2);box(c,-50,-39,100*n.progress/[1,90,240][k],8,f,2)}
+ if(n.progress&&[0,1,2].includes(k)){box(c,-26,-30,52,5,'#101b24',1);box(c,-26,-30,52*Math.min(1,n.progress/[1,90,240][k]),5,f,1)}
  c.restore()
 }
 
@@ -250,9 +263,9 @@ export function drawControl(c, camera, z, theme) {
       if(cell.state==='wait'){stencil(c,String(Math.ceil(cell.in/60)),2500,2500,34,gold)}
       if(['live','carried'].includes(cell.state)){
         const {x,y}=cell,f='#ffe681'
-        light(c,x,y,64+8*Math.sin(t*7),f)
-        c.save();c.translate(x,y-(cell.state==='carried'?40:0));c.rotate(t*1.4)
-        bevel(c,-15,-22,30,44,7,ink);bevel(c,-11,-18,22,36,5,f);box(c,-4,-12,8,24,'#fffbe0',2)
+        light(c,x,y,38+4*Math.sin(t*7),f)
+        c.save();c.translate(x,y-(cell.state==='carried'?40:0));c.rotate(-.18)
+        bevel(c,-19,-25,38,50,7,ink);bevel(c,-16,-22,32,44,5,'#536775');box(c,-10,-13,20,26,'#655b35',3);box(c,-6,-11,12,22,f,2);box(c,-15,-20,30,7,'#a3adb3');box(c,-15,13,30,7,'#a3adb3')
         c.restore()
         if(cell.progress)box(c,x-50,y-60,100*cell.progress/60,8,f,2)
       }
