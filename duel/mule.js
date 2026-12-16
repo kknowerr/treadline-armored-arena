@@ -134,7 +134,7 @@ function cellLine(z,p){
 }
 function inventory(v,b,sec,p,z){
  const fmt=n=>Math.floor(n*100)/100
- return '<div style="display:flex;align-items:center;gap:12px;font:700 12px/1.25 system-ui"><div style="color:'+(sec<=20?'#ff9b68':'#ffcf80')+'">ROUND '+esc(z.round||1)+'/'+esc(z.rounds||1)+'<br><strong style="font-size:17px">'+esc(clock(sec))+'</strong></div><div style="text-align:right;font-size:10px;line-height:18px">CARGO<br><span style="color:#8ba5b8">BANK</span></div>'+salvage.map(([name,f],i)=>'<div style="display:flex;align-items:center;gap:5px;border-left:1px solid #344955;padding-left:9px">'+badges[i]+'<div style="text-align:left;color:'+f+'">'+esc(fmt(v[i]))+' '+name+'<br><span style="color:#b6c8d7">'+esc(fmt(b[i]))+'</span></div></div>').join('')+'<div style="border-left:1px solid #344955;padding-left:10px;color:#ffcf80">'+esc(p.credits)+' CR<br><span style="font-size:10px;color:#acf5dd">+6 PER ROUND</span></div></div>'
+ return '<div style="display:flex;align-items:center;gap:12px;font:12px/1.25 var(--font)"><div style="color:'+(sec<=20?'#ff9b68':'#ffcf80')+'">ROUND '+esc(z.round||1)+'/'+esc(z.rounds||1)+'<br><strong style="font-size:17px">'+esc(clock(sec))+'</strong></div><div style="text-align:right;font-size:10px;line-height:18px">CARGO<br><span style="color:#8ba5b8">BANK</span></div>'+salvage.map(([name,f],i)=>'<div style="display:flex;align-items:center;gap:5px;border-left:1px solid #344955;padding-left:9px">'+badges[i]+'<div style="text-align:left;color:'+f+'">'+esc(fmt(v[i]))+' '+name+'<br><span style="color:#b6c8d7">'+esc(fmt(b[i]))+'</span></div></div>').join('')+'<div style="border-left:1px solid #344955;padding-left:10px;color:#ffcf80">'+esc(p.credits)+' CR<br><span style="font-size:10px;color:#acf5dd">+6 PER ROUND</span></div></div>'
   +'<div style="font-size:11px;color:#ffe681">'+esc(cellLine(z,p))+(z.teleport?' &nbsp;·&nbsp; <span style="color:#c7a2ff">TELEPORTER ONLINE</span>':'')+'</div>'+(sec<=20?'BANK AT BLUE DEPOT BEFORE TIME EXPIRES':'')
 }
 const HW={flux:'GRAVITATIONAL FLUX',hshsb:'HSHSB',backdoor:'INFINITE BACKDOOR'}
@@ -148,9 +148,31 @@ function parts(h){
 function rounds(z){
  return (z.history||[]).map(e=>'R'+e.round+' &nbsp; '+esc(e.damage[0])+' / '+esc(e.damage[1])).join('<br>')
 }
+const phaseArt={
+ shop:['ARMING','REARM AND REFIT','Spend your credits. Upgrades persist.','#ffbc58','M5 10H27V26H5ZM10 10V6H22V10M5 17H27M14 15H18V20H14Z'],
+ gather:['GATHERING','SECURE THE SCRAPYARD','Control the center. Extract and bank materials.','#70d7bd','M4 12L16 5L28 12V24L16 29L4 24ZM4 12L16 19L28 12M16 19V29'],
+ build:['ASSEMBLY','BUILD YOUR WAR MACHINE','Allocate salvage to the Mule and base defenses.','#ffbc58','M5 11H27V23H5ZM8 7H24V11M8 23V27M24 23V27M16 11V4'],
+ attack:['ASSAULT','BREAK THE ENEMY LINE','Escort the Mule. Destroy enemy turrets and reactor.','#ff806a','M4 16H25M18 9L25 16L18 23M7 8H12M7 24H12'],
+ defend:['DEFENSE','HOLD THE LINE','Intercept the Mule. Protect your reactor.','#83c9f5','M16 3L27 8V17Q26 24 16 29Q6 24 5 17V8ZM10 16L14 20L22 11']
+}
+let intro,introTimer
+function clearIntro(){clearTimeout(introTimer);intro?.remove();intro=null}
+function phaseIntro(z){
+ clearIntro()
+ const art=phaseArt[z.stage]
+ if(!art||z.stage==='shop'&&z.round<2)return
+ const [title,order,objective,color,path]=art
+ intro=document.createElement('div');intro.className='yard-phase-intro'
+ intro.style.setProperty('--phase-color',color)
+ if(document.getElementById('motion')?.checked)intro.classList.add('still')
+ intro.setAttribute('role','status')
+ intro.innerHTML='<div class="yard-phase-plate"><div class="yard-phase-kicker">TREADLINE / SCRAPYARD &nbsp; // &nbsp; ROUND '+esc(z.round||1)+'</div><svg viewBox="0 0 32 32" aria-hidden="true"><path d="'+path+'"/></svg><div class="yard-phase-title">'+title+'</div><div class="yard-phase-order">'+order+'</div><div class="yard-phase-objective">'+objective+'</div><div class="yard-phase-timer"></div></div>'
+ document.body.append(intro)
+ introTimer=setTimeout(clearIntro,3200)
+}
 let panel,frame,prev
 export function yardUI(z,p,send){
- if(!z){frame?.remove();frame=null;panel?.remove();panel=null;prev=null;return}
+ if(!z){clearIntro();frame?.remove();frame=null;panel?.remove();panel=null;prev=null;return}
  if(!panel){
  panel=document.createElement('div')
  document.body.append(panel)
@@ -159,9 +181,10 @@ export function yardUI(z,p,send){
  const stage=z.stage,b=z.bank[0],mine=p.rider&&z.rig?.crew?z.rig.crew.indexOf(p.id):-1,h=z.rig&&mine>=0?{...z.rig,seat:mine}:z.rig,sec=Math.ceil(z.left/60),score=esc(z.damage.join('   /   '))
  if(stage!==prev){
  prev=stage
+ phaseIntro(z)
  document.querySelectorAll('dialog[open]').forEach(d=>d.close())
  frame?.remove();frame=null
- panel.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:9999;color:#eefaff;background:#0a161ef2;font:bold 13px/1.6 monospace;text-align:center;padding:6px 16px;border:1px solid #496476;border-radius:7px;box-shadow:0 5px 15px #03091255;pointer-events:none;max-width:70vw'
+ panel.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:9999;color:#eefaff;background:#0a161ef2;font:13px/1.6 var(--font);text-align:center;padding:6px 16px;border:1px solid #496476;border-radius:7px;box-shadow:0 5px 15px #03091255;pointer-events:none;max-width:70vw'
  if(stage==='build'){
  if(document.pointerLockElement)document.exitPointerLock();frame=document.createElement('iframe');frame.src='/garage.html';frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;background:#101920;z-index:99999';document.body.append(frame)
  }
