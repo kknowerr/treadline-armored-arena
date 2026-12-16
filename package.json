@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "start": "node duel/host.cjs",
-    "test": "node --test duel/network.test.cjs duel/yard.test.cjs duel/sim.test.cjs",
+    "test": "node --test duel/network.test.cjs duel/yard.test.cjs duel/yard-ai.test.cjs duel/sim.test.cjs",
     "sim": "node duel/simulate.cjs",
     "test:yard": "node duel/yard.test.cjs"
   },

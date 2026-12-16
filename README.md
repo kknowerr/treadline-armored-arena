@@ -171,6 +171,12 @@ The host picks the **bot difficulty** in the waiting room before the match start
 
 ### Scrapyard
 
+The automatic driver enters through the center gate, clears barricades and
+turns toward a live sentry. A working bumper prompts a close approach.
+The automatic gunner leads moving defenders and the shield crew watches for
+incoming fire. Your selected seat stays under manual control. Defending bots
+spread out according to their weapon range.
+
 During either assault the Mule is immune to forced movement, swaps, stuns and
 roots. You can still steer and drive it while taking damage. Tracker still
 marks it. Regular tanks in the gathering and defending phases keep their
