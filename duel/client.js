@@ -523,9 +523,17 @@ function scoreboard(open) {
 }
 $("scoreToggle").onclick = () => scoreboard($("liveReport").hidden);
 $("closeBoard").onclick = () => scoreboard(false);
-$("matchMenu").onclick = (e) => {
-  if (e.target.closest("button")) scoreboard(false);
+// Escape menu shortcuts. Votes close the menu so the vote bar shows.
+$("menuScore").onclick = () => {
+  settings.dialog.close();
+  scoreboard(true);
 };
+$("menuChat").onclick = () => {
+  settings.dialog.close();
+  $("chatOpen").click();
+};
+for (const id of ["pauseVote", "resumeVote", "resignVote"])
+  $(id).addEventListener("click", () => settings.dialog.close());
 let peeking = false;
 addEventListener("keydown", e => {
   if (e.code !== "Tab" || !started || latest?.phase !== "fight" || settings.dialog.open ||
@@ -591,7 +599,8 @@ function showGame(active) {
     for (const dialog of document.querySelectorAll("#nightOps dialog[open]")) dialog.close();
   }
   $("menuScreens").hidden = active;
-  $("options").hidden = $("matchSettings").hidden = !active;
+  $("options").hidden = $("tabMatch").hidden = !active;
+  if (!active && settings.dialog.open) settings.dialog.close();
   if (!active && document.pointerLockElement === field)
     document.exitPointerLock();
   $("setup").hidden = !!seat;
@@ -672,8 +681,10 @@ function connect() {
       ping = {ms: Math.round(now - m.sent), at: now};
       hostHz = m.hz || 0;
       tickPeak = m.tickMs || 0;
-      $("stats").textContent =
-        "Room " + (seat?.code || "") + " · " + ping.ms + " ms";
+      $("stats").textContent = ping.ms + " ms";
+      $("stats").dataset.quality = ping.ms < 70 ? "good" : ping.ms < 140 ? "fair" : "poor";
+      $("menuRoom").hidden = !seat?.code;
+      $("menuRoom").textContent = "Room " + (seat?.code || "") + " · " + ping.ms + " ms ping";
       return;
     }
     if (m.type === "error") {
@@ -1695,12 +1706,12 @@ const status = (r) =>
   r.locked ? ` (locked ${r.locked}s)` : r.wait ? ` (${r.wait}s)` : "";
 function updateControls(summary, rows) {
   const { autofire, describe, binds } = settings.prefs;
-  const label =
-    "Autofire " +
-    (autofire ? "on" : "off") +
-    (touch.on ? "" : " · " + keyName(binds.autofire));
-  if ($("autofire").textContent !== label) {
-    $("autofire").textContent = label;
+  const label = "Autofire " + (autofire ? "on" : "off"),
+    key = touch.on ? "" : keyName(binds.autofire);
+  if ($("autofire").textContent !== label + key) {
+    const k = document.createElement("kbd");
+    k.textContent = key;
+    $("autofire").replaceChildren(label, ...(key ? [k] : []));
     $("autofire").setAttribute("aria-pressed", autofire);
   }
   const stamp = JSON.stringify([summary, rows, describe]);

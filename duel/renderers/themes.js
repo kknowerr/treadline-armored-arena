@@ -86,12 +86,6 @@ function stencil(c, t, x, y, size, col) {
 }
 function landscape(c, p, id, mini = false) {
   const layout = DuelMap.arenas[id] ?? DuelMap;
-  const sector =
-    id === "switchyard" ? "CZ" : id === "scrapyard" ? "SY" : id === "range"
-      ? "TR"
-      : id === "field"
-        ? "FA"
-        : "0" + (Object.keys(DuelMap.arenas).indexOf(id) + 1);
   const { x, y, w, h } = layout.bounds;
   let seed = 123;
   function rand() {
@@ -217,13 +211,6 @@ function landscape(c, p, id, mini = false) {
       j % 4 ? 2 : 4,
     );
   }
-  stencil(c, sector, 2500, 2496, 74, p.rim + "76");
-  stencil(c, "SECTOR", 2500, 2534, 16, p.rim + "98");
-  for (let side of [-1, 1]) {
-    const a = 2500 + side * 640;
-    stencil(c, sector, a, 2492, 56, p.rim + "64");
-    stencil(c, side < 0 ? "WEST" : "EAST", a, 2526, 15, p.rim + "88");
-  }
   for (const [a, b, u, v] of layout.grass) {
     box(c, a, b, u, v, p.edge, 12);
     box(c, a + 2, b + 2, u - 4, v - 4, p.grass + "62", 11);
@@ -284,15 +271,6 @@ function panel(c, p, [a, b, u, v], i) {
     mist(c, u, v / 2, 30, p.light + "58");
     for (let j = 0; j < Math.min(4, (u - 23) / 14); j++)
       line(c, 13 + j * 13, v - 3, 19 + j * 13, v - 12, p.amber, 6);
-    if (u > 128)
-      stencil(
-        c,
-        "TL  /  " + String(i - 3).padStart(2, "0"),
-        u * 0.5,
-        v * 0.51,
-        13,
-        p.rim + "da",
-      );
   }
   c.restore();
 }

@@ -66,8 +66,6 @@ function depot(c,i,t,active){
    }
    c.save();c.rotate(Math.PI/4);bevel(c,-66,-66,132,132,20,dark);bevel(c,-60,-60,120,120,18,'#385064');c.restore()
    light(c,0,0,91,f);box(c,-11,-39,22,78,'#e3fff7',3);box(c,-39,-11,78,22,'#e3fff7',3)
-   stencil(c,i?'EAST   /   02':'WEST   /   01',0,-136,29,f)
-   stencil(c,'BANK    +    REPAIR',0,135,23,'#d1e6ed')
  }
  c.restore()
 }
@@ -86,8 +84,6 @@ function loot(c,n,t){
  else{
  c.save();c.translate(-18,-18);c.scale(1.125,1.125);c.strokeStyle=f;c.lineWidth=2.2;c.lineJoin=c.lineCap='round';c.stroke(glyphs[k]);c.restore()
  }
- bevel(c,-52,39,104,22,4,'#0c1a26')
- stencil(c,n.cargo?'SALVAGE':['5 SCREWS','1 CIRCUIT','2 INGOTS'][k],0,51,14,f)
  if(n.progress){box(c,-50,-39,100,8,'#0a151f',2);box(c,-50,-39,100*n.progress/[1,90,240][k],8,f,2)}
  c.restore()
 }
@@ -100,8 +96,7 @@ export function drawControl(c, camera, z, theme) {
     score = z.scores;
   const rad = () => (ot ? map.centerRadius : map.radius),
     limit = () => (ot ? 10 : 50);
-  const presence = (i) => z.states[i],
-    rate = (i) => z.rates[i];
+  const presence = (i) => z.states[i];
   const gate = (i) => {
     const phase = (t + i * 8) % 16,
       level = z.levels[i];
@@ -120,7 +115,7 @@ export function drawControl(c, camera, z, theme) {
     ring(c, x, y, map.shopRadius, gold + "88", 3);
     if (i !== 1) {
       const side = Number((i === 2) !== !!z.east);
-      stencil(c, side ? "RED" : "BLUE", x, y - 105, 35, colors[side]);
+      ring(c, x, y, map.shopRadius - 12, colors[side] + "99", 4);
     }
     g.save();
     g.translate(x, y);
@@ -136,13 +131,6 @@ export function drawControl(c, camera, z, theme) {
     const radius = rad();
     const s = presence(i),
       col = colors[s] || [gold, "#cbdbeb"][s - 2];
-    const msg =
-      ["BLUE", "RED", "CONTESTED", "OPEN"][s] +
-      (s < 2
-        ? score[s][i] === limit()
-          ? " · FULL"
-          : " +" + rate(i).toFixed(2) + (ot ? "x" : "%/s")
-        : "");
     c.beginPath();
     c.arc(x, y, radius, 0, tau);
     c.fillStyle = col + "23";
@@ -167,8 +155,6 @@ export function drawControl(c, camera, z, theme) {
       }
     }
     stencil(c, ot ? "OT" : i ? "B" : "A", x, y - 4, 114, col);
-    box(c, x - 125, y - 147, 250, 47, "#0b1824ed", 7);
-    stencil(c, msg, x, y - 121, 30, col);
   }
   function wall([x, y, h, w], i) {
     const { level, warn, target } = gate(i),
@@ -228,7 +214,7 @@ export function drawControl(c, camera, z, theme) {
       }
     } else {
       box(c, 67, roof + 8, 101, 20, "#1a2a36", 3);
-      stencil(c, z ? "RAISED" : "FLUSH", w / 2, roof + 19, 16, "#eff8ff");
+      for (let a = 0; a < 3; a++) box(c, 86 + a * 25, roof + 13, 14, 10, z ? "#ffbd54" : "#6fe3a8", 2);
     }
     c.restore();
   }
@@ -250,7 +236,6 @@ export function drawControl(c, camera, z, theme) {
   for(const [x,y,w,h] of map.corridors){
     box(c,x,y,w,h,'#31285022')
     for(let j=0;j<w-30;j+=64)for(let d of [y+10,y+h-10])box(c,x+j,d,30,4,'#42355b80')
-    stencil(c,y<2500?'NORTH   /   SALVAGE':'SOUTH   /   SALVAGE',2500,y+42,24,'#493960bc')
   }
   if(!z.rig){
     for(const [i,{pad,exit}] of (map.teleporters||[]).entries()){
@@ -262,7 +247,7 @@ export function drawControl(c, camera, z, theme) {
     const cell=z.cell
     if(cell){
       bevel(c,2440,2440,120,120,18,ink);bevel(c,2450,2450,100,100,14,'#263a48')
-      if(cell.state==='wait'){stencil(c,String(Math.ceil(cell.in/60)),2500,2500,34,gold);stencil(c,'POWER CELL',2500,2580,14,gold)}
+      if(cell.state==='wait'){stencil(c,String(Math.ceil(cell.in/60)),2500,2500,34,gold)}
       if(['live','carried'].includes(cell.state)){
         const {x,y}=cell,f='#ffe681'
         light(c,x,y,64+8*Math.sin(t*7),f)
@@ -274,7 +259,6 @@ export function drawControl(c, camera, z, theme) {
     }
     if(z.focus){
       const {x,y}=z.focus
-      stencil(c,'RALLY',x,y-63,16,'#10314a')
       for(let j of [-1,1])for(let d of [-1,1])line(c,x+j*38,y+d*9,x+j*30,y,'#8eefff',4)
     }
     for(const n of [...z.nodes,...z.drops])if(!n.ready)loot(c,n,t)
@@ -347,8 +331,8 @@ export function drawControl(c, camera, z, theme) {
         for(let j=-2;j<=2;j++)line(c,-16,5*j,-5,5*j,'#718995',2)
         light(c,3,0,22,f);c.restore()
       }
-      box(c,-67,-R-39,134,30,ink,4);stencil(c,(u.core?'REACTOR ':({rapid:'RAPID ',guided:'MISSILE ',disruptor:'DISRUPTOR '}[u.type]||'TURRET '))+Math.ceil(u.hp),0,-R-25,15,u.hacked>z.elapsed?'#d7b5ff':'#fff')
-      box(c,-65,-R-14,130*u.hp/u.max,5,f,1);c.restore()
+      box(c,-67,-R-19,134,11,ink,3)
+      box(c,-65,-R-17,130*u.hp/u.max,7,u.hacked>z.elapsed?'#d7b5ff':f,2);c.restore()
     }
     for(let u of z.pads)if(!u.fog)ring(c,u.x,u.y,40,'#ffbd54',7)
     for(const w of z.wells||[]){

@@ -613,7 +613,7 @@ function drive(r, p, now) {
     if (r.control) {
       let dest;
       if (r.mode === "scrapyard") {
-        dest = require("./yard.cjs").goal(r,p);
+        dest = require("./yard.cjs").goal(r,p,reach(p,now));
         p.task = r.control.rig ? null : dest;
       } else {
         const scores = r.control.scores[p.team];

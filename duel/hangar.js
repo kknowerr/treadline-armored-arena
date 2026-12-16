@@ -144,6 +144,7 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
   $("hover").checked = localStorage.menuHover !== "off";
   function syncMotion() {
     $("nightOps").classList.toggle("calm", reduced());
+    document.body.classList.toggle("calm", reduced());
   }
   syncMotion();
   $("motion").onchange = () => {
