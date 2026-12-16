@@ -137,7 +137,7 @@ export function setupMatchTools({ send, seat, latest, playing }) {
     $("resignVote").hidden =
       !m.live || held || watching || !!v || m.phase === "finished" || ["ffa", "training"].includes(m.mode);
     $("resumeVote").hidden = !held || !!v || watching;
-    $("chatOpen").hidden = !playing();
+    $("chatOpen").hidden = $("menuChat").hidden = !playing();
     $("chatOpen").textContent = document.body.classList.contains("touch") ? "Chat" : "Chat · Enter";
     // Spectators
     $("watchBar").hidden = !watching;

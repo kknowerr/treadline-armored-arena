@@ -65,7 +65,9 @@ export function setupSettings(clear) {
     aim: saved.aim === "mouse" ? "mouse" : "trackpad",
     dash: saved.dash === "mouse" ? "mouse" : "move",
     contrast: !!saved.contrast,
-    describe: saved.describe !== false,
+    // Ability text starts hidden. Older saves stored describe: true by
+    // default, so only a choice made since then (hints) turns it on.
+    describe: saved.hints === true,
     shadows: saved.shadows !== false,
     autofire: !!saved.autofire,
     volume: Number.isFinite(saved.volume)
@@ -100,7 +102,7 @@ export function setupSettings(clear) {
   let capture = null;
   const save = () => {
     try {
-      localStorage.duelControls = JSON.stringify(prefs);
+      localStorage.duelControls = JSON.stringify({ ...prefs, hints: prefs.describe });
     } catch {}
   };
   const themeSelect = get("mapTheme");
@@ -125,10 +127,10 @@ export function setupSettings(clear) {
     get("bindings").replaceChildren(
       ...Object.entries(names).map(([id, label]) => {
         const b = document.createElement("button");
-        b.textContent =
-          label +
-          " · " +
-          (capture === id ? "Press a key or button" : keyName(prefs.binds[id]));
+        const k = document.createElement("kbd");
+        k.textContent = capture === id ? "Press a key" : keyName(prefs.binds[id]);
+        b.className = capture === id ? "capturing" : "";
+        b.replaceChildren(label, k);
         b.onclick = () => {
           capture = id;
           refresh();
@@ -137,11 +139,38 @@ export function setupSettings(clear) {
       }),
     );
   }
+  // Sections. In a match the menu opens on Match; elsewhere on Controls.
+  const tabs = [...dialog.querySelectorAll("#menuTabs [data-tab]")];
+  let tab = "controls";
+  function show(id) {
+    tab = id;
+    for (const t of tabs) {
+      const on = t.dataset.tab === id;
+      t.setAttribute("aria-selected", on);
+      t.tabIndex = on ? 0 : -1;
+    }
+    for (const pane of dialog.querySelectorAll("[data-pane]"))
+      pane.hidden = pane.dataset.pane !== id;
+  }
+  for (const t of tabs) t.onclick = () => show(t.dataset.tab);
+  get("menuTabs").addEventListener("keydown", (e) => {
+    if (e.code !== "ArrowLeft" && e.code !== "ArrowRight") return;
+    const live = tabs.filter((t) => !t.hidden),
+      i = live.findIndex((t) => t.dataset.tab === tab),
+      next = live[(i + (e.code === "ArrowRight" ? 1 : live.length - 1)) % live.length];
+    show(next.dataset.tab);
+    next.focus();
+    e.preventDefault();
+  });
   function open() {
     if (dialog.open) return;
     clear();
     if (document.pointerLockElement) document.exitPointerLock();
     refresh();
+    const inMatch = !get("tabMatch").hidden;
+    get("menuHeading").textContent = inMatch ? "Match menu" : "Settings";
+    get("closeSettings").textContent = inMatch ? "Resume" : "Done";
+    show(inMatch ? "match" : tab === "match" ? "controls" : tab);
     dialog.showModal();
   }
   function bind(code) {
@@ -244,6 +273,7 @@ export function setupSettings(clear) {
     refresh();
   };
   refresh();
+  show(tab);
   return {
     prefs,
     open,

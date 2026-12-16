@@ -1353,7 +1353,6 @@ body:not(.touch) #controls {
   color: #fff;
 }
 #chatOpen,
-#matchMenu button,
 #voteBar button,
 #watchBar button {
   pointer-events: auto;
@@ -1368,13 +1367,6 @@ body:not(.touch) #controls {
   left: 14px;
   top: calc(42% - 38px);
 }
-#matchMenu {
-  display:flex;
-  flex-wrap:wrap;
-  gap:8px;
-}
-#matchMenu button { margin: 8px 0; color:#142622; min-height:36px; }
-#matchMenu #resignVote { margin-left:auto; color:#8f2d25; }
 #voteBar {
   position: absolute;
   top: 110px;
@@ -1570,7 +1562,7 @@ body.watching #touch {
   scrollbar-color: #506278 #101c28;
 }
 #settings::backdrop { background: #030b15bb; backdrop-filter: blur(4px); }
-#settings header, #matchSettings {
+#settings header {
   display:flex;
   align-items:center;
   justify-content:space-between;
@@ -1839,3 +1831,177 @@ body.watching #touch {
 @keyframes mvpSpin {to{rotate:1turn}}
 @keyframes mvpStamp {from{opacity:0;transform:scale(2.2)}70%{transform:scale(.9)}}
 @keyframes mvpSweep {from{translate:-70% 0}to{translate:70% 0}}
+
+/* UI polish: Escape menu and a quieter HUD */
+#settings {
+  width: min(620px, 94vw);
+  padding: 0 24px 22px;
+  border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+  background: linear-gradient(160deg, #132232, #0d1823 70%);
+}
+#settings[open] { animation: menuIn .16s ease-out; }
+@keyframes menuIn { from { opacity: 0; translate: 0 8px; } }
+#settings header { background: transparent; border-bottom: 0; padding: 16px 0 8px; position: static; }
+#settings header small {
+  display: block;
+  margin-bottom: 3px;
+  font: 600 12px/1 "Barlow Condensed", sans-serif;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: #8fa6b8;
+}
+#settings h2 { font-size: 28px; letter-spacing: .03em; }
+#settings #closeSettings { clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); border-radius: 0; padding: 10px 22px; }
+#menuTabs {
+  display: flex;
+  gap: 2px;
+  margin: 4px 0 14px;
+  border-bottom: 1px solid #314356;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#settings #menuTabs button {
+  flex: none;
+  padding: 10px 14px 9px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: #8fa6b8;
+  font: 700 15px/1 "Barlow Condensed", sans-serif;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+#settings #menuTabs button:hover { color: #eaf2f9; }
+#settings #menuTabs button:focus-visible { outline-offset: -3px; }
+#settings #menuTabs [aria-selected="true"] { color: #ffab68; border-bottom-color: #ff994e; }
+#settings .pane { min-height: 236px; }
+#settings .pane > label:first-child, #settings .pane > .menuActions:first-child { margin-top: 2px; }
+#settings label.toggle {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 8px 0;
+  padding: 11px 12px;
+  background: #16273600;
+  border: 1px solid #263a4c;
+  border-radius: 4px;
+  cursor: pointer;
+}
+#settings label.toggle { justify-content: flex-start; text-align: left; }
+#settings label.toggle input { flex: none; margin: 0 10px 0 0; order: -1; }
+#settings label.toggle:hover { border-color: #42576a; background: #182a3a; }
+#settings h3 {
+  margin: 18px 0 8px;
+  font: 700 14px/1.3 "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .09em;
+  color: #b6c9d9;
+}
+#settings kbd {
+  display: inline-block;
+  min-width: 26px;
+  margin-left: 8px;
+  padding: 3px 6px;
+  border: 1px solid #4b6278;
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  background: #0d1822;
+  color: #ffcf9e;
+  font: 700 12px/1 "Barlow Condensed", sans-serif;
+  text-align: center;
+  letter-spacing: .04em;
+}
+#bindings {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 6px;
+  max-height: 34dvh;
+  overflow: auto;
+  padding-right: 4px;
+}
+#settings #bindings button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 500;
+  text-align: left;
+  background: #15263400;
+  border-color: #263a4c;
+}
+#settings #bindings button.capturing { border-color: #ff994e; background: #2a2219; }
+#settings #restore { margin-top: 10px; }
+.menuActions { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+#settings .menuActions button { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
+#settings #resignVote { color: #ffb1a4; }
+#settings #leaveGame { display: block; width: 100%; margin-top: 18px; min-height: 44px; }
+#settings #volume { margin-top: 8px; }
+
+/* HUD: one menu chip and a ping readout up top, nothing else floating. */
+#hud:not([hidden]) ~ #options {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  inset: calc(var(--bars, 36px) + 32px) auto auto 14px;
+  height: 30px;
+  padding: 0 10px;
+  color: #f7efdc;
+  background: linear-gradient(140deg, #294038f5, #14241fec);
+  border: 1px solid #637867;
+  border-radius: 4px;
+  font: 12px var(--font);
+}
+#options i, #options i::before, #options i::after {
+  display: block;
+  width: 12px;
+  height: 2px;
+  background: currentColor;
+}
+#options i { position: relative; }
+#options i::before, #options i::after { content: ""; position: absolute; left: 0; }
+#options i::before { top: -4px; }
+#options i::after { top: 4px; }
+#options kbd { font: 700 10px/1 "Barlow Condensed", sans-serif; padding: 2px 4px; border: 1px solid #637867; border-radius: 3px; color: #c9d8cc; }
+body:not(.touch) #hud #stats {
+  top: calc(var(--bars, 36px) + 32px);
+  left: 124px;
+  height: 30px;
+}
+#hud #stats {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+}
+#hud #stats::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #8fd9b2; }
+#hud #stats[data-quality="fair"]::before { background: #ffcc66; }
+#hud #stats[data-quality="poor"]::before { background: #ff7b6b; }
+#hud #stats:empty { display: none; }
+#scoreToggle { display: none !important; }
+body:not(.touch) #chatOpen { display: none; }
+#controls:not(:has(div)) { padding: 6px 10px; }
+#controls:not(:has(div)) strong { margin: 0; }
+.touch #hud:not([hidden]) ~ #options {
+  inset: calc(var(--bars, 36px) + 22px) auto auto 14px;
+  width: auto;
+  height: 32px;
+  padding: 0 10px;
+}
+.touch #options span, .touch #options kbd, .touch #settings .menuActions kbd { display: none; }
+#hud #chatOpen, #hud #meter, #hud #respawn, #hud ~ #trainingToggle, #hud #trainingToggle {
+  color: #f7efdc;
+  background: linear-gradient(140deg, #294038f5, #14241fec);
+  border: 1px solid #637867;
+  border-radius: 4px;
+}
+.touch #options { min-width: 40px; justify-content: center; }
+.touch #trainingToggle { left: 64px; }
+@media (max-width: 560px), (max-height: 500px) {
+  #settings { padding: 0 14px 14px; }
+  #settings .pane { min-height: 0; }
+  #settings h2 { font-size: 22px; }
+  #bindings { max-height: 40dvh; }
+}
+@media (prefers-reduced-motion: reduce) { #settings[open] { animation: none; } }
+.calm #settings[open] { animation: none; }
