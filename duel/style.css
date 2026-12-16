@@ -2005,3 +2005,36 @@ body:not(.touch) #chatOpen { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { #settings[open] { animation: none; } }
 .calm #settings[open] { animation: none; }
+
+/* Scrapyard operation brief: non-modal, above the assembly frame. */
+.yard-phase-intro {
+ position:fixed; inset:0; z-index:100001; display:grid; place-items:center;
+ pointer-events:none; color:#e5edf2; font-family:var(--font);
+ background:linear-gradient(90deg,#08131b99,transparent 22%,transparent 78%,#08131b99);
+ animation:yard-brief-fade 3.2s both;
+}
+.yard-phase-plate {
+ position:relative; width:min(620px,92vw); text-align:center;
+ padding:20px 24px 25px; border-block:2px solid var(--phase-color);
+ background:linear-gradient(120deg,#152633f5,#0a151ef5 55%,#243845f5);
+ box-shadow:0 12px 40px #0008;
+ clip-path:polygon(20px 0,100% 0,100% calc(100% - 20px),calc(100% - 20px) 100%,0 100%,0 20px);
+ animation:yard-brief-enter .35s cubic-bezier(.2,.8,.2,1) both;
+}
+.yard-phase-plate::before,.yard-phase-plate::after {
+ content:""; position:absolute; top:0; width:62px; height:9px;
+ background:repeating-linear-gradient(125deg,var(--phase-color) 0 5px,transparent 5px 10px);
+}
+.yard-phase-plate::before {left:22px}
+.yard-phase-plate::after {right:22px}
+.yard-phase-kicker {font-size:clamp(10px,2vw,13px);letter-spacing:.12em;color:#9bb1bf}
+.yard-phase-plate svg {width:44px;height:44px;margin-top:12px;fill:none;stroke:var(--phase-color);stroke-width:1.8;stroke-linejoin:round}
+.yard-phase-title {font-size:clamp(30px,7vw,58px);line-height:1.1;color:var(--phase-color);letter-spacing:.04em}
+.yard-phase-order {font-size:clamp(13px,3vw,20px);margin-top:8px}
+.yard-phase-objective {font-size:clamp(11px,2.5vw,15px);color:#b7c9d4;margin-top:8px}
+.yard-phase-timer {position:absolute;bottom:0;left:0;height:4px;width:100%;background:var(--phase-color);transform-origin:left;animation:yard-brief-timer 3.2s linear both}
+@keyframes yard-brief-enter {from{transform:translateY(14px) scale(.97)}to{transform:none}}
+@keyframes yard-brief-fade {0%,100%{opacity:0}10%,87%{opacity:1}}
+@keyframes yard-brief-timer {to{transform:scaleX(0)}}
+.yard-phase-intro.still,.yard-phase-intro.still * {animation:none!important}
+@media(prefers-reduced-motion:reduce){.yard-phase-intro,.yard-phase-intro *{animation:none!important}}
