@@ -84,7 +84,7 @@ function start(r){
 function gatherStart(r){
  const z=r.control
  Object.assign(z,{stage:'gather',left:T.gather,nodes:[],events:[],drops:[],wells:[],dealt:0,rig:null,focus:null,teleport:false,
-  cell:{...map.scrapyard.cell,state:'wait',in:T.cellAt,progress:0,carrier:null,team:null},roundDamage:z.roundDamage||[0,0]})
+  cell:{...map.scrapyard.cell,state:'wait',in:T.cellAt,progress:0,carrier:null,team:null},claims:{},roundDamage:z.roundDamage||[0,0]})
  for(const p of all(r)){p.mule=false;p.cargo=empty();p.returning=false;p.task=null;p.repair=0;p.cell=false;p.teleAt=0}
 }
 // Between rounds: everyone back at base in their own tank, then the buy phase.
@@ -302,6 +302,9 @@ function build(r,p,m){
  if(!within(sum(fitCost(fit,up),defenseCost(def)),b))return
  // Only the crew lead, who drives the Mule entity, picks their seat.
  const lead=all(r).find(o=>!o.team&&!o.bot)
+ // Every pilot claims a seat. The first claim on a seat keeps it.
+ const claims=z.claims||={}
+ if(!Object.entries(claims).some(([id,k])=>k===seat&&id!==p.id&&r.players.get(id)?.team===0&&!r.players.get(id)?.bot))claims[p.id]=seat
  r.blue={fit,up,seat:p===lead?seat:r.blue?.seat??z.plan?.seat??seat,def:{...def,guns:def.guns.slice()},hw};if(m.type!=="saveFit")launch(r,0)
 }
 function launch(r,side){
@@ -309,23 +312,34 @@ function launch(r,side){
  const q=side?preset(z.bank[1],z.hardware[1]):r.blue||preset(z.bank[0],z.hardware[0])
  const guard=side?(r.blue||preset(z.bank[0])).def:preset(z.bank[1]).def
  if(!side)z.hardware[0]=q.hw||z.hardware[0]
- const riders=all(r).filter(p=>p.team===side),m=riders.find(p=>!p.bot)||riders[0]
- // Other pilots on the attacking team escort the Mule in their own tanks.
- const crew=riders.filter(p=>p!==m&&p.bot)
- const names=crew.map(p=>p.name);names.splice(Math.min(q.seat,names.length),0,m.name)
+ const riders=all(r).filter(p=>p.team===side)
+ // Pilots take the seats they claimed, then any free seat. Bots fill the rest.
+ // Pilots beyond three seats escort the Mule in their own tanks.
+ const pilots=riders.filter(p=>!p.bot),seats=[null,null,null],claims=z.claims||{}
+ if(!side){
+  const lead=pilots[0]
+  if(lead&&!Object.values(claims).includes(q.seat))claims[lead.id]=q.seat
+  for(const p of pilots){const k=claims[p.id];if([0,1,2].includes(k)&&!seats[k])seats[k]=p.id}
+  for(const p of pilots)if(!seats.includes(p.id)){const k=seats.indexOf(null);if(k>=0)seats[k]=p.id}
+ }
+ const m=r.players.get(seats[0])||r.players.get(seats.find(Boolean))||riders[0]
+ const bots=riders.filter(p=>p.bot&&p!==m)
+ const names=seats.map(id=>id?r.players.get(id).name:(bots.shift()?.name||'Bot'))
+ const crew=seats
  for(let k of ['bullets','fields','grenades','missiles','picks','hive','rocks','trips','panes','decoys','trails'])r[k]=[]
  for(let p of all(r)){
  if(!side)p.saved={classId:p.classId,items:p.items,credits:p.credits,kills:p.kills,deaths:p.deaths,matchStats:p.matchStats}
  p.classId=p===m?'soldier':p.saved.classId
  respawn(p,p===m?{}:p.saved,r.map);p.mule=false;p.grabbed=false;p.ramReady=0;p.muleTouch=false;p.toss=null;p.cargo=empty();p.cell=false;p.input=null
- if(p.team===side&&p!==m&&p.bot){p.alive=false;p.respawnAt=1e9}
+ p.rider=false
+ if(p.team===side&&p!==m&&(p.bot||seats.includes(p.id))){p.alive=false;p.respawnAt=1e9;p.rider=!p.bot}
  }
  const hp=T.muleHp+T.frameHp*q.up[0]
  const part=()=>({hp:T.partHp,down:0})
  Object.assign(m,{mule:true,x:bases[side].x,y:2500,hp,maxHp:hp,angle:side?Math.PI:0})
  Object.assign(z,{stage:side?'defend':'attack',left:T.assault,side,shots:[],pads:[],wells:[],dealt:0,guard,
   guns:[0,1].map(i=>({x:bases[1-side].x,y:2500+(i?220:-220),cd:i*40})),
-  rig:{...q,names,id:m.id,a:m.angle,v:0,gun:m.angle,shield:0,energy:1,active:false,last:-100,nose:0,arm:0,jet:0,rear:0,front:0,
+  rig:{...q,seat:Math.max(0,seats.indexOf(m.id)),crew,names,id:m.id,a:m.angle,v:0,gun:m.angle,shield:0,energy:1,active:false,last:-100,nose:0,arm:0,jet:0,rear:0,front:0,
    parts:{tracks:part(),gun:part(),arm:part()},hw:q.hw||null,hwCd:180,exposed:0}})
  z.focus=null;z.events=[]
  const boost=guard.plate?1+DEFENSE.plate.bonus:1
@@ -373,14 +387,14 @@ function wear(z,amount,f){
  if(!part.hp)part.down=T.partDown
 }
 const works=(h,id)=>!h.parts||!h.parts[id].down
-function grab(r,p,h,foes,seat,now,damage,input){
+function grab(r,p,h,foes,seat,now,damage,input,pinKey=h.trigger){
  const z=r.control
  const x=Math.cos(h.a),y=Math.sin(h.a)
  const ahead=o=>(o.x-p.x)*x+(o.y-p.y)*y
  const lined=o=>!o.toss&&Math.abs((o.x-p.x)*y-(o.y-p.y)*x)<46&&ahead(o)>0&&ahead(o)<=320&&o.spawnProtectedUntil<=now&&!map.hit(p.x,p.y,o.x,o.y)
  // The driver throws with fire and pins with the dash key. Bots decide alone.
  const fired=!!input.fire&&!h.fireWas;h.fireWas=!!input.fire
- const throwIn=seat===0?fired:false,pinIn=seat===0?h.trigger:false
+ const throwIn=seat===0?fired:false,pinIn=seat===0?pinKey:false
  if(!works(h,'arm')){
   if(h.claw?.id){const o=r.players.get(h.claw.id);if(o)o.grabbed=false}
   h.claw=null;h.arm=0;return
@@ -601,10 +615,15 @@ function assault(r){
  const end=()=>{
   z.reason=z.dealt>=WORTH.total||![...z.guns,z.core].some(u=>u.hp>0)?'Base destroyed':p.hp<=0?'Mule destroyed':'Time expired'
   z.stage='break';z.left=T.pause
-  for(const o of all(r))o.grabbed=false
+  for(const o of all(r)){o.grabbed=false;o.rider=false}
  }
  if(!p.alive)return end();z.left--
- const input=p.input||{},aim=input.angle||0,seat=p.bot?-1:h.seat
+ // Each seat answers to its pilot, or to the autopilot when a bot holds it.
+ const pilot=k=>{const id=h.crew?.[k]??(!p.bot&&k===h.seat?p.id:null),o=id&&r.players.get(id);return o&&!o.bot&&(o===p||o.rider)?o:null}
+ const pilots=[0,1,2].map(pilot),ins=pilots.map(o=>o?(o.input||{}):null)
+ const trig=pilots.map(o=>!!o&&(o===p?h.trigger:o.riderTrigger))
+ for(const o of pilots)if(o&&o!==p)o.riderTrigger=false
+ const input=ins[0]||{},seat=ins[0]?0:-1
  let [top,front,rear,shield]=h.fit
  const foes=all(r).filter(o=>o.team!==p.team&&o.alive).sort((u,v)=>gap(p,u)-gap(p,v))
  z.events=z.events.filter(e=>z.elapsed-e.t<24)
@@ -616,8 +635,8 @@ function assault(r){
  const enemy=foes.find(o=>open(o)&&now>=o.spawnProtectedUntil&&!smoked(r,p,o))
  const {structure,target,delta,turn:steer,gas:throttle}=crew.plan(r,p,base,buildings,enemy,open,front===0&&works(h,'arm'))
  const speed=[1350,1650,950][top]
- let turn=seat===0?(input.x||0):steer
- let gas=seat===0?-(input.y||0):throttle
+ let turn=ins[0]?(input.x||0):steer
+ let gas=ins[0]?-(input.y||0):throttle
  if(!works(h,'tracks')){turn=0;gas=0;h.jet=0}
  if(h.slowUntil>z.elapsed)gas*=.5
  for(let k of ['front','rear','nose'])if(h[k]>0)h[k]--
@@ -628,16 +647,16 @@ function assault(r){
  shoulder(r,p)
  h.stuck=seat!==0&&gas>.25&&Math.hypot(p.x-ox,p.y-oy)<.4?(h.stuck||0)+1:0
 
- h.gun=seat===1?aim:target?crew.aim(p,target,speed,open):h.a;p.angle=h.gun
+ h.gun=ins[1]?(ins[1].angle||0):target?crew.aim(p,target,speed,open):h.a;p.angle=h.gun
  const incoming=crew.incoming(r,p)
  const danger=incoming||enemy||structure
- h.shield=seat===2?aim:danger?angle(p,danger):h.a
+ h.shield=ins[2]?(ins[2].angle||0):danger?angle(p,danger):h.a
  if(h.energy<.012)h.empty=true
  if(h.energy>.35)h.empty=false
  if(incoming)h.guard=z.elapsed+16
- h.active=shield>=0&&!h.empty&&(seat===2?!!input.fire:h.guard>z.elapsed)
+ h.active=shield>=0&&!h.empty&&(ins[2]?!!ins[2].fire:h.guard>z.elapsed)
   h.energy=Math.max(0,Math.min(1,h.energy+(h.active?-[.25,.42,.3][shield]:.18)/60))
- if(works(h,'gun')&&z.elapsed-h.last>=[5,33,66][top]&&(seat===1?input.fire:target&&gap(p,target)<62+speed*99/60)){
+ if(works(h,'gun')&&z.elapsed-h.last>=[5,33,66][top]&&(ins[1]?ins[1].fire:target&&gap(p,target)<62+speed*99/60)){
  h.last=z.elapsed;h.barrel=-(h.barrel||1)
  const muzzle={x:p.x+62*Math.cos(h.gun)-(top===1?h.barrel*11:0)*Math.sin(h.gun),y:p.y+62*Math.sin(h.gun)+(top===1?h.barrel*11:0)*Math.cos(h.gun)}
  if(!open(muzzle))Object.assign(muzzle,{x:p.x,y:p.y})
@@ -645,11 +664,11 @@ function assault(r){
  }
  const armOk=works(h,'arm')
  if(armOk&&front===1&&!h.nose){for(let f of [-.06,.06])fire(z,p,h.a+f,1100,27,4);h.nose=33}
- if(front===2)grab(r,p,h,foes,seat,now,applyDamage,input)
+ if(front===2)grab(r,p,h,foes,seat,now,applyDamage,input,trig[0])
  hardware(r,p,h,foes,buildings,now)
  const behind=foes.some(o=>gap(p,o)<450&&Math.cos(angle(p,o)-h.a)<-.4)
  const useRear=[gap(p,base)>1200&&Math.abs(delta)<.25&&gas>0,behind,behind||!!incoming&&h.energy<.3][rear]
- if(armOk&&works(h,'tracks')&&rear>=0&&!h.rear&&(seat===2?h.trigger:useRear)){
+ if(armOk&&works(h,'tracks')&&rear>=0&&!h.rear&&(ins[2]?trig[2]:useRear)){
  h.rear=300
  if(!rear)h.jet=50
  else z.pads.push({x:p.x-75*Math.cos(h.a),y:p.y-75*Math.sin(h.a),fog:rear===2,ttl:rear===2?210:600})
