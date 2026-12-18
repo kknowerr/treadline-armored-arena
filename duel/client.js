@@ -748,10 +748,14 @@ function announceDeath(m, now) {
   // a later snapshot to backfill it, even if that tank becomes visible.
   if (out?.alive && !out.hidden && Number.isFinite(out.x) && Number.isFinite(out.y))
     Object.assign(m, { x: out.x, y: out.y, angle: out.bodyAngle, classId: out.classId });
+  // Remember who got you, so the round card can say it in every mode.
+  if (m.id === seat.id)
+    destroyedBy = by && by.id !== seat.id
+      ? by.name + (by.classId ? " · " + by.classId[0].toUpperCase() + by.classId.slice(1) : "")
+      : "";
   if (!ffa()) return play(out?.team === myTeam() ? "death" : "kill");
   if (m.id === seat.id) play("death");
   else if (m.by === seat.id) play("kill");
-  if (m.id === seat.id) destroyedBy = by?.name || "";
   feed.push({ by, out, until: now + 5000 });
 }
 let destroyedBy = "",
@@ -1182,6 +1186,8 @@ function showRoundEnd(m, self, now) {
   $("roundPay").textContent = finished
     ? ""
     : "+" + DuelKit.roundCredits(m.round, self.lossStreak) + " credits";
+  if (!won && !finished && !self.alive && destroyedBy && m.mode !== "ffa")
+    $("roundPay").textContent = "Destroyed by " + destroyedBy + "  ·  " + $("roundPay").textContent;
   if (m.mode === "ffa") {
     $("roundResult").textContent = won ? "You win" : DuelKit.ordinal(place) + " place";
     $("roundScore").textContent =
