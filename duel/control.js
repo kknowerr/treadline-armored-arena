@@ -514,6 +514,41 @@ export function drawYardCues(c, camera, z, players, self, w, h, time) {
       box(c, x - 9, y - 1, 18, 2, "#0a172188");
     });
   }
+  // A ghost Mule sits on your depot while you gather. It fills in, part by
+  // part, as the bank grows, so the base shows what the scrap is for.
+  if (z.stage === "gather" && self && z.bank?.[self.team ? 1 : 0]) {
+    const team = self.team ? 1 : 0, b = z.bank[team], f = colors[team],
+      full = [75, 10, 15], parts = b.map((v, i) => Math.max(0, Math.min(1, v / full[i]))),
+      x = team ? 4200 : 800, y = 2500, face = team ? -1 : 1;
+    c.save();
+    c.translate(x, y);
+    c.scale(face, 1);
+    c.globalAlpha = 0.9;
+    // Treads (screws), hull (circuits glow) and armour plates (ingots).
+    for (const side of [-1, 1]) {
+      bevel(c, -95, side * 62 - 16, 190, 32, 8, "#0b1620");
+      bevel(c, -95, side * 62 - 16, 190 * parts[0], 32, 8, salvage[0][1]);
+    }
+    bevel(c, -80, -46, 160, 92, 16, "#0b1620");
+    c.setLineDash([10, 8]);
+    c.lineWidth = 3;
+    c.strokeStyle = f;
+    c.strokeRect(-80, -46, 160, 92);
+    c.setLineDash([]);
+    bevel(c, -72, -38, 144 * parts[2], 76, 12, salvage[2][1] + "cc");
+    c.beginPath();
+    c.arc(10, 0, 26, 0, tau);
+    c.fillStyle = "#0b1620";
+    c.fill();
+    c.globalAlpha = 0.25 + 0.75 * parts[1];
+    c.beginPath();
+    c.arc(10, 0, 18, 0, tau);
+    c.fillStyle = salvage[1][1];
+    c.fill();
+    c.globalAlpha = 0.9;
+    box(c, 10, -7, 90, 14, parts.every((v) => v >= 1) ? f : "#33454f", 4);
+    c.restore();
+  }
   const loaded = z.stage === "gather" && self?.alive && self.cargo?.some?.(Boolean);
   const home = { x: self?.team ? 4200 : 800, y: 2500 };
   if (loaded) {
