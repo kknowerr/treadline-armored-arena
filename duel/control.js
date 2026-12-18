@@ -381,7 +381,7 @@ export function drawControl(c, camera, z, theme) {
 }
 const rail = document.getElementById("zoneRail");
 const button = document.getElementById("zoneShop");
-let last;
+let last, lastStage;
 export function controlHud(m, self, theme, watching, shortcut) {
   const z = m?.control;
   rail.hidden = !z || !!z.stage;
@@ -394,6 +394,10 @@ export function controlHud(m, self, theme, watching, shortcut) {
     m.phase !== "fight" ||
     !(z.stage === "shop" || DuelMap.atShop(self, z.ot));
   if (button.hidden) button.dataset.open = "";
+  // When the buy phase ends, the shop closes and you're back in control.
+  // Left open, it held every input through gather and the tank looked frozen.
+  if (z?.stage === "gather" && lastStage === "shop") button.dataset.open = "";
+  lastStage = z?.stage;
   if (!z) return;
   button.textContent =
     (shortcut ? "[B] " : "") + "Shop · " + self.credits + " cr";
