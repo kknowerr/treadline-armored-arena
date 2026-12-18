@@ -1546,13 +1546,17 @@ function frameCamera(local, elapsed) {
   strikeScale = orbitalScale(strikeScale, wideStrike && deployed(), elapsed,
     $("motion").checked || reduceZoom.matches);
   zoom = (baseZoom + (fit - baseZoom) * overview) * strikeScale;
-  const middle = (tank, arena, size) =>
-    size > 5000 && strikeScale !== 1 ? arena - size / 2 : Math.max(
-      0,
-      Math.min(5000 - size, tank + (arena - tank) * overview - size / 2),
-    );
-  camera.x = middle(local.x, x + w / 2, viewWidth());
-  camera.y = middle(local.y, y + h / 2, viewHeight());
+  // Keep the camera over the arena, with a thin border of the outside, so
+  // the screen never fills with empty void near an edge.
+  const middle = (tank, lo, extent, size) => {
+    const arena = lo + extent / 2;
+    if (size > 5000 && strikeScale !== 1) return arena - size / 2;
+    const pad = 90, least = lo - pad, most = lo + extent + pad - size;
+    if (most < least) return arena - size / 2;
+    return Math.max(least, Math.min(most, tank + (arena - tank) * overview - size / 2));
+  };
+  camera.x = middle(local.x, x, w, viewWidth());
+  camera.y = middle(local.y, y, h, viewHeight());
   const scale = field.width / innerWidth;
   ctx.setTransform(scale * zoom, 0, 0, scale * zoom, 0, 0);
 }
@@ -1811,6 +1815,14 @@ document.addEventListener("pointerlockchange", () => {
 });
 // Enter or Space skips the round result card. Capture runs this before chat.
 addEventListener("keydown", (e) => {
+  // In the shop or the post-match picker, Enter means Ready, not chat.
+  if (!$("armory").hidden && $("roundEnd").hidden && (e.code === "Enter" || e.code === "NumpadEnter") &&
+      !e.repeat && !tools.typing() && !settings.dialog.open && !document.activeElement?.matches?.("input, textarea, button")) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (!$("ready").hidden && !$("ready").disabled) $("ready").click();
+    return;
+  }
   if (!$("roundEnd").hidden && (e.code === "Enter" || e.code === "NumpadEnter" || e.code === "Space") &&
       !e.repeat && !tools.typing() && !settings.dialog.open) {
     e.preventDefault();

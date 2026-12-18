@@ -468,7 +468,9 @@ export function drawZoneArrows(c, camera, z, w, h) {
     if (sx > -40 && sx < w + 40 && sy > -40 && sy < h + 40) return;
     const cx = w / 2, cy = h / 2, dx = sx - cx, dy = sy - cy,
       k = Math.min((cx - pad) / Math.abs(dx || 1e-6), (cy - pad) / Math.abs(dy || 1e-6)),
-      ax = cx + dx * k, ay = cy + dy * k, angle = Math.atan2(dy, dx),
+      ax = cx + dx * k, angle = Math.atan2(dy, dx),
+      // Keep badges out from under the minimap in the top-right corner.
+      ay = ax > w * 0.78 ? Math.max(cy + dy * k, h * 0.27) : cy + dy * k,
       s = z.states[i], col = colors[s] || [gold, "#cbdbeb"][s - 2] || "#cbdbeb";
     c.save();
     c.translate(ax, ay);
