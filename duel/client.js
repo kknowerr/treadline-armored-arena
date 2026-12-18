@@ -1,5 +1,5 @@
 import { orbitalScale } from "./orbital-camera.js";
-import {controlHud,drawControl,drawZoneArrows} from "./control.js";
+import {controlHud,drawControl,drawZoneArrows,drawYardCues} from "./control.js";
 import { drawFlightTrail } from "./renderers/projectiles.js";
 import { pingLabel, networkClock, gapHistory, snapshotGate, firstFlight, movementShare, launchLength } from "./network-clock.js";
 import { insignia, itemMarks } from "./armory-icons.js";
@@ -2233,6 +2233,7 @@ function render(now, elapsed) {
   }
   drawCombatEvents(ctx, events, scene);
   drawZoneArrows(ctx, camera, latest.control, viewWidth(), viewHeight());
+  drawYardCues(ctx, camera, latest.control, players, local, viewWidth(), viewHeight(), now);
   events = events.filter((e) => now - e.start < 1500);
   drawSight(local, now);
   drawReticle(local);
