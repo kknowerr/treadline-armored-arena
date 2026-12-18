@@ -2182,3 +2182,6 @@ body:has(#hud:not([hidden])) :is(#hud, #field, #feed, #board) {user-select: none
   /* Tank/Shop toggle first so the bottom action bar never covers it. */
   #armory .card > #loadoutPages {order: -1; margin: 0 0 6px;}
 }
+/* Phone controls step back when idle so enemies and pickups show through. */
+.stick:not(.held) {opacity: 0.5;}
+#touchButtons .ability:not(.active):not(:active) {opacity: 0.78;}
