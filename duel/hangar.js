@@ -459,11 +459,13 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
   }
   function notes() {
     modal(
-      "14 December 2026",
+      "16 December 2026",
       "Patch notes",
       `
+ <div class="row"><b>Scrapyard rebuilt</b><p>Three rounds on a compact yard. Gather a power cell and hardware, build the Mule, then pick a seat: driver, gunner or systems. Friends fill the Mule before escorts.</p></div>
+ <div class="row"><b>Cleaner match screen</b><p>The HUD keeps health, timer, minimap and abilities. Everything else lives in the Esc menu under Match, Controls, Video, Audio and Interface.</p></div>
+ <div class="row"><b>Mirage and Sapper step out</b><p>Both tanks leave rotation while they get reworked.</p></div>
  <div class="row"><b>Scrapyard · Mule</b><p>Keep driving through pushes, pulls, swaps, stuns and roots. The Mule still takes damage.</p></div>
- <div class="row"><b>Sapper and Mirage return</b><p>Sapper takes 10% less damage near a friendly Rampart they built. Mirage’s Decoy bursts for 60 damage on hit or expiry. The first shot from Fade hits 40% harder.</p></div>
  <div class="row"><b>Training drills</b><p>Pick a tank in the Training panel and start its drill. Sign in to keep your checkmarks across devices.</p></div>
  <div class="row"><b>Ranked duels</b><p>Open Friends · Account to queue for 1v1 or 2v2. Ratings start at 1000. Matches with bots, matches that end before a round is decided, and a fourth match against the same pilots in a day are unrated. Leaving after a round is decided forfeits it for your team.</p></div>
  <div class="row"><b>Two larger arenas</b><p>Play 4v4, 5v5 or 6v6 on Depot. Race to 25 kills on Freight in FFA 16. Press F3 during a match to see incoming data use.</p></div>
@@ -559,7 +561,6 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
     });
     control.addEventListener("pointerleave", () => control.style.removeProperty("--pointer"));
   }
-  drawTile($("patchArt"), "mirage");
 
   $("friends").onclick = () => {
     $("friends").classList.remove("invited");

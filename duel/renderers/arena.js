@@ -417,13 +417,23 @@ export function drawPortals(ctx, camera, elapsed, time) {
       ctx.arc(0, 0, radius * 0.6, turn, turn + 1.3);
       ctx.stroke();
     }
-    ctx.fillStyle = "#ecf7fb";
-    ctx.beginPath();
-    ctx.moveTo(14, 0);
-    ctx.lineTo(2, -8);
-    ctx.lineTo(2, 8);
-    ctx.closePath();
-    ctx.fill();
+    // Bolted hatch rim and painted chevrons, like the lane arrows on the floor.
+    ctx.fillStyle = "#2b353b";
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4 + Math.PI / 8;
+      ctx.fillRect(Math.cos(a) * (radius + 3) - 2, Math.sin(a) * (radius + 3) - 2, 4, 4);
+    }
+    ctx.strokeStyle = "#ecf7fb";
+    ctx.lineWidth = 3.5;
+    ctx.lineCap = "square";
+    ctx.lineJoin = "miter";
+    for (const dx of [-5, 6]) {
+      ctx.beginPath();
+      ctx.moveTo(dx - 5, -8);
+      ctx.lineTo(dx + 3, 0);
+      ctx.lineTo(dx - 5, 8);
+      ctx.stroke();
+    }
     ctx.restore();
   }
   ctx.restore();
@@ -435,25 +445,36 @@ export function drawGrass(ctx, camera, time, width, height, theme) {
   let patches = foliage.get(DuelMap.grass);
   if (!patches) {
     patches = DuelMap.grass.map(([x, y, w, h], index) => {
+      // Scattered clumps, not a stamped grid: each tuft gets its own size,
+      // blade count and fan, and the edges thin out like real growth.
       const paths = [new Path2D(), new Path2D()];
-      for (let row = 0; row * 19 + 24 <= h; row++)
-        for (let col = 0; col * 17 + 16 <= w; col++) {
-          const seed = row * 79 + col + index * 133;
-          const a = 9 + col * 17 + noise(seed) * 9 - 4, b = 21 + row * 19;
-          const path = paths[(row + col) % 2];
-          for (const lean of [-6, 1, 7]) {
-            path.moveTo(a, b);
-            path.quadraticCurveTo(a, b - 10, a + lean, b - 14 - noise(seed + lean) * 6);
-          }
+      const count = Math.round((w * h) / 300);
+      for (let i = 0; i < count; i++) {
+        const seed = i * 37 + index * 977;
+        const a = 6 + noise(seed) * (w - 12), b = 14 + noise(seed + 1) * (h - 16);
+        const edge = Math.min(a, w - a, b, h - b);
+        if (edge < 14 && noise(seed + 2) > edge / 14) continue;
+        const size = 0.6 + noise(seed + 3) * 0.75, blades = 2 + Math.floor(noise(seed + 4) * 4);
+        const tilt = (noise(seed + 5) - 0.5) * 0.6;
+        const path = paths[noise(seed + 6) > 0.78 ? 1 : 0];
+        for (let k = 0; k < blades; k++) {
+          const fan = tilt + (k / Math.max(1, blades - 1) - 0.5) * 1.3;
+          const len = (9 + noise(seed + 7 + k) * 9) * size;
+          path.moveTo(a, b);
+          path.quadraticCurveTo(
+            a + Math.sin(fan) * len * 0.3, b - len * 0.6,
+            a + Math.sin(fan) * len, b - Math.cos(fan) * len,
+          );
         }
+      }
       return { x, y, w, h, paths };
     });
     foliage.set(DuelMap.grass, patches);
   }
   ctx.save();
   ctx.lineCap = "round";
-  ctx.lineWidth = 3.5;
-  ctx.globalAlpha = 0.68;
+  ctx.lineWidth = 2.6;
+  ctx.globalAlpha = 0.78;
   for (const { x, y, w, h, paths } of patches) {
     if (x + w < camera.x || y + h < camera.y || x > camera.x + width || y > camera.y + height) continue;
     ctx.save();
@@ -462,8 +483,10 @@ export function drawGrass(ctx, camera, time, width, height, theme) {
     ctx.transform(1, 0, lean, 1, -lean * h / 2, 0);
     ctx.strokeStyle = colors?.grass ?? "#416649";
     ctx.stroke(paths[0]);
+    ctx.globalAlpha = 0.5;
     ctx.strokeStyle = colors?.rim ?? "#b8ce86";
     ctx.stroke(paths[1]);
+    ctx.globalAlpha = 0.78;
     ctx.restore();
   }
   ctx.restore();

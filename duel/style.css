@@ -2005,3 +2005,154 @@ body:not(.touch) #chatOpen { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { #settings[open] { animation: none; } }
 .calm #settings[open] { animation: none; }
+
+/* ---------------------------------------------------------------------------
+   One identity for the match layer. The hangar menus set the look: night navy
+   plates, Barlow for reading, Black Ops One only for big stencil callouts, and
+   one signal orange. The HUD, shop and round cards used to wear a separate
+   cream-and-enamel kit; these rules carry the hangar look into the match.
+   ------------------------------------------------------------------------- */
+:root {
+  --plate-ink: #f2f4f3;
+  --plate-muted: #a5b2bc;
+  --plate-line: #2f3e4a;
+  --plate-edge: #455563;
+  --plate-bg: linear-gradient(160deg, #18232cf2, #0f171ef0);
+  --plate-flat: #141e26;
+  --signal: #ff9045;
+  --ally: #4fb3ea;
+  --foe: #ef5f4f;
+  --read: 700 13px/1.25 "Barlow", Arial, sans-serif;
+}
+/* HUD plates */
+#hud :is(.health,#controls,#stats,#board,#scoreToggle,#liveReport,#clock:not(.storm,.danger)),
+#options, #hud #chatOpen, #hud #meter, #hud #respawn, #hud ~ #trainingToggle, #hud #trainingToggle {
+  background: var(--plate-bg);
+  color: var(--plate-ink);
+  border: 1px solid var(--plate-line);
+  border-radius: 3px;
+  box-shadow: 0 6px 18px #04080b55;
+}
+#hud .health {border-left: 3px solid var(--ally);}
+#hud .health.foe {border-left: 1px solid var(--plate-line); border-right: 3px solid var(--foe);}
+#hud .health b, #options, #hud #stats, #hud #board {font: var(--read); font-variant-numeric: tabular-nums;}
+#hud .health b span:first-child {text-transform: none; letter-spacing: .01em;}
+.health progress, .health progress::-webkit-progress-bar {background: #0a1015; border-radius: 1px;}
+.health progress::-webkit-progress-value {background: linear-gradient(90deg, #2f86c0, var(--ally)); border-radius: 1px;}
+.health.foe progress::-webkit-progress-value {background: linear-gradient(90deg, #b8392d, var(--foe));}
+.health progress::-moz-progress-bar {background: var(--ally);}
+.health.foe progress::-moz-progress-bar {background: var(--foe);}
+#hud #board .you {color: var(--signal);}
+#hud #stats::before {background: #6fd29a;}
+#options kbd, .skill kbd {
+  font: 700 11px/1 "Barlow Condensed", sans-serif;
+  color: var(--signal);
+  background: #0b1217;
+  border: 1px solid var(--plate-edge);
+  border-radius: 2px;
+  padding: 3px 6px;
+}
+/* Ability row: one material, colour only marks what kind of slot it is. */
+.skill {--tone: #16222b; --lit: var(--ally);}
+.skill.dash {--tone: #16222b; --lit: #c9d3da;}
+.skill.item {--tone: #16222b; --lit: #9aa9ff;}
+.skill.ultimate {--tone: #2a1a10; --lit: var(--signal);}
+.skill .face {
+  background: linear-gradient(170deg, color-mix(in srgb, var(--tone) 80%, #33414c), var(--tone));
+  border: 2px solid color-mix(in srgb, var(--lit) 70%, #0b1217);
+  border-radius: 4px;
+  box-shadow: inset 0 -3px 0 #0006, 0 4px 14px #04080b66;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+}
+.skill svg {color: var(--lit);}
+.skill b {font: 700 30px/1 "Barlow Condensed", sans-serif; text-shadow: 0 2px 4px #000c; background: #0b1217b8;}
+.skill.ultimate b {font-size: 36px;}
+.skill i {font: 700 12px/1 "Barlow Condensed", sans-serif; background: #0b1217e6; border-radius: 2px;}
+.skill span {font: 700 11px/1.2 "Barlow Condensed", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #f2f4f3;}
+/* Shop, standings and death card */
+#armory {background: #070c10b8; backdrop-filter: blur(5px);}
+#armory .card {
+  background: linear-gradient(170deg, #16212a, #0f171e);
+  color: var(--plate-ink);
+  border: 1px solid var(--plate-line);
+  border-top: 3px solid var(--signal);
+  border-radius: 3px;
+  box-shadow: 0 24px 70px #000a;
+  font: 500 15px/1.35 "Barlow", Arial, sans-serif;
+}
+#armory .card :is(p, td, th, small, span, b, strong, button) {font-family: "Barlow", Arial, sans-serif;}
+#armory #result {font-family: var(--font); letter-spacing: 0; color: var(--plate-ink);}
+#armory #balance, #itemEffect, #armory #botNews {color: var(--plate-muted);}
+#armory .board, #armory #standings {color: var(--plate-ink);}
+#armory .board .you {color: var(--signal);}
+#armory .board .out {color: #6d7c87;}
+#loadoutPages button, #categories button, #tanks button, #refunds button, #armory #leaveMatch, #armory #editLoadout {
+  background: #141e26;
+  color: var(--plate-ink);
+  border: 1px solid var(--plate-line);
+  border-radius: 3px;
+  box-shadow: none;
+}
+#loadoutPages button[aria-pressed=true], #categories button[aria-pressed=true], #tanks button[aria-pressed=true] {
+  background: #21303c;
+  color: #fff;
+  border-color: var(--plate-edge);
+  box-shadow: inset 0 -3px var(--signal);
+}
+#shopCredits {background: #0b1217; color: var(--signal); box-shadow: inset 0 0 0 1px var(--plate-line); border-radius: 3px;}
+#shelf button {background: linear-gradient(160deg, #1b2731, #121b22); border: 1px solid var(--plate-line); border-left: 3px solid var(--reward); color: var(--plate-ink); border-radius: 3px;}
+#shelf button span {color: var(--plate-muted);}
+#shelf button[data-locked=true] {background: #121a20; color: #8996a0;}
+#shelf button[aria-pressed=true] {outline: 2px solid var(--signal); outline-offset: 0;}
+#itemDetail {background: #0b1217; border: 1px solid var(--plate-line); border-radius: 3px; color: var(--plate-ink);}
+#receipt {background: #0b1217; color: var(--plate-ink);}
+#armory button.primary, #armory #ready, #armory #purchase {
+  background: var(--signal);
+  color: #17191b;
+  border: 0;
+  border-radius: 2px;
+  box-shadow: none;
+  font: 700 17px/1 "Barlow Condensed", sans-serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%);
+}
+#armory #purchase:disabled, #armory #ready:disabled {background: #27333d; color: #7c8a95;}
+.touch .shopActions {background: #0f171e;}
+#shelf h3 {border-bottom-color: var(--plate-line);}
+.honors article {background: #141e26; border-top-color: var(--signal); color: var(--plate-ink);}
+.honors small {color: var(--signal);}
+/* Round result banner: a flat plate, not a bouncing pill. */
+#roundEnd {--result: var(--ally); background: linear-gradient(transparent, #070c10e0 28% 72%, transparent);}
+#roundEnd.lost {--result: var(--foe);}
+#roundEnd h2 {
+  background: none;
+  color: #fff;
+  border-radius: 0;
+  border-top: 3px solid var(--result);
+  border-bottom: 3px solid var(--result);
+  padding: 6px 40px;
+  letter-spacing: 0;
+}
+#roundEnd p {font: 700 20px/1.3 "Barlow", Arial, sans-serif; color: var(--plate-ink);}
+#armory.knockedOut #result {color: var(--foe);}
+#armory .insignia {background: #0b1217; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--plate-line);}
+#hud:not([hidden]) ~ #options {
+  color: var(--plate-ink);
+  background: var(--plate-bg);
+  border: 1px solid var(--plate-line);
+  border-radius: 3px;
+  font: var(--read);
+}
+#hud #controls strong {color: var(--plate-ink); font: var(--read);}
+.skill kbd {margin: 6px auto 3px;}
+.skill span {margin-top: 1px;}
+/* Phone ability buttons match the desktop row: navy face, coloured rim. */
+.ability {--tone: #16222b; --edge: var(--ally); background: radial-gradient(circle at 50% 35%, #26343f, var(--tone) 70%); border: 2px solid var(--edge); box-shadow: 0 3px 10px #04080b88;}
+.ability.dash {--tone: #16222b; --edge: #c9d3da;}
+.ability.item {--tone: #16222b; --edge: #9aa9ff;}
+.ability.ultimate {--tone: #2a1a10; --edge: var(--signal);}
+.ability svg {color: var(--edge);}
+.ability span {font: 700 10px/1 "Barlow Condensed", sans-serif; letter-spacing: .06em; text-transform: uppercase;}
+.ability b, .ability.cooling b {font-family: "Barlow Condensed", sans-serif; font-weight: 700;}
+.ability.active {border-color: #fff; box-shadow: 0 0 0 3px var(--signal);}
