@@ -430,6 +430,12 @@ export function setupSelection({
       $(reveal.hidden ? "exitFlow" : "skip").click();
       return;
     }
+    // Enter or Space skips the intro too.
+    if (!reveal.hidden && (e.code === "Enter" || e.code === "NumpadEnter" || e.code === "Space") && !e.repeat) {
+      e.preventDefault();
+      $("skip").click();
+      return;
+    }
     if (!reveal.hidden || e.altKey || e.metaKey || e.ctrlKey) return;
     const cols = getComputedStyle(grid).gridTemplateColumns.split(" ").length;
     const step = { ArrowRight: 1, ArrowLeft: -1, ArrowUp: -cols, ArrowDown: cols }[e.key];

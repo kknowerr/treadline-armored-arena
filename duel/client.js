@@ -921,6 +921,11 @@ function updateState(m, now) {
   }
   if (Math.hypot(smoothX, smoothY) > 90) smoothX = smoothY = 0;
   predicted = next;
+  // A fire button held through the intro or countdown starts firing as soon
+  // as the round goes live, with no need to release and click again.
+  if (m.phase === "fight" && (reset || latest?.phase !== "fight") && !touch.on && !seat.spectator &&
+      [...heldButtons].some((code) => settings.action(code) === "fire"))
+    fire = true;
   if (m.phase !== "fight" && latest?.phase !== m.phase) {
     stopInput();
     if (document.pointerLockElement) document.exitPointerLock();
@@ -1463,6 +1468,10 @@ function aimAtMouse() {
   aimX = 36 * Math.cos(aim);
   aimY = 36 * Math.sin(aim);
 }
+const heldButtons = new Set();
+addEventListener("mousedown", (e) => heldButtons.add("Mouse" + e.button), true);
+addEventListener("mouseup", (e) => heldButtons.delete("Mouse" + e.button), true);
+addEventListener("blur", () => heldButtons.clear());
 addEventListener("mouseup", (e) => release("Mouse" + e.button));
 addEventListener("blur", stopInput);
 document.addEventListener("visibilitychange", () => {
@@ -1786,6 +1795,15 @@ document.addEventListener("pointerlockchange", () => {
     settings.open();
   wasLocked = locked;
 });
+// Enter or Space skips the round result card. Capture runs this before chat.
+addEventListener("keydown", (e) => {
+  if (!$("roundEnd").hidden && (e.code === "Enter" || e.code === "NumpadEnter" || e.code === "Space") &&
+      !e.repeat && !tools.typing() && !settings.dialog.open) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    $("roundSkip").click();
+  }
+}, true);
 addEventListener("keydown", (e) => {
   if (started && !$("zoneShop").hidden && e.code === "KeyB" &&
       !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && !tools.typing() &&
