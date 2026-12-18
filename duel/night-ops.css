@@ -3113,6 +3113,7 @@ body.inFlow {
   #social button,
   .seat button,
   .seatButtons > button:not(.major),
+  .inviteRow #copy:not(.major),
   #leaveWait {
     display: inline-flex;
     font-size: 15px;
@@ -3748,4 +3749,12 @@ body.inFlow {
     z-index: 2;
     box-shadow: 0 -10px 18px #0b1217;
   }
+}
+
+/* Solo waiting room: "Play vs bots" leads, the invite link steps back. */
+#nightOps .seatButtons #fillBots.major { padding: 10px 26px; min-height: 48px; white-space: nowrap; }
+#nightOps .inviteRow #copy:not(.major) { align-items: center; justify-content: center; }
+@media (orientation: landscape) and (max-height: 500px) {
+  /* Keep the room's main buttons on screen on sideways phones. */
+  #nightOps #waiting .seatButtons { position: sticky; bottom: 0; z-index: 3; padding: 8px 0; background: linear-gradient(transparent, var(--bg, #0d141a) 30%); }
 }

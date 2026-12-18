@@ -1036,6 +1036,11 @@ function showWaiting(m, self) {
   }
   $("botLevelRow").hidden = !seats || !!m.ranked;
   $("fillBots").hidden = !seats || open < 1;
+  // Alone in the room: the bot button is the main action, not the invite link.
+  const alone = !!seats && open >= 1 && m.players.every((p) => p.bot || p.id === seat.id);
+  $("fillBots").classList.toggle("major", alone);
+  $("fillBots").textContent = alone ? "Play vs bots" : "Fill with bots";
+  $("copy").classList.toggle("major", !alone);
   $("startMatch").hidden = !isHost || m.mode !== "ffa";
   const picking = m.players.some((p) => p.choosing);
   $("unlockTank").hidden = m.live || seat.spectator || m.mode === "training" || self.choosing;
