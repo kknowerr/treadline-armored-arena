@@ -275,7 +275,8 @@ function seenBy(r, viewer, p, now, pub) {
     return state;
   // Keep what the HUD and scoreboard show (health, items, score). Drop the
   // timers and motion that would tell a script what a hidden tank is doing.
-  const { cooldowns, pace, barrel, credits, pendingCredits, ...shown } = state;
+  const { cooldowns, pace, barrel, credits, pendingCredits, slamX, slamY, heat, dashAngle, polarMove,
+    beamTarget, tetherTo, lastProcessedInput, ...shown } = state;
   return {
     ...shown,
     hidden: true,
