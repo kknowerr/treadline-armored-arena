@@ -2202,3 +2202,5 @@ body:has(#hud:not([hidden])) :is(#hud, #field, #feed, #board) {user-select: none
 .touch #clock #pips[hidden] {display: none;}
 /* Leave room sits well apart from Ready, so a slipped click can't hit it. */
 #armory .shopActions #leaveMatch {margin-left: 28px;}
+/* Phones: the Scrapyard panel stays narrow so it never covers your health bar. */
+.touch #yardPanel:not([style*="top:40%"]) {max-width: 50vw !important; font-size: 11px !important; padding: 4px 10px !important;}

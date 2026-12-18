@@ -2520,3 +2520,12 @@ function frame(now) {
 }
 connect();
 requestAnimationFrame(frame);
+// The 16-character cap counts code units, so it can cut an emoji in half.
+// Drop a broken last piece: a lone surrogate or a trailing joiner.
+for (const id of ["playerName", "joinName", "profileName"]) {
+  const box = document.getElementById(id);
+  box?.addEventListener("input", () => {
+    const fixed = box.value.replace(/(?:[\ud800-\udbff]|\u200d|\ufe0f\u200d)+$/u, "").replace(/\u200d+$/, "");
+    if (fixed !== box.value) box.value = fixed;
+  });
+}

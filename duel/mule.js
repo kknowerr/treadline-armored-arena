@@ -153,6 +153,7 @@ export function yardUI(z,p,send){
  if(!z){frame?.remove();frame=null;panel?.remove();panel=null;prev=null;return}
  if(!panel){
  panel=document.createElement('div')
+ panel.id='yardPanel'
  document.body.append(panel)
  panel.addEventListener('click',e=>{if(e.target.closest?.('[data-yard-again]'))send({type:'yardAgain'})})
  window.addEventListener('message',e=>{if(frame&&e.source===frame.contentWindow&&['saveFit','assemble'].includes(e.data.type))send(e.data)})
