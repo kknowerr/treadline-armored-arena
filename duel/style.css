@@ -2200,3 +2200,5 @@ body:has(#hud:not([hidden])) :is(#hud, #field, #feed, #board) {user-select: none
 #clock #pips small {margin-left: 8px; font: 700 11px/1 "Barlow Condensed", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #9fb3c0;}
 .touch #clock #pips {display: inline-flex; margin: 0 0 0 8px;}
 .touch #clock #pips[hidden] {display: none;}
+/* Leave room sits well apart from Ready, so a slipped click can't hit it. */
+#armory .shopActions #leaveMatch {margin-left: 28px;}

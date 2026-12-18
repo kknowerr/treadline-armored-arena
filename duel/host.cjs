@@ -842,7 +842,12 @@ sockets.on("connection", (ws, req) => {
     if (watcher) Tools.unwatch(room, ws);
     if (!player || player.ws !== ws) return;
     player.ws = null;
-    player.expires = Date.now() + grace;
+    // A held seat pauses the match. Three holds in 10 minutes is the limit,
+    // so a losing player can't stall forever by dropping and resuming.
+    const wall = Date.now();
+    player.drops = (player.drops || []).filter((t) => wall - t < 600000);
+    if (room.live) player.drops.push(wall);
+    player.expires = wall + (room.live && player.drops.length > 3 ? 0 : grace);
     if (room.mode === "ffa" && player.alive) {
       // Nobody gets a kill for a dropped connection.
       leaveField(player, 0);
