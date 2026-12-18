@@ -45,6 +45,28 @@ function streamsLeft() {
   }
   return Math.max(0, free);
 }
+// A room that never starts would hold a stream forever, so a lone pilot's
+// lobby closes after a while and each network can hold only a few at once.
+const lobbyLife = Number(process.env.TREADLINE_LOBBY_MINUTES) * 60000 || 10 * 60000,
+  lobbiesPerAddress = Number(process.env.TREADLINE_LOBBIES_PER_ADDRESS) || 6;
+const humans = (room) => [...room.players.values()].filter((p) => !p.bot);
+function openLobbies(address) {
+  let count = 0;
+  for (const room of rooms.values())
+    if (!room.everLive && humans(room).some((p) => p.ws?.address === address)) count++;
+  return count;
+}
+function expireLobbies(now) {
+  for (const room of rooms.values()) {
+    if (room.live) room.everLive = true;
+    if (room.everLive || humans(room).length > 1 || now - (room.createdAt || now) < lobbyLife) continue;
+    rooms.delete(room.code);
+    const detail = "Room closed after " + Math.round(lobbyLife / 60000) + " minutes without a match.";
+    for (const p of humans(room)) send(p.ws, { type: "error", roomClosed: true, detail });
+    for (const s of room.spectators || []) send(s.ws, { type: "error", roomClosed: true, detail });
+    room.spectators = [];
+  }
+}
 const fullMessage = "Host upload limit reached (" + streamLimit + " connections). Try again when someone leaves.";
 function snapshot(room, now) {
   // A removed bot or departing pilot must not leave a spectator with no view.
@@ -264,8 +286,9 @@ const send = (ws, m) => {
 };
 // Ranked rooms are opt-in. A pilot can hold one ranked seat, including
 // during the ordinary reconnect grace period.
+const Ratings = require("./ratings.cjs");
 let ratings;
-try { ratings = require("./ratings.cjs").open(); }
+try { ratings = Ratings.open(); }
 catch (e) { console.error("Ranked queue unavailable:",e.message); }
 function profile(ws, detail) {
   if (!ws?.contact?.account) return;
@@ -273,6 +296,12 @@ function profile(ws, detail) {
 }
 function settleRanked(room,reason) {
   if (!room.ranked || room.settled || room.phase !== "finished") return;
+  const unrated = ratings?.unrated(room);
+  if (unrated) {
+    room.settled = true;
+    for (const p of seated(room)) profile(p.ws, unrated);
+    return;
+  }
   try {
     const pilots = ratings.settle(room,reason);
     for (const p of pilots) {
@@ -295,6 +324,7 @@ const effects = {
     refresh(room);
   },
   resigned(room, team) {
+    Ratings.markEarlyExit(room);
     resign(room, team);
     settleRanked(room,"resigned");
   },
@@ -447,6 +477,7 @@ function tellWaiting(room, detail) {
 function detach(room, player) {
   if (room.ranked && room.live && room.phase !== "finished") {
     room.held = room.vote = null;
+    Ratings.markEarlyExit(room);
     resign(room,player.team);
     settleRanked(room,"forfeit");
   }
@@ -472,8 +503,33 @@ function detach(room, player) {
           : "Seat open. Share the room link to play again.",
     );
 }
-sockets.on("connection", (ws) => {
+// The tunnel connects from this machine, so behind it the visitor's address
+// comes from Cloudflare's header. Direct connections use the socket address.
+function clientAddress(req) {
+  const direct = req?.socket?.remoteAddress || "";
+  const forwarded = req?.headers?.["cf-connecting-ip"];
+  const local = /^(::1|127\.|::ffff:127\.)/.test(direct);
+  return local && typeof forwarded === "string" && forwarded ? forwarded.trim().slice(0, 64) : direct;
+}
+// Simple per-address counters: at most `limit` events per `window`.
+function limiter(limit, window) {
+  const seen = new Map();
+  return (key, now = Date.now()) => {
+    const recent = (seen.get(key) || []).filter((t) => now - t < window);
+    if (recent.length >= limit) {
+      seen.set(key, recent);
+      return false;
+    }
+    recent.push(now);
+    seen.set(key, recent);
+    if (seen.size > 5000) for (const [k, v] of seen) if (!v.some((t) => now - t < window)) seen.delete(k);
+    return true;
+  };
+}
+const accountLimit = limiter(Number(process.env.TREADLINE_ACCOUNTS_PER_DAY) || 5, 24 * 60 * 60 * 1000);
+sockets.on("connection", (ws, req) => {
   let room, player, watcher;
+  ws.address = clientAddress(req);
   ws.alive = true;
   ws.on("error", () => {});
   Latency.probe(ws);
@@ -488,8 +544,13 @@ sockets.on("connection", (ws) => {
       return;
     }
     if (!m || typeof m !== "object") return;
+    // An expired lobby lets its pilot create or join another room.
+    if (player && rooms.get(room.code) !== room) player = room = null;
     if (m.type === "friendInvite" && player && !streamsLeft())
       return send(ws, {type:"socialStatus", detail:fullMessage});
+    if (m.type === "accountCreate" && !ws.contact?.account && !player &&
+        /^[a-zA-Z0-9_-]{3,16}$/.test(String(m.name ?? "").trim()) && !accountLimit(ws.address))
+      return send(ws, { type: "accountStatus", detail: "Too many new accounts from this network today. Try again tomorrow." });
     if (contacts.handle(ws, m, player ? room : null)) {
       if (["identify","accountCreate","friendRefresh"].includes(m.type)) profile(ws);
       return;
@@ -544,6 +605,8 @@ sockets.on("connection", (ws) => {
       // replacing a bot so rejected clients cannot change the roster.
       if (m.type !== "resume" && !streamsLeft()) return error(fullMessage);
       if (m.type === "create") {
+        if (openLobbies(ws.address) >= lobbiesPerAddress)
+          return error("Too many open rooms from your network. Start or leave one first.");
         let code;
         do {
           code = roomCode();
@@ -568,6 +631,7 @@ sockets.on("connection", (ws) => {
           grenades: [],
           fields: [],
           snapshotSeq: 0,
+          createdAt: Date.now(),
         };
         if (room.mode === "duel" && room.teamSize <= 2 && typeof m.map === "string") {
           if (m.map === "random") {
@@ -754,7 +818,8 @@ const timing = { hz: 0, tickMs: 0 };
 let measureAt = performance.now(), ticks = 0, peak = 0;
 let then = performance.now(),
   debt = 0,
-  frame = 0;
+  frame = 0,
+  lastSweep = 0;
 setInterval(() => {
   const now = performance.now(),
     wall = Date.now();
@@ -779,6 +844,7 @@ setInterval(() => {
     ticks++;
     peak = Math.max(peak, performance.now() - began);
   }
+  if (wall - lastSweep >= 1000) expireLobbies(lastSweep = wall);
   // When catching up, only transmit the final state of this batch.
   for (const room of due) snapshot(room, wall);
   if (now - measureAt >= 1000) {

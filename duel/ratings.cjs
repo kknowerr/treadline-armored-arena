@@ -8,6 +8,16 @@ const folder = process.env.TREADLINE_FRIENDS_FILE
   : path.join(require("node:os").homedir(), ".treadline");
 const defaultFile = process.env.TREADLINE_RATINGS_FILE || path.join(folder, "ratings.json");
 const initial = 1000;
+// Ranked results only count for a real contest between people. A match that
+// ends before anyone wins a round, has a bot in it, or repeats the same
+// pilots too often in a day closes without changing anyone's rating.
+const repeatLimit = 3, repeatWindow = 24 * 60 * 60 * 1000;
+const pairKey = room => [...room.players.values()].filter(p => !p.bot).map(p => p.pilotId).sort().join("|");
+// Call before a leave or resignation ends a ranked match.
+function markEarlyExit(room) {
+  if (room.ranked && room.live && room.phase !== "finished" && ![...room.players.values()].some(p => p.wins > 0))
+    room.unrated = "The match ended before the first round was decided, so it is unrated.";
+}
 const delta = (mine, theirs, win) =>
   Math.round(32 * (Number(win) - 1 / (1 + 10 ** ((theirs - mine) / 400))));
 
@@ -19,6 +29,16 @@ function open(file = defaultFile) {
       Object.values(profiles).some(p => !Number.isFinite(p?.elo) || !Array.isArray(p.history)))
     throw Error("Unrecognized ratings file");
   const profile = id => profiles[id] || {elo:initial,history:[]};
+  // Kept in memory: a restart forgets recent pairings, which only loosens the cap.
+  const recentPairs = new Map();
+  const recent = (key, now) => (recentPairs.get(key) || []).filter(t => now - t < repeatWindow);
+  function unrated(room, now = Date.now()) {
+    if ([...room.players.values()].some(p => p.bot)) return "Matches with bots are unrated.";
+    if (room.unrated) return room.unrated;
+    if (recent(pairKey(room), now).length >= repeatLimit)
+      return "You've played these pilots " + repeatLimit + " times today, so this match is unrated.";
+    return "";
+  }
   function settle(room, reason) {
     if (!room.ranked || room.settled || room.phase !== "finished") return;
     const seats = [...room.players.values()];
@@ -47,8 +67,10 @@ function open(file = defaultFile) {
     fs.renameSync(tmp,file);
     profiles=next;
     room.settled=true;
+    const key = pairKey(room), now = Date.now();
+    recentPairs.set(key, [...recent(key, now), now]);
     return pilots;
   }
-  return {profile,settle};
+  return {profile,settle,unrated};
 }
-module.exports = {open,delta};
+module.exports = {open,delta,markEarlyExit,repeatLimit};

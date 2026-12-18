@@ -32,8 +32,16 @@ const broadcast = (r, o, confirmTo, incoming) => {
   if (r.training && o.type === "ability" && o.name === "relay" && r.training.player.cooldowns.pincer)
     r.training.signal("flankSwap");
   const msg = JSON.stringify(o);
+  // An ability shows where its tank is, so players who can't see that tank
+  // don't hear about it at all.
+  const caster = o.type === "ability" ? r.players.get(o.id) : null,
+    now = caster && (r.combatTime || Date.now());
+  if (caster) arena.use(r.map, r.walls);
   for (const p of r.players.values())
-    if (p.ws?.readyState === 1 && p.ws.bufferedAmount < 65536) p.ws.send(p === confirmTo ? JSON.stringify({ ...o, confirmed: true, incoming }) : msg);
+    if (p.ws?.readyState === 1 && p.ws.bufferedAmount < 65536) {
+      if (caster && p !== caster && (r.mode === "ffa" || p.team !== caster.team) && seenBy(r, p, caster, now).hidden) continue;
+      p.ws.send(p === confirmTo ? JSON.stringify({ ...o, confirmed: true, incoming }) : msg);
+    }
 };
 function roomCode() {
   const c = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";

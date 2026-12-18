@@ -5864,7 +5864,7 @@ test("Elo is team based, counts bots at 1000 and keeps fifty unique matches", t 
   assert.equal(left.history[0].id,right.history[0].id);
 });
 
-test("ranked queue requires accounts, survives reconnects and saves three matches across hosts", {timeout:20000}, async t => {
+test("ranked queue requires accounts, survives reconnects, refuses spectators and leaves early exits unrated", {timeout:20000}, async t => {
   const env = leagueFiles(t);
   const host = await liveHost(t,env);
   const guest=await host.open();
@@ -5884,6 +5884,7 @@ test("ranked queue requires accounts, survives reconnects and saves three matche
     for(const c of [a,b]) {
       c.joined=null;
       c.state=null;
+      c.rating=null;
       c.send(queue);
       await c.until(x=>x.joined);
       c.send({type:"selectTank",classId:c===a?"soldier":"tracker"});
@@ -5892,35 +5893,31 @@ test("ranked queue requires accounts, survives reconnects and saves three matche
     assert.equal(a.joined.code,b.joined.code);
     assert(a.state.ranked);
     if(!i) {
+      // Nobody can watch a ranked match, even with its code.
+      guest.send({type:"watch",code:a.joined.code});
+      await guest.until(c=>c.error?.detail.includes("can't be watched"));
       const {code,token}=a.joined;
       a.ws.close();
       await once(a.ws,"close");
       a=await login(host,0);
       a.send({type:"resume",code,token});
       await a.until(x=>x.state?.started);
-      assert.equal(a.rating.profile.history.length,0);
+      a.rating=null;
     }
+    // Leaving or resigning before anyone wins a round rates nobody.
     if(i===1) b.send({type:"leave"});
     else a.send({type:"vote",kind:"resign"});
     for(const c of [a,b]) {
-      await c.until(x=>x.rating.profile.history.length===i+1);
-      if (c!==b || i!==1) c.send({type:"leave"});
+      if (c===b && i===1) continue;
+      await c.until(x=>x.rating?.detail?.includes("unrated"));
+      assert.equal(c.rating.profile.history.length,0);
+      assert.equal(c.rating.profile.elo,1000);
+      c.send({type:"leave"});
     }
-  }
-  a.ws.close(); b.ws.close();
-  const restarted=await liveHost(t,env);
-  for(let i=0;i<2;i++) {
-    const c=await login(restarted,i);
-    const {history,elo}=c.rating.profile;
-    assert.equal(history.length,3);
-    assert.deepEqual(history.map(h=>h.reason),["resigned","forfeit","resigned"]);
-    assert.equal(elo,1000+history.reduce((n,h)=>n+h.delta,0));
-    assert.equal(history[0].tank,i?"tracker":"soldier");
-    assert.equal(history[0].win,!!i);
   }
 });
 
-test("ranked 2v2 reserves one seat per pilot and scores a bot-filled forfeit once", {timeout:15000}, async t => {
+test("ranked 2v2 reserves one seat per pilot and leaves a bot-filled match unrated", {timeout:15000}, async t => {
   const {open}=await liveHost(t,leagueFiles(t));
   const a=await open(), twin=await open(), visitor=await open();
   const key="c".repeat(32);
@@ -5939,11 +5936,74 @@ test("ranked 2v2 reserves one seat per pilot and scores a bot-filled forfeit onc
   await a.until(x=>x.state?.started);
   assert.equal(a.state.botLevel,"hard");
   assert.equal(a.state.players.filter(p=>p.bot).length,3);
+  a.rating=null;
   a.send({type:"leave"});
-  await a.until(c=>c.rating?.profile.history.length===1);
-  assert.equal(a.rating.profile.elo,984);
-  assert.equal(a.rating.profile.history[0].opponents.length,2);
-  assert.equal(a.rating.profile.history[0].reason,"forfeit");
+  await a.until(c=>c.rating?.detail?.includes("bots"));
+  assert.equal(a.rating.profile.elo,1000);
+  assert.equal(a.rating.profile.history.length,0);
+});
+
+test("ranked results need a decided round, no bots and fresh opponents", t => {
+  const Ratings=require("./ratings.cjs");
+  const store=Ratings.open(leagueFiles(t).TREADLINE_RATINGS_FILE);
+  const {r,a,b}=duel("soldier","scout");
+  a.pilotId="main";
+  b.pilotId="alt";
+  Object.assign(r,{ranked:true,live:true,phase:"fight",winTarget:5,map:"yard",teamSize:1});
+  // A leave before anyone has won a round is marked unrated.
+  Ratings.markEarlyExit(r);
+  assert.match(store.unrated(r),/before the first round/);
+  delete r.unrated;
+  a.wins=1;
+  Ratings.markEarlyExit(r);
+  assert.equal(store.unrated(r),"");
+  // The same pilots can only be rated a few times a day.
+  Object.assign(r,{phase:"finished",winner:0});
+  for (let i=0;i<Ratings.repeatLimit;i++) {
+    r.settled=false;
+    assert.equal(store.unrated(r),"");
+    store.settle(r,"victory");
+  }
+  assert.match(store.unrated(r),/these pilots/);
+  assert.match(store.unrated(r,Date.now()+25*3600e3),/^$/);
+  // Any bot in the room makes it unrated.
+  const bot=makePlayer(null,"scout",1);
+  bot.bot=true;
+  r.players.set(bot.id,bot);
+  assert.match(store.unrated(r,Date.now()+25*3600e3),/bots/);
+});
+
+test("a hidden tank's abilities aren't sent to players who can't see it", () => {
+  const { a, b, r, use } = duel("scout", "soldier");
+  const seen = [];
+  b.ws = { readyState: 1, bufferedAmount: 0, send: (msg) => seen.push(JSON.parse(msg)) };
+  a.ws = { readyState: 1, bufferedAmount: 0, send: () => {} };
+  use(a, "blink");
+  assert(seen.some((m) => m.type === "ability" && m.name === "blink"));
+  seen.length = 0;
+  // Far out of sight, a cast reaches the caster but not the opponent.
+  a.x = b.x + 2500;
+  a.cooldowns = {};
+  use(a, "blink", 1000);
+  assert(!seen.some((m) => m.type === "ability"));
+});
+
+test("a lone lobby closes after its time runs out and each network holds a few open rooms", {timeout:15000}, async t => {
+  const {open}=await liveHost(t,{TREADLINE_LOBBY_MINUTES:"0.02",TREADLINE_LOBBIES_PER_ADDRESS:"2"});
+  const a=await open(), b=await open(), c=await open();
+  a.send({type:"create",mode:"duel"});
+  b.send({type:"create",mode:"duel"});
+  await a.until(x=>x.joined);
+  await b.until(x=>x.joined);
+  c.send({type:"create",mode:"duel"});
+  await c.until(x=>x.error?.detail.includes("Too many open rooms"));
+  await a.until(x=>x.error?.roomClosed);
+  assert.match(a.error.detail,/without a match/);
+  await b.until(x=>x.error?.roomClosed);
+  // The pilot can start again right away.
+  a.joined=null;
+  a.send({type:"create",mode:"duel"});
+  await a.until(x=>x.joined);
 });
 
 test("a winning hit settles ranked play before disconnect, once and privately", t => {
