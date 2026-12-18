@@ -2160,3 +2160,25 @@ body:not(.touch) #chatOpen { display: none; }
 
 /* Dragging to aim must never highlight HUD text on desktop either. */
 body:has(#hud:not([hidden])) :is(#hud, #field, #feed, #board) {user-select: none; -webkit-user-select: none;}
+/* Sideways phones: put the result and standings beside the shop so the item
+   grid is on screen without scrolling past the scoreboard. */
+@media (orientation: landscape) and (max-height: 500px) {
+  #armory .card {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr);
+    grid-auto-flow: dense;
+    column-gap: 14px;
+    align-content: start;
+    width: min(980px, 100%);
+  }
+  #armory .card > * {grid-column: 1;}
+  #armory .card > :is(#tankPage, #shopPage) {grid-column: 2; grid-row: 1 / span 9; margin: 0;}
+  #armory .card > .shopActions {grid-column: 1 / -1;}
+  #armory #result {font-size: 22px;}
+  #armory #shopPage #shelf {max-height: 38svh; grid-template-columns: repeat(2, minmax(0, 1fr));}
+  #armory #itemDetail {min-height: 0; padding: 8px;}
+  #armory #standings {font-size: 12px; display: block; max-height: 34svh; overflow: auto;}
+  #armory #standings:is([hidden]) {display: none;}
+  /* Tank/Shop toggle first so the bottom action bar never covers it. */
+  #armory .card > #loadoutPages {order: -1; margin: 0 0 6px;}
+}
