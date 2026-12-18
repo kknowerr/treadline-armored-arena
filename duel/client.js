@@ -1310,7 +1310,12 @@ $("leaveMatch").onclick = twoStep($("leaveMatch"));
 $("switchTeam").onclick = () => send({ type: "team" });
 // Back to Tank Select until the match starts.
 $("unlockTank").onclick = () => send({ type: "unlockTank" });
-$("fillBots").onclick = () => send({ type: "bot", fill: true });
+$("fillBots").onclick = () => {
+  send({ type: "bot", fill: true });
+  // Free-for-all: "Play vs bots" also starts the match, as it does in duels.
+  if (latest?.mode === "ffa" && $("fillBots").classList.contains("major") && !$("startMatch").hidden)
+    send({ type: "start" });
+};
 $("startMatch").onclick = () => send({ type: "start" });
 const menu = setupHangar({ settings, enter, send, leave, modeUlt, resuming: !!seat });
 $("options").hidden = true;
