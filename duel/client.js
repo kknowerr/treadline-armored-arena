@@ -1263,11 +1263,33 @@ function leave() {
   $("status").textContent = "";
   buttons();
 }
-$("leaveWait").onclick =
-  $("leaveGame").onclick =
-  $("leaveTurn").onclick =
-    leave;
-$("leaveMatch").onclick = leave;
+// Leaving a live match takes a second press within 3 seconds. Ranked keeps
+// its own confirm because it also forfeits.
+function twoStep(button) {
+  let armed = 0, label = "";
+  return () => {
+    const live = latest?.live && latest.phase !== "finished" && !seat?.spectator && !latest.ranked;
+    if (!live || performance.now() - armed < 3000) {
+      armed = 0;
+      if (label) setText(button, label);
+      label = "";
+      return leave();
+    }
+    armed = performance.now();
+    label = button.textContent;
+    setText(button, "Press again to leave");
+    setTimeout(() => {
+      if (label && performance.now() - armed >= 3000) {
+        setText(button, label);
+        label = "";
+      }
+    }, 3100);
+  };
+}
+$("leaveWait").onclick = leave;
+$("leaveGame").onclick = twoStep($("leaveGame"));
+$("leaveTurn").onclick = twoStep($("leaveTurn"));
+$("leaveMatch").onclick = twoStep($("leaveMatch"));
 $("switchTeam").onclick = () => send({ type: "team" });
 // Back to Tank Select until the match starts.
 $("unlockTank").onclick = () => send({ type: "unlockTank" });
@@ -1519,6 +1541,7 @@ function updateCountdown(serverTime) {
     intro = menu.countdown(latest, seat, wait);
   $("countdown").hidden = !show || intro;
   $("countdown").classList.toggle("zoneStart", !!latest.control && wait <= 3000);
+  $("countdown").classList.toggle("yardStart", !!latest.control?.stage && wait <= 3000);
   $("countdown").classList.toggle("go", wait <= 0);
   if (show) {
     const label = wait > 3000 ? "Get ready" : wait > 0 ? String(Math.ceil(wait / 1000)) : latest.control ? (!latest.control.stage ? "Capture" : latest.control.rig ? "Assault" : "Gather") : "Fight";

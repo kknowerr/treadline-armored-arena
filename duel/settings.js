@@ -128,7 +128,7 @@ export function setupSettings(clear) {
       ...Object.entries(names).map(([id, label]) => {
         const b = document.createElement("button");
         const k = document.createElement("kbd");
-        k.textContent = capture === id ? "Press a key" : keyName(prefs.binds[id]);
+        k.textContent = capture === id ? "Press a key or click" : keyName(prefs.binds[id]);
         b.className = capture === id ? "capturing" : "";
         b.replaceChildren(label, k);
         b.onclick = () => {
@@ -200,12 +200,20 @@ export function setupSettings(clear) {
       if (dialog.open && capture) {
         e.preventDefault();
         e.stopImmediatePropagation();
-        if (!e.repeat) bind(e.code);
+        // Tab and Enter open the scoreboard and chat, so they can't be bound.
+        if (!e.repeat && !["Tab", "Enter", "NumpadEnter"].includes(e.code)) bind(e.code);
       }
     },
     true,
   );
   dialog.addEventListener("mousedown", (e) => {
+    // A mouse button binds only when pressed on the row that is listening.
+    // A click anywhere else cancels, so Done still closes the menu.
+    if (capture && !e.target.closest?.("#bindings .capturing")) {
+      capture = null;
+      refresh();
+      return;
+    }
     if (capture) {
       e.preventDefault();
       e.stopPropagation();

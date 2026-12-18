@@ -3726,3 +3726,26 @@ body.inFlow {
 }
 #nightOps #ownCode, #nightOps #copyFeedback { color: var(--accent); }
 #nightOps :is(#social button, .seat button, .seatButtons > button:not(.major), #leaveWait) { border-radius: 3px; }
+
+/* Sideways phones are about 390px tall. Drop the big masthead (the header
+   already carries the logo) and lay the launch controls in two columns so
+   Play is on screen without scrolling. The room button in pickers sticks to
+   the bottom of the sheet. */
+@media (orientation: landscape) and (max-height: 500px) {
+  #nightOps .launch .masthead { display: none; }
+  #nightOps .launch .launchRow {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 12px;
+    align-items: end;
+    padding: 10px 0;
+  }
+  #nightOps .launch .launchRow > label { margin: 0; }
+  #nightOps .launch #matchLength { margin-top: 6px; }
+  #nightOps #panel #hostArena {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    box-shadow: 0 -10px 18px #0b1217;
+  }
+}

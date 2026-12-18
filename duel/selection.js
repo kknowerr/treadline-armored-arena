@@ -242,7 +242,20 @@ export function setupSelection({
       cueSound("chassis");
     } else $("pickStatus").textContent = "Connection interrupted. Try again.";
   };
+  // Leaving the room from here takes a second press, so a stray click or
+  // Escape doesn't throw everyone out of a friends lobby.
+  let leaveArmed = 0;
   $("exitFlow").onclick = () => {
+    if (currentMode !== 5 && performance.now() - leaveArmed > 2500) {
+      leaveArmed = performance.now();
+      $("pickStatus").textContent = "Press again to leave the room";
+      setTimeout(() => {
+        if (performance.now() - leaveArmed >= 2500 && $("pickStatus").textContent.startsWith("Press again"))
+          $("pickStatus").textContent = "";
+      }, 2600);
+      return;
+    }
+    leaveArmed = 0;
     close();
     if (currentMode !== 5) leave();
   };
