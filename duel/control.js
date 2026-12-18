@@ -456,3 +456,44 @@ export function controlHud(m, self, theme, watching, shortcut) {
       "</div>";
   });
 }
+// Edge arrows for zones that are off screen, in the zone's current colour,
+// so the way from spawn to A and B is clear without the minimap.
+export function drawZoneArrows(c, camera, z, w, h) {
+  if (!z || z.stage) return;
+  const map = DuelMap.zoneLayout(DuelMap.name),
+    points = z.ot ? [map.shops[1]] : map.points,
+    pad = 46;
+  points.forEach(({ x, y }, i) => {
+    const sx = x - camera.x, sy = y - camera.y;
+    if (sx > -40 && sx < w + 40 && sy > -40 && sy < h + 40) return;
+    const cx = w / 2, cy = h / 2, dx = sx - cx, dy = sy - cy,
+      k = Math.min((cx - pad) / Math.abs(dx || 1e-6), (cy - pad) / Math.abs(dy || 1e-6)),
+      ax = cx + dx * k, ay = cy + dy * k, angle = Math.atan2(dy, dx),
+      s = z.states[i], col = colors[s] || [gold, "#cbdbeb"][s - 2] || "#cbdbeb";
+    c.save();
+    c.translate(ax, ay);
+    c.beginPath();
+    c.arc(0, 0, 22, 0, tau);
+    c.fillStyle = "#0b1620e6";
+    c.fill();
+    c.lineWidth = 3;
+    c.strokeStyle = col;
+    c.stroke();
+    c.save();
+    c.rotate(angle);
+    c.beginPath();
+    c.moveTo(34, 0);
+    c.lineTo(24, -9);
+    c.lineTo(24, 9);
+    c.closePath();
+    c.fillStyle = col;
+    c.fill();
+    c.restore();
+    c.fillStyle = col;
+    c.font = "700 22px 'Barlow Condensed', sans-serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(z.ot ? "OT" : i ? "B" : "A", 0, 1);
+    c.restore();
+  });
+}
