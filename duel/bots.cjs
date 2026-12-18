@@ -29,7 +29,9 @@ const LEVELS = {
   hard: { reaction: 200, think: 70, turn: 0.22, sway: [0.045, 0.05], lead: 1, dodge: 0.9, kit: 0.95, misjudge: 0.3, jink: 0.35 },
 };
 const skill = (p) => LEVELS[p.botLevel] || LEVELS.normal;
-const NAMES = ["Rusty", "Bolt", "Diesel", "Sprocket", "Gasket", "Turret", "Rivet", "Clutch"];
+const NAMES = ["Rusty", "Bolt", "Diesel", "Sprocket", "Gasket", "Turret", "Rivet", "Clutch",
+  "Piston", "Torque", "Ratchet", "Flint", "Cinder", "Axle", "Grommet", "Lugnut",
+  "Spanner", "Ballast", "Tinder", "Crank", "Welder", "Hatch", "Socket", "Brick"];
 // How far from its target each tank likes to fight.
 const RANGE = {
   soldier: 360,
@@ -73,7 +75,9 @@ function makeBot(r, team) {
     bot = makePlayer(null, unused(Kit.tankIds, "classId"), team);
   bot.bot = true;
   bot.botLevel = r.botLevel;
-  bot.name = unused(NAMES.map((n) => "Bot " + n), "name");
+  // Every bot in a room gets its own callsign, even in a full 16-tank room.
+  const names = NAMES.map((n) => "Bot " + n), free = names.filter((n) => !bots.some((b) => b.name === n));
+  bot.name = free.length ? pick(free) : "Bot " + pick(NAMES) + " " + (bots.length + 1);
   return bot;
 }
 
