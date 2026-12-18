@@ -833,8 +833,12 @@ function resetRound(r, fresh = false) {
       : [];
   r.phase = "fight";
   // A new match first shows who is playing which tank.
+  // A rematch with the same pilots in the same tanks skips the intro.
+  const lineup = [...r.players.values()].map((p) => p.id + ":" + p.classId).sort().join(",");
+  const intro = fresh && r.mode !== "ffa" && lineup !== r.introLineup;
+  if (fresh) r.introLineup = lineup;
   r.startsAt =
-    Date.now() + COUNTDOWN + (fresh && r.mode !== "ffa" ? INTRO : 0);
+    Date.now() + COUNTDOWN + (intro ? INTRO : 0);
   r.pausedAt = r.stormTick = 0;
   r.resigned = null;
   r.round = fresh ? 1 : (r.round || 1) + 1;
@@ -1382,6 +1386,8 @@ function tick(r, now) {
       for (const t of p.dashTouch)
         if (t.team !== p.team && !p.dashHits.has(t)) {
           p.dashHits.add(t);
+          // Ramming someone is an attack, so it ends your spawn protection.
+          if (r.mode !== "scrapyard") p.spawnProtectedUntil = 0;
           hitBy(p, false)(r, t, DEMO.smash.damage);
           shieldUp(p, DEMO.smash.shield, DEMO.smash.time, now);
         }

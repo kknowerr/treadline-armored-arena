@@ -59,6 +59,11 @@ export function setupMatchTools({ send, seat, latest, playing }) {
     close();
   });
   input.addEventListener("keyup", (e) => e.stopPropagation());
+  // Clicking back into the fight closes an empty chat box. A box with a draft
+  // stays open, but it no longer holds your controls.
+  input.addEventListener("blur", () => setTimeout(() => {
+    if (!box.hidden && !box.contains(document.activeElement) && !input.value.trim()) close();
+  }, 0));
   addEventListener("keydown", (e) => {
     if (e.code !== "Enter" || !box.hidden || e.repeat || e.defaultPrevented || !playing()) return;
     if (document.querySelector("dialog[open]")) return;
@@ -173,5 +178,5 @@ export function setupMatchTools({ send, seat, latest, playing }) {
     close();
     bar.hidden = $("paused").hidden = $("watchBar").hidden = true;
   }
-  return { receive, update, reset, typing: () => !box.hidden };
+  return { receive, update, reset, typing: () => !box.hidden && box.contains(document.activeElement) };
 }

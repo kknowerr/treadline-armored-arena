@@ -2189,3 +2189,14 @@ body:has(#hud:not([hidden])) :is(#hud, #field, #feed, #board) {user-select: none
   /* The slim post-death card has no second column. */
   #armory[data-page="none"] .card {grid-template-columns: minmax(0, 1fr); width: min(560px, 100%);}
 }
+/* Round-win pips under the round clock. */
+#clock #pips {display: flex; align-items: center; justify-content: center; gap: 3px; margin-top: 3px; font-style: normal;}
+#clock #pips[hidden] {display: none;}
+#clock #pips em {width: 9px; height: 9px; border-radius: 2px; border: 1.5px solid currentColor; opacity: .55;}
+#clock #pips em.ally {color: var(--ally, #4fb3ea);}
+#clock #pips em.foe {color: var(--foe, #ef5f4f);}
+#clock #pips em.won {background: currentColor; opacity: 1;}
+#clock #pips u {width: 8px;}
+#clock #pips small {margin-left: 8px; font: 700 11px/1 "Barlow Condensed", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #9fb3c0;}
+.touch #clock #pips {display: inline-flex; margin: 0 0 0 8px;}
+.touch #clock #pips[hidden] {display: none;}

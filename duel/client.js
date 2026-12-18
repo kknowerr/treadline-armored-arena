@@ -1285,7 +1285,10 @@ function twoStep(button) {
   let armed = 0, label = "";
   return () => {
     const live = latest?.live && latest.phase !== "finished" && !seat?.spectator && !latest.ranked;
-    if (!live || performance.now() - armed < 3000) {
+    // A double-click or double tap is one press: the second must come 0.4 s later.
+    const since = performance.now() - armed;
+    if (live && since < 400) return;
+    if (!live || since < 3000) {
       armed = 0;
       if (label) setText(button, label);
       label = "";
@@ -1595,6 +1598,19 @@ function updateClock(local, serverTime, storm) {
   $("clock").className = danger ? "danger" : storm ? "storm" : left <= 30000 ? "soon" : "";
   setText(big,
     Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0"));
+  // Round wins as pips under the clock: yours in blue on the left, theirs in
+  // red on the right. Relay Hunt also counts the drones still flying.
+  const pips = $("pips"), target = latest.winTarget || 5,
+    foe = latest.players.find((p) => p.team !== local.team);
+  pips.hidden = ffa() || !foe;
+  if (!pips.hidden) {
+    const row = (wins, side) => Array.from({ length: target }, (_, i) =>
+      `<em class="${side}${i < wins ? " won" : ""}"></em>`).join("");
+    const drones = latest.mode === "relay" ? (latest.drones?.length ?? 0) : -1;
+    const html = row(local.wins || 0, "ally") + "<u></u>" + row(foe.wins || 0, "foe") +
+      (drones >= 0 ? `<small>${drones} ${drones === 1 ? "drone" : "drones"} left</small>` : "");
+    if (pips.innerHTML !== html) pips.innerHTML = html;
+  }
   setText(small, !storm
     ? ""
     : danger
