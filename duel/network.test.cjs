@@ -6154,3 +6154,79 @@ test("tank page shows live Bouncing Round values only for Tracker", () => {
   elements.tank.change();
   assert.equal(elements.bankShot.hidden,true);
 });
+
+test("lookalike guest names can't pose as accounts and friend requests are capped", t => {
+  const fs = require("node:fs"), path = require("node:path");
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "pilot-test-"));
+  const prior = process.env.TREADLINE_FRIENDS_FILE;
+  process.env.TREADLINE_FRIENDS_FILE = path.join(dir, "friends.json");
+  const mod = require.resolve("./contacts.cjs"), old = require.cache[mod];
+  delete require.cache[mod];
+  const accounts = require(mod);
+  t.after(() => {
+    if (prior == null) delete process.env.TREADLINE_FRIENDS_FILE;
+    else process.env.TREADLINE_FRIENDS_FILE = prior;
+    if (old) require.cache[mod] = old;
+    else delete require.cache[mod];
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const socket = (address = "198.51.100.1") => ({ readyState: 1, address, send(raw) {
+    this.last = JSON.parse(raw);
+    if (this.last.type === "socialStatus") this.status = this.last.detail;
+  } });
+  const owner = socket();
+  accounts.handle(owner, { type: "identify", secret: "ef".repeat(16) });
+  accounts.handle(owner, { type: "accountCreate", name: "Treadmod57" });
+  for (const fake of ["Trеadmod57", "TREADM0D57", "Treadmod57 ", "Tréadmod57"])
+    assert.notEqual(accounts.callsign(socket(), fake), fake, fake);
+  assert.equal(accounts.callsign(socket(), "Treadmid"), "Treadmid");
+  const twin = socket();
+  accounts.handle(twin, { type: "identify", secret: "aa".repeat(16) });
+  accounts.handle(twin, { type: "accountCreate", name: "TreadmodS7" });
+  assert.match(twin.last.detail, /taken/);
+  // One network can only send a few requests in a short time.
+  const sent = [];
+  for (let i = 0; i < 14; i++) {
+    const spammer = socket("203.0.113.9");
+    accounts.handle(spammer, { type: "identify", secret: (i + 10).toString(16).padStart(2, "0").repeat(16) });
+    accounts.handle(spammer, { type: "friendRequest", id: owner.contact.id });
+    sent.push(spammer.status);
+  }
+  assert.equal(sent.filter((d) => /sent/.test(d)).length, 10);
+  assert.match(sent.at(-1), /Too many friend requests/);
+  assert.equal(owner.contact.requests.size, 10);
+});
+
+test("hidden duel opponents send no cooldowns, motion or credits", () => {
+  const { snapshot } = require("./combat.cjs");
+  const { a, b, r, start } = duel("scout", "soldier");
+  const seen = [];
+  b.ws = { readyState: 1, bufferedAmount: 0, send: (msg) => seen.push(JSON.parse(msg)) };
+  a.x = b.x + 2500;
+  a.cooldowns = { blink: start + 5000 };
+  snapshot(r, start + 1000);
+  const row = seen.at(-1).players.find((p) => p.id === a.id);
+  assert(row.hidden);
+  assert.equal(row.x, null);
+  for (const key of ["cooldowns", "pace", "barrel", "credits"]) assert.equal(row[key], undefined, key);
+  assert(Number.isFinite(row.hp));
+});
+
+test("wrong room codes are limited per address", { timeout: 15000 }, async t => {
+  const { open } = await liveHost(t, { TREADLINE_CODE_MISSES: "3" });
+  const host = await open(), scanner = await open();
+  host.send({ type: "create", mode: "duel" });
+  await host.until((c) => c.joined);
+  for (const code of ["ZZZ2", "ZZZ3", "ZZZ4"]) {
+    scanner.error = null;
+    scanner.send({ type: "watch", code });
+    await scanner.until((c) => c.error?.detail.includes("not found"));
+  }
+  scanner.error = null;
+  // Once over the limit even a real code is refused.
+  scanner.send({ type: "watch", code: host.joined.code });
+  await scanner.until((c) => c.error?.detail.includes("Too many wrong room codes"));
+  scanner.error = null;
+  scanner.send({ type: "join", code: host.joined.code });
+  await scanner.until((c) => c.error?.detail.includes("Too many wrong room codes"));
+});

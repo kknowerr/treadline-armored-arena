@@ -1030,9 +1030,9 @@ function showWaiting(m, self) {
   capacity.hidden = !m.lobby;
   if (m.lobby) {
     const humans = m.players.filter(p => !p.bot).length;
-    capacity.textContent = humans + "/" + size + " pilots · " + (m.players.length - humans) +
-      " bots · " + (m.lobby.limit - m.lobby.free) + "/" + m.lobby.limit + " host connections";
-    if (!m.lobby.free && humans < size) capacity.textContent += " · Upload limit reached";
+    const bots = m.players.length - humans;
+    capacity.textContent = humans + " of " + size + " pilots" + (bots ? " · " + bots + (bots > 1 ? " bots" : " bot") : "");
+    if (!m.lobby.free && humans < size) capacity.textContent += " · Server full";
   }
   $("botLevelRow").hidden = !seats || !!m.ranked;
   $("fillBots").hidden = !seats || open < 1;

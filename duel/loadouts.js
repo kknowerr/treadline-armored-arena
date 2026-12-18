@@ -520,7 +520,7 @@ const DuelKit = (() => {
   };
   // One line per ability for the HUD, keyed by ability type.
   const describe = {
-    cut: "Close sword sweep for 120 damage after a 0.46s wind-up, within 239.4 units",
+    cut: "Close sword sweep for 120 damage after a half-second wind-up, within 240 units",
     shield: "Blocks rounds and missiles from the front for 3s. You can still fire, 12% slower",
     slam: "Leap up to 300 units, over cover too, for 110 damage. Makes a 5s arena where you are faster and tougher, and pulls back an enemy who leaves it once",
     grenade: "Throw up to 620 units. Electric field: 118 radius, 12 damage every 0.25s for 3s. Magnetic field: 158 radius, pulls for 1s. Charge recharge 8s",
@@ -533,7 +533,7 @@ const DuelKit = (() => {
     relay: "Take control of your indestructible AI partner. You keep your HP and cooldowns. Only the piloted hull takes hits. Afterwards the partner hunts enemies for 5s",
     pincer: "Send your partner to a point up to 860 units away for 4s. It aims and fires on its own, then hunts enemies for 5s",
     flashover: "Sets all your oil on fire for 4s. 2s speed boost that lays more",
-    rocket: "Rocket for 74 damage with a 110.4-unit splash radius",
+    rocket: "Rocket for 74 damage with a 110-unit splash radius",
     mine: "Hidden mine for 95 damage. Shots pass over it. Up to 3 at once",
     volley: "After 0.25s, fire four homing missiles 75ms apart for 27 damage each",
     siege: "Zooms out over the arena. Place 4 shots that land after 0.5s for 100 damage each",

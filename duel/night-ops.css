@@ -68,7 +68,7 @@ body.inFlow {
     --selected: #3c2b21;
     --surface: #111a21;
     --space: clamp(22px, 5.5vw, 110px);
-    --mono: "Courier New", monospace;
+    --mono: "Barlow Condensed", "Arial Narrow", sans-serif;
     --head: "Barlow Condensed", sans-serif;
   }
   #menuScreens {
@@ -3692,3 +3692,37 @@ body.inFlow {
 }
 #nightOps #paintRack button[aria-pressed=true] { border-color: #ffcf6a; color: #ffda84; }
 #nightOps #paintRack button:hover { border-color: white; }
+
+/* Identity pass: the last native-looking controls and the odd green panel
+   now use the same field, line and signal colours as the rest of the hangar. */
+#nightOps #matchLength {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--muted);
+  font: 700 13px "Barlow Condensed", sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+#nightOps :is(#winTarget, #botLevel) {
+  appearance: none;
+  -webkit-appearance: none;
+  min-width: 64px;
+  padding: 8px 30px 8px 12px;
+  border-radius: 3px;
+  font: 700 16px Barlow, sans-serif;
+  letter-spacing: 0;
+  background:
+    linear-gradient(45deg, transparent 50%, var(--accent) 50%) right 15px center / 5px 5px no-repeat,
+    linear-gradient(-45deg, transparent 50%, var(--accent) 50%) right 10px center / 5px 5px no-repeat,
+    var(--field);
+}
+#nightOps #publicCode {
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 3px;
+}
+#nightOps #ownCode, #nightOps #copyFeedback { color: var(--accent); }
+#nightOps :is(#social button, .seat button, .seatButtons > button:not(.major), #leaveWait) { border-radius: 3px; }
