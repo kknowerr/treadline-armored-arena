@@ -224,10 +224,13 @@ export function drawControl(c, camera, z, theme) {
     const phase = (t + (k % 2) * 8) % 16;
     ring(c, x, y, 44, "#0c1922", 12);
     ring(c, x, y, 39, "#99b3c5", 4);
-    for (let j = -1; j <= 1; j++)
-      line(c, x - 25, y + j * 14, x + 25, y + j * 14, "#112431", 7);
-
-    if (phase > 14) ring(c, x, y, 55 + 6 * Math.sin(8 * t), gold, 5);
+    // A floor grate with many thin slats, so it doesn't read as a menu icon.
+    for (let j = -3; j <= 3; j++) {
+      const half = Math.sqrt(Math.max(0, 33 * 33 - (j * 9) ** 2));
+      line(c, x - half, y + j * 9, x + half, y + j * 9, "#112431", 4);
+    }
+    // The puff warning is white, not the objective gold.
+    if (phase > 14) ring(c, x, y, 55 + 6 * Math.sin(8 * t), "#e8eef2", 5);
   });
   if (!z.stage) (ot ? [map.shops[1]] : map.points).forEach(({ x, y }, i) => zone([x, y], i));
   else {
@@ -378,7 +381,7 @@ export function drawControl(c, camera, z, theme) {
 }
 const rail = document.getElementById("zoneRail");
 const button = document.getElementById("zoneShop");
-let last;
+let last, lastStage;
 export function controlHud(m, self, theme, watching, shortcut) {
   const z = m?.control;
   rail.hidden = !z || !!z.stage;
@@ -391,6 +394,10 @@ export function controlHud(m, self, theme, watching, shortcut) {
     m.phase !== "fight" ||
     !(z.stage === "shop" || DuelMap.atShop(self, z.ot));
   if (button.hidden) button.dataset.open = "";
+  // When the buy phase ends, the shop closes and you're back in control.
+  // Left open, it held every input through gather and the tank looked frozen.
+  if (z?.stage === "gather" && lastStage === "shop") button.dataset.open = "";
+  lastStage = z?.stage;
   if (!z) return;
   button.textContent =
     (shortcut ? "[B] " : "") + "Shop · " + self.credits + " cr";
@@ -468,7 +475,9 @@ export function drawZoneArrows(c, camera, z, w, h) {
     if (sx > -40 && sx < w + 40 && sy > -40 && sy < h + 40) return;
     const cx = w / 2, cy = h / 2, dx = sx - cx, dy = sy - cy,
       k = Math.min((cx - pad) / Math.abs(dx || 1e-6), (cy - pad) / Math.abs(dy || 1e-6)),
-      ax = cx + dx * k, ay = cy + dy * k, angle = Math.atan2(dy, dx),
+      ax = cx + dx * k, angle = Math.atan2(dy, dx),
+      // Keep badges out from under the minimap in the top-right corner.
+      ay = ax > w * 0.78 ? Math.max(cy + dy * k, h * 0.27) : cy + dy * k,
       s = z.states[i], col = colors[s] || [gold, "#cbdbeb"][s - 2] || "#cbdbeb";
     c.save();
     c.translate(ax, ay);
@@ -508,11 +517,47 @@ export function drawYardCues(c, camera, z, players, self, w, h, time) {
     if (!p.alive || p.hidden || p.mule || !p.cargo?.some?.(Boolean)) continue;
     const kinds = p.cargo.map((v, k) => (v > 0 ? k : -1)).filter((k) => k >= 0);
     kinds.forEach((k, n) => {
-      const x = p.x - 14 * (kinds.length - 1) + 28 * n, y = p.y + 44;
-      bevel(c, x - 11, y - 11, 22, 22, 4, "#0a1721");
-      bevel(c, x - 9, y - 9, 18, 18, 3, salvage[k][1]);
-      box(c, x - 9, y - 1, 18, 2, "#0a172188");
+      const x = p.x - 18 * (kinds.length - 1) + 36 * n, y = p.y + 50;
+      light(c, x, y, 30, salvage[k][1]);
+      bevel(c, x - 15, y - 15, 30, 30, 5, "#0a1721");
+      bevel(c, x - 13, y - 13, 26, 26, 4, salvage[k][1]);
+      box(c, x - 13, y - 1, 26, 3, "#0a172188");
     });
+  }
+  // A ghost Mule sits on your depot while you gather. It fills in, part by
+  // part, as the bank grows, so the base shows what the scrap is for.
+  if (z.stage === "gather" && self && z.bank?.[self.team ? 1 : 0]) {
+    const team = self.team ? 1 : 0, b = z.bank[team], f = colors[team],
+      full = [75, 10, 15], parts = b.map((v, i) => Math.max(0, Math.min(1, v / full[i]))),
+      x = team ? 4200 : 800, y = 2500, face = team ? -1 : 1;
+    c.save();
+    c.translate(x, y);
+    c.scale(face, 1);
+    c.globalAlpha = 0.9;
+    // Treads (screws), hull (circuits glow) and armour plates (ingots).
+    for (const side of [-1, 1]) {
+      bevel(c, -95, side * 62 - 16, 190, 32, 8, "#0b1620");
+      bevel(c, -95, side * 62 - 16, 190 * parts[0], 32, 8, salvage[0][1]);
+    }
+    bevel(c, -80, -46, 160, 92, 16, "#0b1620");
+    c.setLineDash([10, 8]);
+    c.lineWidth = 3;
+    c.strokeStyle = f;
+    c.strokeRect(-80, -46, 160, 92);
+    c.setLineDash([]);
+    bevel(c, -72, -38, 144 * parts[2], 76, 12, salvage[2][1] + "cc");
+    c.beginPath();
+    c.arc(10, 0, 26, 0, tau);
+    c.fillStyle = "#0b1620";
+    c.fill();
+    c.globalAlpha = 0.25 + 0.75 * parts[1];
+    c.beginPath();
+    c.arc(10, 0, 18, 0, tau);
+    c.fillStyle = salvage[1][1];
+    c.fill();
+    c.globalAlpha = 0.9;
+    box(c, 10, -7, 90, 14, parts.every((v) => v >= 1) ? f : "#33454f", 4);
+    c.restore();
   }
   const loaded = z.stage === "gather" && self?.alive && self.cargo?.some?.(Boolean);
   const home = { x: self?.team ? 4200 : 800, y: 2500 };

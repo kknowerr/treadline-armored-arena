@@ -207,6 +207,7 @@ test("Relay drones pay once for rocket splash; a rematch resets both builds", ()
   for (const d of r.drones) {
     d.x = a.x + 12;
     d.y = a.y;
+    d.hp = 55; // weak enough for one rocket; the test checks the splash pays once
   }
   action(r, a, { type: "rocket", life: a.life, angle: 0 });
   tick(r, Date.now());

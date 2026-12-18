@@ -745,6 +745,15 @@ sockets.on("connection", (ws, req) => {
       if (room.mode === "scrapyard") Yard.build(room, player, m);
       return;
     }
+    // Scrapyard has no ready-up at the end: the host can start a new match
+    // from the results panel, with the same crew.
+    if (m.type === "yardAgain") {
+      if (room.mode === "scrapyard" && room.control?.stage === "result" && player === hostOf(room)) {
+        resetRound(room, true);
+        refresh(room);
+      }
+      return;
+    }
     if (m.type === "leave") {
       detach(room, player);
       player = null;
@@ -833,7 +842,12 @@ sockets.on("connection", (ws, req) => {
     if (watcher) Tools.unwatch(room, ws);
     if (!player || player.ws !== ws) return;
     player.ws = null;
-    player.expires = Date.now() + grace;
+    // A held seat pauses the match. Three holds in 10 minutes is the limit,
+    // so a losing player can't stall forever by dropping and resuming.
+    const wall = Date.now();
+    player.drops = (player.drops || []).filter((t) => wall - t < 600000);
+    if (room.live) player.drops.push(wall);
+    player.expires = wall + (room.live && player.drops.length > 3 ? 0 : grace);
     if (room.mode === "ffa" && player.alive) {
       // Nobody gets a kill for a dropped connection.
       leaveField(player, 0);

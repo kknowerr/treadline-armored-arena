@@ -183,7 +183,9 @@ const DuelMap = (() => {
       [495, 22, 238, 76],
       [962, 59, 142, 88],
     ].map(world)),
-    west:points([[108,731],[108,864],[278,800],[265,695],[265,905]]),
+    // Every pad sits inside the open lane (y 752-848) between the two pillars
+    // at x 430, so driving straight out never snags a corner.
+    west:points([[108,770],[108,830],[200,800],[278,770],[278,830]]),
   };
   control.walls.unshift(...frame(control.bounds));
   // Scrapyard: a compact arena built around a contested middle. Bases sit far

@@ -246,6 +246,7 @@ export function setupSelection({
   // Escape doesn't throw everyone out of a friends lobby.
   let leaveArmed = 0;
   $("exitFlow").onclick = () => {
+    if (currentMode !== 5 && performance.now() - leaveArmed < 400) return;
     if (currentMode !== 5 && performance.now() - leaveArmed > 2500) {
       leaveArmed = performance.now();
       $("pickStatus").textContent = "Press again to leave the room";
@@ -257,6 +258,7 @@ export function setupSelection({
     }
     leaveArmed = 0;
     close();
+    if ($("pickStatus").textContent.startsWith("Press again")) $("pickStatus").textContent = "";
     if (currentMode !== 5) leave();
   };
   $("skip").onclick = () => {
@@ -435,6 +437,8 @@ export function setupSelection({
     if (flow.hidden || document.querySelector("dialog[open]")) return;
     if (e.key === "Escape") {
       e.preventDefault();
+      // A held Escape repeats; only a fresh press counts.
+      if (e.repeat) return;
       $(reveal.hidden ? "exitFlow" : "skip").click();
       return;
     }

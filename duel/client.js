@@ -1000,11 +1000,9 @@ function showBars(m, self) {
       const [label, bar] = box.children[i].children;
       box.children[i].classList.toggle("out", !p.alive);
       setText(label.firstChild, p.name + " · " + (p.mule?"MULE":p.classId.toUpperCase()));
+      const extra = Math.ceil(p.bonusHp + p.guardHp + p.barrierHp);
       setText(label.lastChild,
-        p.hp +
-        (p.bonusHp + p.guardHp + p.barrierHp ? " +" + (p.bonusHp + p.guardHp + p.barrierHp) : "") +
-        " / " +
-        p.maxHp);
+        Math.ceil(p.hp) + (extra ? " +" + extra : "") + " / " + Math.round(p.maxHp));
       if (bar.max !== p.maxHp) bar.max = p.maxHp;
       if (bar.value !== p.hp) bar.value = p.hp;
     });
@@ -1285,7 +1283,10 @@ function twoStep(button) {
   let armed = 0, label = "";
   return () => {
     const live = latest?.live && latest.phase !== "finished" && !seat?.spectator && !latest.ranked;
-    if (!live || performance.now() - armed < 3000) {
+    // A double-click or double tap is one press: the second must come 0.4 s later.
+    const since = performance.now() - armed;
+    if (live && since < 400) return;
+    if (!live || since < 3000) {
       armed = 0;
       if (label) setText(button, label);
       label = "";
@@ -1309,7 +1310,12 @@ $("leaveMatch").onclick = twoStep($("leaveMatch"));
 $("switchTeam").onclick = () => send({ type: "team" });
 // Back to Tank Select until the match starts.
 $("unlockTank").onclick = () => send({ type: "unlockTank" });
-$("fillBots").onclick = () => send({ type: "bot", fill: true });
+$("fillBots").onclick = () => {
+  send({ type: "bot", fill: true });
+  // Free-for-all: "Play vs bots" also starts the match, as it does in duels.
+  if (latest?.mode === "ffa" && $("fillBots").classList.contains("major") && !$("startMatch").hidden)
+    send({ type: "start" });
+};
 $("startMatch").onclick = () => send({ type: "start" });
 const menu = setupHangar({ settings, enter, send, leave, modeUlt, resuming: !!seat });
 $("options").hidden = true;
@@ -1545,13 +1551,17 @@ function frameCamera(local, elapsed) {
   strikeScale = orbitalScale(strikeScale, wideStrike && deployed(), elapsed,
     $("motion").checked || reduceZoom.matches);
   zoom = (baseZoom + (fit - baseZoom) * overview) * strikeScale;
-  const middle = (tank, arena, size) =>
-    size > 5000 && strikeScale !== 1 ? arena - size / 2 : Math.max(
-      0,
-      Math.min(5000 - size, tank + (arena - tank) * overview - size / 2),
-    );
-  camera.x = middle(local.x, x + w / 2, viewWidth());
-  camera.y = middle(local.y, y + h / 2, viewHeight());
+  // Keep the camera over the arena, with a thin border of the outside, so
+  // the screen never fills with empty void near an edge.
+  const middle = (tank, lo, extent, size) => {
+    const arena = lo + extent / 2;
+    if (size > 5000 && strikeScale !== 1) return arena - size / 2;
+    const pad = 90, least = lo - pad, most = lo + extent + pad - size;
+    if (most < least) return arena - size / 2;
+    return Math.max(least, Math.min(most, tank + (arena - tank) * overview - size / 2));
+  };
+  camera.x = middle(local.x, x, w, viewWidth());
+  camera.y = middle(local.y, y, h, viewHeight());
   const scale = field.width / innerWidth;
   ctx.setTransform(scale * zoom, 0, 0, scale * zoom, 0, 0);
 }
@@ -1595,6 +1605,19 @@ function updateClock(local, serverTime, storm) {
   $("clock").className = danger ? "danger" : storm ? "storm" : left <= 30000 ? "soon" : "";
   setText(big,
     Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0"));
+  // Round wins as pips under the clock: yours in blue on the left, theirs in
+  // red on the right. Relay Hunt also counts the drones still flying.
+  const pips = $("pips"), target = latest.winTarget || 5,
+    foe = latest.players.find((p) => p.team !== local.team);
+  pips.hidden = ffa() || !foe;
+  if (!pips.hidden) {
+    const row = (wins, side) => Array.from({ length: target }, (_, i) =>
+      `<em class="${side}${i < wins ? " won" : ""}"></em>`).join("");
+    const drones = latest.mode === "relay" ? (latest.drones?.length ?? 0) : -1;
+    const html = row(local.wins || 0, "ally") + "<u></u>" + row(foe.wins || 0, "foe") +
+      (drones >= 0 ? `<small>${drones} ${drones === 1 ? "drone" : "drones"} left</small>` : "");
+    if (pips.innerHTML !== html) pips.innerHTML = html;
+  }
   setText(small, !storm
     ? ""
     : danger
@@ -1797,6 +1820,14 @@ document.addEventListener("pointerlockchange", () => {
 });
 // Enter or Space skips the round result card. Capture runs this before chat.
 addEventListener("keydown", (e) => {
+  // In the shop or the post-match picker, Enter means Ready, not chat.
+  if (!$("armory").hidden && $("roundEnd").hidden && (e.code === "Enter" || e.code === "NumpadEnter") &&
+      !e.repeat && !tools.typing() && !settings.dialog.open && !document.activeElement?.matches?.("input, textarea, button")) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (!$("ready").hidden && !$("ready").disabled) $("ready").click();
+    return;
+  }
   if (!$("roundEnd").hidden && (e.code === "Enter" || e.code === "NumpadEnter" || e.code === "Space") &&
       !e.repeat && !tools.typing() && !settings.dialog.open) {
     e.preventDefault();
@@ -2366,7 +2397,7 @@ function render(now, elapsed) {
   $("respawn").hidden = !down;
   if (down) {
     const remaining = latest.control && Math.max(0, Math.ceil((local.respawnAt-latest.control.elapsed)/60));
-    const status = latest.control ? "Respawn in " + remaining + "s"
+    const status = latest.control ? (destroyedBy ? "Destroyed by " + destroyedBy + " · " : "") + "Respawn in " + remaining + "s"
       : watched === local ? "Out this round" : "Watching " + watched.name;
     if ($("respawn").textContent !== status) $("respawn").textContent = status;
   }
@@ -2381,12 +2412,49 @@ function render(now, elapsed) {
       strikeCursor && worldPoint(strikeCursor),
       scene.serverTime,
     );
+  // Relay drones: a gold quad-rotor with a health bar and a "+1" coin, so it
+  // reads as a prize and not as an enemy pet.
   for (const d of latest.drones || []) {
     ctx.save();
     ctx.translate(d.x - camera.x, d.y - camera.y);
-    ctx.rotate(now * 0.002);
-    ctx.fillStyle = "#e3a839";
-    ctx.fillRect(-11, -11, 22, 22);
+    ctx.save();
+    ctx.scale(1, 0.4);
+    ctx.beginPath();
+    ctx.arc(0, 70, 26, 0, Math.PI * 2);
+    ctx.fillStyle = "#0b162055";
+    ctx.fill();
+    ctx.restore();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#0e1a23";
+    for (const a of [0.785, 2.356, 3.927, 5.498]) {
+      const x = Math.cos(a) * 20, y = Math.sin(a) * 20;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(now * 0.03);
+      ctx.fillStyle = "#ffe3a3aa";
+      ctx.fillRect(-11, -1.5, 22, 3);
+      ctx.restore();
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffbf45";
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = "#0e1a23";
+    ctx.font = "700 12px 'Barlow Condensed', sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("+1", 0, 1);
+    const full = d.maxHp || 110;
+    ctx.fillStyle = "#0e1a23";
+    ctx.fillRect(-20, -34, 40, 6);
+    ctx.fillStyle = "#ffbf45";
+    ctx.fillRect(-19, -33, 38 * Math.max(0, Math.min(1, d.hp / full)), 4);
     ctx.restore();
   }
   // The minimap keeps its size when the arena is zoomed out. The overview
@@ -2452,3 +2520,12 @@ function frame(now) {
 }
 connect();
 requestAnimationFrame(frame);
+// The 16-character cap counts code units, so it can cut an emoji in half.
+// Drop a broken last piece: a lone surrogate or a trailing joiner.
+for (const id of ["playerName", "joinName", "profileName"]) {
+  const box = document.getElementById(id);
+  box?.addEventListener("input", () => {
+    const fixed = box.value.replace(/(?:[\ud800-\udbff]|\u200d|\ufe0f\u200d)+$/u, "").replace(/\u200d+$/, "");
+    if (fixed !== box.value) box.value = fixed;
+  });
+}

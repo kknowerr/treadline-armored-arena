@@ -99,7 +99,7 @@ export function setupSettings(clear) {
     prefs.binds[id] = key;
     used.add(key);
   }
-  let capture = null;
+  let capture = null, captureAt = 0;
   const save = () => {
     try {
       localStorage.duelControls = JSON.stringify({ ...prefs, hints: prefs.describe });
@@ -132,7 +132,9 @@ export function setupSettings(clear) {
         b.className = capture === id ? "capturing" : "";
         b.replaceChildren(label, k);
         b.onclick = () => {
+          if (capture === id) return;
           capture = id;
+          captureAt = performance.now();
           refresh();
         };
         return b;
@@ -212,6 +214,13 @@ export function setupSettings(clear) {
     if (capture && !e.target.closest?.("#bindings .capturing")) {
       capture = null;
       refresh();
+      return;
+    }
+    // The click that started listening can't bind itself: ignore the rest
+    // of a double-click and anything in the first 0.3 s.
+    if (capture && (e.detail > 1 || performance.now() - captureAt < 300)) {
+      e.preventDefault();
+      e.stopPropagation();
       return;
     }
     if (capture) {
