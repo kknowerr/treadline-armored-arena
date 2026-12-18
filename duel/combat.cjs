@@ -827,7 +827,9 @@ function resetRound(r, fresh = false) {
           x: 2500,
           y: 2500 + side * 160,
           side,
-          hp: 55,
+          // Sturdy enough that a bot can't clear both before you reach them.
+          hp: 110,
+          maxHp: 110,
           homeY: 2500 + side * 160,
         }))
       : [];

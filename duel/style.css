@@ -2192,7 +2192,7 @@ body:has(#hud:not([hidden])) :is(#hud, #field, #feed, #board) {user-select: none
 /* Round-win pips under the round clock. */
 #clock #pips {display: flex; align-items: center; justify-content: center; gap: 3px; margin-top: 3px; font-style: normal;}
 #clock #pips[hidden] {display: none;}
-#clock #pips em {width: 9px; height: 9px; border-radius: 2px; border: 1.5px solid currentColor; opacity: .55;}
+#clock #pips em {width: 12px; height: 12px; border-radius: 2px; border: 1.5px solid currentColor; opacity: .55;}
 #clock #pips em.ally {color: var(--ally, #4fb3ea);}
 #clock #pips em.foe {color: var(--foe, #ef5f4f);}
 #clock #pips em.won {background: currentColor; opacity: 1;}

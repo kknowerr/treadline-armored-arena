@@ -1000,11 +1000,9 @@ function showBars(m, self) {
       const [label, bar] = box.children[i].children;
       box.children[i].classList.toggle("out", !p.alive);
       setText(label.firstChild, p.name + " · " + (p.mule?"MULE":p.classId.toUpperCase()));
+      const extra = Math.ceil(p.bonusHp + p.guardHp + p.barrierHp);
       setText(label.lastChild,
-        p.hp +
-        (p.bonusHp + p.guardHp + p.barrierHp ? " +" + (p.bonusHp + p.guardHp + p.barrierHp) : "") +
-        " / " +
-        p.maxHp);
+        Math.ceil(p.hp) + (extra ? " +" + extra : "") + " / " + Math.round(p.maxHp));
       if (bar.max !== p.maxHp) bar.max = p.maxHp;
       if (bar.value !== p.hp) bar.value = p.hp;
     });
@@ -2382,7 +2380,7 @@ function render(now, elapsed) {
   $("respawn").hidden = !down;
   if (down) {
     const remaining = latest.control && Math.max(0, Math.ceil((local.respawnAt-latest.control.elapsed)/60));
-    const status = latest.control ? "Respawn in " + remaining + "s"
+    const status = latest.control ? (destroyedBy ? "Destroyed by " + destroyedBy + " · " : "") + "Respawn in " + remaining + "s"
       : watched === local ? "Out this round" : "Watching " + watched.name;
     if ($("respawn").textContent !== status) $("respawn").textContent = status;
   }
@@ -2397,12 +2395,49 @@ function render(now, elapsed) {
       strikeCursor && worldPoint(strikeCursor),
       scene.serverTime,
     );
+  // Relay drones: a gold quad-rotor with a health bar and a "+1" coin, so it
+  // reads as a prize and not as an enemy pet.
   for (const d of latest.drones || []) {
     ctx.save();
     ctx.translate(d.x - camera.x, d.y - camera.y);
-    ctx.rotate(now * 0.002);
-    ctx.fillStyle = "#e3a839";
-    ctx.fillRect(-11, -11, 22, 22);
+    ctx.save();
+    ctx.scale(1, 0.4);
+    ctx.beginPath();
+    ctx.arc(0, 70, 26, 0, Math.PI * 2);
+    ctx.fillStyle = "#0b162055";
+    ctx.fill();
+    ctx.restore();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#0e1a23";
+    for (const a of [0.785, 2.356, 3.927, 5.498]) {
+      const x = Math.cos(a) * 20, y = Math.sin(a) * 20;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(now * 0.03);
+      ctx.fillStyle = "#ffe3a3aa";
+      ctx.fillRect(-11, -1.5, 22, 3);
+      ctx.restore();
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffbf45";
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = "#0e1a23";
+    ctx.font = "700 12px 'Barlow Condensed', sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("+1", 0, 1);
+    const full = d.maxHp || 110;
+    ctx.fillStyle = "#0e1a23";
+    ctx.fillRect(-20, -34, 40, 6);
+    ctx.fillStyle = "#ffbf45";
+    ctx.fillRect(-19, -33, 38 * Math.max(0, Math.min(1, d.hp / full)), 4);
     ctx.restore();
   }
   // The minimap keeps its size when the arena is zoomed out. The overview
