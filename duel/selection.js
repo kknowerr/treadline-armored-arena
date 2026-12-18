@@ -187,7 +187,7 @@ export function setupSelection({
   function draft(m, self) {
     $("tip").textContent = m.lobby && m.lobby.free === 0
       ? "Host upload full · Bot seats still available"
-      : m.ranked ? "Hard bots count toward Elo" : "Arrow keys to browse · Enter to lock in";
+      : m.ranked ? "Matches with bots are unrated" : "Arrow keys to browse · Enter to lock in";
     if (flow.hidden || !reveal.hidden) {
       close();
       open(m, false);

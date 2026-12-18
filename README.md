@@ -15,19 +15,29 @@ The private pilot record stores `ownedPaints`, `paint` and the boolean `supporte
 Under **Friends · Account**, signed-in pilots can queue for 1v1 or 2v2. The
 first open lobby of the chosen size takes each new pilot. Ranked uses random
 arenas and first to five round wins. The host can fill open seats with hard
-bots. There is no bot takeover or direct room-code entry in ranked.
-You can leave the queue freely before lock-in. Resigning or leaving a live
-game forfeits it for the team. A dropped connection keeps its seat for 30
+bots, but a match with any bot is unrated. There is no bot takeover, direct
+room-code entry or spectating in ranked.
+You can leave the queue freely before lock-in. Resigning or leaving before
+either team wins a round ends the match unrated. After that, resigning or
+leaving forfeits it for the team. The same pilots are rated against each
+other at most three times in 24 hours; later matches are unrated. A dropped connection keeps its seat for 30
 seconds. Return with the same account and seat token during that window.
 
 The browser retries automatically when the network returns. **Retry now** skips the current backoff. When two tabs resume the same pilot seat, the newer tab takes control. The older tab stops retrying and offers a return to the hangar without forfeiting the match.
 
-Ratings start at 1000 Elo. K is 32 and 2v2 uses average team ratings, with
-bots fixed at 1000. Every pilot on a team receives the same change. The
+Ratings start at 1000 Elo. K is 32 and 2v2 uses average team ratings. Every pilot on a team receives the same change. The
 latest 50 results appear in the pilot profile. Set `TREADLINE_RATINGS_FILE`
 to choose the private history file. It defaults to `ratings.json` beside an
 explicit friends file or `~/.treadline/ratings.json` otherwise. Use one host
-process per file. Unranked matches never change ratings.
+process per file. Unranked matches never change ratings. Each network can
+create 5 accounts a day (`TREADLINE_ACCOUNTS_PER_DAY`).
+
+### Open rooms
+
+A room that never starts closes after 10 minutes while only one pilot is in
+it (`TREADLINE_LOBBY_MINUTES`). Each network can hold 6 rooms that haven't
+started (`TREADLINE_LOBBIES_PER_ADDRESS`). Behind the Cloudflare tunnel the
+host reads the visitor's address from `CF-Connecting-IP`.
 
 ### Hangar
 

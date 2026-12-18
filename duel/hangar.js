@@ -465,7 +465,7 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
  <div class="row"><b>Scrapyard · Mule</b><p>Keep driving through pushes, pulls, swaps, stuns and roots. The Mule still takes damage.</p></div>
  <div class="row"><b>Sapper and Mirage return</b><p>Sapper takes 10% less damage near a friendly Rampart they built. Mirage’s Decoy bursts for 60 damage on hit or expiry. The first shot from Fade hits 40% harder.</p></div>
  <div class="row"><b>Training drills</b><p>Pick a tank in the Training panel and start its drill. Sign in to keep your checkmarks across devices.</p></div>
- <div class="row"><b>Ranked duels</b><p>Open Friends · Account to queue for 1v1 or 2v2. Ratings start at 1000. Hard bots count toward Elo. Leaving a live ranked match forfeits it for your team.</p></div>
+ <div class="row"><b>Ranked duels</b><p>Open Friends · Account to queue for 1v1 or 2v2. Ratings start at 1000. Matches with bots, matches that end before a round is decided, and a fourth match against the same pilots in a day are unrated. Leaving after a round is decided forfeits it for your team.</p></div>
  <div class="row"><b>Two larger arenas</b><p>Play 4v4, 5v5 or 6v6 on Depot. Race to 25 kills on Freight in FFA 16. Press F3 during a match to see incoming data use.</p></div>
  <div class="row"><b>Artillery · Saturation</b><p>Mines deal 95 damage. Chain blasts within 3s for up to 30% more damage. Watch the four marks under your target.</p></div>
  <div class="row"><b>Defensive gear</b><p>Reactive Armor halves hits of 40 or more every 8s. Sprint Drive and Smash &amp; Dash add 6% movement speed above half health.</p></div>

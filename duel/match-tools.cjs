@@ -138,6 +138,8 @@ function settle(room, now, effects) {
 // side what it can't see for itself.
 function watch(room, ws, m) {
   if (room.mode === "training") return "Training rooms can't be watched.";
+  // A spectator could follow the enemy's view and call out positions.
+  if (room.ranked) return "Ranked matches can't be watched.";
   room.spectators ||= [];
   if (room.spectators.length >= SPECTATORS) return "This room already has " + SPECTATORS + " spectators.";
   const s = { id: "watch-" + randomUUID(), ws, name: clean(m.name).slice(0, 18) || "Spectator", spectator: true, follow: null };
