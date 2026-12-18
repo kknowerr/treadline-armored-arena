@@ -1034,7 +1034,7 @@ function showWaiting(m, self) {
     open = size - m.players.length,
     mine = m.players.filter((p) => p.team === self.team).length,
     isHost = m.host === seat.id && !m.live && !seat.spectator,
-    seats = isHost && m.mode !== "relay" ? hostSeats : null;
+    seats = isHost ? hostSeats : null;
   const capacity = $("roomCapacity");
   capacity.hidden = !m.lobby;
   if (m.lobby) {

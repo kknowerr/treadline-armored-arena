@@ -430,7 +430,7 @@ function botCommand(room, player, m) {
   if (
     room.live ||
     player !== hostOf(room) ||
-    ["relay", "training"].includes(room.mode)
+    room.mode === "training"
   )
     return;
   if (m.type === "start") {

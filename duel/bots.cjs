@@ -580,7 +580,7 @@ function drive(r, p, now) {
     // A Warden turns its beam on a hurt teammate unless an enemy is in reach.
     mate = p.classId === "warden" ? patient(r, p, t, now) : null,
     // Drones first: the Hive's own, or any that come close.
-    pest = !mate && t ? drone(r, p, t, now) : null,
+    pest = (!mate && t ? drone(r, p, t, now) : null) || (!mate ? relayDrone(r, p, t, now) : null),
     artillery = p.classId === "artillery",
     // Beams and flames land at once, so there is nothing to lead.
     speed = p.firepowerUntil > now ? 1000 : Kit.classes[p.classId].bulletSpeed || Infinity,
@@ -628,6 +628,11 @@ function drive(r, p, now) {
       }
       mind.heading = gap(p,dest)<32 ? null : toward(p,waypoint(p,dest));
     }
+    // Relay Hunt: with no enemy in sight, go after the nearest relay drone.
+    else if (r.mode === "relay" && !mind.target && r.drones?.length) {
+      const prey = [...r.drones].sort((a, b) => gap(p, a) - gap(p, b))[0];
+      mind.heading = gap(p, prey) < 160 ? null : toward(p, waypoint(p, prey));
+    }
     else if (mate && gap(p, mate) > 120) mind.heading = toward(p, waypoint(p, mate));
     // With nobody to heal, a Warden keeps close to the nearest teammate.
     else if (p.classId === "warden" && !mate) {
@@ -654,7 +659,7 @@ function drive(r, p, now) {
     }
   }
   // A hidden Mirage creeps in short bursts so it doesn't shimmer.
-  const creep = (r.control && mind.heading===null) || p.fadeUntil > now && (!t || d > 220) && (now / 150) % 5 >= 2;
+  const creep = (r.control && mind.heading===null) || (r.mode === "relay" && !t && mind.heading===null) || p.fadeUntil > now && (!t || d > 220) && (now / 150) % 5 >= 2;
   p.queue = [
     {
       seq: p.lastProcessedInput + 1,
@@ -690,6 +695,14 @@ function drone(r, p, t, now) {
       .filter((x) => (x.owner === t.id ? gap(p, x) < range : gap(p, x) < 260) && open(p, x))
       .sort((a, b) => gap(p, a) - gap(p, b))[0] || null
   );
+}
+// Relay Hunt drones: shoot one that is close, or any in reach when no enemy is.
+function relayDrone(r, p, t, now) {
+  if (r.mode !== "relay" || !r.drones?.length) return null;
+  const range = t ? 300 : Math.min(reach(p, now), 520);
+  return r.drones
+    .filter((x) => gap(p, x) < range && open(p, x))
+    .sort((a, b) => gap(p, a) - gap(p, b))[0] || null;
 }
 // The most hurt teammate in the open nearby, while no enemy is in beam reach
 // or the teammate is in real trouble.
