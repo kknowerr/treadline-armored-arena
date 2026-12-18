@@ -81,8 +81,11 @@ function environment(r, now) {
 }
 function restore(r, p, respawn) {
   const { items, credits, kills, deaths, matchStats } = p;
-  respawn(p, { items, credits, kills, deaths, matchStats }, r.map);
+  // Two seconds of spawn protection, as in free-for-all. Attacking ends it.
+  const spawnProtectedUntil = (r.combatTime ?? Date.now()) + SPAWN_GUARD;
+  respawn(p, { items, credits, kills, deaths, matchStats, spawnProtectedUntil }, r.map);
 }
+const SPAWN_GUARD = 2000;
 function overtime(r, respawn) {
   const z = r.control;
   Object.assign(z, {

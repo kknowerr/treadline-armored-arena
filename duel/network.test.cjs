@@ -4816,6 +4816,9 @@ test("Control Zones shared shops, kill pay, persistent gear and capped respawns"
   assert.ok(a.alive);
   assert.deepEqual(a.items,["treads"]);
   assert.equal(a.deaths,1);
+  assert.equal(a.spawnProtectedUntil-r.combatTime,2000,"zone respawns get a 2 s spawn guard");
+  applyDamage(r,a,50,0,0,false,{by:b,now:r.combatTime+500});
+  assert.equal(a.hp,a.maxHp);
   z.elapsed=60*60*14;
   applyDamage(r,a,10000,0,0,false,{by:b});
   assert.equal(a.respawnAt-z.elapsed,900);
