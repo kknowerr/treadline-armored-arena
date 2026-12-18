@@ -1200,10 +1200,10 @@ function showRoundEnd(m, self, now) {
       "You destroyed " + self.kills + " and were destroyed " +
       (self.deaths === 1 ? "once" : self.deaths + " times");
   }
-  if(m.control)$("roundScore").textContent=m.control.ot?"Overtime · Center":m.control.scores.map(s=>Math.floor(s[0]+s[1])+"%").join(" – ");
+  if(m.control&&!m.control.stage)$("roundScore").textContent=m.control.ot?"Overtime · Center":m.control.scores.map(s=>Math.floor(s[0]+s[1])+"%").join(" – ");
   if (m.control && finished) {
     $("roundResult").textContent = won ? "Victory" : "Defeat";
-    $("roundPay").textContent = "Control Zones  /  Switchyard";
+    $("roundPay").textContent = m.control.stage ? "Scrapyard  /  Foundry" : "Control Zones  /  Switchyard";
   }
   if (finished && !m.control) {
     $("roundPay").textContent = m.mode === "ffa" ? "Free-for-all" :
