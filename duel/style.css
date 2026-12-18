@@ -1709,6 +1709,7 @@ body.watching #touch {
   font:700 clamp(13px,2.2vh,18px) "Barlow Condensed",sans-serif;
   letter-spacing:.16em;-webkit-text-stroke:0;
 }
+#hud #countdown.zoneStart.yardStart::before {content:"SCRAPYARD";}
 #hud #countdown.zoneStart::after {
   position:absolute;inset:auto 0 0;margin:0;width:100%;height:3px;
   transform:none;background:linear-gradient(90deg,transparent,#ffba61,transparent);
@@ -2156,3 +2157,35 @@ body:not(.touch) #chatOpen { display: none; }
 .ability span {font: 700 10px/1 "Barlow Condensed", sans-serif; letter-spacing: .06em; text-transform: uppercase;}
 .ability b, .ability.cooling b {font-family: "Barlow Condensed", sans-serif; font-weight: 700;}
 .ability.active {border-color: #fff; box-shadow: 0 0 0 3px var(--signal);}
+
+/* Dragging to aim must never highlight HUD text on desktop either. */
+body:has(#hud:not([hidden])) :is(#hud, #field, #feed, #board) {user-select: none; -webkit-user-select: none;}
+/* Sideways phones: put the result and standings beside the shop so the item
+   grid is on screen without scrolling past the scoreboard. */
+@media (orientation: landscape) and (max-height: 500px) {
+  #armory .card {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr);
+    grid-auto-flow: dense;
+    column-gap: 14px;
+    align-content: start;
+    width: min(980px, 100%);
+  }
+  #armory .card > * {grid-column: 1;}
+  #armory .card > :is(#tankPage, #shopPage) {grid-column: 2; grid-row: 1 / span 9; margin: 0;}
+  #armory .card > .shopActions {grid-column: 1 / -1;}
+  #armory #result {font-size: 22px;}
+  #armory #shopPage #shelf {max-height: 38svh; grid-template-columns: repeat(2, minmax(0, 1fr));}
+  #armory #itemDetail {min-height: 0; padding: 8px;}
+  #armory #standings {font-size: 12px; display: block; max-height: 34svh; overflow: auto;}
+  #armory #standings:is([hidden]) {display: none;}
+  /* Tank/Shop toggle first so the bottom action bar never covers it. */
+  #armory .card > #loadoutPages {order: -1; margin: 0 0 6px;}
+}
+/* Phone controls step back when idle so enemies and pickups show through. */
+.stick:not(.held) {opacity: 0.5;}
+#touchButtons .ability:not(.active):not(:active) {opacity: 0.78;}
+@media (orientation: landscape) and (max-height: 500px) {
+  /* The slim post-death card has no second column. */
+  #armory[data-page="none"] .card {grid-template-columns: minmax(0, 1fr); width: min(560px, 100%);}
+}

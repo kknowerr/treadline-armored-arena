@@ -60,7 +60,7 @@ export function setupMatchTools({ send, seat, latest, playing }) {
   });
   input.addEventListener("keyup", (e) => e.stopPropagation());
   addEventListener("keydown", (e) => {
-    if (e.code !== "Enter" || !box.hidden || e.repeat || !playing()) return;
+    if (e.code !== "Enter" || !box.hidden || e.repeat || e.defaultPrevented || !playing()) return;
     if (document.querySelector("dialog[open]")) return;
     const active = document.activeElement;
     if (active && active !== document.body && active.id !== "field" && !document.pointerLockElement) return;

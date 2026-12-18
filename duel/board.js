@@ -41,6 +41,8 @@ const honors = [
 ];
 const pilotLabel = p => p.supporter ? "★ " + p.name : p.name;
 const value = (player, key) => player.matchStats?.[key] ?? player[key] ?? 0;
+// Stats add up fractional damage and healing. Show whole numbers.
+const shown = (n) => (Number.isFinite(n) ? Math.round(n) : n);
 function element(tag, text) {
   const node = document.createElement(tag);
   node.textContent = text;
@@ -60,7 +62,7 @@ export function matchReport(box, players, self, finished) {
   for (const p of sorted) {
     const row = body.insertRow();
     row.className = p.id === self.id ? "self" : p.team === self.team ? "ally" : "rival";
-    for (const [,key] of columns) row.insertCell().textContent = key ? value(p,key) : pilotLabel(p) + (p.id === self.id ? " · You" : "");
+    for (const [,key] of columns) row.insertCell().textContent = key ? shown(value(p,key)) : pilotLabel(p) + (p.id === self.id ? " · You" : "");
   }
   const scroll = document.createElement("div");
   scroll.className = "tableScroll"; scroll.append(table);
@@ -79,7 +81,7 @@ export function matchReport(box, players, self, finished) {
     if (!max) continue;
     const leaders = sorted.filter(p=>value(p,key)===max);
     leaders.forEach(p=>recognized.add(p.id));
-    card(name,leaders.map(p=>p.name),max+" "+unit);
+    card(name,leaders.map(p=>p.name),shown(max)+" "+unit);
   }
   const rest = sorted.filter(p=>!recognized.has(p.id));
   if (rest.length) card("Garbage Can on Wheels",rest.map(p=>p.name),"No category leads");

@@ -469,6 +469,35 @@ export function drawCombatEvents(ctx, events, s) {
         ctx.restore();
       }
     }
+    // Hit-direction marker: a red arc on your own tank, on the side the hit
+    // landed. It uses only the impact point, so it never reveals a hidden shooter.
+    if (e.type === "damage" && e.id === s.localId && age < 900) {
+      const me = s.players.find((p) => p.id === e.id);
+      const dx = e.x - me?.x, dy = e.y - me?.y;
+      if (me && Math.hypot(dx, dy) > 4) {
+        const angle = Math.atan2(dy, dx), width = Math.min(0.9, 0.35 + e.amount / 120);
+        ctx.save();
+        ctx.translate(me.x - s.camera.x, me.y - s.camera.y);
+        ctx.globalAlpha = Math.min(1, (900 - age) / 300);
+        ctx.lineCap = "round";
+        ctx.lineWidth = 9;
+        ctx.strokeStyle = "#0b1218";
+        ctx.beginPath();
+        ctx.arc(0, 0, 64, angle - width / 2, angle + width / 2);
+        ctx.stroke();
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = e.shield ? "#68eaff" : "#ef5f4f";
+        ctx.stroke();
+        ctx.rotate(angle);
+        ctx.fillStyle = ctx.strokeStyle;
+        ctx.beginPath();
+        ctx.moveTo(78, 0);
+        ctx.lineTo(69, -6);
+        ctx.lineTo(69, 6);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
     if (e.type === "damage" && age < 620) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, (620 - age) / 200);

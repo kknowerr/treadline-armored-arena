@@ -4816,6 +4816,9 @@ test("Control Zones shared shops, kill pay, persistent gear and capped respawns"
   assert.ok(a.alive);
   assert.deepEqual(a.items,["treads"]);
   assert.equal(a.deaths,1);
+  assert.equal(a.spawnProtectedUntil-r.combatTime,2000,"zone respawns get a 2 s spawn guard");
+  applyDamage(r,a,50,0,0,false,{by:b,now:r.combatTime+500});
+  assert.equal(a.hp,a.maxHp);
   z.elapsed=60*60*14;
   applyDamage(r,a,10000,0,0,false,{by:b});
   assert.equal(a.respawnAt-z.elapsed,900);
@@ -6229,4 +6232,31 @@ test("wrong room codes are limited per address", { timeout: 15000 }, async t => 
   scanner.error = null;
   scanner.send({ type: "join", code: host.joined.code });
   await scanner.until((c) => c.error?.detail.includes("Too many wrong room codes"));
+});
+
+test("Relay Hunt bots hunt the relay drones when no enemy is in sight", () => {
+  const Bots = require("./bots.cjs"),
+    real = Date.now;
+  let clock = real();
+  Date.now = () => clock;
+  try {
+    const a = makePlayer(null, "soldier", 0),
+      b = makePlayer(null, "gunner", 1);
+    a.bot = b.bot = true;
+    const r = { started: true, live: true, mode: "relay", players: new Map([[a.id, a], [b.id, b]]) };
+    resetRound(r, true);
+    r.startsAt = 0;
+    // The enemy sits far away and out of the fight, so only drones remain.
+    b.alive = false;
+    const startCredits = a.credits;
+    for (let i = 0; i < 60 * 40 && r.drones.length; i++) {
+      clock += 1000 / 60;
+      Bots.step(r, clock);
+      tick(r, clock);
+    }
+    assert.equal(r.drones.length, 0, "bot cleared the relay drones");
+    assert.ok(a.credits > startCredits);
+  } finally {
+    Date.now = real;
+  }
 });

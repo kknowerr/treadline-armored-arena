@@ -1,5 +1,5 @@
 import { orbitalScale } from "./orbital-camera.js";
-import {controlHud,drawControl} from "./control.js";
+import {controlHud,drawControl,drawZoneArrows,drawYardCues} from "./control.js";
 import { drawFlightTrail } from "./renderers/projectiles.js";
 import { pingLabel, networkClock, gapHistory, snapshotGate, firstFlight, movementShare, launchLength } from "./network-clock.js";
 import { insignia, itemMarks } from "./armory-icons.js";
@@ -748,10 +748,14 @@ function announceDeath(m, now) {
   // a later snapshot to backfill it, even if that tank becomes visible.
   if (out?.alive && !out.hidden && Number.isFinite(out.x) && Number.isFinite(out.y))
     Object.assign(m, { x: out.x, y: out.y, angle: out.bodyAngle, classId: out.classId });
+  // Remember who got you, so the round card can say it in every mode.
+  if (m.id === seat.id)
+    destroyedBy = by && by.id !== seat.id
+      ? by.name + (by.classId ? " · " + by.classId[0].toUpperCase() + by.classId.slice(1) : "")
+      : "";
   if (!ffa()) return play(out?.team === myTeam() ? "death" : "kill");
   if (m.id === seat.id) play("death");
   else if (m.by === seat.id) play("kill");
-  if (m.id === seat.id) destroyedBy = by?.name || "";
   feed.push({ by, out, until: now + 5000 });
 }
 let destroyedBy = "",
@@ -917,6 +921,11 @@ function updateState(m, now) {
   }
   if (Math.hypot(smoothX, smoothY) > 90) smoothX = smoothY = 0;
   predicted = next;
+  // A fire button held through the intro or countdown starts firing as soon
+  // as the round goes live, with no need to release and click again.
+  if (m.phase === "fight" && (reset || latest?.phase !== "fight") && !touch.on && !seat.spectator &&
+      [...heldButtons].some((code) => settings.action(code) === "fire"))
+    fire = true;
   if (m.phase !== "fight" && latest?.phase !== m.phase) {
     stopInput();
     if (document.pointerLockElement) document.exitPointerLock();
@@ -1025,7 +1034,7 @@ function showWaiting(m, self) {
     open = size - m.players.length,
     mine = m.players.filter((p) => p.team === self.team).length,
     isHost = m.host === seat.id && !m.live && !seat.spectator,
-    seats = isHost && m.mode !== "relay" ? hostSeats : null;
+    seats = isHost ? hostSeats : null;
   const capacity = $("roomCapacity");
   capacity.hidden = !m.lobby;
   if (m.lobby) {
@@ -1036,6 +1045,11 @@ function showWaiting(m, self) {
   }
   $("botLevelRow").hidden = !seats || !!m.ranked;
   $("fillBots").hidden = !seats || open < 1;
+  // Alone in the room: the bot button is the main action, not the invite link.
+  const alone = !!seats && open >= 1 && m.players.every((p) => p.bot || p.id === seat.id);
+  $("fillBots").classList.toggle("major", alone);
+  $("fillBots").textContent = alone ? "Play vs bots" : "Fill with bots";
+  $("copy").classList.toggle("major", !alone);
   $("startMatch").hidden = !isHost || m.mode !== "ffa";
   const picking = m.players.some((p) => p.choosing);
   $("unlockTank").hidden = m.live || seat.spectator || m.mode === "training" || self.choosing;
@@ -1177,6 +1191,8 @@ function showRoundEnd(m, self, now) {
   $("roundPay").textContent = finished
     ? ""
     : "+" + DuelKit.roundCredits(m.round, self.lossStreak) + " credits";
+  if (!won && !finished && !self.alive && destroyedBy && m.mode !== "ffa")
+    $("roundPay").textContent = "Destroyed by " + destroyedBy + "  ·  " + $("roundPay").textContent;
   if (m.mode === "ffa") {
     $("roundResult").textContent = won ? "You win" : DuelKit.ordinal(place) + " place";
     $("roundScore").textContent =
@@ -1184,10 +1200,10 @@ function showRoundEnd(m, self, now) {
       "You destroyed " + self.kills + " and were destroyed " +
       (self.deaths === 1 ? "once" : self.deaths + " times");
   }
-  if(m.control)$("roundScore").textContent=m.control.ot?"Overtime · Center":m.control.scores.map(s=>Math.floor(s[0]+s[1])+"%").join(" – ");
+  if(m.control&&!m.control.stage)$("roundScore").textContent=m.control.ot?"Overtime · Center":m.control.scores.map(s=>Math.floor(s[0]+s[1])+"%").join(" – ");
   if (m.control && finished) {
     $("roundResult").textContent = won ? "Victory" : "Defeat";
-    $("roundPay").textContent = "Control Zones  /  Switchyard";
+    $("roundPay").textContent = m.control.stage ? "Scrapyard  /  Foundry" : "Control Zones  /  Switchyard";
   }
   if (finished && !m.control) {
     $("roundPay").textContent = m.mode === "ffa" ? "Free-for-all" :
@@ -1263,11 +1279,33 @@ function leave() {
   $("status").textContent = "";
   buttons();
 }
-$("leaveWait").onclick =
-  $("leaveGame").onclick =
-  $("leaveTurn").onclick =
-    leave;
-$("leaveMatch").onclick = leave;
+// Leaving a live match takes a second press within 3 seconds. Ranked keeps
+// its own confirm because it also forfeits.
+function twoStep(button) {
+  let armed = 0, label = "";
+  return () => {
+    const live = latest?.live && latest.phase !== "finished" && !seat?.spectator && !latest.ranked;
+    if (!live || performance.now() - armed < 3000) {
+      armed = 0;
+      if (label) setText(button, label);
+      label = "";
+      return leave();
+    }
+    armed = performance.now();
+    label = button.textContent;
+    setText(button, "Press again to leave");
+    setTimeout(() => {
+      if (label && performance.now() - armed >= 3000) {
+        setText(button, label);
+        label = "";
+      }
+    }, 3100);
+  };
+}
+$("leaveWait").onclick = leave;
+$("leaveGame").onclick = twoStep($("leaveGame"));
+$("leaveTurn").onclick = twoStep($("leaveTurn"));
+$("leaveMatch").onclick = twoStep($("leaveMatch"));
 $("switchTeam").onclick = () => send({ type: "team" });
 // Back to Tank Select until the match starts.
 $("unlockTank").onclick = () => send({ type: "unlockTank" });
@@ -1430,6 +1468,10 @@ function aimAtMouse() {
   aimX = 36 * Math.cos(aim);
   aimY = 36 * Math.sin(aim);
 }
+const heldButtons = new Set();
+addEventListener("mousedown", (e) => heldButtons.add("Mouse" + e.button), true);
+addEventListener("mouseup", (e) => heldButtons.delete("Mouse" + e.button), true);
+addEventListener("blur", () => heldButtons.clear());
 addEventListener("mouseup", (e) => release("Mouse" + e.button));
 addEventListener("blur", stopInput);
 document.addEventListener("visibilitychange", () => {
@@ -1519,6 +1561,7 @@ function updateCountdown(serverTime) {
     intro = menu.countdown(latest, seat, wait);
   $("countdown").hidden = !show || intro;
   $("countdown").classList.toggle("zoneStart", !!latest.control && wait <= 3000);
+  $("countdown").classList.toggle("yardStart", !!latest.control?.stage && wait <= 3000);
   $("countdown").classList.toggle("go", wait <= 0);
   if (show) {
     const label = wait > 3000 ? "Get ready" : wait > 0 ? String(Math.ceil(wait / 1000)) : latest.control ? (!latest.control.stage ? "Capture" : latest.control.rig ? "Assault" : "Gather") : "Fight";
@@ -1752,6 +1795,15 @@ document.addEventListener("pointerlockchange", () => {
     settings.open();
   wasLocked = locked;
 });
+// Enter or Space skips the round result card. Capture runs this before chat.
+addEventListener("keydown", (e) => {
+  if (!$("roundEnd").hidden && (e.code === "Enter" || e.code === "NumpadEnter" || e.code === "Space") &&
+      !e.repeat && !tools.typing() && !settings.dialog.open) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    $("roundSkip").click();
+  }
+}, true);
 addEventListener("keydown", (e) => {
   if (started && !$("zoneShop").hidden && e.code === "KeyB" &&
       !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && !tools.typing() &&
@@ -2180,6 +2232,8 @@ function render(now, elapsed) {
     ctx.restore();
   }
   drawCombatEvents(ctx, events, scene);
+  drawZoneArrows(ctx, camera, latest.control, viewWidth(), viewHeight());
+  drawYardCues(ctx, camera, latest.control, players, local, viewWidth(), viewHeight(), now);
   events = events.filter((e) => now - e.start < 1500);
   drawSight(local, now);
   drawReticle(local);

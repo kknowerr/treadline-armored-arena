@@ -456,3 +456,101 @@ export function controlHud(m, self, theme, watching, shortcut) {
       "</div>";
   });
 }
+// Edge arrows for zones that are off screen, in the zone's current colour,
+// so the way from spawn to A and B is clear without the minimap.
+export function drawZoneArrows(c, camera, z, w, h) {
+  if (!z || z.stage) return;
+  const map = DuelMap.zoneLayout(DuelMap.name),
+    points = z.ot ? [map.shops[1]] : map.points,
+    pad = 46;
+  points.forEach(({ x, y }, i) => {
+    const sx = x - camera.x, sy = y - camera.y;
+    if (sx > -40 && sx < w + 40 && sy > -40 && sy < h + 40) return;
+    const cx = w / 2, cy = h / 2, dx = sx - cx, dy = sy - cy,
+      k = Math.min((cx - pad) / Math.abs(dx || 1e-6), (cy - pad) / Math.abs(dy || 1e-6)),
+      ax = cx + dx * k, ay = cy + dy * k, angle = Math.atan2(dy, dx),
+      s = z.states[i], col = colors[s] || [gold, "#cbdbeb"][s - 2] || "#cbdbeb";
+    c.save();
+    c.translate(ax, ay);
+    c.beginPath();
+    c.arc(0, 0, 22, 0, tau);
+    c.fillStyle = "#0b1620e6";
+    c.fill();
+    c.lineWidth = 3;
+    c.strokeStyle = col;
+    c.stroke();
+    c.save();
+    c.rotate(angle);
+    c.beginPath();
+    c.moveTo(34, 0);
+    c.lineTo(24, -9);
+    c.lineTo(24, 9);
+    c.closePath();
+    c.fillStyle = col;
+    c.fill();
+    c.restore();
+    c.fillStyle = col;
+    c.font = "700 22px 'Barlow Condensed', sans-serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(z.ot ? "OT" : i ? "B" : "A", 0, 1);
+    c.restore();
+  });
+}
+// Scrapyard cues: crates on any tank that carries salvage, and, while you
+// carry some, a pulsing home depot with an edge arrow when it is off screen.
+export function drawYardCues(c, camera, z, players, self, w, h, time) {
+  if (!z || !z.stage) return;
+  const t = time / 1000;
+  c.save();
+  c.translate(-camera.x, -camera.y);
+  for (const p of players) {
+    if (!p.alive || p.hidden || p.mule || !p.cargo?.some?.(Boolean)) continue;
+    const kinds = p.cargo.map((v, k) => (v > 0 ? k : -1)).filter((k) => k >= 0);
+    kinds.forEach((k, n) => {
+      const x = p.x - 14 * (kinds.length - 1) + 28 * n, y = p.y + 44;
+      bevel(c, x - 11, y - 11, 22, 22, 4, "#0a1721");
+      bevel(c, x - 9, y - 9, 18, 18, 3, salvage[k][1]);
+      box(c, x - 9, y - 1, 18, 2, "#0a172188");
+    });
+  }
+  const loaded = z.stage === "gather" && self?.alive && self.cargo?.some?.(Boolean);
+  const home = { x: self?.team ? 4200 : 800, y: 2500 };
+  if (loaded) {
+    const f = colors[self.team ? 1 : 0], pulse = 0.5 + 0.5 * Math.sin(t * 5);
+    c.globalAlpha = 0.35 + 0.4 * pulse;
+    ring(c, home.x, home.y, 250 + 30 * pulse, f, 8);
+    c.globalAlpha = 1;
+    stencil(c, "BRING IT HOME", home.x, home.y - 350, 44, f);
+  }
+  c.restore();
+  if (!loaded) return;
+  const sx = home.x - camera.x, sy = home.y - camera.y;
+  if (sx > 0 && sx < w && sy > 0 && sy < h) return;
+  const cx = w / 2, cy = h / 2, dx = sx - cx, dy = sy - cy, pad = 46,
+    k = Math.min((cx - pad) / Math.abs(dx || 1e-6), (cy - pad) / Math.abs(dy || 1e-6)),
+    f = colors[self.team ? 1 : 0];
+  c.save();
+  c.translate(cx + dx * k, cy + dy * k);
+  c.beginPath();
+  c.arc(0, 0, 22, 0, tau);
+  c.fillStyle = "#0b1620e6";
+  c.fill();
+  c.lineWidth = 3;
+  c.strokeStyle = f;
+  c.stroke();
+  c.rotate(Math.atan2(dy, dx));
+  c.beginPath();
+  c.moveTo(34, 0);
+  c.lineTo(24, -9);
+  c.lineTo(24, 9);
+  c.closePath();
+  c.fillStyle = f;
+  c.fill();
+  c.rotate(-Math.atan2(dy, dx));
+  c.font = "700 15px 'Barlow Condensed', sans-serif";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillText("HOME", 0, 1);
+  c.restore();
+}

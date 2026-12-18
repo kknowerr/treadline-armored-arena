@@ -242,7 +242,20 @@ export function setupSelection({
       cueSound("chassis");
     } else $("pickStatus").textContent = "Connection interrupted. Try again.";
   };
+  // Leaving the room from here takes a second press, so a stray click or
+  // Escape doesn't throw everyone out of a friends lobby.
+  let leaveArmed = 0;
   $("exitFlow").onclick = () => {
+    if (currentMode !== 5 && performance.now() - leaveArmed > 2500) {
+      leaveArmed = performance.now();
+      $("pickStatus").textContent = "Press again to leave the room";
+      setTimeout(() => {
+        if (performance.now() - leaveArmed >= 2500 && $("pickStatus").textContent.startsWith("Press again"))
+          $("pickStatus").textContent = "";
+      }, 2600);
+      return;
+    }
+    leaveArmed = 0;
     close();
     if (currentMode !== 5) leave();
   };
@@ -360,6 +373,7 @@ export function setupSelection({
   }
   // The server owns the clock. Reconnects and spectators use the remaining
   // interval, never a second local countdown. Leave time to see the arena.
+  let shownLineup = "";
   function countdown(m, seat, wait) {
     if (m.phase !== "fight" || m.training || m.round !== 1 || wait <= (m.control ? 3000 : 1000)) {
       if (!reveal.hidden) close();
@@ -367,6 +381,13 @@ export function setupSelection({
       return false;
     }
     if (skip) return false;
+    // A rematch with the same pilots and tanks skips the lineup intro.
+    const key = m.mode + "|" + m.players.map((p) => p.id + ":" + p.classId).sort().join(",");
+    if (reveal.hidden && key === shownLineup) {
+      skip = true;
+      return false;
+    }
+    shownLineup = key;
     const ffa = m.mode === "ffa",
       t = max(0, (ffa ? 3 : 6) - wait / 1000);
     if (reveal.hidden) {
@@ -415,6 +436,12 @@ export function setupSelection({
     if (e.key === "Escape") {
       e.preventDefault();
       $(reveal.hidden ? "exitFlow" : "skip").click();
+      return;
+    }
+    // Enter or Space skips the intro too.
+    if (!reveal.hidden && (e.code === "Enter" || e.code === "NumpadEnter" || e.code === "Space") && !e.repeat) {
+      e.preventDefault();
+      $("skip").click();
       return;
     }
     if (!reveal.hidden || e.altKey || e.metaKey || e.ctrlKey) return;
