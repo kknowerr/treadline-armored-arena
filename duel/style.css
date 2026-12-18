@@ -2185,3 +2185,7 @@ body:has(#hud:not([hidden])) :is(#hud, #field, #feed, #board) {user-select: none
 /* Phone controls step back when idle so enemies and pickups show through. */
 .stick:not(.held) {opacity: 0.5;}
 #touchButtons .ability:not(.active):not(:active) {opacity: 0.78;}
+@media (orientation: landscape) and (max-height: 500px) {
+  /* The slim post-death card has no second column. */
+  #armory[data-page="none"] .card {grid-template-columns: minmax(0, 1fr); width: min(560px, 100%);}
+}

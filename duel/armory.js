@@ -77,7 +77,9 @@ export function showArmory(state, self, send, destroyedBy) {
   }
   const $ = (id) => document.getElementById(id);
   if (panel.hidden || finished) {
-    panel.dataset.page = finished ? "tank" : "shop";
+    // After a free-for-all death, open slim: result, standings and Return.
+    // The shop and tank pages wait behind their buttons.
+    panel.dataset.page = finished ? "tank" : out ? "none" : "shop";
     panel.dataset.selection = "";
     $("receipt").hidden = true;
     panel.querySelector(".card").scrollTop = 0;
@@ -133,9 +135,9 @@ export function showArmory(state, self, send, destroyedBy) {
   function page(name) {
     panel.dataset.page = name;
     const shop = name === "shop";
-    $("tankPage").hidden = shop;
+    $("tankPage").hidden = name !== "tank";
     $("shopPage").hidden = !shop;
-    $("showTanks").setAttribute("aria-pressed", !shop);
+    $("showTanks").setAttribute("aria-pressed", name === "tank");
     $("showShop").setAttribute("aria-pressed", shop);
     if (!shop) $("receipt").hidden = true;
   }
