@@ -1,4 +1,4 @@
-const { createHash, scryptSync, timingSafeEqual } = require("node:crypto");
+const { createHash, scrypt, scryptSync, timingSafeEqual } = require("node:crypto");
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -189,8 +189,12 @@ ${wrong ? "<p>That password is not right.</p>" : ""}
 <button type="submit">Enter</button>
 </form></body></html>`);
 }
-let lastWrong = 0;
+// Hashing a guess is slow on purpose, so it runs off the game loop, one
+// guess at a time per address and only a few at once overall.
+const signInTries = limiter(10, 60000), hashing = new Set();
+let hashesRunning = 0;
 function login(req, res) {
+  const address = clientAddress(req);
   let body = "";
   req.setEncoding("utf8");
   req.on("data", (chunk) => {
@@ -200,12 +204,21 @@ function login(req, res) {
   req.on("end", () => {
     const form = new URLSearchParams(body),
       next = returnPath(form.get("next"));
-    if (!sameText(keyOf(form.get("password") || ""), session)) {
-      // Each wrong guess waits a second, which keeps guessing slow.
-      const wait = Math.max(0, lastWrong + 1000 - Date.now());
-      lastWrong = Date.now() + wait;
-      return setTimeout(() => signInPage(res, next, true), 1000 + wait);
-    }
+    if (hashing.has(address) || hashesRunning >= 4 || !signInTries(address))
+      return setTimeout(() => signInPage(res, next, true), 1000);
+    hashing.add(address);
+    hashesRunning++;
+    scrypt(form.get("password") || "", "treadline session", 32, (error, key) => {
+      hashing.delete(address);
+      hashesRunning--;
+      if (error || !sameText(key.toString("hex"), session))
+        // Each wrong guess waits a second, which keeps guessing slow.
+        return setTimeout(() => signInPage(res, next, true), 1000);
+      signedInReply(req, res, next);
+    });
+  });
+}
+function signedInReply(req, res, next) {
     const secure =
       req.headers["x-forwarded-proto"] === "https" || /"https"/.test(req.headers["cf-visitor"] || "");
     res.writeHead(303, {
@@ -216,7 +229,6 @@ function login(req, res) {
       "Cache-Control": "no-store",
     });
     res.end();
-  });
 }
 // Cloudflare lets browsers keep scripts for hours. The page therefore links to
 // a folder named after the current files, so a normal refresh gets every change.
@@ -526,6 +538,19 @@ function limiter(limit, window) {
     return true;
   };
 }
+// Room codes are short, so wrong guesses are limited per address.
+const codeMisses = (() => {
+  const seen = new Map(), limit = Number(process.env.TREADLINE_CODE_MISSES) || 12, window = 60000;
+  const recent = (key, now) => (seen.get(key) || []).filter((t) => now - t < window);
+  return {
+    blocked: (key, now = Date.now()) => recent(key, now).length >= limit,
+    add(key, now = Date.now()) {
+      seen.set(key, [...recent(key, now), now]);
+      if (seen.size > 5000) for (const [k] of seen) if (!recent(k, now).length) seen.delete(k);
+    },
+  };
+})();
+const guessMessage = "Too many wrong room codes. Wait a minute and try again.";
 const accountLimit = limiter(Number(process.env.TREADLINE_ACCOUNTS_PER_DAY) || 5, 24 * 60 * 60 * 1000);
 sockets.on("connection", (ws, req) => {
   let room, player, watcher;
@@ -572,10 +597,14 @@ sockets.on("connection", (ws, req) => {
       return;
     }
     if (!player && m.type === "watch") {
+      if (codeMisses.blocked(ws.address)) return error(guessMessage);
       room = rooms.get(String(m.code).toUpperCase());
-      if (!room) return error("Room not found. Check the code.");
+      if (!room) {
+        codeMisses.add(ws.address);
+        return error("Room not found. Check the code.");
+      }
       if (!streamsLeft()) return error(fullMessage);
-      const result = Tools.watch(room, ws, m);
+      const result = Tools.watch(room, ws, { ...m, name: m.name ? contacts.callsign(ws, playerName(m.name)) : "" });
       if (typeof result === "string") {
         room = null;
         return error(result);
@@ -640,7 +669,11 @@ sockets.on("connection", (ws, req) => {
           } else if (Object.hasOwn(arena.arenas, m.map)) room.map = m.map;
         }
         rooms.set(code, room);
-      } else room = rooms.get(String(m.code).toUpperCase());
+      } else {
+        if (codeMisses.blocked(ws.address)) return error(guessMessage);
+        room = rooms.get(String(m.code).toUpperCase());
+        if (!room) codeMisses.add(ws.address);
+      }
       if (!room)
         return error("Room not found. Create a new room or check the code.");
       if (room.ranked && !ranked && m.type !== "resume")

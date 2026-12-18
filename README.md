@@ -39,6 +39,14 @@ it (`TREADLINE_LOBBY_MINUTES`). Each network can hold 6 rooms that haven't
 started (`TREADLINE_LOBBIES_PER_ADDRESS`). Behind the Cloudflare tunnel the
 host reads the visitor's address from `CF-Connecting-IP`.
 
+Each address gets 12 wrong room codes a minute (`TREADLINE_CODE_MISSES`), then
+every join or watch is refused until the minute passes. A pilot holds at most
+30 pending friend requests, and each network can send 10 in 10 minutes. Guest
+names that look like an account's name, including swapped lookalike letters,
+become "Guest …". Spectator names go through the same check. The password
+sign-in hashes off the game loop, one guess at a time per address and 10 a
+minute.
+
 ### Hangar
 
 The hangar cycles through sunset, thunderstorms and dawn. The side-view barrel tracks elevation and the Tank Info turret follows the cursor after the intro. Menu clicks no longer fire shots. Thunder follows the sound volume control.

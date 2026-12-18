@@ -48,6 +48,19 @@ function save() {
   }
 }
 
+// A pilot holds at most this many requests, and each network can send only
+// a few in a short time, so throwaway identities can't flood anyone.
+const requestCap = 30;
+const requestLimit = (() => {
+  const seen = new Map(), limit = 10, window = 10 * 60000;
+  return (key, now = Date.now()) => {
+    const recent = (seen.get(key) || []).filter((t) => now - t < window);
+    if (recent.length >= limit) return false;
+    seen.set(key, [...recent, now]);
+    if (seen.size > 5000) for (const [k, v] of seen) if (!v.some((t) => now - t < window)) seen.delete(k);
+    return true;
+  };
+})();
 const send = (p, m) => {
   if (p?.socket?.readyState === 1) p.socket.send(JSON.stringify(m));
 };
@@ -123,7 +136,7 @@ function handle(ws, m, room) {
       reply("Use 3–16 letters, digits, underscores or hyphens.");
       return true;
     }
-    if ([...players.values()].some(q => q.account?.toLowerCase() === name.toLowerCase())) {
+    if ([...players.values()].some(q => q.account && skeleton(q.account) === skeleton(name))) {
       reply("That callsign is taken.");
       return true;
     }
@@ -207,6 +220,14 @@ function handle(ws, m, room) {
       notice(detail);
       return true;
     }
+    if (q.requests.size >= requestCap) {
+      notice("This pilot has too many pending requests. Ask them to clear some.");
+      return true;
+    }
+    if (!requestLimit(ws.address || p.id)) {
+      notice("Too many friend requests. Wait a few minutes and try again.");
+      return true;
+    }
     q.requests.add(p.id);
     detail = "Friend request sent.";
   } else if (m.type === "friendAccept") {
@@ -242,9 +263,23 @@ function disconnect(ws) {
   p.socket = null;
   for (const f of p.friends) sync(players.get(f));
 }
+// Letters from other scripts that look like Latin ones, so a guest can't pose
+// as an account by swapping one in (Cyrillic "е" for "e", zero for "o").
+const lookalikes = {
+  "а":"a","в":"b","е":"e","ё":"e","к":"k","м":"m","н":"h","о":"o","р":"p","с":"c","т":"t","у":"y","х":"x",
+  "і":"i","ї":"i","ј":"j","ѕ":"s","һ":"h","ԁ":"d","ӏ":"l","ԛ":"q","ԝ":"w",
+  "α":"a","β":"b","ε":"e","η":"n","ι":"i","κ":"k","ν":"v","ο":"o","ρ":"p","τ":"t","υ":"u","χ":"x","ω":"w",
+  "ı":"i","ł":"l","ø":"o","đ":"d","ß":"ss","0":"o","1":"l","i":"l","|":"l","5":"s","$":"s","@":"a",
+};
+function skeleton(name) {
+  return [...String(name).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase()]
+    .map((c) => lookalikes[c] ?? c).join("").replace(/rn/g, "m").replace(/vv/g, "w")
+    .replace(/[^a-z0-9]/g, "");
+}
 function callsign(ws, guest) {
   if (ws.contact?.account) return ws.contact.account;
-  const taken = [...players.values()].some(p => p.account?.toLowerCase() === guest.toLowerCase());
+  const shape = skeleton(guest);
+  const taken = !!shape && [...players.values()].some(p => p.account && skeleton(p.account) === shape);
   return taken ? "Guest " + guest.slice(0, 10) : guest;
 }
 function completeDrill(ws, id) {
@@ -262,4 +297,4 @@ function outfit(ws, player) {
   player.paint = paint === "factory" ? undefined : paint;
   player.supporter = supporter || undefined;
 }
-module.exports = { outfit, handle, disconnect, callsign, completeDrill };
+module.exports = { outfit, handle, disconnect, callsign, completeDrill, skeleton };
