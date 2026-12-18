@@ -274,8 +274,24 @@ export function setupSettings(clear) {
     refresh();
   };
   get("volume").onchange = () => play("kill");
+  // Reset offers an Undo for 6 s, so a stray click costs nothing.
+  let undoBinds = null, undoTimer = 0;
   get("restore").onclick = () => {
-    prefs.binds = { ...defaults };
+    const button = get("restore");
+    clearTimeout(undoTimer);
+    if (undoBinds) {
+      prefs.binds = undoBinds;
+      undoBinds = null;
+      button.textContent = "Default bindings";
+    } else {
+      undoBinds = { ...prefs.binds };
+      prefs.binds = { ...defaults };
+      button.textContent = "Undo reset";
+      undoTimer = setTimeout(() => {
+        undoBinds = null;
+        button.textContent = "Default bindings";
+      }, 6000);
+    }
     capture = null;
     save();
     refresh();
