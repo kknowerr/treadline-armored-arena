@@ -242,6 +242,8 @@ for(let round=2;round<=3;round++){
 }
 assert.equal(z.stage,'result');assert.equal(z.history.length,3)
 assert.ok(a.items.includes('treads'),'items persist')
+// Play again from the results panel starts a new match: round 1, fresh bank, no old items.
+C.resetRound(r,true);assert.equal(r.control.round,1);assert.notEqual(r.control.stage,'result');assert.deepEqual(r.control.bank[0],[20,2,5]);assert.ok(!a.items.includes('treads'),'new match clears items');z=r.control;map.use(r.map,r.walls);r.combatTime=r.startsAt
 console.log('Round checks passed')
 
 // Pilots share the Mule: each takes the seat they claimed and controls it.
