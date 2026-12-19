@@ -19,7 +19,7 @@ export function friends(send) {
     if (!invitation || $("reviewRoom").disabled || $("setup").hidden) return;
     $("code").value = invitation.code;
     dismissInvite();
-    $("friendsDialog").close();
+    window.dispatchEvent(new CustomEvent("treadline:closeFriends"));
     $("openJoin").click();
   };
   let secret = localStorage.duelIdentity;
@@ -126,10 +126,16 @@ export function friends(send) {
     if (m.type === "rating") {
       const p = m.profile;
       $("rankBadge").hidden = $("league").hidden = !p;
+      if ($("leagueGuestNote")) $("leagueGuestNote").hidden = !!p;
       if (m.detail) status(m.detail);
-      if (!p) return true;
+      if (!p) {
+        if ($("hangarElo")) $("hangarElo").textContent = "Unranked";
+        return true;
+      }
       $("rankBadge").textContent = p.elo;
       $("elo").textContent = "Ranked · " + p.elo + " Elo";
+      if ($("hangarElo")) $("hangarElo").textContent = p.elo + " ELO";
+      if ($("hangarRankedHint")) $("hangarRankedHint").textContent = "Active rated pilot · Queue 1v1 or 2v2 from Friends · Account.";
       const history = $("pilotHistory");
       history.replaceChildren();
       if (!p.history.length) history.textContent = "No ranked matches yet.";
@@ -190,6 +196,7 @@ export function friends(send) {
       };
       $("paintRack").append(b);
     }
+    if (m.paint) window.dispatchEvent(new CustomEvent("treadline:paint", { detail: m.paint }));
     $("playerName").readOnly = !!m.account;
     if (m.account) $("playerName").value = m.account;
     else if (!$("profileName").value) $("profileName").value = $("playerName").value;

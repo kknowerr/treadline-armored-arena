@@ -80,7 +80,7 @@ export function drawDecoyTag(ctx, p, s) {
   const x = p.x - s.camera.x,
     y = p.y - s.camera.y;
   ctx.save();
-  ctx.font = "11px 'Black Ops One', system-ui";
+  ctx.font = "11px 'Black Ops One', sans-serif";
   ctx.textAlign = "center";
   ctx.fillStyle = VEIL;
   ctx.globalAlpha = clamp(0.6 + 0.4 * Math.sin(s.time / 150), 0, 1);

@@ -44,6 +44,7 @@
                   <div id="heroArt">
                     <canvas id="dial"></canvas
                     ><canvas id="model" aria-label="Selected tank animation"></canvas>
+                    <div id="infoPaintStrip" class="paintStrip" role="group" aria-label="Preview tank paint"></div>
                     <button
                       class="icon"
                       id="replay"
@@ -57,12 +58,22 @@
                     <h1 id="title"></h1>
                     <p id="line"></p>
                     <div class="stats">
-                      <div><small data-icon="heart">Health</small><strong id="health"></strong></div>
-                      <div><small data-icon="shield">Armor</small><strong id="armor"></strong></div>
-                      <div><small data-icon="speed">Speed</small><strong id="speed"></strong></div>
+                      <div class="statBox">
+                        <div class="statTop"><small data-icon="heart">Health</small><strong id="health"></strong></div>
+                        <div class="segBar" id="healthBar" aria-hidden="true"></div>
+                      </div>
+                      <div class="statBox">
+                        <div class="statTop"><small data-icon="shield">Armor</small><strong id="armor"></strong></div>
+                        <div class="segBar" id="armorBar" aria-hidden="true"></div>
+                      </div>
+                      <div class="statBox">
+                        <div class="statTop"><small data-icon="speed">Speed</small><strong id="speed"></strong></div>
+                        <div class="segBar" id="speedBar" aria-hidden="true"></div>
+                      </div>
                     </div>
+                    <div id="inlineAbilities" class="inlineAbilities"></div>
                     <div class="infoLinks">
-                      <button id="details">View abilities <span data-icon="forward"></span></button
+                      <button id="details">Full dossier &amp; drill <span data-icon="forward"></span></button
                       ><a id="simLink" href="tanks.html" target="_blank" rel="noopener"
                         >Stats and sim data ↗</a
                       >
@@ -72,9 +83,16 @@
               </section>
               <section class="frame roster">
                 <div class="rosterHeading">
-                  <h2>Tank Info</h2>
+                  <h2>Chassis Roster</h2>
                   <div class="rule"></div>
-                  <div class="controls"><span id="index">17 TANKS</span></div>
+                  <div class="controls"><span id="index">15 TANKS</span></div>
+                </div>
+                <div id="roleFilters" class="roleFilters" role="group" aria-label="Filter by role">
+                  <button type="button" data-filter="all" aria-pressed="true">All</button>
+                  <button type="button" data-filter="assault" aria-pressed="false">Assault</button>
+                  <button type="button" data-filter="control" aria-pressed="false">Control</button>
+                  <button type="button" data-filter="support" aria-pressed="false">Support</button>
+                  <button type="button" data-filter="recon" aria-pressed="false">Recon</button>
                 </div>
                 <div id="track" role="group" aria-label="Tank roster"></div>
               </section>
@@ -86,39 +104,73 @@
             <canvas id="ridge" aria-hidden="true"></canvas>
             <canvas id="weather" aria-hidden="true"></canvas>
             <div class="dust" aria-hidden="true"></div>
-            <section class="launch" aria-label="Play">
-              <div class="masthead">
-                <h1>TREADLINE</h1>
-                <div class="arena">Armored Arena</div>
-              </div>
-              <div class="frame launchRow">
-                <label
-                  ><span>Callsign</span>
-                  <div class="entry">
-                    <i data-icon="pilot"></i
-                    ><input
-                      id="playerName"
-                      maxlength="16"
-                      spellcheck="false"
-                      autocomplete="off"
-                      placeholder="Your name"
-                    /></div
-                ></label>
-                <label
-                  ><span>Game mode</span
-                  ><button type="button" class="entry" id="mode" aria-haspopup="dialog"></button
-                ></label>
-                <button id="create" disabled class="major">
-                  <span id="action">Create room</span><i data-icon="double"></i>
-                </button>
-                <button id="openJoin" class="secondary" data-icon="join">Join room</button>
-              </div>
-              <label id="matchLength">First to <select id="winTarget" aria-label="Wins to take the match"></select> wins</label>
-              <p id="homeScreenTip" hidden>
-                To play full screen on iPhone, tap Share, then Add to Home Screen, and open Treadline from
-                there.
-              </p>
-            </section>
+            <div class="hangarLayout">
+              <section class="launch" aria-label="Play">
+                <div class="cardEyebrow"><span class="slashes"></span>Deployment console</div>
+                <div class="launchRow">
+                  <label
+                    ><span>Callsign</span>
+                    <div class="entry">
+                      <i data-icon="pilot"></i
+                      ><input
+                        id="playerName"
+                        maxlength="16"
+                        spellcheck="false"
+                        autocomplete="off"
+                        placeholder="Your name"
+                      /></div
+                  ></label>
+                  <label
+                    ><span>Game mode</span
+                    ><button type="button" class="entry" id="mode" aria-haspopup="dialog"></button
+                  ></label>
+                  <button id="create" disabled class="major">
+                    <span id="action">Create room</span><i data-icon="double"></i>
+                  </button>
+                  <button id="openJoin" class="secondary" data-icon="join">Join room</button>
+                </div>
+                <label id="matchLength" hidden>First to <select id="winTarget" aria-label="Wins to take the match"></select> wins</label>
+                <p id="homeScreenTip" hidden>
+                  To play full screen on iPhone, tap Share, then Add to Home Screen, and open Treadline from
+                  there.
+                </p>
+              </section>
+              <section class="hangarCenter" aria-label="Equipped chassis preview">
+                <div class="masthead">
+                  <h1>TREADLINE</h1>
+                  <div class="arena">Armored Arena</div>
+                </div>
+                <div id="hangarStage" class="hangarStage">
+                  <canvas id="hangarDial" aria-hidden="true"></canvas>
+                  <canvas id="hangarModel" aria-label="Equipped tank preview"></canvas>
+                  <button
+                    type="button"
+                    class="icon"
+                    id="hangarReplay"
+                    title="Replay tank animation"
+                    aria-label="Replay tank animation"
+                    data-icon="replay"
+                  ></button>
+                </div>
+                <div class="hangarSelector">
+                  <button type="button" class="icon" id="hangarPrev" data-icon="left" aria-label="Previous tank"></button>
+                  <div class="hangarPickInfo">
+                    <small id="hangarTankRole"></small>
+                    <strong id="hangarTankName"></strong>
+                  </div>
+                  <button type="button" class="icon" id="hangarNext" data-icon="right" aria-label="Next tank"></button>
+                  <button type="button" id="hangarInspect" class="inspectBtn">Inspect <i data-icon="forward"></i></button>
+                </div>
+              </section>
+              <div class="hangarRight">
+                <section id="hangarRankedCard" class="telemetryCard" aria-label="Ranked telemetry">
+                  <div class="telemetryTop">
+                    <div class="cardEyebrow"><span class="slashes"></span>Ranked telemetry</div>
+                    <span id="hangarElo" class="eloPill">Unranked</span>
+                  </div>
+                  <p id="hangarRankedHint">Queue 1v1 or 2v2 rated matches in Friends · Account.</p>
+                  <button type="button" id="hangarOpenRanked" class="telemetryBtn">Open Friends &amp; Ranked <i data-icon="forward"></i></button>
+                </section>
             <aside id="patches">
               <div class="noteHead">
                 <h2>Patch notes</h2>
@@ -168,7 +220,115 @@
               </div>
               <button id="notes">Full patch notes <i data-icon="forward"></i></button>
             </aside>
+              </div>
+            </div>
           </div>
+          <section id="friendsDialog" hidden aria-label="Friends and Account">
+            <div class="frame friendsBento" id="social">
+              <div class="bentoCol bentoProfile">
+                <section id="profileBox">
+                  <div class="pilotBanner">
+                    <canvas id="pilotBannerModel" width="220" height="130" aria-hidden="true"></canvas>
+                    <div class="pilotMeta">
+                      <div class="cardEyebrow"><span class="slashes"></span>Pilot dossier</div>
+                      <h3 id="profileTitle">Guest pilot</h3>
+                      <strong id="supporterBadge" hidden>★ Supporter</strong>
+                    </div>
+                  </div>
+                  <div id="profileGuest">
+                    <p class="subCopy">Keep your callsign, paints, Elo, and friends synced across devices.</p>
+                    <div class="fieldGroup">
+                      <label for="profileName">Create new pilot account</label>
+                      <div class="actionRow">
+                        <input id="profileName" maxlength="16" autocapitalize="off" spellcheck="false" placeholder="Callsign" aria-label="Account callsign" autocomplete="off">
+                        <button id="registerPilot" class="btnAccent">Create</button>
+                      </div>
+                    </div>
+                    <div class="fieldGroup">
+                      <label for="restoreKey">Sign in with private key</label>
+                      <div class="actionRow">
+                        <input type="password" id="restoreKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="32-character private key" aria-label="Private sign-in key">
+                        <button id="restorePilot">Sign in</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div id="profileMember" hidden>
+                    <section id="garagePaint" aria-label="Pilot cosmetics">
+                      <div class="sectionSubHead">
+                        <h4>Tank paint</h4>
+                        <small id="paintHint">Team colors stay visible on the trim.</small>
+                      </div>
+                      <div id="paintRack" role="group" aria-label="Owned tank paints"></div>
+                    </section>
+                    <div id="privateAccess">
+                      <strong>Private sign-in key</strong>
+                      <p>Anyone with this key can use your account. Save it safely; lost keys cannot be recovered.</p>
+                      <div class="keyActions">
+                        <button id="showPilotKey" aria-expanded="false" aria-controls="pilotKey">Show sign-in key</button>
+                        <button id="logoutPilot" class="btnDanger">Sign out</button>
+                      </div>
+                      <input id="pilotKey" hidden readonly autocomplete="off" spellcheck="false" aria-label="Private account key">
+                      <small id="keyHint" hidden>Hides after 30 seconds or when you switch tabs.</small>
+                    </div>
+                  </div>
+                  <p role="status" id="accountStatus"></p>
+                </section>
+              </div>
+              <div class="bentoCol bentoRanked">
+                <div class="cardHeader">
+                  <div>
+                    <div class="cardEyebrow"><span class="slashes"></span>Competitive</div>
+                    <h3>Ranked Arena</h3>
+                  </div>
+                </div>
+                <div id="leagueGuestNote" class="subCopy">Sign in or create a pilot account to unlock Elo ratings, match history, and ranked 1v1 / 2v2 queues.</div>
+                <section id="league" hidden>
+                  <div class="leagueHead">
+                    <span class="eyebrow">Current Rating</span>
+                    <strong id="elo"></strong>
+                  </div>
+                  <p>First to 5 · Random arena · Matches with bots are unrated. Leaving after a round is decided forfeits the match for your team.</p>
+                  <div class="queueRow">
+                    <button id="queueSolo" class="queueBtn"><span>Ranked</span><b>1v1 Duel</b></button>
+                    <button id="queueDuo" class="queueBtn"><span>Ranked</span><b>2v2 Team</b></button>
+                  </div>
+                  <details open><summary>Combat log</summary><ol id="pilotHistory"></ol></details>
+                </section>
+              </div>
+              <div class="bentoCol bentoSocial">
+                <div class="cardHeader">
+                  <div>
+                    <div class="cardEyebrow"><span class="slashes"></span>Squad comms</div>
+                    <h3>Friends</h3>
+                  </div>
+                </div>
+                <div id="publicCode">
+                  <div>
+                    <span class="codeLabel">Your friend code</span>
+                    <b id="ownCode"></b>
+                  </div>
+                  <button id="copyFriendCode" disabled>Copy code</button>
+                </div>
+                <p id="copyFeedback" role="status"></p>
+                <div class="fieldGroup">
+                  <label for="friendCode">Add a pilot</label>
+                  <div class="actionRow">
+                    <input id="friendCode" maxlength="12" placeholder="12-character friend code" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Friend code" />
+                    <button id="requestFriend" class="btnAccent" disabled>Add</button>
+                  </div>
+                </div>
+                <div id="roomInvitation" hidden>
+                  <strong id="inviteFrom"></strong>
+                  <div class="inviteBtns">
+                    <button id="reviewRoom" class="btnAccent">Review room</button>
+                    <button id="dismissRoom">Dismiss</button>
+                  </div>
+                </div>
+                <div id="friendList"></div>
+                <p id="friendStatus" role="status"></p>
+              </div>
+            </div>
+          </section>
         </main>
         <section id="recovery" hidden aria-labelledby="recoveryTitle">
           <div class="eyebrow" id="recoveryRoom"></div>
@@ -293,66 +453,7 @@
         </form>
         <button class="icon dismiss" data-icon="close" aria-label="Close"></button>
       </dialog>
-      <dialog id="friendsDialog">
-        <div id="social">
-          <section id="profileBox">
-            <h3 id="profileTitle">Guest pilot</h3>
-            <div id="profileGuest">
-              <p>Keep your callsign and friends on any device.</p>
-              <input id="profileName" maxlength="16" autocapitalize="off" spellcheck="false" placeholder="Callsign" aria-label="Account callsign" autocomplete="off">
-              <button id="registerPilot">Create account</button>
-              <p>Already have a private sign-in key?</p>
-              <input type="password" id="restoreKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="32-character private key" aria-label="Private sign-in key">
-              <button id="restorePilot">Sign in</button>
-            </div>
-            <div id="profileMember" hidden>
-              <section id="garagePaint" aria-label="Pilot cosmetics">
-                <strong id="supporterBadge" hidden>★ Supporter</strong>
-                <h4>Tank paint</h4>
-                <div id="paintRack" role="group" aria-label="Owned tank paints"></div>
-                <small id="paintHint">Team colors stay visible on the trim.</small>
-              </section>
-              <section id="league" hidden>
-                <strong id="elo"></strong>
-                <p>First to 5 · Random arena · Matches with bots are unrated. Leaving after a round is decided forfeits the match for your team.</p>
-                <button id="queueSolo">Ranked 1v1</button>
-                <button id="queueDuo">Ranked 2v2</button>
-                <details><summary>Match history</summary><ol id="pilotHistory"></ol></details>
-              </section>
-              <div id="privateAccess">
-                <strong>Private sign-in key</strong>
-                <p>Anyone with this key can use your account. Save it in a password manager. Lost keys cannot be recovered.</p>
-                <button id="showPilotKey" aria-expanded="false" aria-controls="pilotKey">Show sign-in key</button>
-                <button id="logoutPilot">Sign out</button>
-                <input id="pilotKey" hidden readonly autocomplete="off" spellcheck="false" aria-label="Private account key">
-                <small id="keyHint" hidden>Hides after 30 seconds or when you switch tabs.</small>
-              </div>
-            </div>
-            <p role="status" id="accountStatus"></p>
-          </section>
-          <h3>Friends</h3>
-          <div id="publicCode">
-            <span>Share this friend code</span>
-            <b id="ownCode"></b>
-            <button id="copyFriendCode" disabled>Copy friend code</button>
-          </div>
-          <p id="copyFeedback" role="status"></p>
-          <input id="friendCode" maxlength="12" placeholder="12-character friend code" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Friend code" /><button
-            id="requestFriend"
-            disabled
-          >
-            Add friend
-          </button>
-          <div id="roomInvitation" hidden>
-            <strong id="inviteFrom"></strong>
-            <button id="reviewRoom">Review room</button>
-            <button id="dismissRoom">Dismiss</button>
-          </div>
-          <div id="friendList"></div>
-          <p id="friendStatus" role="status"></p>
-        </div>
-        <button class="icon dismiss" data-icon="close" aria-label="Close"></button>
-      </dialog>
+
       <dialog id="panel">
         <div id="sheet"></div>
         <button class="icon dismiss" id="close" aria-label="Close" data-icon="close"></button>
@@ -465,7 +566,8 @@
       </section>
       <section class="pane" data-pane="video" role="tabpanel" hidden>
         <label for="mapTheme">Map theme · Your screen only</label>
-        <select id="mapTheme"></select>
+        <select id="mapTheme" hidden></select>
+        <div id="settingsThemeOptions" class="themeSwatchGrid" role="group" aria-label="Map theme"></div>
         <label class="toggle"><input type="checkbox" id="shadows" /> Shade areas outside team vision</label>
         <label class="toggle"><input type="checkbox" id="contrast" /> High-contrast sights and HUD</label>
         <label class="toggle"><input type="checkbox" id="motion"> Reduce motion</label>

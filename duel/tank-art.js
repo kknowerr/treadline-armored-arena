@@ -70,6 +70,8 @@ function size(canvas) {
   canvas.height = Math.round(h * ratio);
   let c = canvas.getContext("2d");
   c.setTransform(ratio, 0, 0, ratio, 0, 0);
+  c.imageSmoothingEnabled = true;
+  c.imageSmoothingQuality = "high";
   return [c, w, h];
 }
 function survey(canvas) {
@@ -170,20 +172,23 @@ const scaleBy = (id) =>
     flanker: 1.09,
     hive: 1.08,
   })[id] || 1;
-function drawTile(cv, id, u = 2.2) {
+function drawTile(cv, id, u = 2.2, paint) {
   const c = cv.getContext("2d"),
     z = 1.84 * scaleBy(id);
   c.resetTransform();
+  c.imageSmoothingEnabled = true;
+  c.imageSmoothingQuality = "high";
   c.clearRect(0, 0, cv.width, cv.height);
   const q = smooth(u / 0.42),
     aim = smooth(u / 0.68) * (1 - smooth((u - 0.68) / 0.64));
   c.translate(132 - 34 * (1 - q), 98 + 12 * (1 - q));
   c.scale(z, z);
-  sprite(c, id, u * 1000, -0.47 - 0.28 * aim, -0.47, 32 * (1 - q));
+  const extra = paint && paint !== "factory" ? { paint } : {};
+  sprite(c, id, u * 1000, -0.47 - 0.28 * aim, -0.47, 32 * (1 - q), [], extra);
 }
 const spriteBuffer = document.createElement("canvas");
-spriteBuffer.width = spriteBuffer.height = 900;
-function renderModel({ id, c, W, H, R, cx, cy, u, aim }) {
+spriteBuffer.width = spriteBuffer.height = 1024;
+function renderModel({ id, c, W, H, R, cx, cy, u, aim, paint }) {
   if (!c || !R) return;
 
   const arrive = 1 - (1 - clamp(u / 0.64)) ** 4,
@@ -210,10 +215,12 @@ function renderModel({ id, c, W, H, R, cx, cy, u, aim }) {
   c.globalAlpha = 0.35 + arrive * 0.65;
   if (energy) fx(c, id, u, energy, angle, true);
   const b = spriteBuffer.getContext("2d");
-  b.setTransform(5, 0, 0, 5, 450, 450);
+  b.setTransform(5.6, 0, 0, 5.6, 512, 512);
+  b.imageSmoothingEnabled = true;
+  b.imageSmoothingQuality = "high";
   b.clearRect(-90, -90, 180, 180);
   let shots = [],
-    extra = {};
+    extra = paint && paint !== "factory" ? { paint } : {};
   function shot(at, side = 1) {
     if (u >= at) shots.push({ type: "shot", side, id: 1, start: at * 1000 });
   }
@@ -239,20 +246,15 @@ function renderModel({ id, c, W, H, R, cx, cy, u, aim }) {
   if (id === "artillery" && energy)
     extra.siegeReadyAt = 20000 + 1000 * u + (1 - energy) * DuelKit.demo.orbital.deploy;
   sprite(b, id, u * 1000, angle, base, travel, shots, extra);
-  b.save();
-  b.globalCompositeOperation = "source-atop";
-  let grad = b.createLinearGradient(-16, -45, 18, 43);
-  grad.addColorStop(0, "#daffff40");
-  grad.addColorStop(0.42, "#7ccbff06");
-  grad.addColorStop(1, "#00113257");
-  b.fillStyle = grad;
-  b.fillRect(-90, -90, 180, 180);
-  b.restore();
   c.save();
-  c.shadowColor = "#000c";
-  c.shadowBlur = R * 0.078;
-  c.shadowOffsetY = R * 0.07;
-  c.drawImage(spriteBuffer, -90, -90, 180, 180);
+  c.fillStyle = "rgba(3, 10, 18, 0.42)";
+  c.beginPath();
+  c.ellipse(0, 8, 44, 34, base, 0, TAU);
+  c.fill();
+  c.shadowColor = "rgba(0, 0, 0, 0.72)";
+  c.shadowBlur = R * 0.085;
+  c.shadowOffsetY = R * 0.065;
+  c.drawImage(spriteBuffer, -91.4, -91.4, 182.8, 182.8);
   c.restore();
   if (energy) fx(c, id, u, energy, angle, false);
   c.restore();

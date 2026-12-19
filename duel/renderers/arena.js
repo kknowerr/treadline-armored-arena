@@ -2,7 +2,7 @@ import { palettes, drawTheme } from "./themes.js";
 // Distance rings around the training target, for checking damage at range.
 function drawRange(ctx, target, color = "#7f8f93") {
   ctx.fillStyle = color;
-  ctx.font = "14px 'Black Ops One', system-ui";
+  ctx.font = "14px 'Black Ops One', sans-serif";
   ctx.textAlign = "center";
   for (const distance of [200, 400, 600, 900, 1200]) {
     ctx.beginPath();
@@ -671,7 +671,7 @@ export function drawStrikeMarks(ctx, camera, zoom, local, fields, cursor, now) {
     ctx.globalAlpha = 1;
     ctx.stroke();
     // Labels keep their size on screen.
-    ctx.font = 18 / zoom + "px 'Black Ops One', system-ui";
+    ctx.font = 18 / zoom + "px 'Black Ops One', sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(label, x, y + 6 / zoom);
   }

@@ -5,7 +5,7 @@ export function drawRig(g,p,s,z){
 function box(x,y,w,h,f,r=0){g.fillStyle=f;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()}
 function line(x,y,X,Y,f,w=1){g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.strokeStyle=f;g.lineWidth=w;g.stroke()}
 function ring(x,y,r,f,w=1,a=0,b=tau){g.beginPath();g.arc(x,y,r,a,b);g.strokeStyle=f;g.lineWidth=w;g.stroke()}
-function label(s,x,y,f='#dbe7ec',size=13){g.textAlign='center';g.fillStyle=f;g.font='bold '+size+'px monospace';g.fillText(s,x,y)}
+function label(s,x,y,f='#dbe7ec',size=13){g.textAlign='center';g.fillStyle=f;g.font='bold '+size+'px Barlow, sans-serif';g.fillText(s,x,y)}
 const clamp=(x,l,h)=>Math.min(h,Math.max(l,x))
 function fittings(body,dark,light){
  let {plate,shape}=Art
@@ -134,7 +134,7 @@ function cellLine(z,p){
 }
 function inventory(v,b,sec,p,z){
  const fmt=n=>Math.floor(n*100)/100
- return '<div style="display:flex;align-items:center;gap:12px;font:700 12px/1.25 system-ui"><div style="color:'+(sec<=20?'#ff9b68':'#ffcf80')+'">ROUND '+esc(z.round||1)+'/'+esc(z.rounds||1)+'<br><strong style="font-size:17px">'+esc(clock(sec))+'</strong></div><div style="text-align:right;font-size:10px;line-height:18px">CARGO<br><span style="color:#8ba5b8">BANK</span></div>'+salvage.map(([name,f],i)=>'<div style="display:flex;align-items:center;gap:5px;border-left:1px solid #344955;padding-left:9px">'+badges[i]+'<div style="text-align:left;color:'+f+'">'+esc(fmt(v[i]))+' '+name+'<br><span style="color:#b6c8d7">'+esc(fmt(b[i]))+'</span></div></div>').join('')+'<div style="border-left:1px solid #344955;padding-left:10px;color:#ffcf80">'+esc(p.credits)+' CR<br><span style="font-size:10px;color:#acf5dd">+6 PER ROUND</span></div></div>'
+ return '<div style="display:flex;align-items:center;gap:12px;font:700 12px/1.25 Barlow,sans-serif"><div style="color:'+(sec<=20?'#ff9b68':'#ffcf80')+'">ROUND '+esc(z.round||1)+'/'+esc(z.rounds||1)+'<br><strong style="font-size:17px">'+esc(clock(sec))+'</strong></div><div style="text-align:right;font-size:10px;line-height:18px">CARGO<br><span style="color:#8ba5b8">BANK</span></div>'+salvage.map(([name,f],i)=>'<div style="display:flex;align-items:center;gap:5px;border-left:1px solid #344955;padding-left:9px">'+badges[i]+'<div style="text-align:left;color:'+f+'">'+esc(fmt(v[i]))+' '+name+'<br><span style="color:#b6c8d7">'+esc(fmt(b[i]))+'</span></div></div>').join('')+'<div style="border-left:1px solid #344955;padding-left:10px;color:#ffcf80">'+esc(p.credits)+' CR<br><span style="font-size:10px;color:#acf5dd">+6 PER ROUND</span></div></div>'
   +'<div style="font-size:11px;color:#ffe681">'+esc(cellLine(z,p))+(z.teleport?' &nbsp;·&nbsp; <span style="color:#c7a2ff">TELEPORTER ONLINE</span>':'')+'</div>'+(sec<=20?'BANK AT BLUE DEPOT BEFORE TIME EXPIRES':'')
 }
 const HW={flux:'GRAVITATIONAL FLUX',hshsb:'HSHSB',backdoor:'INFINITE BACKDOOR'}
@@ -163,7 +163,7 @@ export function yardUI(z,p,send){
  prev=stage
  document.querySelectorAll('dialog[open]').forEach(d=>d.close())
  frame?.remove();frame=null
- panel.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:9999;color:#eefaff;background:#0a161ef2;font:bold 13px/1.6 monospace;text-align:center;padding:6px 16px;border:1px solid #496476;border-radius:7px;box-shadow:0 5px 15px #03091255;pointer-events:none;max-width:70vw'
+ panel.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:9999;color:#eefaff;background:#0a161ef2;font:bold 13px/1.6 Barlow, sans-serif;text-align:center;padding:6px 16px;border:1px solid #496476;border-radius:7px;box-shadow:0 5px 15px #03091255;pointer-events:none;max-width:70vw'
  if(stage==='build'){
  if(document.pointerLockElement)document.exitPointerLock();frame=document.createElement('iframe');frame.src='/garage.html';frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;background:#101920;z-index:99999';document.body.append(frame)
  }

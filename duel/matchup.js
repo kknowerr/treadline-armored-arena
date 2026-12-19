@@ -19,7 +19,7 @@ function card(player, isLocal, seats, team, level) {
     const art = document.createElement("canvas");
     art.width = 330;
     art.height = 420;
-    if (!player.choosing) portrait(art, player.classId, isLocal);
+    if (!player.choosing) portrait(art, player.classId, isLocal, player.paint);
     else box.classList.add("choosing");
     box.append(art);
     name.textContent = player.name;
@@ -45,7 +45,7 @@ export function showMatchup(box, players, selfId, size, seats, level) {
     selfId, size,
     !!seats,
     level,
-    ...[ours, theirs].map((team) => team.map((p) => [p.id, p.name, p.classId, p.choosing, p.bot])),
+    ...[ours, theirs].map((team) => team.map((p) => [p.id, p.name, p.classId, p.choosing, p.bot, p.paint])),
   ]);
   if (box.dataset.stamp === stamp) return;
   box.dataset.stamp = stamp;
@@ -68,7 +68,7 @@ export function showLineup(box, players, selfId, size, seats, level) {
     "ffa",
     !!seats,
     level,
-    ...players.map((p) => [p.id, p.name, p.classId, p.choosing, p.bot]),
+    ...players.map((p) => [p.id, p.name, p.classId, p.choosing, p.bot, p.paint]),
   ]);
   if (box.dataset.stamp === stamp) return;
   box.dataset.stamp = stamp;

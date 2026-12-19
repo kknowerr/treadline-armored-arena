@@ -40,70 +40,80 @@ document
 const modes = ["1v1 Duel", "2v2 Team Duel", "3v3 Team Duel", "Free-for-all", "Relay Hunt", "Training", "Control Zones", "Scrapyard", "4v4 Team Duel", "5v5 Team Duel", "6v6 Team Duel", "FFA 16"];
 function modeBadge(n) {
   const wrap = (art) =>
-    '<svg viewBox="0 0 64 52" aria-hidden="true" fill="currentColor" stroke-linejoin="round" stroke-linecap="round">' +
+    '<svg viewBox="0 0 64 52" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">' +
     art +
     "</svg>";
-  const mirror = (art) => '<g transform="translate(64 0) scale(-1 1)">' + art + "</g>";
-  if (n === 11) return modeBadge(3);
-  if (n >= 8) {
-    const dots = Array.from({length:n-4},(_,i) =>
-      '<circle cx="'+(i%2?18:7)+'" cy="'+(14+Math.floor(i/2)*12)+'" r="4.4"/>').join("");
-    return wrap(dots+mirror(dots)+'<path d="M31 6h2v40h-2z"/>');
-  }
-  // Scrapyard: a gear behind a wrench.
-  if (n === 7) return wrap('<g fill="none" stroke="currentColor" stroke-width="4"><circle cx="32" cy="26" r="12"/><path d="M32 6v6M32 40v6M12 26h6M46 26h6M18 12l4 4M42 36l4 4M18 40l4-4M42 16l4-4"/></g><circle cx="32" cy="26" r="5"/>');
-  if (n === 6) return wrap('<path d="M32 3v46M11 26h42" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="26" r="16" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="32" cy="26" r="7"/>');
-  if (n < 3) {
-    const sword =
-      '<path d="M2-2.65H24L31 0 24 2.65H2ZM-2-6H1V6H-2ZM-10-1.7H-3V1.7H-10Z"/><circle cx="-10" r="2.45"/>';
-    if (n === 0) {
-      const single = '<g transform="translate(16 39) rotate(-45) scale(1.54 1.32)">' + sword + "</g>";
-      return wrap(
-        single +
-          '<path d="M20 8 52 40" fill="none" stroke="var(--badgeBg)" stroke-width="11"/>' +
-          mirror(single),
-      );
+  // 0: 1v1 Duel — Crossed tactical sabers inside a diamond reticle
+  if (n === 0)
+    return wrap(
+      '<polygon points="32,4 56,26 32,48 8,26" opacity="0.32"/>' +
+        '<path d="M18 38L44 12M44 12h-8m8 0v8M46 38L20 12M20 12h8m-8 0v8"/>' +
+        '<circle cx="32" cy="26" r="3" fill="currentColor" stroke="none"/>',
+    );
+  // 1, 2, 8, 9, 10: Team Duels (2v2, 3v3, 4v4, 5v5, 6v6) — Symmetric squad pips & tactical divider
+  if (n === 1 || n === 2 || (n >= 8 && n <= 10)) {
+    const count = n === 1 ? 2 : n === 2 ? 3 : n - 4;
+    const pip = (cx, cy, fill = true) =>
+      `<polygon points="${cx},${cy - 4.4} ${cx + 4.4},${cy} ${cx},${cy + 4.4} ${cx - 4.4},${cy}" ${fill ? 'fill="currentColor" stroke="none"' : 'stroke-width="2"'}/>`;
+    let left = "",
+      right = "";
+    for (let i = 0; i < count; i++) {
+      const col = count > 3 ? i % 2 : 0;
+      const rows = count > 3 ? Math.ceil(count / 2) : count;
+      const row = count > 3 ? Math.floor(i / 2) : i;
+      const cy = 26 + (row - (rows - 1) / 2) * (rows >= 3 ? 13 : 16);
+      const lx = count > 3 ? (col === 0 ? 11 : 22) : 16;
+      const rx = 64 - lx;
+      left += pip(lx, cy, true);
+      right += pip(rx, cy, false);
     }
-    let side = "";
-    for (let j = 0; j <= n; j++)
-      side +=
-        '<g transform="translate(11 ' +
-        (30.7 + (j - n / 2) * 14.2) +
-        ') rotate(-28) scale(1.11 .82)">' +
-        sword +
-        "</g>";
     return wrap(
-      side +
-        mirror(
-          side.replaceAll(
-            "<path d=",
-            '<path stroke="var(--badgeBg)" stroke-width="2.6" paint-order="stroke" d=',
-          ),
-        ),
+      '<path d="M32 6v40" stroke-dasharray="3 4" opacity="0.55"/>' +
+        '<polygon points="32,20 37,26 32,32 27,26" fill="currentColor" stroke="none" opacity="0.85"/>' +
+        left +
+        right,
     );
   }
-  if (n === 3) {
-    const tank = (x, y, a) =>
-      '<g transform="translate(' +
-      x +
-      " " +
-      y +
-      ") rotate(" +
-      a +
-      ') scale(.78)"><rect x="-9" y="-10" width="18" height="4" rx="1.5"/><rect x="-9" y="6" width="18" height="4" rx="1.5"/><rect x="-7" y="-5" width="14" height="10" rx="3"/><path d="M6-1.8H16V1.8H6Z"/></g>';
+  // 3 & 11: Free-for-all & FFA 16 — Corner lock brackets + converging crosshair
+  if (n === 3 || n === 11) {
+    const ringExtra =
+      n === 11
+        ? '<circle cx="32" cy="26" r="15" stroke-dasharray="4 3" opacity="0.65"/><circle cx="32" cy="26" r="5" fill="currentColor" stroke="none"/>'
+        : '<circle cx="32" cy="26" r="9"/><circle cx="32" cy="26" r="3" fill="currentColor" stroke="none"/>';
     return wrap(
-      '<g stroke="currentColor" stroke-width="2.6" fill="none"><path d="M2 11V2H11M53 2H62V11M2 41V50H11M53 50H62V41"/><path d="M4 32Q13 29 20 40M44 40Q51 29 60 32" stroke-dasharray="2 4" opacity=".7"/></g>' +
-        tank(14, 14, 33) +
-        tank(32, 43, -90) +
-        tank(50, 14, 147),
+      '<path d="M8 16V8h8M48 8h8v8M56 36v8h-8M16 44H8v-8"/>' +
+        '<path d="M32 5v9M32 38v9M11 26h9M44 26h9" opacity="0.85"/>' +
+        ringExtra,
     );
   }
+  // 4: Relay Hunt — Signal tower + concentric pulse arcs
   if (n === 4)
     return wrap(
-      '<g stroke="currentColor" stroke-width="4" fill="none"><path d="M21 8Q9 19 21 30M13 2Q-3 19 13 36M43 8Q55 19 43 30M51 2Q67 19 51 36M22 49 32 19 42 49M26 40H38"/></g><circle cx="32" cy="19" r="6"/>',
+      '<path d="M23 45L32 22l9 23M26 37h12"/>' +
+        '<circle cx="32" cy="18" r="3.5" fill="currentColor" stroke="none"/>' +
+        '<path d="M22 10a13 13 0 000 16M42 10a13 13 0 010 16M15 5a21 21 0 000 26M49 5a21 21 0 010 26" opacity="0.8"/>',
     );
+  // 5: Training — Precision calibration bullseye + range ticks
+  if (n === 5)
+    return wrap(
+      '<circle cx="32" cy="26" r="17" opacity="0.45"/>' +
+        '<circle cx="32" cy="26" r="10"/>' +
+        '<circle cx="32" cy="26" r="3" fill="currentColor" stroke="none"/>' +
+        '<path d="M32 4v6M32 42v6M10 26h6M48 26h6"/>' +
+        '<path d="M47 11l5-5M12 41l-5 5" opacity="0.7"/>',
+    );
+  // 6: Control Zones — Hexagonal capture sector + central beacon
+  if (n === 6)
+    return wrap(
+      '<polygon points="32,5 51,15.5 51,36.5 32,47 13,36.5 13,15.5"/>' +
+        '<polygon points="32,14 43,20 43,32 32,38 21,32 21,20" opacity="0.45"/>' +
+        '<circle cx="32" cy="26" r="4.2" fill="currentColor" stroke="none"/>',
+    );
+  // 7: Scrapyard — Heavy gear cog + hex armor core
   return wrap(
-    '<g transform="translate(5 6) rotate(-9 7 20)"><rect width="14" height="42" rx="1.5" stroke="currentColor" stroke-width="3" fill="none"/><path d="M14 7H7M14 14H10M14 21H7M14 28H10M14 35H7" fill="none" stroke="currentColor" stroke-width="2.5"/></g><g transform="translate(30 3)"><path d="M1 0H23L30 7H7V46H1ZM0 24H30L23 31H0Z"/><rect x="-3" y="21" width="15" height="13" rx="2"/><path d="M3 11H5M3 16H5M3 38H5M3 43H5" stroke="var(--badgeBg)" stroke-width="1.5"/><circle cx="4.5" cy="27.5" r="2.5" fill="var(--badgeBg)"/></g>',
+    '<path d="M32 6v5M32 41v5M12 26h5M47 26h5M18 12l3.5 3.5M42.5 36.5L46 40M46 12l-3.5 3.5M21.5 36.5L18 40" stroke-width="3.2"/>' +
+      '<circle cx="32" cy="26" r="13"/>' +
+      '<polygon points="32,19 38,22.5 38,29.5 32,33 26,29.5 26,22.5" fill="currentColor" stroke="none"/>',
   );
 }
 
@@ -135,8 +145,30 @@ const panel = $("panel"),
 export function setupHangar({ settings, enter, send, leave, modeUlt, resuming }) {
   let selected = "soldier",
     active = selected,
+    activePaint = "factory",
+    roleFilter = "all",
     hoverTimer,
     hovered = null;
+  if (!kit.paints[activePaint]) activePaint = "factory";
+  const roleGroups = {
+    soldier: "assault",
+    enforcer: "assault",
+    flamer: "assault",
+    juggernaut: "assault",
+    gunner: "assault",
+    tesla: "control",
+    artillery: "control",
+    mountaineer: "control",
+    sapper: "control",
+    lodestone: "control",
+    warden: "support",
+    hive: "support",
+    lancer: "support",
+    scout: "recon",
+    flanker: "recon",
+    tracker: "recon",
+    mirage: "recon",
+  };
   const reduced = () => $("motion").checked;
   $("motion").checked = localStorage.menuMotion
     ? localStorage.menuMotion === "reduced"
@@ -151,7 +183,7 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
     syncMotion();
     localStorage.menuMotion = reduced() ? "reduced" : "full";
     if (!$("library").hidden) intro(selected);
-    else paintVista();
+    else { paintVista(); hangarIntro(false); }
   };
   $("hover").onchange = () => {
     localStorage.menuHover = $("hover").checked ? "on" : "off";
@@ -207,7 +239,7 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
     }
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.font = "bold 10px Courier New";
+    c.font = '700 10px "Barlow Condensed", sans-serif';
     c.fillStyle = ink + "a5";
     if (R > 115)
       for (let i = 1; i < 8; i += 2)
@@ -240,32 +272,161 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
       frame = requestAnimationFrame(loop);
   }
 
+  let hCtx, hW, hH, hR, hCx, hCy;
+  function drawDialCanvas(canvas, accent = "#ff9447") {
+    const [c, w, h] = size(canvas);
+    const cx0 = w / 2, cy0 = h / 2, r0 = min(w * 0.34, h * 0.43);
+    if (r0 <= 0) return [cx0, cy0, r0];
+    const ink = "#b9d8ed";
+    c.translate(cx0, cy0);
+    halo(c, 0, 0, r0 * 1.48, "#07131d9a");
+    dot(c, 0, 0, r0 * 0.94, "#111e29d4");
+    ring(c, 0, 0, r0, ink + "48");
+    ring(c, 0, 0, r0 * 0.93, ink + "30");
+    c.setLineDash([2, 6]);
+    ring(c, 0, 0, r0 * 0.78, ink + "3a");
+    c.setLineDash([]);
+    for (let i = 0; i < 96; i++) {
+      const a = (i * TAU) / 96,
+        tick = i % 8 === 0 ? 10 : i % 4 === 0 ? 5 : 2.5,
+        col = i % 24 === 0 ? accent : ink + (i % 4 ? "50" : "90");
+      line(c, r0 * cos(a), r0 * sin(a), (r0 + tick) * cos(a), (r0 + tick) * sin(a), col, i % 8 ? 1 : 1.6);
+    }
+    for (let i = 0; i < 4; i++) {
+      c.rotate(PI / 2);
+      ring(c, 0, 0, r0 * 0.93, accent, 2, -0.11, 0.11);
+      line(c, r0 * 1.02, 0, r0 * 1.09, 0, accent, 1.5);
+    }
+    return [cx0, cy0, r0];
+  }
+  let hStart = 0, hFrame = 0, hForce = false, hHoverAim = null, hHoverUntil = 0;
+  function resizeHangarStage() {
+    const dial = $("hangarDial"), model = $("hangarModel");
+    if (!dial || !model || $("scenery").hidden) return;
+    [hCx, hCy, hR] = drawDialCanvas(dial);
+    [hCtx, hW, hH] = size(model);
+    hangarIntro(false);
+  }
+  function drawHangarModel(u = 2.2, aimAngle) {
+    if (!hCtx || !hR || $("scenery").hidden) return;
+    renderModel({ id: selected, c: hCtx, W: hW, H: hH, R: hR, cx: hCx, cy: hCy, u, aim: aimAngle, paint: activePaint });
+    if ($("hangarTankName")) $("hangarTankName").textContent = title(selected);
+    if ($("hangarTankRole")) $("hangarTankRole").textContent = roles[selected] || "";
+  }
+  function hangarIntro(replay = false) {
+    hStart = performance.now();
+    hForce = replay;
+    cancelAnimationFrame(hFrame);
+    if (hCtx && !$("scenery").hidden) hangarLoop(hStart);
+  }
+  function hangarLoop(now) {
+    if ($("scenery").hidden || $("menuScreens").hidden) {
+      hFrame = 0;
+      return;
+    }
+    const calm = reduced() && !hForce;
+    const elapsed = (now - hStart) / 1000;
+    const u = calm ? 2.2 : Math.min(elapsed, 2.2);
+    let aimAngle;
+    if (u >= 2.2 && !calm) {
+      aimAngle = now < hHoverUntil && Number.isFinite(hHoverAim)
+        ? hHoverAim
+        : -0.58 + 0.28 * Math.sin((elapsed - 2.2) * 0.85);
+    }
+    drawHangarModel(u, aimAngle);
+    if (!calm) hFrame = requestAnimationFrame(hangarLoop);
+  }
+  function drawPilotBanner() {
+    const cv = $("pilotBannerModel");
+    if (!cv) return;
+    drawTile(cv, selected, 2.2, activePaint);
+  }
+  function refreshPaintViews() {
+    for (const [id, b] of cards) drawTile(b.querySelector("canvas"), id, 2.2, activePaint);
+    if (!$("scenery").hidden) hangarIntro(false);
+    drawPilotBanner();
+    if (!$("library").hidden) drawFrame(performance.now());
+    if ($("infoPaintStrip")) {
+      for (const btn of $("infoPaintStrip").children)
+        btn.setAttribute("aria-pressed", String(btn.dataset.paint === activePaint));
+    }
+  }
+  function buildPaintStrip() {
+    const strip = $("infoPaintStrip");
+    if (!strip) return;
+    strip.replaceChildren();
+    for (const [key, finish] of Object.entries(kit.paints)) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.paint = key;
+      b.title = finish.name;
+      b.setAttribute("aria-label", finish.name + " paint");
+      b.setAttribute("aria-pressed", String(key === activePaint));
+      b.style.setProperty("--band", finish.band);
+      b.style.setProperty("--shine", finish.shine);
+      b.onclick = () => {
+        activePaint = key;
+        try { localStorage.treadlinePreviewPaint = key; } catch {}
+        refreshPaintViews();
+
+      };
+      strip.append(b);
+    }
+  }
+  buildPaintStrip();
+  window.addEventListener("treadline:paint", (e) => {
+    if (e.detail && kit.paints[e.detail]) {
+      activePaint = e.detail;
+      try { localStorage.treadlinePreviewPaint = activePaint; } catch {}
+      refreshPaintViews();
+    }
+  });
   function drawFrame(now) {
     if (!ctx || !R) return;
     const u = reduced() && !force ? 2.2 : Math.max(0, Math.min((now - start) / 1000, 2.2));
-    drawTile(cards.get(active).querySelector("canvas"), active, u);
-    renderModel({ id: active, c: ctx, W, H, R, cx, cy, u });
+    drawTile(cards.get(active).querySelector("canvas"), active, u, activePaint);
+    renderModel({ id: active, c: ctx, W, H, R, cx, cy, u, paint: activePaint });
   }
   for (const n of DuelKit.winTargets) $("winTarget").add(new Option(n, n));
   let aiming = 0;
   document.addEventListener("pointermove", e => {
-    if (reduced() || e.pointerType === "touch" || $("library").hidden ||
-        performance.now() - start < 2200 || !ctx || aiming) return;
-    aiming = requestAnimationFrame(() => {
-      aiming = 0;
-      const box = $("model").getBoundingClientRect();
-      if (!box.width || $("library").hidden) return;
-      const aim = Math.atan2(e.clientY - box.top - cy, e.clientX - box.left - cx);
-      renderModel({ id: active, c: ctx, W, H, R, cx, cy, u: 2.2, aim });
-    });
+    if (reduced() || e.pointerType === "touch" || aiming) return;
+    if (!$("library").hidden && performance.now() - start >= 2200 && ctx) {
+      aiming = requestAnimationFrame(() => {
+        aiming = 0;
+        const box = $("model").getBoundingClientRect();
+        if (!box.width || $("library").hidden) return;
+        const aim = Math.atan2(e.clientY - box.top - cy, e.clientX - box.left - cx);
+        renderModel({ id: active, c: ctx, W, H, R, cx, cy, u: 2.2, aim, paint: activePaint });
+      });
+    } else if (!$("scenery").hidden && hCtx && hR) {
+      aiming = requestAnimationFrame(() => {
+        aiming = 0;
+        const box = $("hangarModel").getBoundingClientRect();
+        if (!box.width || $("scenery").hidden) return;
+        hHoverAim = Math.atan2(e.clientY - box.top - hCy, e.clientX - box.left - hCx);
+        hHoverUntil = performance.now() + 2600;
+        if (!hFrame) drawHangarModel(2.2, hHoverAim);
+      });
+    }
   });
-  function selectMode(n) {
-    $("matchLength").hidden = n === 3 || (n >= 5 && n <= 7) || n === 11;
+  const modeUsesWins = (n) => !(n === 3 || (n >= 5 && n <= 7) || n === 11);
+  let activeModeIndex = 0;
+  function renderModeButton() {
+    const n = activeModeIndex;
     const b = $("mode");
     b.value = rules[n];
-    b.innerHTML = modeBadge(n) + "<span>" + modes[n] + "</span>" + svg("down");
-    b.setAttribute("aria-label", "Game mode, " + modes[n]);
+    const sub = modeUsesWins(n) ? ` · First to ${$("winTarget").value || 5}` : "";
+    b.innerHTML =
+      modeBadge(n) +
+      `<span><b>${modes[n]}</b>${sub ? `<small class="modeSub">${sub}</small>` : ""}</span>` +
+      svg("down");
+    b.setAttribute("aria-label", "Game mode, " + modes[n] + sub);
     $("action").textContent = n === 7 ? "Play Tier 1" : n === 6 ? "Choose team size" : n === 5 ? "Start training" : n < 2 ? "Choose arena" : "Create room";
+  }
+  function selectMode(n) {
+    activeModeIndex = n;
+    renderModeButton();
   }
   // Preview the same collision boxes the server uses, without changing the
   // active map. The room host chooses once, before sending the create request.
@@ -319,21 +480,8 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
         if (palette) previewTheme(canvas, card.value, palette);
       }
     }
-    for (const [key, name] of Object.entries(themeNames)) {
-      const button = document.createElement("button");
-      button.value = key;
-      const p = palettes[key];
-      const colors = p ? [p.base, p.grass, p.light] : ["#c8cfd1", "#829979", "#718692"];
-      const swatch = document.createElement("span");
-      swatch.style.background = "linear-gradient(115deg," + colors[0] + " 40%," +
-        colors[1] + " 40% 70%," + colors[2] + " 70%)";
-      button.append(swatch, name);
-      button.onclick = () => {
-        settings.setTheme(key);
-        showTheme(key);
-      };
-      themes.append(button);
-    }
+    themes.classList.add("themeSwatchGrid");
+    buildThemeSwatches(themes, showTheme);
     showTheme(settings.prefs.theme);
     select(choice);
     cards.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
@@ -343,23 +491,80 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
       enter("create", selected);
     };
   }
+  function buildThemeSwatches(container, onPick) {
+    container.replaceChildren();
+    for (const [key, name] of Object.entries(themeNames)) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.value = key;
+      button.setAttribute("aria-pressed", String(key === settings.prefs.theme));
+      const p = palettes[key];
+      const colors = p ? [p.base, p.grass, p.light] : ["#c8cfd1", "#829979", "#718692"];
+      const swatch = document.createElement("span");
+      swatch.className = "swatchChip";
+      swatch.style.background = `linear-gradient(120deg, ${colors[0]} 0 36%, ${colors[1]} 36% 68%, ${colors[2]} 68% 100%)`;
+      const lbl = document.createElement("b");
+      lbl.textContent = name;
+      button.append(swatch, lbl);
+      button.onclick = () => {
+        settings.setTheme(key);
+        for (const b of container.children)
+          b.setAttribute("aria-pressed", String(b.value === key));
+        if (onPick) onPick(key);
+      };
+      container.append(button);
+    }
+  }
   function modePicker() {
-    modal("Hangar", "Game mode", '<div id="choices"></div>');
-    $("choices").classList.add("modeList");
-    // Keep the protocol order stable while grouping related sizes together.
-    [0,1,2,8,9,10,3,11,6,4,7,5].forEach(i => {
+    modal(
+      "Hangar",
+      "Game mode",
+      '<div id="choices" class="modeList"></div>' +
+        '<div id="modeWinSection" class="modalSubSection">' +
+        '<div class="themeLabel">Match length <span>First to wins</span></div>' +
+        '<div id="winTargetPills" class="winPills" role="group" aria-label="First to wins"></div>' +
+        "</div>" +
+        '<div class="modalSubSection">' +
+        '<div class="themeLabel">Map theme <span>Your screen only</span></div>' +
+        '<div id="modeThemeOptions" class="themeSwatchGrid" role="group" aria-label="Map theme"></div>' +
+        "</div>" +
+        '<button type="button" class="major" id="confirmMode">Done</button>',
+    );
+    const syncWinVisibility = () => {
+      const sec = $("modeWinSection");
+      if (sec) sec.hidden = !modeUsesWins(activeModeIndex);
+    };
+    [0, 1, 2, 8, 9, 10, 3, 11, 6, 4, 7, 5].forEach((i) => {
       const name = modes[i];
       const b = document.createElement("button");
       b.type = "button";
-      b.setAttribute("aria-pressed", rules[i] === $("mode").value);
+      b.setAttribute("aria-pressed", String(rules[i] === $("mode").value));
       b.innerHTML = modeBadge(i) + "<span>" + name + "</span>";
       b.onclick = () => {
         selectMode(i);
-        panel.close();
+        for (const btn of $("choices").children) btn.setAttribute("aria-pressed", String(btn === b));
+        syncWinVisibility();
       };
       $("choices").append(b);
     });
-    $("choices").querySelector("[aria-pressed=true]").focus({ preventScroll: true });
+    const pills = $("winTargetPills");
+    const curTarget = String($("winTarget").value || 5);
+    for (const n of DuelKit.winTargets) {
+      const p = document.createElement("button");
+      p.type = "button";
+      p.textContent = String(n);
+      p.setAttribute("aria-pressed", String(String(n) === curTarget));
+      p.onclick = () => {
+        $("winTarget").value = String(n);
+        for (const x of pills.children) x.setAttribute("aria-pressed", String(x === p));
+        renderModeButton();
+      };
+      pills.append(p);
+    }
+    syncWinVisibility();
+    buildThemeSwatches($("modeThemeOptions"));
+    $("confirmMode").onclick = () => panel.close();
+    $("choices").querySelector("[aria-pressed=true]")?.focus({ preventScroll: true });
   }
   function card(id, inGrid = false) {
     const b = document.createElement("button"),
@@ -369,7 +574,7 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
     cv.width = 300;
     cv.height = 182;
     b.append(cv, title(id));
-    drawTile(cv, id);
+    drawTile(cv, id, 2.2, activePaint);
     b.setAttribute("aria-pressed", id === selected);
     b.onclick = () => {
       if (inGrid) panel.close();
@@ -404,17 +609,44 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
     return b;
   }
   function show(id) {
-    if (active !== id && cards.has(active)) drawTile(cards.get(active).querySelector("canvas"), active);
+    if (active !== id && cards.has(active)) drawTile(cards.get(active).querySelector("canvas"), active, 2.2, activePaint);
     active = id;
     const p = { classId: id, items: [] };
     $("role").textContent = roles[id];
     $("title").textContent = title(id);
     $("line").innerHTML = tanks[id].traits.map((word) => "<span>" + word + "</span>").join(" <b>·</b> ");
-    $("armor").textContent = Math.round(100 * kit.armor(p, 0)) + "%";
-    $("speed").textContent = kit.speed(p, 0);
-    $("health").textContent = kit.health(p);
+    const hpVal = kit.health(p),
+      armorVal = Math.round(100 * kit.armor(p, 0)),
+      speedVal = kit.speed(p, 0);
+    $("armor").textContent = armorVal + "%";
+    $("speed").textContent = speedVal;
+    $("health").textContent = hpVal;
+    const maxHp = Math.max(...ids.map((k) => kit.health({ classId: k, items: [] })));
+    const maxArmor = Math.max(1, ...ids.map((k) => Math.round(100 * kit.armor({ classId: k, items: [] }, 0))));
+    const maxSpeed = Math.max(...ids.map((k) => kit.speed({ classId: k, items: [] }, 0)));
+    const fillSegs = (el, ratio) => {
+      if (!el) return;
+      const lit = Math.max(1, Math.round(ratio * 10));
+      el.innerHTML = Array.from({ length: 10 }, (_, i) => `<i${i < lit ? ' class="lit"' : ""}></i>`).join("");
+    };
+    fillSegs($("healthBar"), hpVal / maxHp);
+    fillSegs($("armorBar"), armorVal / maxArmor);
+    fillSegs($("speedBar"), speedVal / maxSpeed);
     $("simLink").hash = id;
     $("model").setAttribute("aria-label", title(id) + " introduction");
+    const inline = $("inlineAbilities");
+    if (inline) {
+      const k = tanks[id];
+      const [pName, ...pRest] = k.passive.split(" · ");
+      inline.innerHTML =
+        `<div class="abChip passive"><kbd>PASSIVE</kbd><div><b>${pName}</b><span>${pRest.join(" · ")}</span></div></div>` +
+        abilityList(id)
+          .map(
+            ({ name, type, ms, key }) =>
+              `<div class="abChip"><kbd>${key}</kbd><div><b>${name}${ms ? ` <em>${ms / 1000}s</em>` : ""}</b><span>${kit.describe[type] || ""}</span></div></div>`,
+          )
+          .join("");
+    }
     for (const [key, b] of cards) b.classList.toggle("peek", key === active && key !== selected);
     fitTitle();
     intro(id);
@@ -437,24 +669,37 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
     selected = id;
     for (let [key, b] of cards) b.setAttribute("aria-pressed", key === id);
     if (!$("library").hidden) show(id);
+    if (!$("scenery").hidden) hangarIntro(false);
+    drawPilotBanner();
   }
-  function page(info) {
+  function page(tab) {
+    const mode = tab === true ? "intel" : tab === false ? "home" : tab;
     clearTimeout(hoverTimer);
     cancelAnimationFrame(frame);
+    cancelAnimationFrame(hFrame);
+    hFrame = 0;
     hovered = null;
-    $("library").hidden = !info;
-    $("scenery").hidden = info;
-    for (const b of [$("home"), $("intel")]) {
-      const active = (b === $("intel")) === info;
-      b.classList.toggle("active", active);
-      if (active) b.setAttribute("aria-current", "page");
+    $("library").hidden = mode !== "intel";
+    $("scenery").hidden = mode !== "home";
+    $("friendsDialog").hidden = mode !== "friends";
+    if (mode !== "friends") $("friendsDialog").dispatchEvent(new Event("close"));
+    for (const [b, key] of [[$("home"), "home"], [$("intel"), "intel"], [$("friends"), "friends"]]) {
+      const isCur = key === mode;
+      b.classList.toggle("active", isCur);
+      if (isCur) b.setAttribute("aria-current", "page");
       else b.removeAttribute("aria-current");
     }
-    history.replaceState(null, "", info ? "#tank-info" : location.pathname + location.search);
-    if (info) {
+    const hash = mode === "intel" ? "#tank-info" : mode === "friends" ? "#friends" : location.pathname + location.search;
+    history.replaceState(null, "", hash);
+    if (mode === "intel") {
       resizeStage();
       pick(selected);
-    } else paintVista();
+    } else if (mode === "home") {
+      paintVista();
+      resizeHangarStage();
+    } else if (mode === "friends") {
+      drawPilotBanner();
+    }
     window.scrollTo(0, 0);
   }
   function notes() {
@@ -564,8 +809,37 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
 
   $("friends").onclick = () => {
     $("friends").classList.remove("invited");
-    $("friendsDialog").showModal();
+    page("friends");
   };
+  if ($("hangarOpenRanked")) $("hangarOpenRanked").onclick = () => page("friends");
+  if ($("hangarInspect")) $("hangarInspect").onclick = () => page("intel");
+  const stepChassis = (dir) => {
+    const next = ids[(ids.indexOf(selected) + dir + ids.length) % ids.length];
+    pick(next);
+  };
+  if ($("hangarPrev")) $("hangarPrev").onclick = () => stepChassis(-1);
+  if ($("hangarNext")) $("hangarNext").onclick = () => stepChassis(1);
+  if ($("hangarReplay")) $("hangarReplay").onclick = () => hangarIntro(true);
+  if ($("roleFilters")) {
+    $("roleFilters").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-filter]");
+      if (!btn) return;
+      roleFilter = btn.dataset.filter;
+      for (const b of $("roleFilters").children)
+        b.setAttribute("aria-pressed", String(b === btn));
+      let shownCount = 0;
+      for (const [id, cBtn] of cards) {
+        const vis = roleFilter === "all" || roleGroups[id] === roleFilter;
+        cBtn.hidden = !vis;
+        if (vis) shownCount++;
+      }
+      if ($("index")) $("index").textContent = shownCount + " TANKS";
+    });
+  }
+  if ($("index")) $("index").textContent = ids.length + " TANKS";
+  window.addEventListener("treadline:closeFriends", () => {
+    if (!$("friendsDialog").hidden) page("home");
+  });
   $("menuSettings").onclick = settings.open;
   for (const dialog of document.querySelectorAll("#nightOps dialog")) {
     dialog.querySelector(".dismiss").onclick = () => dialog.close();
@@ -591,6 +865,7 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
     enter(e.submitter === $("watch") ? "watch" : "join", selected);
   };
   const selection = setupSelection({
+    getPaint: () => activePaint,
     ids,
     card,
     title,
@@ -673,14 +948,17 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
     }
   }).observe($("heroArt"));
   new ResizeObserver(() => {
-    if (!$("scenery").hidden && !$("menuScreens").hidden && !$("setup").hidden) paintVista();
+    if (!$("scenery").hidden && !$("menuScreens").hidden && !$("setup").hidden) {
+      paintVista();
+      resizeHangarStage();
+    }
   }).observe($("scenery"));
   document.fonts.ready.then(fitTitle);
   // Route only roster-owned IDs to the guide, never query text.
   const requested = new URLSearchParams(location.search).get("practice");
   const practice = ids.find(id => id === requested);
   const fromGuide = !resuming && !$("code").value && kit.pickable(practice);
-  page(fromGuide || location.hash === "#tank-info");
+  page(fromGuide || location.hash === "#tank-info" ? "intel" : location.hash === "#friends" ? "friends" : "home");
   if ($("code").value && !resuming) $("openJoin").click();
   else if (fromGuide) {
     pick(practice);

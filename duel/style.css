@@ -6,7 +6,7 @@
   font-display: swap;
 }
 :root {
-  --font: "Black Ops One", system-ui, sans-serif;
+  --font: "Black Ops One", sans-serif;
 }
 button,
 input,
@@ -423,7 +423,7 @@ summary {
 }
 #lesson small { display: block; color: #ffce73; letter-spacing: .1em; font-size: 10px; }
 #lesson strong { display: block; font-size: 19px; margin-top: 7px; }
-#lesson p { margin: 6px 0 12px; font: 14px/1.4 system-ui; }
+#lesson p { margin: 6px 0 12px; font: 500 14px/1.4 "Barlow", sans-serif; }
 #training #lessonStart { background: #ffcf72; color: #192f29; border-color: #dba446; }
 #lessonStart:only-child, #lessonStart:has(+ [hidden]) { grid-column: 1/-1; }
 #trainTank .cleared::after { content: " ✓"; }
@@ -1495,7 +1495,7 @@ body.watching #touch {
 }
 #tanks .insignia {grid-row:1/3;}
 #tanks b {font-size:13px;line-height:1.1;}
-#tanks small {font:700 12px/1.1 system-ui;color:#50665e;}
+#tanks small {font:700 12px/1.1 "Barlow Condensed", sans-serif;color:#50665e;}
 #armory #tanks button[aria-pressed=true] {background:#213e34;border-color:#20352b;}
 #tanks button[aria-pressed=true] small {color:#ffdc9b;}
 #armory #tanks button[aria-pressed=true] .insignia {box-shadow:inset 0 0 0 1px #efbf69;}
@@ -1536,7 +1536,7 @@ body.watching #touch {
   background: #102a25ec;
   border-left: 3px solid #e9b550;
   border-radius: 4px;
-  font: 600 12px/1.55 ui-monospace, monospace;
+  font: 700 13px/1.5 "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums;
 }
 @media (max-height: 500px) {
   #networkMeter { top: 20%; font-size: 10px; line-height: 1.25; padding: 5px; }
@@ -1642,7 +1642,7 @@ body.watching #touch {
 
 /* Night Ops match cues */
 #flow #call, #hud #countdown, #roundEnd #roundResult, #armory #result {
-  font-family: "Black Ops One", system-ui, sans-serif;
+  font-family: "Black Ops One", sans-serif;
   font-weight: 400;
   letter-spacing: .045em;
   line-height: 1.08;
@@ -2023,7 +2023,7 @@ body:not(.touch) #chatOpen { display: none; }
   --signal: #ff9045;
   --ally: #4fb3ea;
   --foe: #ef5f4f;
-  --read: 700 13px/1.25 "Barlow", Arial, sans-serif;
+  --read: 700 13px/1.25 "Barlow", sans-serif;
 }
 /* HUD plates */
 #hud :is(.health,#controls,#stats,#board,#scoreToggle,#liveReport,#clock:not(.storm,.danger)),
@@ -2079,9 +2079,9 @@ body:not(.touch) #chatOpen { display: none; }
   border-top: 3px solid var(--signal);
   border-radius: 3px;
   box-shadow: 0 24px 70px #000a;
-  font: 500 15px/1.35 "Barlow", Arial, sans-serif;
+  font: 500 15px/1.35 "Barlow", sans-serif;
 }
-#armory .card :is(p, td, th, small, span, b, strong, button) {font-family: "Barlow", Arial, sans-serif;}
+#armory .card :is(p, td, th, small, span, b, strong, button) {font-family: "Barlow", sans-serif;}
 #armory #result {font-family: var(--font); letter-spacing: 0; color: var(--plate-ink);}
 #armory #balance, #itemEffect, #armory #botNews {color: var(--plate-muted);}
 #armory .board, #armory #standings {color: var(--plate-ink);}
@@ -2135,7 +2135,7 @@ body:not(.touch) #chatOpen { display: none; }
   padding: 6px 40px;
   letter-spacing: 0;
 }
-#roundEnd p {font: 700 20px/1.3 "Barlow", Arial, sans-serif; color: var(--plate-ink);}
+#roundEnd p {font: 700 20px/1.3 "Barlow", sans-serif; color: var(--plate-ink);}
 #armory.knockedOut #result {color: var(--foe);}
 #armory .insignia {background: #0b1217; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--plate-line);}
 #hud:not([hidden]) ~ #options {
@@ -2204,3 +2204,748 @@ body:has(#hud:not([hidden])) :is(#hud, #field, #feed, #board) {user-select: none
 #armory .shopActions #leaveMatch {margin-left: 28px;}
 /* Phones: the Scrapyard panel stays narrow so it never covers your health bar. */
 .touch #yardPanel:not([style*="top:40%"]) {max-width: 50vw !important; font-size: 11px !important; padding: 4px 10px !important;}
+
+
+/* ==========================================================================
+   Night Ops Unification — Replace Legacy Light Panels in In-Game UI
+   ========================================================================== */
+#training {
+  background: linear-gradient(165deg, #111c26, #0b131b);
+  color: #edf3f8;
+  border-right: 1px solid #2c3e4f;
+  font-family: "Barlow", sans-serif;
+}
+#training .top { border-bottom-color: #243545; }
+#training h3, #training h4 {
+  font-family: "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #a6bacb;
+}
+#training a { color: #ff9447; }
+#training button {
+  background: #162330;
+  color: #e6eff6;
+  border: 1px solid #33485a;
+  border-radius: 4px;
+  font-family: "Barlow Condensed", sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+#training button:hover { border-color: #ff9447; background: #1e2f40; }
+#training button[aria-pressed="true"] {
+  background: #38251a;
+  color: #ffb372;
+  border-color: #ff9447;
+  box-shadow: inset 0 0 0 1px #ff9447;
+}
+#training #trainItems small {
+  color: #93a6b8;
+  font-family: "Barlow", sans-serif;
+  text-transform: none;
+}
+
+#strike {
+  background: rgba(14, 22, 30, 0.94);
+  color: #f0f4f8;
+  border: 1px solid #394e60;
+  border-top: 2px solid #ff9447;
+  border-radius: 6px;
+  font-family: "Barlow", sans-serif;
+}
+#strike button {
+  background: #182735;
+  color: #f0f4f8;
+  border: 1px solid #394e60;
+  border-radius: 4px;
+  font-family: "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+#strike button:hover { border-color: #ff9447; }
+
+#chatLog div {
+  background: rgba(13, 21, 29, 0.88);
+  color: #e8f0f6;
+  border: 1px solid rgba(57, 78, 96, 0.55);
+  font-family: "Barlow", sans-serif;
+}
+#chatLog .team b { color: #6ee7b7; }
+#chatLog .you b { color: #69d5ff; }
+#chatLog .system { color: #9bb0c2; }
+#chatBox input {
+  background: #0f1821;
+  color: #f0f4f8;
+  border: 1px solid #ff9447;
+  font-family: "Barlow", sans-serif;
+}
+#chatScope {
+  background: #1a2936;
+  color: #e6eff6;
+  border: 1px solid #394e60;
+  font-family: "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+#chatScope.team { background: #175c43; border-color: #2f9c73; color: #fff; }
+
+
+/* Settings Dialog: Map Theme Color Swatches */
+#settings .themeSwatchGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(126px, 1fr));
+  gap: 7px;
+  margin: 6px 0 12px;
+}
+#settings .themeSwatchGrid button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  padding: 8px 10px;
+  background: #13212e;
+  border: 1px solid #354b5e;
+  border-radius: 5px;
+  color: #e6eff7;
+  font: 700 14px/1.1 "Barlow Condensed", sans-serif;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-align: left;
+}
+#settings .themeSwatchGrid button:hover {
+  border-color: #ff9447;
+  background: #1a2d3d;
+}
+#settings .themeSwatchGrid button[aria-pressed="true"] {
+  background: #332116;
+  border-color: #ff9447;
+  color: #ffb475;
+  box-shadow: inset 0 0 0 1px #ff9447;
+}
+#settings .themeSwatchGrid .swatchChip {
+  display: inline-block;
+  flex: none;
+  width: 24px;
+  height: 16px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+}
+#settings .themeSwatchGrid button b {
+  font-weight: 700;
+}
+
+
+/* ==========================================================================
+   Night Ops In-Round Shop (#armory) — Full Aesthetic Unification
+   Replaces legacy parchment/forest-green styling with Night Ops dark slate,
+   tactical amber accents, frosted surfaces, and 3-font hierarchy.
+   ========================================================================== */
+#armory {
+  background: rgba(4, 9, 15, 0.84);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-family: "Barlow", sans-serif;
+}
+#armory .card {
+  width: min(880px, 100%);
+  background: linear-gradient(160deg, #121c27, #0b121a 78%);
+  color: #f1f5f9;
+  border: 1px solid #293c4f;
+  border-top: 2px solid #ff9447;
+  border-radius: 6px;
+  padding: clamp(16px, 2.2vw, 26px);
+  box-shadow: 0 28px 80px rgba(2, 6, 12, 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  scrollbar-color: #344a5e #0b121a;
+}
+#armory #result {
+  font-family: "Black Ops One", sans-serif;
+  font-weight: 400;
+  color: #f1f5f9;
+  letter-spacing: -0.02em;
+  margin: 0 0 4px;
+}
+#armory.knockedOut #result {
+  color: #ff9c66;
+}
+#armory #balance {
+  font: 700 14px/1.35 "Barlow Condensed", sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #9bb0c4;
+  margin: 0 0 12px;
+}
+#armory #botNews {
+  background: #0e1822;
+  color: #b5c8d9;
+  border: 1px solid #233547;
+  border-left: 3px solid #69d5ff;
+  border-radius: 4px;
+  font: 500 13px/1.45 "Barlow", sans-serif;
+}
+#armory #enemyGear {
+  background: #0e1721;
+  color: #ffd39c;
+  border: 1px solid #283a4d;
+  border-left: 3px solid #ff9447;
+  border-radius: 4px;
+  font: 700 13px/1.45 "Barlow Condensed", sans-serif;
+  letter-spacing: 0.04em;
+}
+#armory #standings {
+  background: #0d1620;
+  color: #e6eff7;
+  border: 1px solid #243647;
+  border-radius: 5px;
+  font-family: "Barlow Condensed", sans-serif;
+}
+#armory #standings th {
+  color: #8da2b7;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  border-bottom: 1px solid #243647;
+}
+#armory #standings .you {
+  color: #69d5ff;
+}
+#armory #finalReport .tableScroll {
+  background: #0c141d;
+  border: 1px solid #223344;
+  border-radius: 5px;
+}
+#armory #finalReport table {
+  color: #e6eff7;
+  font-family: "Barlow Condensed", sans-serif;
+  font-size: 14px;
+}
+#armory #finalReport th {
+  color: #8da2b7;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  background: #101b26;
+}
+#armory #finalReport :is(th, td) {
+  border-bottom-color: #1f2e3d;
+}
+#armory #finalReport .self {
+  background: rgba(255, 148, 71, 0.14);
+  color: #ffb878;
+}
+#armory .honors article {
+  background: linear-gradient(155deg, #14202d, #0d161f);
+  color: #f1f5f9;
+  border: 1px solid #25384a;
+  border-top: 2px solid #ff9447;
+  border-radius: 4px;
+}
+#armory .honors small {
+  font-family: "Barlow Condensed", sans-serif;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #ff9447;
+}
+#armory .honors span {
+  color: #93a8bc;
+}
+
+/* Top Tabs (Tank Select / Item Shop) & Categories */
+#armory #loadoutPages,
+#armory #categories {
+  gap: 6px;
+}
+#armory #loadoutPages button,
+#armory #categories button {
+  background: #0d151e;
+  color: #93a8bc;
+  border: 1px solid #253749;
+  border-radius: 4px;
+  font: 700 15px/1.15 "Barlow Condensed", sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 10px 8px;
+  box-shadow: none;
+}
+#armory #loadoutPages button:hover,
+#armory #categories button:hover {
+  border-color: #466078;
+  color: #f1f5f9;
+  background: #14212e;
+}
+#armory #loadoutPages button[aria-pressed="true"],
+#armory #categories button[aria-pressed="true"] {
+  background: linear-gradient(145deg, #332116, #181312);
+  color: #ffb475;
+  border-color: #ff9447;
+  box-shadow: inset 0 -2px 0 #ff9447;
+}
+#armory #shopCredits {
+  background: #0e1923;
+  color: #ffca78;
+  border: 1px solid #ff9447;
+  border-radius: 4px;
+  padding: 8px 13px;
+  font: 700 16px/1 "Barlow Condensed", sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  box-shadow: 0 0 16px rgba(255, 148, 71, 0.14);
+}
+
+/* Item Shelf & Tier Accents */
+#armory #shelf {
+  scrollbar-color: #344a5e #0c141d;
+}
+#armory #shelf button,
+#armory #receipt,
+#armory #itemDetail {
+  --reward: #59c9b4;
+}
+#armory #shelf [data-tier="2"],
+#armory #receipt[data-tier="2"],
+#armory #itemDetail[data-tier="2"] {
+  --reward: #5ec9f5;
+}
+#armory #shelf [data-tier="3"],
+#armory #receipt[data-tier="3"],
+#armory #itemDetail[data-tier="3"] {
+  --reward: #ff9f43;
+}
+#armory #shelf button {
+  background: linear-gradient(145deg, #14202c, #0e161f);
+  color: #f1f5f9;
+  border: 1px solid #243647;
+  border-left: 3px solid var(--reward);
+  border-radius: 5px;
+  padding: 9px 10px;
+}
+#armory #shelf button:hover {
+  background: linear-gradient(145deg, #1b2b3b, #121d28);
+  border-color: #466078;
+  border-left-color: var(--reward);
+}
+#armory #shelf button b {
+  font: 700 15px/1.15 "Barlow Condensed", sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #f1f5f9;
+}
+#armory #shelf button strong {
+  font: 700 13px/1 "Barlow Condensed", sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--reward);
+}
+#armory #shelf button[data-locked="true"] {
+  background: #0b121a;
+  color: #7c90a4;
+  border-color: #1c2a38;
+  border-left-color: color-mix(in srgb, var(--reward) 45%, #1c2a38);
+  opacity: 0.72;
+}
+#armory #shelf button[aria-pressed="true"] {
+  background: linear-gradient(145deg, #2d1e15, #141920);
+  border-color: #ff9447;
+  outline: none;
+  box-shadow: inset 0 0 0 1px #ff9447, 0 0 14px rgba(255, 148, 71, 0.16);
+}
+#armory .insignia {
+  background: #0a121a;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+}
+
+/* Selected Item Inspect Bar */
+#armory #itemDetail {
+  background: linear-gradient(155deg, #111c27, #0c141d);
+  border: 1px solid #2a3e52;
+  border-left: 3px solid var(--reward);
+  border-radius: 5px;
+  padding: 13px 14px;
+  color: #f1f5f9;
+}
+#armory #itemName {
+  font: 700 18px/1.15 "Barlow Condensed", sans-serif;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #f1f5f9;
+}
+#armory #itemEffect {
+  font: 500 14px/1.4 "Barlow", sans-serif;
+  color: #9bb0c4;
+  margin-top: 4px;
+}
+
+/* Tank Switch Page inside Armory */
+#armory #tankLabel {
+  font: 700 14px/1 "Barlow Condensed", sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #ff9447;
+  margin: 12px 0 8px;
+}
+#armory #tanks button {
+  background: linear-gradient(150deg, #14202c, #0e161f);
+  color: #e6eff7;
+  border: 1px solid #243647;
+  border-radius: 5px;
+  padding: 8px;
+}
+#armory #tanks button:hover:not(:disabled) {
+  background: #1a2938;
+  border-color: #466078;
+}
+#armory #tanks button b {
+  font: 700 15px/1.1 "Barlow Condensed", sans-serif;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #f1f5f9;
+}
+#armory #tanks button small {
+  color: #8da2b7;
+  font-variant-numeric: tabular-nums;
+}
+#armory #tanks button[aria-pressed="true"] {
+  background: linear-gradient(145deg, #332116, #141920);
+  border-color: #ff9447;
+  box-shadow: inset 0 0 0 1px #ff9447;
+}
+#armory #tanks button[aria-pressed="true"] b {
+  color: #ffb475;
+}
+#armory #tanks button[aria-pressed="true"] small {
+  color: #ffd39c;
+}
+#armory #tanks button[aria-pressed="true"] .insignia {
+  box-shadow: inset 0 0 0 1px #ff9447;
+}
+
+/* Receipt, Refunds & Action Buttons */
+#armory #receipt {
+  background: #10202d;
+  color: #f1f5f9;
+  border: 1px solid #2d4459;
+  border-left: 3px solid var(--reward);
+  border-radius: 4px;
+  box-shadow: 0 12px 28px rgba(2, 6, 12, 0.7);
+  font: 700 14px/1.2 "Barlow Condensed", sans-serif;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+#armory #refunds button {
+  background: #1f1915;
+  color: #ffc88a;
+  border: 1px solid #8a5a2c;
+  border-radius: 4px;
+  font: 700 13px/1.1 "Barlow Condensed", sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+#armory #refunds button:hover:not(:disabled) {
+  border-color: #ff9447;
+  background: #2d2219;
+}
+#armory button.primary {
+  background: linear-gradient(110deg, #ffa65b, #ff8537);
+  color: #0c1218;
+  border: 0;
+  border-top: 1px solid #ffbe85;
+  border-radius: 4px;
+  box-shadow: 0 6px 20px rgba(255, 138, 56, 0.26);
+  font: 400 18px/1 "Black Ops One", sans-serif;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 12px 18px;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+}
+#armory button.primary:disabled {
+  background: #1b2836;
+  color: #7c91a6;
+  border-top-color: #2b3e50;
+  box-shadow: none;
+  opacity: 0.8;
+}
+#armory #editLoadout {
+  background: #162330;
+  color: #e6eff7;
+  border: 1px solid #344a5e;
+  border-radius: 4px;
+  font: 700 15px/1 "Barlow Condensed", sans-serif;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  padding: 11px 16px;
+}
+#armory #editLoadout:hover {
+  border-color: #ff9447;
+  color: #ffb475;
+}
+#armory #leaveMatch {
+  background: #2b191f;
+  color: #ffb0a8;
+  border: 1px solid #753b42;
+  border-radius: 4px;
+  font: 700 15px/1 "Barlow Condensed", sans-serif;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  padding: 11px 16px;
+}
+#armory #leaveMatch:hover {
+  border-color: #ff7b73;
+  background: #3a2027;
+}
+.touch #armory .shopActions {
+  background: #0b121a;
+  border-top: 1px solid #1f2e3d;
+}
+
+
+/* ==========================================================================
+   Night Ops Scrapyard HUD (#yardHud) — Matches Hangar & In-Round Shop
+   ========================================================================== */
+#yardHud {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  max-width: min(94vw, 820px);
+  padding: 9px 14px;
+  background: linear-gradient(160deg, rgba(16, 26, 37, 0.94), rgba(9, 15, 22, 0.96));
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #f1f5f9;
+  border: 1px solid #2b4054;
+  border-top: 2px solid #ff9447;
+  border-radius: 6px;
+  box-shadow: 0 14px 36px rgba(2, 6, 12, 0.65);
+  pointer-events: none;
+  font-family: "Barlow", sans-serif;
+}
+#yardHud.stage-break,
+#yardHud.stage-result {
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(92vw, 460px);
+  padding: 24px 26px;
+  pointer-events: auto;
+  text-align: center;
+}
+#yardHud .yh-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+#yardHud .yh-clock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-right: 12px;
+  border-right: 1px solid #243749;
+}
+#yardHud .yh-clock span {
+  font: 700 11px/1 "Barlow Condensed", sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #ff9447;
+}
+#yardHud .yh-clock strong {
+  font: 700 22px/1.05 "Barlow Condensed", sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #f1f5f9;
+}
+#yardHud .yh-clock.urgent strong {
+  color: #ff7a6b;
+}
+#yardHud .yh-resGroup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+#yardHud .yh-res {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 9px;
+  background: rgba(11, 19, 27, 0.85);
+  border: 1px solid #1f3142;
+  border-left: 3px solid var(--rc);
+  border-radius: 4px;
+}
+#yardHud .yh-res > div {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+#yardHud .yh-val {
+  font: 700 14px/1.1 "Barlow Condensed", sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--rc);
+  text-transform: uppercase;
+}
+#yardHud .yh-val em {
+  font-style: normal;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: #cbd8e6;
+}
+#yardHud .yh-res small {
+  font: 700 11px/1.1 "Barlow Condensed", sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  color: #8da2b7;
+  margin: 0;
+}
+#yardHud .yh-credits {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding-left: 12px;
+  border-left: 1px solid #243749;
+}
+#yardHud .yh-credits strong {
+  font: 700 18px/1.05 "Barlow Condensed", sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #ffca78;
+}
+#yardHud .yh-credits span {
+  font: 700 10px/1.1 "Barlow Condensed", sans-serif;
+  letter-spacing: 0.1em;
+  color: #6ee7b7;
+}
+#yardHud .yh-sub {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+#yardHud .yh-sub:empty { display: none; }
+#yardHud .yh-pill {
+  padding: 2px 8px;
+  border-radius: 3px;
+  font: 700 11px/1.3 "Barlow Condensed", sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+#yardHud .yh-pill.gold { background: rgba(255, 204, 102, 0.14); color: #ffda7a; border: 1px solid rgba(255, 204, 102, 0.35); }
+#yardHud .yh-pill.violet { background: rgba(192, 132, 252, 0.15); color: #d8b4fe; border: 1px solid rgba(192, 132, 252, 0.4); }
+#yardHud .yh-pill.danger { background: rgba(239, 68, 68, 0.18); color: #ff9a92; border: 1px solid rgba(239, 68, 68, 0.45); }
+
+#yardHud .yh-titleBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 2px;
+}
+#yardHud .yh-titleBlock b {
+  font: 400 18px/1.05 "Black Ops One", sans-serif;
+  letter-spacing: 0.02em;
+  color: #ff9447;
+}
+#yardHud .yh-titleBlock small {
+  font: 500 12px/1.25 "Barlow", sans-serif;
+  color: #a6bacb;
+  margin: 0;
+}
+#yardHud .yh-scoreInline {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: 700 16px/1 "Barlow Condensed", sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+}
+#yardHud .yh-scoreInline .blue, #yardHud .yh-scoreBig .blue { color: #57d4ff; }
+#yardHud .yh-scoreInline .red, #yardHud .yh-scoreBig .red { color: #ff6f69; }
+#yardHud .yh-scoreInline em, #yardHud .yh-scoreBig em { font-style: normal; color: #5b7287; }
+
+#yardHud .yh-parts {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px solid #1d2d3d;
+}
+#yardHud .yh-part {
+  padding: 2px 8px;
+  border-radius: 3px;
+  font: 700 11px/1.3 "Barlow Condensed", sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+#yardHud .yh-part.ok { background: rgba(16, 185, 129, 0.14); color: #8af0c4; border: 1px solid rgba(16, 185, 129, 0.35); }
+#yardHud .yh-part.down { background: rgba(239, 68, 68, 0.2); color: #ff8e85; border: 1px solid rgba(239, 68, 68, 0.45); }
+#yardHud .yh-part.hw { background: rgba(255, 159, 67, 0.16); color: #ffd485; border: 1px solid rgba(255, 159, 67, 0.42); }
+
+/* Break & Final Result Cards */
+#yardHud .yh-kicker {
+  font: 700 12px/1 "Barlow Condensed", sans-serif;
+  letter-spacing: 0.16em;
+  color: #ff9447;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+#yardHud .yh-card h3 {
+  margin: 0 0 10px;
+  font: 400 32px/1 "Black Ops One", sans-serif;
+  letter-spacing: -0.02em;
+  color: #f1f5f9;
+  text-transform: uppercase;
+}
+#yardHud .yh-scoreBig {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font: 700 24px/1 "Barlow Condensed", sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  margin-bottom: 12px;
+}
+#yardHud .yh-next {
+  margin: 0;
+  color: #9bb0c4;
+  font-size: 14px;
+}
+#yardHud .yh-next b { color: #ff9447; }
+#yardHud .yh-history {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 12px 0 18px;
+  padding: 10px;
+  background: #0a121b;
+  border: 1px solid #1f2e3d;
+  border-radius: 5px;
+}
+#yardHud .yh-histRow {
+  display: flex;
+  justify-content: space-between;
+  font: 700 14px/1.2 "Barlow Condensed", sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  color: #cbd8e6;
+}
+#yardHud .yh-histRow span { color: #8da2b7; }
+#yardHud .yh-cta {
+  display: inline-block;
+  padding: 11px 24px;
+  background: linear-gradient(110deg, #ffa65b, #ff8537);
+  color: #0b1218;
+  font: 400 18px/1 "Black Ops One", sans-serif;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  text-decoration: none;
+  border-radius: 4px;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+}
+#yardHud .yh-cta:hover { filter: brightness(1.08); }

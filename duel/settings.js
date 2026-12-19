@@ -1,5 +1,5 @@
 import { play, setVolume } from "./sound.js";
-import { themeNames } from "./renderers/themes.js";
+import { themeNames, palettes } from "./renderers/themes.js";
 const defaults = {
   up: "KeyW",
   down: "KeyS",
@@ -106,13 +106,42 @@ export function setupSettings(clear) {
     } catch {}
   };
   const themeSelect = get("mapTheme");
+  const themeSwatches = get("settingsThemeOptions");
   for (const [id, name] of Object.entries(themeNames)) themeSelect.add(new Option(name, id));
+  function themeColors(id) {
+    const p = palettes[id];
+    return p ? [p.base, p.grass, p.light] : ["#c8cfd1", "#829979", "#718692"];
+  }
+  function syncThemeSwatches() {
+    if (!themeSwatches) return;
+    for (const btn of themeSwatches.children)
+      btn.setAttribute("aria-pressed", String(btn.value === prefs.theme));
+  }
+  if (themeSwatches) {
+    themeSwatches.replaceChildren();
+    for (const [id, name] of Object.entries(themeNames)) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.value = id;
+      const sw = document.createElement("span");
+      sw.className = "swatchChip";
+      const [c0, c1, c2] = themeColors(id);
+      sw.style.background = `linear-gradient(120deg, ${c0} 0 36%, ${c1} 36% 68%, ${c2} 68% 100%)`;
+      const lbl = document.createElement("b");
+      lbl.textContent = name;
+      btn.append(sw, lbl);
+      btn.onclick = () => setTheme(id);
+      themeSwatches.append(btn);
+    }
+  }
   function setTheme(id) {
     if (!validTheme(id)) return;
     prefs.theme = themeSelect.value = id;
+    syncThemeSwatches();
     save();
   }
   themeSelect.value = prefs.theme;
+  syncThemeSwatches();
   themeSelect.onchange = () => setTheme(themeSelect.value);
   function refresh() {
     get("aimMode").value = prefs.aim;
