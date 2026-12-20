@@ -23,7 +23,7 @@ const players = new Map(
   (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : []).map(
     (p) => [
       p.id,
-      { ...appearance(p), id: p.id, drills: p.drills || [], account: p.account, verifier: p.verifier, friends: new Set(p.friends), requests: new Set(p.requests) },
+      { ...appearance(p), id: p.id, drills: p.drills || [], mastery: p.mastery || {}, account: p.account, verifier: p.verifier, friends: new Set(p.friends), requests: new Set(p.requests) },
     ],
   ),
 );
@@ -35,7 +35,7 @@ function save() {
     .filter((p) => p.account || p.friends.size || p.requests.size || requestedBy.has(p.id))
     .map((p) => ({
       id: p.id,
-      ...appearance(p), account: p.account, verifier: p.verifier, drills: p.drills || [],
+      ...appearance(p), account: p.account, verifier: p.verifier, drills: p.drills || [], mastery: p.mastery || {},
       friends: [...p.friends],
       requests: [...p.requests],
     }));
@@ -67,6 +67,7 @@ const send = (p, m) => {
 function sync(p) {
   send(p, {
     type: "contacts",
+    mastery: p.mastery || {},
     ...appearance(p),
     account: p.account,
     id: p.id,
@@ -297,4 +298,39 @@ function outfit(ws, player) {
   player.paint = paint === "factory" ? undefined : paint;
   player.supporter = supporter || undefined;
 }
-module.exports = { outfit, handle, disconnect, callsign, completeDrill, skeleton };
+// Keep participation off the player snapshot. One completed match awards
+// one tank per pilot, even when the player swaps tanks between rounds.
+const participation = new WeakMap();
+function trackMastery(room, now) {
+  if (room.training || room.mode === "training" || room.phase !== "fight" ||
+      room.held || !room.started || now < room.startsAt) return;
+  for (const player of room.players.values()) {
+    const pilot = player.ws?.contact;
+    if (!pilot || pilot.socket !== player.ws || player.bot || !player.alive ||
+        player.rider || player.mule || !Kit.pickable(player.classId)) continue;
+    let counts = participation.get(player);
+    if (!counts || counts.pilot !== pilot) {
+      counts = { pilot, ticks: new Map() };
+      participation.set(player, counts);
+    }
+    const id = player.classId;
+    counts.ticks.set(id, (counts.ticks.get(id) || 0) + 1);
+  }
+}
+function finishMastery(room) {
+  if (room.phase !== "finished" && room.control?.stage !== "result") return;
+  let dirty = false;
+  for (const player of room.players.values()) {
+    const counts = participation.get(player);
+    if (!counts) continue;
+    participation.delete(player);
+    const {pilot, ticks} = counts;
+    const [id] = [...ticks].sort((a,b) => b[1] - a[1])[0];
+    pilot.mastery ||= {};
+    pilot.mastery[id] = (pilot.mastery[id] || 0) + 1;
+    send(pilot, {type: "mastery", mastery: pilot.mastery});
+    if (pilot.account) dirty = true;
+  }
+  if (dirty) save();
+}
+module.exports = { trackMastery, finishMastery, outfit, handle, disconnect, callsign, completeDrill, skeleton };

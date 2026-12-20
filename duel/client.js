@@ -675,7 +675,8 @@ function connect() {
     if (started && !$("networkMeter").hidden && !document.hidden) receivedBytes += meterEncoder.encode(e.data).length;
     const m = JSON.parse(e.data),
       now = performance.now();
-    if (social.receive(m, seat)) return;
+    if (m.type === "contacts" || m.type === "mastery") menu.updateMastery(m.mastery);
+    if (m.type === "mastery" || social.receive(m, seat)) return;
     if (tools.receive(m)) return;
     if (m.type === "pong") {
       ping = {ms: Math.round(now - m.sent), at: now};
