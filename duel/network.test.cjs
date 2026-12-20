@@ -6261,3 +6261,38 @@ test("Relay Hunt bots hunt the relay drones when no enemy is in sight", () => {
     Date.now = real;
   }
 });
+
+test("local movement fills 120 Hz frames without extrapolating or smoothing teleports", async () => {
+  const { stepRemainder } = await import("./network-clock.js");
+  for (let frame = 0; frame < 120; frame++) {
+    const tick = 1 + Math.floor(frame / 2);
+    const debt = (frame % 2) * 1000 / 120;
+    assert.equal(tick * 4 - 4 * stepRemainder(debt, 4, 0), frame * 2);
+  }
+  assert.equal(stepRemainder(0, 100, 0), 0);
+  assert.equal(stepRemainder(25, 4, 0), 0);
+});
+
+test("repeated deep delivery gaps get bounded extra playback time and recover", async () => {
+  const { networkClock } = await import("./network-clock.js");
+  const clock = networkClock();
+  let i = 0, arrival = 0, previous = -Infinity;
+  for (let frame = 0; frame < 1800; frame++) {
+    const now = frame * 1000 / 120;
+    while (true) {
+      const stamp = i * 1000 / 30;
+      const next = Math.max(arrival, stamp + (i < 300 && i % 12 === 6 ? 70 : 0));
+      if (next > now) break;
+      clock.sample(next, stamp);
+      arrival = next;
+      i++;
+    }
+    const t = clock.drawTime(now);
+    assert(t >= previous && t <= (i - 1) * 1000 / 30);
+    if (i <= 30) assert(clock.delay <= 85);
+    if (frame >= 240 && frame < 1200) assert(t > previous);
+    assert(clock.delay <= 115);
+    previous = t;
+  }
+  assert(clock.delay < 36);
+});

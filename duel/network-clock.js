@@ -12,6 +12,8 @@ export function networkClock() {
   // Time needed to keep the previous snapshot playable until its successor
   // arrives. The second largest in 48 ignores an isolated late delivery.
   const needs = new Float64Array(48);
+  // Count separate starvation events, not every packet in a delayed batch.
+  const stalls = new Float64Array(48);
   let slot = 0;
   const clock = {
     delay: 50, jitter: 0,
@@ -20,6 +22,7 @@ export function networkClock() {
       const gap = last && stamp - last.stamp;
       if (!last || gap < 0 || gap > 300 || arrival - last.arrival > 300) {
         needs.fill(0);
+        stalls.fill(0);
         slot = 0;
         origin = offset;
         cursor = -Infinity;
@@ -31,6 +34,7 @@ export function networkClock() {
         // Follow the fastest recent delivery, letting the baseline drift slowly.
         origin = Math.min(origin + 0.15, offset);
         needs[slot] = arrival - origin - last.stamp;
+        stalls[slot] = arrival - last.arrival > 85 ? needs[slot] : 0;
         slot = (slot + 1) % needs.length;
         let peak = 0, tail = 0;
         for (const need of needs) {
@@ -39,7 +43,21 @@ export function networkClock() {
             peak = need;
           } else if (need > tail) tail = need;
         }
-        const target = Math.min(85, Math.max(35 + 2 * clock.jitter, tail + 1));
+        // Extend the usual ceiling only for recurring long gaps. The
+        // third largest bounds the extra delay despite isolated outliers.
+        let first = 0, second = 0, third = 0;
+        if (tail > 85) for (const stall of stalls) {
+          if (stall >= first) {
+            third = second;
+            second = first;
+            first = stall;
+          } else if (stall >= second) {
+            third = second;
+            second = stall;
+          } else if (stall > third) third = stall;
+        }
+        const ceiling = Math.min(115, Math.max(85, third + 1));
+        const target = Math.min(ceiling, Math.max(35 + 2 * clock.jitter, tail + 1));
         clock.delay += (target - clock.delay) * (target > clock.delay ? 0.45 : 0.08);
       }
       last = { arrival, stamp };
@@ -134,4 +152,12 @@ export function gapHistory() {
       return history;
     },
   };
+}
+
+
+// Remaining fraction of the last predicted step. Only the display trails
+// prediction. Never blend a teleport or a large reconciliation across cover.
+export function stepRemainder(debt, dx, dy) {
+  if (dx * dx + dy * dy > 80 ** 2) return 0;
+  return Math.max(0, Math.min(1, 1 - debt / (1000 / 60)));
 }
