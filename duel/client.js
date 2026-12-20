@@ -1,7 +1,7 @@
 import { orbitalScale } from "./orbital-camera.js";
 import {controlHud,drawControl,drawZoneArrows,drawYardCues} from "./control.js";
 import { drawFlightTrail } from "./renderers/projectiles.js";
-import { pingLabel, networkClock, gapHistory, snapshotGate, firstFlight, movementShare, launchLength } from "./network-clock.js";
+import { stepRemainder, pingLabel, networkClock, gapHistory, snapshotGate, firstFlight, movementShare, launchLength } from "./network-clock.js";
 import { insignia, itemMarks } from "./armory-icons.js";
 import {
   drawYard,
@@ -73,7 +73,7 @@ let pending = [],
   dashQueued = null;
 let previous = performance.now(),
   debt = 0,
-  dashFrame = null,
+  motionFrame = null,
   smoothX = 0,
   smoothY = 0,
   ping = null;
@@ -515,6 +515,7 @@ function stopInput() {
   outbox = [];
   pending = [];
   debt = 0;
+  motionFrame = null;
 }
 function scoreboard(open) {
   $("liveReport").hidden = !open;
@@ -896,7 +897,7 @@ function updateState(m, now) {
     treadPrints = [];
     lastPrint.clear();
     resetEffects();
-    dashFrame = null;
+    motionFrame = null;
     stopInput();
     seq = Math.max(seq, self.lastProcessedInput);
     smoothX = smoothY = 0;
@@ -915,12 +916,15 @@ function updateState(m, now) {
   if (!reset && self.wingSide !== predicted.wingSide) {
     smoothX = smoothY = 0;
     lastPrint.delete(self.id);
-    dashFrame = null;
+    motionFrame = null;
   } else if (!reset) {
     smoothX += predicted.x - next.x;
     smoothY += predicted.y - next.y;
   }
-  if (Math.hypot(smoothX, smoothY) > 90) smoothX = smoothY = 0;
+  if (Math.hypot(smoothX, smoothY) > 90) {
+    smoothX = smoothY = 0;
+    motionFrame = null;
+  }
   predicted = next;
   // A fire button held through the intro or countdown starts firing as soon
   // as the round goes live, with no need to release and click again.
@@ -1941,15 +1945,15 @@ function blended(a, b, q) {
 }
 // Immutable snapshots are reused across display frames. Index busy volleys
 // once, keeping the tiny-list path allocation-free.
-const bulletIndexes = new WeakMap();
+const entityIndexes = new WeakMap();
 const nextSample = new WeakMap();
-function previousBullet(list, id) {
+function snapshotEntity(list, id) {
   if (list.length < 12) return list.find(b => b.id === id);
-  let index = bulletIndexes.get(list);
+  let index = entityIndexes.get(list);
   if (!index) {
     index = new Map();
-    for (const bullet of list) index.set(bullet.id, bullet);
-    bulletIndexes.set(list, index);
+    for (const entity of list) if (!index.has(entity.id)) index.set(entity.id, entity);
+    entityIndexes.set(list, index);
   }
   return index.get(id);
 }
@@ -1972,7 +1976,7 @@ function render(now, elapsed) {
   const interp = (key) =>
     end[key].map((b) =>
       blended(
-        begin[key]?.find((a) => a.id === b.id),
+        begin[key] && snapshotEntity(begin[key], b.id),
         b,
         q,
       ),
@@ -1987,18 +1991,18 @@ function render(now, elapsed) {
     // Blitzkrieg steers the tank by itself.
     angle: serverNow(now) < predicted.blitzEnd ? predicted.angle : aim,
   };
-  if (dashFrame && local.alive) {
-    const remaining = 1 - debt / (1000 / 60);
-    local.x -= dashFrame.dx * remaining;
-    local.y -= dashFrame.dy * remaining;
+  if (motionFrame && local.alive) {
+    const remaining = stepRemainder(debt, motionFrame.dx, motionFrame.dy);
+    local.x -= motionFrame.dx * remaining;
+    local.y -= motionFrame.dy * remaining;
   }
   // The host sends no position for a hidden tank.
   const players = end.players.map(b => {
-    const a = begin.players.find(p => p.id === b.id);
+    const a = snapshotEntity(begin.players, b.id);
     if (!a || b.id === seat.id || a.hidden || b.hidden || a.polarMove || b.polarMove ||
         a.dashTicks || b.dashTicks || !a.alive || !b.alive) return blended(a, b, q);
-    const share = movementShare(before?.players.find(p => p.id === b.id), a, b,
-      after?.players.find(p => p.id === b.id), q, end.serverTime - begin.serverTime,
+    const share = movementShare(before && snapshotEntity(before.players, b.id), a, b,
+      after && snapshotEntity(after.players, b.id), q, end.serverTime - begin.serverTime,
       begin.serverTime - before?.serverTime, after?.serverTime - end.serverTime);
     return blended(a, b, share);
   })
@@ -2069,7 +2073,7 @@ function render(now, elapsed) {
   };
   const bullets = [];
   for (const b of end.bullets) {
-    const a = previousBullet(begin.bullets, b.id);
+    const a = snapshotEntity(begin.bullets, b.id);
     if (!a) {
       const fresh = firstFlight(b, begin.serverTime, end.serverTime, drawTime);
       if (fresh) bullets.push(fresh);
@@ -2086,7 +2090,7 @@ function render(now, elapsed) {
   // No reconstructed projectile can fly through a wall or signal damage.
   if (!scene.reducedMotion && begin !== end && q < 1 && end.serverTime - begin.serverTime <= 100) {
     for (const a of begin.bullets) {
-      if (!previousBullet(end.bullets, a.id)) drawFlightTrail(ctx, camera, a, 1 - q, scene.ally(a.owner));
+      if (!snapshotEntity(end.bullets, a.id)) drawFlightTrail(ctx, camera, a, 1 - q, scene.ally(a.owner));
     }
   }
   if (!scene.reducedMotion && local.alive && !seat.spectator && !latest.held && latest.phase === "fight") {
@@ -2502,11 +2506,11 @@ function frame(now) {
   if (started && predicted && latest) {
     debt += elapsed;
     while (debt >= 1000 / 60) {
-      // Interpolate only the rendered dash, leaving prediction and collision
+      // Interpolate rendered movement, leaving prediction and collision
       // on the same fixed steps as the host.
-      const { x, y, dashTicks } = predicted;
+      const { x, y } = predicted;
       inputStep(now);
-      dashFrame = dashTicks || predicted.dashTicks
+      motionFrame = x !== predicted.x || y !== predicted.y
         ? { dx: predicted.x - x, dy: predicted.y - y }
         : null;
       debt -= 1000 / 60;
