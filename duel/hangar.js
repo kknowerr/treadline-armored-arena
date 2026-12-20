@@ -417,10 +417,15 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
     const b = $("mode");
     b.value = rules[n];
     const sub = modeUsesWins(n) ? ` · First to ${$("winTarget").value || 5}` : "";
-    b.innerHTML =
-      modeBadge(n) +
-      `<span><b>${modes[n]}</b>${sub ? `<small class="modeSub">${sub}</small>` : ""}</span>` +
-      svg("down");
+    b.innerHTML = modeBadge(n) + "<span><b></b></span>" + svg("down");
+    const title = b.querySelector("b");
+    title.textContent = modes[n];
+    if (sub) {
+      const target = document.createElement("small");
+      target.className = "modeSub";
+      target.textContent = sub;
+      title.after(target);
+    }
     b.setAttribute("aria-label", "Game mode, " + modes[n] + sub);
     $("action").textContent = n === 7 ? "Play Tier 1" : n === 6 ? "Choose team size" : n === 5 ? "Start training" : n < 2 ? "Choose arena" : "Create room";
   }
