@@ -69,6 +69,7 @@ function expireLobbies(now) {
 }
 const fullMessage = "Host upload limit reached (" + streamLimit + " connections). Try again when someone leaves.";
 function snapshot(room, now) {
+  contacts.finishMastery(room);
   // A removed bot or departing pilot must not leave a spectator with no view.
   for (const s of room.spectators || [])
     if (!room.players.has(s.follow)) Tools.follow(room, s, 0);
@@ -102,6 +103,7 @@ const assets = new Set([
   "sim-data.json",
   "tank-select.js",
   "hangar.js",
+  "mastery.js",
   "selection.js",
   "tank-art.js",
   "vista.js",
@@ -884,7 +886,9 @@ setInterval(() => {
       if (room.started && !(room.mode === "scrapyard" && room.control && Yard.pause(room))) {
         Training.step(room, wall);
         Bots.step(room, wall);
+        contacts.trackMastery(room, wall);
         tick(room, wall);
+        contacts.finishMastery(room);
       }
       if (frame % (room.started || room.held ? 2 : 60) === 0) due.add(room);
     }
