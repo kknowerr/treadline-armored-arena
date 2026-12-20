@@ -420,7 +420,7 @@ function drawSight(local, now) {
   ctx.restore();
   if (end > 450) {
     ctx.save();
-    ctx.font = "13px 'Black Ops One', system-ui";
+    ctx.font = "13px 'Black Ops One', sans-serif";
     ctx.textAlign = "center";
     ctx.fillStyle = "#173c50";
     ctx.fillText(
@@ -605,7 +605,7 @@ function showGame(active) {
     document.exitPointerLock();
   $("setup").hidden = !!seat;
   $("waiting").hidden = !seat;
-  $("home").hidden = $("intel").hidden = !!seat;
+  $("home").hidden = $("intel").hidden = $("friends").hidden = !!seat;
 }
 function buttons() {
   const disabled = ws?.readyState !== WebSocket.OPEN || lifecycleBusy;
@@ -627,7 +627,7 @@ function forget() {
 const reconnect = reconnectLoop(connect);
 addEventListener("online", reconnect.retry);
 function recovery(moved) {
-  $("setup").hidden = $("waiting").hidden = $("home").hidden = $("intel").hidden = true;
+  $("setup").hidden = $("waiting").hidden = $("home").hidden = $("intel").hidden = $("friends").hidden = true;
   $("recovery").hidden = false;
   $("recoveryRoom").textContent = moved ? "Session moved" : "Room " + seat.code;
   $("recoveryTitle").textContent = moved ? "Playing in another tab" : "Reconnecting…";
@@ -1141,7 +1141,7 @@ function matchCeremony(m, now) {
         stage.hidden = false;
       }
       const u = reduced ? 2.2 : (age - reveal) / 1000;
-      renderModel({ id: player.classId, c, W: canvas.width, H: canvas.height, R: 322, cx: 550, cy: 295, u: Math.min(u, 2.2) });
+      renderModel({ id: player.classId, c, W: canvas.width, H: canvas.height, R: 322, cx: 550, cy: 295, u: Math.min(u, 2.2), paint: player.paint });
       if (reduced) return;
       // A short burst resolves into drifting embers behind the sprite.
       c.save();
@@ -1224,7 +1224,7 @@ for (const [button,teamSize] of [["queueSolo",1],["queueDuo",2]]) {
     if (seat || lifecycleBusy || !send({type:"queueRanked",teamSize})) return;
     lifecycleBusy = true;
     buttons();
-    $("friendsDialog").close();
+    window.dispatchEvent(new CustomEvent("treadline:closeFriends"));
   };
 }
 function enter(type, classId, drill = false) {
@@ -2155,7 +2155,7 @@ function render(now, elapsed) {
     ctx.fillRect(-28, -64, 56, 20);
     ctx.fillStyle = color;
     ctx.textAlign = "center";
-    ctx.font = "bold 15px system-ui";
+    ctx.font = "700 15px 'Barlow Condensed', sans-serif";
     ctx.fillText(own ? "MY AI" : "AI", 0, -49);
     ctx.restore();
   }
@@ -2483,6 +2483,8 @@ function resize() {
   const scale = Math.min(devicePixelRatio || 1, 2);
   field.width = innerWidth * scale;
   field.height = innerHeight * scale;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
   baseZoom = touch.on
     ? Math.max(0.5, Math.min(1, Math.min(innerWidth, innerHeight) / 640))
     : 1;

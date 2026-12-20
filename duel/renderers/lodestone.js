@@ -111,7 +111,7 @@ export function drawPolarityMark(ctx, p, s) {
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 15px system-ui";
+  ctx.font = "bold 15px Barlow, sans-serif";
   ctx.textAlign = "center";
   ctx.fillText(p.pol === "red" ? "+" : "−", x + 34, y - 29);
   ctx.restore();

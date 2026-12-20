@@ -18,6 +18,7 @@ const $ = (id) => document.getElementById(id),
   kit = DuelKit;
 const modeIndex = (m) => m.map === "depot" ? m.teamSize+4 : m.map === "freight" ? 11 : ({ ffa: 3, relay: 4, training: 5, zones: 6, scrapyard: 7 })[m.mode] ?? m.teamSize - 1;
 export function setupSelection({
+  getPaint = () => localStorage.treadlinePreviewPaint || "factory",
   ids,
   card,
   title,
@@ -135,14 +136,14 @@ export function setupSelection({
         cv.width = 300;
         cv.height = 182;
         chip.append(cv);
-        drawTile(cv, p === self ? draftId : p.classId);
+        drawTile(cv, p === self ? draftId : p.classId, 2.2, p === self ? getPaint() : p.paint);
       }
       chip.append(name, label);
       wrap.append(chip);
     }
   }
   function inspect(id) {
-    if (viewId && viewId !== id) drawTile(tiles.get(viewId), viewId);
+    if (viewId && viewId !== id) drawTile(tiles.get(viewId), viewId, 2.2, getPaint());
     viewId = id;
     const p = { classId: id, items: [] };
     $("kind").textContent = roles[id];
@@ -171,8 +172,8 @@ export function setupSelection({
     cancelAnimationFrame(bayAnimation);
     function render(at) {
       const u = reduced() ? 2.2 : min(2.2, Math.max(0, at - t0) / 1000);
-      drawTile(tiles.get(id), id, u);
-      renderModel({ id, c: $("bay").getContext("2d"), W: 900, H: 540, R: 246, cx: 450, cy: 270, u });
+      drawTile(tiles.get(id), id, u, getPaint());
+      renderModel({ id, c: $("bay").getContext("2d"), W: 900, H: 540, R: 246, cx: 450, cy: 270, u, paint: getPaint() });
       if (u < 2.2) bayAnimation = requestAnimationFrame(render);
     }
     render(t0);
@@ -180,7 +181,7 @@ export function setupSelection({
   function selectTank(id) {
     draftId = id;
     for (let b of grid.children) b.setAttribute("aria-pressed", b.dataset.id === id);
-    drawTile($("squads").querySelector("canvas"), id);
+    drawTile($("squads").querySelector("canvas"), id, 2.2, getPaint());
     inspect(id);
   }
 
@@ -295,7 +296,7 @@ export function setupSelection({
     $(person.red ? "redTeam" : "blueTeam").append(el);
     return { ...person, delay, canvas: el.querySelector("canvas") };
   }
-  function pose({ canvas, id, red, delay }, t) {
+  function pose({ canvas, id, red, delay, paint }, t) {
     const c = canvas.getContext("2d"),
       age = max(0, t - delay),
       e = reduced() ? 1 : smooth(age / 0.75);
@@ -312,7 +313,7 @@ export function setupSelection({
       fx(c, id, age, 1, a, true);
       c.restore();
     }
-    sprite(c, id, t * 1000, a, -0.23, 80 * e, [], {}, !red);
+    sprite(c, id, t * 1000, a, -0.23, 80 * e, [], paint && paint !== "factory" ? { paint } : {}, !red);
   }
   function reframe() {
     if (flow.hidden) return;
@@ -414,7 +415,7 @@ export function setupSelection({
       lineup = players.map((p, n) => {
         const red = ffa ? n >= Math.ceil(players.length / 2) : p.team !== self.team;
         return fighter(
-          { id: p.classId, name: p.name, red, self: p === self, watching: seat.spectator },
+          { id: p.classId, name: p.name, paint: p.paint, red, self: p === self, watching: seat.spectator },
           red ? j++ : i++,
         );
       });

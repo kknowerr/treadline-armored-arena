@@ -161,14 +161,14 @@ export function drawPlayerTank(ctx, p, s) {
     ctx.fillRect(x - 35, y - 41, (70 * p.guardHp) / DuelKit.demo.slam.guard, 3);
   }
   ctx.textAlign = "center";
-  ctx.font = "700 15px 'Barlow Condensed', system-ui";
+  ctx.font = "700 15px 'Barlow Condensed', sans-serif";
   ctx.fillStyle = "#ffffff";
   ctx.fillText(p.name, x, y - 70 - lift, 76);
   if (p.supporter) {
     ctx.fillStyle = "#ffd36b";
     ctx.fillText("★", x - Math.min(38, ctx.measureText(p.name).width / 2) - 10, y - 70 - lift);
   }
-  ctx.font = "700 11px Barlow, system-ui";
+  ctx.font = "700 11px Barlow, sans-serif";
   ctx.fillStyle = s.isLocal ? "#84deff" : "#ffa18d";
   ctx.fillText(p.classId.toUpperCase(), x, y - 55 - lift, 78);
   if (lift) drawHeat(ctx, x - 35, y - 61, p.burnStacks, burning);
@@ -501,7 +501,7 @@ export function drawCombatEvents(ctx, events, s) {
     if (e.type === "damage" && age < 620) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, (620 - age) / 200);
-      ctx.font = "15px 'Black Ops One', system-ui";
+      ctx.font = "15px 'Black Ops One', sans-serif";
       ctx.textAlign = "center";
       ctx.lineWidth = 3;
       ctx.strokeStyle = "#fff";
@@ -515,7 +515,7 @@ export function drawCombatEvents(ctx, events, s) {
     if (e.type === "dodge" && age < 620) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, (620 - age) / 200);
-      ctx.font = "14px 'Black Ops One', system-ui";
+      ctx.font = "14px 'Black Ops One', sans-serif";
       ctx.textAlign = "center";
       ctx.lineWidth = 3;
       ctx.strokeStyle = "#fff";
