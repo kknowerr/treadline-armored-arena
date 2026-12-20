@@ -1,3 +1,4 @@
+import { paintShield, progress } from "./mastery.js";
 import { paintVista } from "./vista.js";
 import { setupSelection } from "./selection.js";
 import { size, survey, line, dot, ring, halo, drawTile, renderModel, TAU } from "./tank-art.js";
@@ -150,6 +151,17 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
     hoverTimer,
     hovered = null;
   if (!kit.paints[activePaint]) activePaint = "factory";
+  let mastery = {};
+  function shield(node, id) {
+    const {rank, hint} = progress(mastery[id]);
+    paintShield(node, rank, hint);
+  }
+  function updateMastery(records) {
+    mastery = records || {};
+    shield($("hangarShield"), selected);
+    shield($("infoShield"), active);
+    fitTitle();
+  }
   const roleGroups = {
     soldier: "assault",
     enforcer: "assault",
@@ -616,6 +628,7 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
   function show(id) {
     if (active !== id && cards.has(active)) drawTile(cards.get(active).querySelector("canvas"), active, 2.2, activePaint);
     active = id;
+    shield($("infoShield"), id);
     const p = { classId: id, items: [] };
     $("role").textContent = roles[id];
     $("title").textContent = title(id);
@@ -663,8 +676,8 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
     h.style.width = "max-content";
     h.style.fontSize = "";
     const width =
-      h.parentNode.clientWidth -
-      (innerWidth <= 950 ? 0 : document.querySelector(".stats").offsetWidth + 22);
+      Math.max(80, $("infoShield").getBoundingClientRect().left -
+        h.getBoundingClientRect().left - 12);
     if (h.offsetWidth > width)
       h.style.fontSize =
         ((parseFloat(getComputedStyle(h).fontSize) * width) / h.offsetWidth) * 0.98 + "px";
@@ -672,6 +685,7 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
   function pick(id) {
     clearTimeout(hoverTimer);
     selected = id;
+    shield($("hangarShield"), selected);
     for (let [key, b] of cards) b.setAttribute("aria-pressed", key === id);
     if (!$("library").hidden) show(id);
     if (!$("scenery").hidden) hangarIntro(false);
@@ -884,6 +898,7 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
     leave,
     lock: (id, training) => {
       selected = id;
+      shield($("hangarShield"), selected);
       if (training) return enter("create", id);
       return send({ type: "selectTank", classId: id });
     },
@@ -969,5 +984,6 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
     pick(practice);
     ability(practice);
   }
-  return selection;
+  updateMastery({});
+  return { ...selection, updateMastery };
 }

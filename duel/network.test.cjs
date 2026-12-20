@@ -6262,6 +6262,58 @@ test("Relay Hunt bots hunt the relay drones when no enemy is in sight", () => {
   }
 });
 
+test("Field Shield carries partial match costs and resets stripes at each tier", async () => {
+  const { progress, fieldShield } = await import("./mastery.js");
+  let cost = 0;
+  for (let rank = 1; rank <= 30; rank++) {
+    const games = Math.ceil(cost / 5);
+    assert.equal(progress(games).rank, rank);
+    if (games) assert.equal(progress(games - 1).rank, rank - 1);
+    assert.equal(fieldShield(rank).paths.length, (rank - 1) % 5);
+    cost += rank + 4;
+  }
+  assert.equal(fieldShield(progress(6).rank).label, "Bronze 5");
+  assert.equal(fieldShield(progress(7).rank).label, "Silver 6");
+  assert.equal(fieldShield(progress(111).rank).label, "Topaz 30");
+  assert.equal(progress(10000).rank, 30);
+});
+
+test("mastery counts only completed matches and credits the most played tank once", () => {
+  const {trackMastery, finishMastery} = require("./contacts.cjs");
+  const ws = {readyState:1,send(){}};
+  ws.contact = {socket:ws};
+  const p = {alive:true,ws,classId:"scout"};
+  const r = {phase:"fight",started:true,startsAt:100,players:new Map([[1,p]])};
+  trackMastery(r,0);
+  for (const key of ["training","held"]) {
+    r[key] = true;
+    trackMastery(r,101);
+    r[key] = false;
+  }
+  for (const key of ["mule","bot","rider"]) {
+    p[key] = true;
+    trackMastery(r,101);
+    p[key] = false;
+  }
+  p.classId = "soldier";
+  trackMastery(r,102);
+  trackMastery(r,103);
+  p.classId = "scout";
+  trackMastery(r,104);
+  r.phase = "buy";
+  finishMastery(r);
+  assert.equal(ws.contact.mastery, undefined);
+  r.phase = "finished";
+  finishMastery(r);
+  finishMastery(r);
+  assert.deepEqual(ws.contact.mastery,{soldier:1});
+  r.phase = "fight";
+  trackMastery(r,105);
+  r.control = {stage:"result"};
+  finishMastery(r);
+  assert.deepEqual(ws.contact.mastery,{soldier:1,scout:1});
+});
+
 test("local movement fills 120 Hz frames without extrapolating or smoothing teleports", async () => {
   const { stepRemainder } = await import("./network-clock.js");
   for (let frame = 0; frame < 120; frame++) {

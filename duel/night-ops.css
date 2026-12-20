@@ -4845,3 +4845,27 @@ body.inFlow {
   #nightOps header nav button { font-size: 13px; letter-spacing: .035em; padding-inline: 3px; }
   #nightOps header .logo { display: none; }
 }
+
+#nightOps #hangarShield { width: 36px; flex: none; }
+#nightOps :is(#infoShield,#hangarShield) svg { display: block; width: 100%; }
+#nightOps #library #infoShield {
+  grid-area: 1 / 1 / 4 / 2;
+  place-self: center end;
+  font: 700 15px var(--head);
+  letter-spacing: .08em;
+  text-align: center;
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+#nightOps #library #infoShield svg { width: 52px; margin: 0 auto 4px; }
+#nightOps #library :is(#line,.identity .kicker) { margin-right: 88px; }
+@media(max-width: 1200px) {
+  #nightOps .hangarSelector { gap: 5px; padding-inline: 5px; }
+  #nightOps .hangarPickInfo { min-width: 0; }
+  #nightOps #hangarShield { width: 28px; }
+}
+@media(max-width: 480px) {
+  #nightOps #library #infoShield { font-size: 12px; }
+  #nightOps #library #infoShield svg { width: 36px; }
+  #nightOps .hangarPickInfo strong { font-size: 16px; }
+}
