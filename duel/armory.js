@@ -12,6 +12,7 @@ export function showArmory(state, self, send, destroyedBy) {
     panel.dataset.stamp = "";
     return;
   }
+  panel.classList.toggle("pilotDown", out);
   const other = state.players.find((p) => p.team !== self.team),
     finished = state.phase === "finished",
     waiting = state.players.filter((p) => !p.ready).length,

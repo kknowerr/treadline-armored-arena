@@ -1658,23 +1658,6 @@ body.watching #touch {
   font-size:clamp(33px,min(9vw,12vh),80px);
   pointer-events:none;
 }
-#hud #countdown::before, #hud #countdown::after {
-  content:"";display:inline-block;vertical-align:middle;
-  height:.12em;width:.55em;margin:0 .22em .14em;
-  background:repeating-linear-gradient(90deg,#ffb565 0 20%,transparent 20% 36%);
-  transform:skewX(-23deg);filter:drop-shadow(0 2px 1px #131e28);
-}
-#hud #respawn {
-  max-width:92vw;overflow:hidden;text-overflow:ellipsis;
-  padding:7px 14px;background:linear-gradient(100deg,#12212ef7,#07131eed);
-  border:1px solid #86aabe59;border-left:3px solid #ff985f;border-radius:2px;
-  font:700 clamp(14px,2.4vh,19px)/1.15 "Barlow Condensed",sans-serif;
-  letter-spacing:.06em;text-transform:uppercase;color:#edf7ff;pointer-events:none;
-}
-#hud #respawn::before {
-  content:"Destroyed";font:400 .87em "Black Ops One",sans-serif;
-  color:#ffaf79;padding-right:.75em;margin-right:.75em;border-right:1px solid #63798a;
-}
 #roundEnd #roundResult {
   padding:.16em .52em .1em;color:#d7f4ff;
   font-size:clamp(27px,min(7vw,11vh),70px);
@@ -1696,25 +1679,6 @@ body.watching #touch {
 @keyframes showResult {0%,48%{opacity:0}100%{opacity:1}}
 
 /* Switchyard opening and match honors */
-#hud #countdown.zoneStart {
-  top:38%;padding:.18em .55em .1em;min-width:3.8em;
-  background:linear-gradient(90deg,transparent,#091521ea 22% 78%,transparent);
-  border-block:1px solid #ffbf7066;
-  color:#fff7e7;
-}
-#hud #countdown.zoneStart::before {
-  content:"A  /  B     CONTROL ZONES";position:absolute;bottom:100%;left:50%;
-  transform:translateX(-50%);margin:0;background:#091521eb;color:#ffbf70;
-  width:max-content;height:auto;padding:5px 16px;
-  font:700 clamp(13px,2.2vh,18px) "Barlow Condensed",sans-serif;
-  letter-spacing:.16em;-webkit-text-stroke:0;
-}
-#hud #countdown.zoneStart.yardStart::before {content:"SCRAPYARD";}
-#hud #countdown.zoneStart::after {
-  position:absolute;inset:auto 0 0;margin:0;width:100%;height:3px;
-  transform:none;background:linear-gradient(90deg,transparent,#ffba61,transparent);
-}
-#hud #countdown.zoneStart.go {color:#89efff;font-size:clamp(30px,min(8vw,11vh),68px)}
 #roundEnd.zoneFinal {
   --tint:#78dfff;z-index:8;gap:clamp(4px,1.2vh,14px);
   background:radial-gradient(ellipse,#101f2ef5, #050c17e8);
@@ -1756,7 +1720,6 @@ body.watching #touch {
   #roundEnd.zoneFinal #victoryHonors {max-height:48dvh}
 }
 @media(prefers-reduced-motion:no-preference) {
-  body:not(:has(#motion:checked)) #countdown.zoneStart::after {animation:zoneSweep 1s linear 3}
   body:not(:has(#motion:checked)) #roundEnd.zoneFinal:not([hidden]) {
     animation:zoneFade .48s ease-out both;
     #roundResult {animation:zoneTitle 1.45s cubic-bezier(.2,.7,.2,1) both,zoneLift 1.55s ease both}
@@ -1774,7 +1737,6 @@ body.watching #touch {
     &.toMvp > :not(#mvpStage,#roundSkip) {transition:filter .32s;filter:opacity(0)}
   }
 }
-@keyframes zoneSweep {from{scale:1 1}to{scale:0 1}}
 @keyframes zoneFade {from{opacity:0}to{opacity:1}}
 @keyframes zoneRise {from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 @keyframes zoneTitle {
@@ -2949,3 +2911,104 @@ body:has(#hud:not([hidden])) :is(#hud, #field, #feed, #board) {user-select: none
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
 }
 #yardHud .yh-cta:hover { filter: brightness(1.08); }
+
+/* Match signals share a compact silhouette and stay clear of the reticle. */
+#hud #countdown, #hud #respawn {
+  --signal: #ffb361;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+  color: #f4f8fc;
+  text-shadow: 0 2px 4px #030910;
+  -webkit-text-stroke: 0;
+  background: linear-gradient(110deg, #152431f7, #080f19f5);
+  border: 1px solid #b9d8ed38;
+  border-radius: 3px;
+  box-shadow: 0 6px 22px #03091044;
+}
+#hud #countdown {
+  top: 32%;
+  width: min(88vw, 360px);
+  padding: clamp(5px,1.3vh,12px) 10px 5px;
+  font-size: clamp(26px,min(10vw,8vh),62px);
+}
+#hud #countdown.go, #hud #respawn.online { --signal: #74eddb; }
+#deploymentMode, #lifeDetail {
+  display: block;
+  font: 700 clamp(12px,2vh,16px)/1.25 "Barlow Condensed", sans-serif;
+  letter-spacing: .12em;
+  color: var(--signal);
+  text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#deploymentCall {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .38em;
+  font-weight: 400;
+  margin-top: .06em;
+}
+#deploymentCall::before, #deploymentCall::after {
+  content: "";
+  height: .29em;
+  width: .36em;
+  transform: skew(-24deg);
+  background: repeating-linear-gradient(90deg,var(--signal) 0 20%, transparent 20% 40%);
+}
+#deploymentCall::after { transform: skew(24deg); }
+.signalTrack {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: #b6dff321;
+}
+.signalTrack i {
+  display: block;
+  height: 100%;
+  background: var(--signal);
+  transform-origin: left;
+}
+#hud #respawn {
+  --signal: #ff9278;
+  width: max-content;
+  max-width: 92vw;
+  padding: 10px 16px 12px;
+  text-align: left;
+  gap: 14px;
+  align-items: center;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  text-transform: uppercase;
+}
+#hud #respawn:not([hidden]) { display: grid; }
+#respawn svg { width: clamp(24px,5vh,36px); color: var(--signal); }
+#lifeTitle, #lifeClock {
+  font: 400 clamp(16px,3vh,24px)/1.12 "Black Ops One",sans-serif;
+  letter-spacing: .04em;
+}
+#lifeClock { color: var(--signal); text-transform: lowercase; }
+#lifeClock:empty, #lifeDetail:empty { display: none; }
+#lifeDetail { color: #bdd0df; letter-spacing: .06em; margin-top: 3px; }
+#flow #call.tick { animation: none; color: #ffd299; font-size: clamp(32px,7svh,76px); }
+#flow #timeBar i { height: 3px; width: clamp(30px,5vw,64px); }
+#flow #objective { letter-spacing: .025em; text-shadow: 0 2px 8px #0008; }
+#flow #split b { color: #ffbc74; border-radius: 4px; background: #0c1825; border: 1px solid #ffba7466; }
+#armory.pilotDown #result { color: #ffab90; font-size: clamp(16px,3vh,26px); }
+@keyframes signalIn {
+  from { opacity: 0; translate: 0 8px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  body:not(:has(#motion:checked)) :is(#respawn,#armory.pilotDown #result,#reveal .sceneTop) {
+    animation: signalIn .24s ease-out both;
+  }
+  body:not(:has(#motion:checked)) #respawn.online { animation: signalIn .18s ease-out reverse .67s forwards; }
+  body:not(:has(#motion:checked)) #lifeProgress { transition: transform 60ms linear; }
+}
+@media (max-height: 520px) {
+  #hud #respawn { bottom: 5%; padding: 6px 10px 8px; gap: 8px; }
+  #hud #respawn.online { bottom: 2%; padding: 3px 8px 5px; }
+  #hud #respawn.online svg { width: 16px; }
+  #hud #respawn.online #lifeTitle { font-size: 13px; }
+  #hud #countdown { width: min(54vw,280px); }
+}

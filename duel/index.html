@@ -492,7 +492,11 @@
         <small>Longest gaps · Last 12s · Line at 100 ms</small>
       </section>
       <div id="clock" hidden><b></b><span></span><i id="pips" aria-label="Round wins" hidden></i></div>
-      <div id="countdown" role="status" hidden></div>
+      <div id="countdown" role="status" hidden>
+        <span id="deploymentMode"></span>
+        <strong id="deploymentCall"></strong>
+        <div class="signalTrack"><i id="deploymentProgress"></i></div>
+      </div>
       <div id="meter" hidden></div>
       <button id="trainingToggle" hidden></button>
       <div id="chat">
@@ -511,7 +515,15 @@
         <button id="watchPrev" type="button" aria-label="Previous tank">‹</button><span id="watchText"></span
         ><button id="watchNext" type="button" aria-label="Next tank">›</button>
       </div>
-      <div id="respawn" hidden></div>
+      <div id="respawn" role="status" hidden>
+        <svg viewBox="0 0 36 36" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 13V4h9m12 0h9v9M3 23v9h9m12 0h9v-9"/>
+          <path id="signalMark" d="M11 11l14 14m0-14L11 25"/>
+        </svg>
+        <div><strong id="lifeTitle"></strong><span id="lifeDetail"></span></div>
+        <b id="lifeClock"></b>
+        <div class="signalTrack"><i id="lifeProgress"></i></div>
+      </div>
     </div>
     <div id="turn">
       <svg viewBox="0 0 48 48" aria-hidden="true">
