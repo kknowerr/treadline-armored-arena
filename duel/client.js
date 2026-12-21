@@ -1,4 +1,4 @@
-import { orbitalScale } from "./orbital-camera.js";
+import { deploymentZoom, orbitalScale } from "./orbital-camera.js";
 import {controlHud,drawControl,drawZoneArrows,drawYardCues} from "./control.js";
 import { drawFlightTrail } from "./renderers/projectiles.js";
 import { stepRemainder, pingLabel, networkClock, gapHistory, snapshotGate, firstFlight, movementShare, launchLength } from "./network-clock.js";
@@ -1546,7 +1546,7 @@ function updateStrike(local, serverTime) {
     " · +50% armor class";
 }
 // Moves the camera between the tank and a view that fits the arena.
-function frameCamera(local, elapsed) {
+function frameCamera(local, elapsed, now) {
   const target = deployed() ? 1 : 0;
   overview += (target - overview) * (1 - Math.exp(-elapsed / 90));
   if (Math.abs(target - overview) < 0.002) overview = target;
@@ -1557,9 +1557,13 @@ function frameCamera(local, elapsed) {
       innerWidth / (w + 40),
       (innerHeight - 2 * margin) / h,
     );
-  strikeScale = orbitalScale(strikeScale, wideStrike && deployed(), elapsed,
-    $("motion").checked || reduceZoom.matches);
-  zoom = (baseZoom + (fit - baseZoom) * overview) * strikeScale;
+  const reduced = $("motion").checked || reduceZoom.matches;
+  const opening = latest.phase === "fight" && latest.round === 1 &&
+    !latest.training && !latest.held && !deployed();
+  const remaining = opening ? latest.startsAt - serverNow(now) : 0;
+  const normal = deploymentZoom(baseZoom, fit, remaining, reduced);
+  strikeScale = orbitalScale(strikeScale, wideStrike && deployed(), elapsed, reduced);
+  zoom = (normal + (fit - normal) * overview) * strikeScale;
   // Keep the camera over the arena, with a thin border of the outside, so
   // the screen never fills with empty void near an edge.
   const middle = (tank, lo, extent, size) => {
@@ -2089,7 +2093,7 @@ function render(now, elapsed) {
     (!local.alive && !wreck &&
       players.find((p) => p.alive && !p.decoy && p.team === local.team)) ||
     local;
-  frameCamera(watched, elapsed);
+  frameCamera(watched, elapsed, now);
   drawYard(ctx, camera, viewWidth(), viewHeight(), settings.prefs.theme, $("motion").checked ? 0 : now);
   drawControl(ctx,camera,latest.control,settings.prefs.theme);
   drawRocks(ctx, camera, end.rocks, serverNow(now));
