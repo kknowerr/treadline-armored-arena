@@ -6386,3 +6386,14 @@ test("held steering recovers after focus returns without repeating burst actions
     assert.equal(acceptKey(slot, false, true), true);
   }
 });
+
+test("Mountaineer mode key launches a single icicle while Ice³ is active", async () => {
+  const { mountaineerKey, acceptKey } = await import("./steering-keys.js");
+  const pilot = { iceUntil: 6000, icicles: 3 };
+  assert.equal(mountaineerKey("mode", pilot, 1), "icicle");
+  assert.equal(mountaineerKey("secondary", pilot, 1), null);
+  assert.equal(mountaineerKey("fire", pilot, 1), "fire");
+  assert.equal(acceptKey("mode", true, true), false);
+  assert.equal(mountaineerKey("mode", pilot, 6000), "mode");
+  assert.equal(mountaineerKey("mode", { ...pilot, icicles: 0 }, 1), "mode");
+});

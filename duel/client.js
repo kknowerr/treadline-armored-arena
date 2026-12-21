@@ -19,7 +19,7 @@ import { setupSettings, keyName } from "./settings.js";
 import { showArmory } from "./armory.js";
 import { setupHangar } from "./hangar.js";
 import { setupTouch, goFullscreen } from "./touch.js";
-import { acceptKey, isDirection } from "./steering-keys.js";
+import { acceptKey, isDirection, mountaineerKey } from "./steering-keys.js";
 import { railTap } from "./rail-tap.js";
 import { setupTraining, toggleTraining, updateTraining } from "./training.js";
 import {
@@ -1375,6 +1375,15 @@ function pressSlot(slot, code) {
     fire = true;
     return;
   }
+  if (!touch.on && predicted.classId === "mountaineer") {
+    const action = mountaineerKey(slot, predicted, serverNow(performance.now()));
+    if (!action) return;
+    if (action === "icicle") {
+      if (settings.prefs.aim === "trackpad") aimRange = 360;
+      castAimed("icicle");
+      return;
+    }
+  }
   const type =
     DuelKit.actives.includes(slot) && predicted.items.includes(slot)
       ? slot
@@ -1382,14 +1391,6 @@ function pressSlot(slot, code) {
   if (!type) return;
   if ((touch.on || settings.prefs.aim === "trackpad") && targeted.includes(type))
     aimRange = 360;
-  // Weave on press without borrowing the primary button or cancelling
-  // a held ability. Outside bursts retain the hold-to-aim controls.
-  if (type === "icicle" && !touch.on &&
-      (fire || settings.prefs.autofire ||
-       performance.now() - lastShot <= (demo.burst.rounds - 1) * demo.burst.gap)) {
-    castAimed(type);
-    return;
-  }
   if (type === "grenadeMode") {
     act(type, {
       value: predicted.grenadeMode === "magnetic" ? "electric" : "magnetic",
@@ -1764,6 +1765,7 @@ function updateAbilities(local, kit, items, serverTime) {
         entry.until = local.launchRechargeAt;
       return entry;
     };
+    const iceReady = local.classId === "mountaineer" && local.iceUntil > serverTime && local.icicles > 0;
     const order = ["secondary", "first", "second", "mode"];
     showSkills(
       visible,
@@ -1771,10 +1773,10 @@ function updateAbilities(local, kit, items, serverTime) {
         desktop("dash", ["Dash", "dash"], "dash"),
         ...order
           .filter((slot) => kit.abilities[slot] && kit.abilities[slot] !== ultimate)
-          .filter((slot) => kit.abilities[slot][1] !== "icicle" || local.iceUntil > serverTime)
+          .filter((slot) => kit.abilities[slot][1] !== "icicle")
           .map((slot) => desktop(slot, kit.abilities[slot], "normal")),
         ...items.map(([slot, spec]) => desktop(slot, spec, "item")),
-        desktop("ultimate", ultimate, "ultimate"),
+        iceReady ? desktop("mode", kit.abilities.secondary, "ultimate") : desktop("ultimate", ultimate, "ultimate"),
       ],
       serverTime,
     );

@@ -207,7 +207,7 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
       if (seen.has(type)) continue;
       seen.add(type);
       const binding =
-        type === kit.ultimates[id][1] ? (modeUlt({ classId: id }) ? "mode" : "ultimate") : slot;
+        type === "icicle" ? "mode" : type === kit.ultimates[id][1] ? (modeUlt({ classId: id }) ? "mode" : "ultimate") : slot;
       const label = document.createElement("span");
       label.textContent = keyName(settings.prefs.binds[binding]);
       result.push({ name, type, ms, key: label.innerHTML });
