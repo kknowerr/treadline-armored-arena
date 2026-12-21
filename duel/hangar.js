@@ -309,6 +309,12 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
       ring(c, 0, 0, r0 * 0.93, accent, 2, -0.11, 0.11);
       line(c, r0 * 1.02, 0, r0 * 1.09, 0, accent, 1.5);
     }
+    if (canvas.id === "hangarDial") {
+      for (let i = 0; i < 100; i++) {
+        const a = i * TAU / 100;
+        ring(c, 0, 0, r0 * 1.09, i % 5 ? accent + "88" : accent, i % 5 ? 3 : 6, a, a + 0.036);
+      }
+    }
     return [cx0, cy0, r0];
   }
   let hStart = 0, hFrame = 0, hForce = false, hHoverAim = null, hHoverUntil = 0;
@@ -322,6 +328,11 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
   function drawHangarModel(u = 2.2, aimAngle) {
     if (!hCtx || !hR || $("scenery").hidden) return;
     renderModel({ id: selected, c: hCtx, W: hW, H: hH, R: hR, cx: hCx, cy: hCy, u, aim: aimAngle, paint: activePaint });
+    const phase = reduced() ? 0 : performance.now() * 0.00012;
+    for (let i = 0; i < 4; i++) {
+      const a = phase + i * PI / 2;
+      ring(hCtx, hCx, hCy, hR * 1.14, "#ff9447", 2, a, a + 0.57);
+    }
     if ($("hangarTankName")) $("hangarTankName").textContent = title(selected);
     if ($("hangarTankRole")) $("hangarTankRole").textContent = roles[selected] || "";
   }
