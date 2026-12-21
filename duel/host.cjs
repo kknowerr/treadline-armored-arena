@@ -114,6 +114,7 @@ const assets = new Set([
   "fonts/BarlowCondensed700.ttf",
   "touch.js",
   "rail-tap.js",
+  "steering-keys.js",
   "skills.js",
   "matchup.js",
   "board.js",

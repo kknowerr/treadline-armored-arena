@@ -6374,3 +6374,15 @@ test("desktop camera caps visibility after countdown and resize without changing
   assert.equal(combatZoom(844, 390, true), 390 / 640);
   assert.equal(combatZoom(2560, 1440, true), 1);
 });
+
+test("held steering recovers after focus returns without repeating burst actions", async () => {
+  const { acceptKey } = await import("./steering-keys.js");
+  for (const slot of ["up", "down", "left", "right"]) {
+    assert.equal(acceptKey(slot, true, false), false);
+    assert.equal(acceptKey(slot, true, true), true);
+  }
+  for (const slot of ["secondary", "fire", "dash", "mode", "autofire"]) {
+    assert.equal(acceptKey(slot, true, true), false);
+    assert.equal(acceptKey(slot, false, true), true);
+  }
+});

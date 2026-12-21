@@ -19,6 +19,7 @@ import { setupSettings, keyName } from "./settings.js";
 import { showArmory } from "./armory.js";
 import { setupHangar } from "./hangar.js";
 import { setupTouch, goFullscreen } from "./touch.js";
+import { acceptKey, isDirection } from "./steering-keys.js";
 import { railTap } from "./rail-tap.js";
 import { setupTraining, toggleTraining, updateTraining } from "./training.js";
 import {
@@ -1348,7 +1349,7 @@ function pressSlot(slot, code) {
   )
     return;
   if (!slot) return;
-  if (["up", "down", "right", "left"].includes(slot)) {
+  if (isDirection(slot)) {
     keys[slot] = true;
     return;
   }
@@ -1442,6 +1443,8 @@ field.onmousedown = (e) => {
     try {
       field.requestPointerLock?.()?.catch(() => {});
     } catch {}
+  // Keep a chorded secondary click from transferring focus away from play.
+  if (e.button === 2) e.preventDefault();
   press("Mouse" + e.button);
 };
 field.onmousemove = (e) => {
@@ -1899,11 +1902,10 @@ addEventListener("keydown", (e) => {
   if (
     !started ||
     settings.dialog.open ||
-    e.repeat ||
     e.ctrlKey ||
     e.metaKey ||
     e.altKey ||
-    !settings.action(e.code)
+    !acceptKey(settings.action(e.code), e.repeat, document.hasFocus())
   )
     return;
   e.preventDefault();
