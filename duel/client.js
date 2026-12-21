@@ -894,6 +894,10 @@ function updateState(m, now) {
   updateCover(m, now);
   DuelMap.use(m.map, cover.walls);
   if (reset) {
+    returnUntil = latest?.phase === "fight" && m.phase === "fight" &&
+      latest.round === m.round && (m.control || m.mode === "ffa") &&
+      predicted && !predicted.alive && self.alive ? now + 850 : 0;
+    if (self.alive) destroyedBy = "";
     treadPrints = [];
     lastPrint.clear();
     resetEffects();
@@ -1574,22 +1578,61 @@ function updateCountdown(serverTime) {
   const wait = latest.startsAt - serverTime,
     show = latest.phase === "fight" && latest.startsAt > 0 && wait > -700,
     intro = menu.countdown(latest, seat, wait);
-  $("countdown").hidden = !show || intro;
-  $("countdown").classList.toggle("zoneStart", !!latest.control && wait <= 3000);
-  $("countdown").classList.toggle("yardStart", !!latest.control?.stage && wait <= 3000);
-  $("countdown").classList.toggle("go", wait <= 0);
-  if (show) {
-    const label = wait > 3000 ? "Get ready" : wait > 0 ? String(Math.ceil(wait / 1000)) : latest.control ? (!latest.control.stage ? "Capture" : latest.control.rig ? "Assault" : "Gather") : "Fight";
-    const el = $("countdown");
-    if (el.textContent !== label) {
-      el.textContent = label;
-      if (latest.control && wait > 0 && wait <= 3000) play("matchTick");
-      if (!$("motion").checked && !matchMedia("(prefers-reduced-motion: reduce)").matches) el.animate(
-        [{opacity: .25, scale: "1.1"}, {opacity: 1, scale: "1"}],
-        { duration: 210, easing: "ease-out" },
-      );
-    }
+  const card = $("countdown");
+  const visible = show && !intro;
+  if (card.hidden === visible) card.hidden = !visible;
+  if (!visible) return;
+  const go = wait <= 0;
+  const label = wait > 3000 ? "Stand by" : !go ? String(Math.ceil(wait / 1000))
+    : !latest.control ? "Fight" : !latest.control.stage ? "Capture"
+    : latest.control.rig ? "Assault" : "Gather";
+  const call = $("deploymentCall");
+  if (call.textContent !== label || card.dataset.start !== String(latest.startsAt)) {
+    card.dataset.start = latest.startsAt;
+    card.classList.toggle("go", go);
+    $("deploymentMode").textContent = menu.modeName(latest);
+    call.textContent = label;
+    if (latest.control && !go && wait <= 3000) play("matchTick");
+    if (!$("motion").checked && !reduceZoom.matches)
+      call.animate([{ opacity: 0, transform: "translateY(6px)" },
+        { opacity: 1, transform: "none" }], { duration: 180, easing: "ease-out" });
   }
+  const calm = $("motion").checked || reduceZoom.matches;
+  card.style.opacity = go && !calm ? Math.min(1, (700 + wait) / 280) : 1;
+  $("deploymentProgress").style.transform = "scaleX(" +
+    (calm ? 1 : Math.min(1, Math.max(0, 1 - wait / 3000))) + ")";
+}
+
+let downTicks = 0, returnUntil = 0;
+function updateLifeCard(local, watched, now) {
+  const card = $("respawn");
+  const active = latest.phase === "fight" && !latest.training && !seat.spectator &&
+    !local.mule && !riding() && $("armory").hidden && $("roundEnd").hidden;
+  const down = active && !local.alive && !ffa();
+  const ticks = down && latest.control ? Math.max(0, local.respawnAt - latest.control.elapsed) : 0;
+  if (down) {
+    if (card.hidden || card.classList.contains("online")) downTicks = Math.max(1, ticks);
+    returnUntil = 0;
+  }
+  const visible = down || (active && local.alive && now < returnUntil);
+  if (card.hidden === visible) card.hidden = !visible;
+  if (!visible) return;
+  const returning = !down;
+  const timed = down && !!latest.control;
+  const title = returning ? "Back online" : timed ? "Redeploying" : "Tank destroyed";
+  const detail = returning ? "" : timed
+    ? (destroyedBy ? "Destroyed by " + destroyedBy : "Tank destroyed")
+    : watched === local ? "Out this round" : "Watching " + watched.name;
+  const clock = timed ? Math.ceil(ticks / 60) + "s" : "";
+  if ($("lifeTitle").textContent !== title) {
+    card.classList.toggle("online", returning);
+    $("signalMark").setAttribute("d", returning ? "M9 18l6 6 12-13" : "M11 11l14 14m0-14L11 25");
+    $("lifeTitle").textContent = title;
+  }
+  if ($("lifeDetail").textContent !== detail) $("lifeDetail").textContent = detail;
+  if ($("lifeClock").textContent !== clock) $("lifeClock").textContent = clock;
+  const fill = timed ? 1 - Math.min(1, ticks / downTicks) : 1;
+  $("lifeProgress").style.transform = "scaleX(" + fill + ")";
 }
 // Time left in the round, then how long until the storm closes.
 let stormSeen = false;
@@ -2398,14 +2441,7 @@ function render(now, elapsed) {
   showFeed(now);
   updateClock(local, scene.serverTime, storm);
   if(local.mule||riding())muleControls(seatRig(latest.control.rig),scene.serverTime);else updateAbilities(local, kit, activeItems, scene.serverTime);
-  const down = !local.mule && !riding() && !local.alive && latest.phase === "fight" && !latest.training && !ffa();
-  $("respawn").hidden = !down;
-  if (down) {
-    const remaining = latest.control && Math.max(0, Math.ceil((local.respawnAt-latest.control.elapsed)/60));
-    const status = latest.control ? (destroyedBy ? "Destroyed by " + destroyedBy + " · " : "") + "Respawn in " + remaining + "s"
-      : watched === local ? "Out this round" : "Watching " + watched.name;
-    if ($("respawn").textContent !== status) $("respawn").textContent = status;
-  }
+  updateLifeCard(local, watched, now);
   updateStrike(local, scene.serverTime);
   if (deployed())
     drawStrikeMarks(

@@ -364,9 +364,11 @@ export function setupSelection({
   function cue(step) {
     beat = step;
     const call = $("call");
-    call.classList.remove("tick");
-    void call.offsetWidth;
-    call.textContent = ["Locked in", "Match found", "Get ready", "3", "2", "1"][step];
+    if (!reduced()) call.animate(
+      [{ opacity: 0, transform: "translateY(7px)" }, { opacity: 1, transform: "none" }],
+      { duration: 210, easing: "ease-out" },
+    );
+    call.textContent = ["Locked in", "Stand by", "Deploying", "3", "2", "1"][step];
     call.classList.toggle("tick", step >= 3);
     for (const [i, b] of [...$("timeBar").children].entries())
       b.classList.toggle("lit", step >= 3 && i < step - 2);
