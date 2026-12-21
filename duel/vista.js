@@ -118,6 +118,51 @@ export function paintVista() {
     poly(ridge, L.color, ...pts, w + 2, h);
   });
 
+  // Anchor the outer beacons in the exposed gutters even on ultrawide displays.
+  const bounds = vistaEl.getBoundingClientRect();
+  const layout = document.querySelector(".hangarLayout").getBoundingClientRect();
+  const stage = $("hangarStage").getBoundingClientRect();
+  const gutter = (w - layout.width) / 2;
+  const towers = [];
+  const horizon = h * 0.74;
+  function tower(x, y, direction, spread) {
+    const height = horizon - y;
+    const foot = min(17, height / 9);
+    halo(ridge, x, y + height / 2, height, "#ff782b45");
+    for (const sign of [-1, 1]) {
+      line(ridge, x, y, x + sign * foot, horizon, "#08101a", 3);
+    }
+    for (let j = 0; j < 9; j++) {
+      const top = y + height * j / 9;
+      const half = foot * j / 9;
+      line(ridge, x - half, top, x + half, top, "#09121d", 2);
+      line(ridge, x - half, top, x + half + foot / 9, top + height / 9, "#09121d", 1.5);
+    }
+    ridge.fillStyle = "#09121d";
+    ridge.fillRect(x - 8, y, 16, 6);
+    towers.push({ x, y, direction, spread });
+  }
+  for (const side of [-1, 1]) {
+    const edge = side < 0 ? 0 : w;
+    tower(edge - side * gutter * 0.46, h * 0.46, -side, min(w * 0.15, gutter * 0.6));
+    if (stage.width > 260 && w > 760) {
+      tower(stage.left - bounds.left + stage.width * (0.5 + side * 0.43),
+        h * 0.52, -side, stage.width * 0.44);
+    }
+  }
+  // A low strip of factory roofs and warm windows connects the towers.
+  for (let i = 0, x = 0; x < w; i++) {
+    const width = 9 + hash(i + 245) * 33;
+    const y = horizon - hash(i + 143) * min(60, h * 0.1);
+    ridge.fillStyle = "#0a1521";
+    ridge.fillRect(x, y, width + 1, h - y);
+    ridge.fillStyle = "#ffab5caa";
+    for (let j = 3; j < width - 3; j += 6) {
+      if (hash(i * 17 + j) > 0.52) ridge.fillRect(x + j, y + 5, 3, 2);
+    }
+    x += width;
+  }
+
   // Subtle dark side & bottom vignette so left/right panels stay ultra-legible
   ridge.fillStyle = grad(
     ridge,
@@ -156,8 +201,16 @@ export function paintVista() {
     if (!calm && now - last < 40) return;
     last = now;
     front.clearRect(0, 0, w, h);
-    if (calm) return;
     const t = (now - started) / 1000;
+    for (const { x, y, direction, spread } of towers) {
+      const aim = x + direction * spread * (0.76 + 0.5 * Math.sin(t * 0.24 + x * 0.01));
+      const beam = grad(front, x, y, x, 0, [0, "#c1e2ff78"], [1, "#8bbcff00"]);
+      const width = min(100, spread * 0.35 + 14);
+      poly(front, beam, x - 2, y, aim - width, 0, aim + width, 0, x + 2, y);
+      halo(front, x, y, 16, "#ff742bce");
+      dot(front, x, y, 2.2, "#ffda92");
+    }
+    if (calm) return;
     const cycle = t % 96;
     // Occasional distant shooting star
     const streak = (cycle - 14) / 1.4;
@@ -189,14 +242,16 @@ export function paintVista() {
 
   // 5. Full-width drifting amber embers (.dust)
   const dust = document.querySelector(".dust");
-  if (dust && !dust.children.length) {
-    for (let i = 0; i < 36; i++) {
+  if (dust) {
+    dust.replaceChildren();
+    for (let i = 0; i < 108; i++) {
       const mote = document.createElement("i"),
         r = 0.9 + hash(88 + i) * 2.0,
         duration = 14 + hash(i) * 14;
       Object.assign(mote.style, {
-        left: hash(i + 74) * 98 + "%",
-        top: 62 + hash(i + 42) * 38 + "%",
+        left: i < 60 ? hash(i + 74) * 100 + "%" :
+          (i % 2 ? 100 : 0) + (i % 2 ? -1 : 1) * hash(i + 74) * gutter / w * 100 + "%",
+        top: 24 + hash(i + 42) * 76 + "%",
         width: r + "px",
         height: r + "px",
         animationDuration: duration + "s",
