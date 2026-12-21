@@ -4,3 +4,11 @@ export function orbitalScale(scale, wide, elapsed, reduced) {
   if (reduced || Math.abs(scale - target) < 0.001) return target;
   return target + (scale - target) * Math.exp(-elapsed / 125);
 }
+
+// Sample the opening shot from the match clock. Never carry an intro scale
+// into live play, even if the last countdown frame was skipped.
+export function deploymentZoom(base, fit, remaining, reduced) {
+  if (reduced || !(remaining > 0)) return base;
+  const t = Math.min(1, remaining / 1000);
+  return base - Math.min(base * 0.2, Math.max(0, base - fit)) * t * t * (3 - 2 * t);
+}

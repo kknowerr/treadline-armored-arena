@@ -6348,3 +6348,16 @@ test("repeated deep delivery gaps get bounded extra playback time and recover", 
   }
   assert(clock.delay < 36);
 });
+
+test("opening camera reaches the original combat range on desktop and touch", async () => {
+  const { deploymentZoom } = await import("./orbital-camera.js");
+  for (const base of [1, 0.609375, 0.5]) {
+    const wide = deploymentZoom(base, 0.3, 3000, false);
+    const halfway = deploymentZoom(base, 0.3, 500, false);
+    assert(wide < halfway && halfway < base);
+    assert.equal(deploymentZoom(base, 0.3, 0, false), base);
+    assert.equal(deploymentZoom(base, 0.3, -120, false), base);
+    assert.equal(deploymentZoom(base, 0.3, 800, true), base);
+    assert.equal(deploymentZoom(base, base, 800, false), base);
+  }
+});
