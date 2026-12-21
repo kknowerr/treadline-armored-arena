@@ -6361,3 +6361,16 @@ test("opening camera reaches the original combat range on desktop and touch", as
     assert.equal(deploymentZoom(base, base, 800, false), base);
   }
 });
+
+test("desktop camera caps visibility after countdown and resize without changing touch", async () => {
+  const { combatZoom, deploymentZoom } = await import("./orbital-camera.js");
+  for (const [w, h] of [[2560, 1440], [1920, 1080], [3440, 1440], [1280, 1024], [1024, 640]]) {
+    const base = combatZoom(w, h, false);
+    const zoom = deploymentZoom(base, 0.6, -1, false);
+    assert.equal(zoom, base);
+    assert(w / zoom <= 1440.001 && h / zoom <= 900.001);
+  }
+  assert.equal(combatZoom(1024, 640, false), 1);
+  assert.equal(combatZoom(844, 390, true), 390 / 640);
+  assert.equal(combatZoom(2560, 1440, true), 1);
+});

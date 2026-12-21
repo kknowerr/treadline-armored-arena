@@ -1,4 +1,4 @@
-import { deploymentZoom, orbitalScale } from "./orbital-camera.js";
+import { combatZoom, deploymentZoom, orbitalScale } from "./orbital-camera.js";
 import {controlHud,drawControl,drawZoneArrows,drawYardCues} from "./control.js";
 import { drawFlightTrail } from "./renderers/projectiles.js";
 import { stepRemainder, pingLabel, networkClock, gapHistory, snapshotGate, firstFlight, movementShare, launchLength } from "./network-clock.js";
@@ -2530,9 +2530,7 @@ function resize() {
   field.height = innerHeight * scale;
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
-  baseZoom = touch.on
-    ? Math.max(0.5, Math.min(1, Math.min(innerWidth, innerHeight) / 640))
-    : 1;
+  baseZoom = combatZoom(innerWidth, innerHeight, touch.on);
 }
 resize();
 addEventListener("resize", resize);
