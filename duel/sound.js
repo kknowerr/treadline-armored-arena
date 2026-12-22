@@ -104,6 +104,8 @@ export function play(name) {
 sounds.matchReveal = () => { tone(0, .64, 120, 37, .17, "sine"); tone(.04, .2, 330, 90, .055); };
 sounds.matchTick = () => { tone(0, .2, 520, 480, .055, "sine"); tone(0, .25, 112, 52, .13, "sine"); };
 sounds.menu = () => tone(0,.065,340,560,.10);
+// A refused action: two short falling notes, quieter than a hit.
+sounds.failure = () => { tone(0,.08,300,240,.09,"square"); tone(.09,.13,220,150,.09,"square"); };
 sounds.chassis = () => { noise(0,.09,840,220,.17); tone(.05,.11,270,405,.15); };
 sounds.ability = () => { tone(0,.12,180,480,.13); tone(.07,.12,480,640,.12); };
 sounds.cannon = () => { noise(0,.09,1700,180,.18); tone(0,.10,108,46,.21); };

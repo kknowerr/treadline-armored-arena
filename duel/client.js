@@ -37,6 +37,8 @@ import {
   drawLowEffects,
   drawHighEffects,
   drawSmoke,
+  drawHitFlashes,
+  hitJolt,
 } from "./renderers/index.js";
 import { play, purchaseSound } from "./sound.js";
 import { showMatchup, showLineup } from "./matchup.js";
@@ -565,9 +567,28 @@ function receipt(id, balance, paid) {
   clearTimeout(receiptTimer);
   receiptTimer = setTimeout(()=>box.hidden=true,2200);
 }
+// A refused buy: the failure sound, the reason where the receipt shows, and a
+// short shake on the shop row (a flash instead under reduced motion).
+function buyDenied(id, reason) {
+  play("failure");
+  const box = $("receipt"), name = DuelKit.store[id]?.[0];
+  box.textContent = (name ? name + " · " : "") + (reason || "Purchase refused");
+  box.dataset.tier = "denied";
+  box.hidden = false;
+  box.getAnimations().forEach(a => a.cancel());
+  const reduced = $("motion").checked || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  for (const row of [$("purchase"), document.querySelector('#shelf [aria-pressed="true"]')].filter(Boolean))
+    row.animate(reduced
+      ? [{ filter: "brightness(1.8)" }, { filter: "none" }]
+      : [{ translate: "0 0" }, { translate: "-6px 0" }, { translate: "6px 0" }, { translate: "-4px 0" }, { translate: "0 0" }],
+      { duration: 240, easing: "ease-out" });
+  clearTimeout(receiptTimer);
+  receiptTimer = setTimeout(() => box.hidden = true, 2200);
+}
 document.addEventListener("click",e => {
   const b=e.target.closest("button");
-  if(b && !b.disabled && !b.dataset.item) play(b.closest("#track, #choicesGrid, #tanks") ? "chassis" : "menu");
+  // Lock plays its own sound once the server confirms it.
+  if(b && !b.disabled && !b.dataset.item && b.id !== "lock") play(b.closest("#track, #choicesGrid, #tanks") ? "chassis" : "menu");
 });
 $("zoneShop").onclick = () => {
   stopInput();
@@ -691,7 +712,17 @@ function connect() {
       return;
     }
     if (m.type === "error") {
-      if (seat && (lifecycleBusy || m.roomClosed)) forget();
+      // Only an error that ends the seat leaves tank select. A small refusal,
+      // such as a team change Scrapyard doesn't allow, keeps the player there.
+      const ending = !seat || lifecycleBusy || m.roomClosed;
+      play("failure");
+      if (!ending) {
+        $("pickStatus").textContent = m.detail;
+        $("status").textContent = m.detail;
+        buttons();
+        return;
+      }
+      if (seat) forget();
       menu.close();
       lifecycleBusy = false;
       buttons();
@@ -731,10 +762,14 @@ function connect() {
       return;
     }
     if (m.type === "purchased") { receipt(m.item,m.credits,m.paid); return; }
+    if (m.type === "buyDenied") { buyDenied(m.item, m.reason); return; }
     if (started && m.id === seat.id && m.type === "shot") play("cannon");
     if (started && m.id === seat.id && ["ability","breakdown","shield","capacitor","grenade_launch"].includes(m.type)) play("ability");
-    if (started && m.type === "damage")
-      play(m.id === seat.id ? "hurt" : "hit");
+    // Hurt is for hits on you, hit is for hits you landed.
+    if (started && m.type === "damage") {
+      if (m.id === seat.id) play("hurt");
+      else if (m.confirmed) play("hit");
+    }
     if (started && m.type === "death")
       announceDeath(m, now);
     if (started && !(m.type === "shot" && m.id === seat.id))
@@ -756,7 +791,12 @@ function announceDeath(m, now) {
     destroyedBy = by && by.id !== seat.id
       ? by.name + (by.classId ? " · " + by.classId[0].toUpperCase() + by.classId.slice(1) : "")
       : "";
-  if (!ffa()) return play(out?.team === myTeam() ? "death" : "kill");
+  // The kill sound is for your own kills in every mode.
+  if (!ffa()) {
+    if (m.by === seat.id && m.id !== seat.id) play("kill");
+    else if (out?.team === myTeam()) play("death");
+    return;
+  }
   if (m.id === seat.id) play("death");
   else if (m.by === seat.id) play("kill");
   feed.push({ by, out, until: now + 5000 });
@@ -888,6 +928,7 @@ function updateState(m, now) {
   if (!m.started && !m.held) {
     if (self.choosing && !seat.spectator) menu.draft(m, self);
     else {
+      menu.locked();
       menu.close();
       showWaiting(m, self);
     }
@@ -2098,6 +2139,13 @@ function render(now, elapsed) {
       players.find((p) => p.alive && !p.decoy && p.team === local.team)) ||
     local;
   frameCamera(watched, elapsed, now);
+  // Hits you take jolt the view, or flash its edge under reduced motion.
+  const jolt = watched === local && !seat.spectator
+    ? hitJolt(events, local.id, now, $("motion").checked || reduceZoom.matches) : null;
+  if (jolt) {
+    camera.x += jolt.x;
+    camera.y += jolt.y;
+  }
   drawYard(ctx, camera, viewWidth(), viewHeight(), settings.prefs.theme, $("motion").checked ? 0 : now);
   drawControl(ctx,camera,latest.control,settings.prefs.theme);
   drawRocks(ctx, camera, end.rocks, serverNow(now));
@@ -2254,6 +2302,7 @@ function render(now, elapsed) {
         drawPlayerTank(ctx,p,{...scene,isLocal:p.team===local.team})
         ctx.restore()
       }else drawPlayerTank(ctx,p,{...scene,isLocal:p.team===local.team})
+  drawHitFlashes(ctx, events, scene);
   // The stored angle is the incoming round's heading. Show the entry side.
   for (const p of players) {
     if (!p.alive || p.hidden || !(p.weakUntil > scene.serverTime)) continue;
@@ -2319,6 +2368,13 @@ function render(now, elapsed) {
     ctx.restore();
   }
   drawCombatEvents(ctx, events, scene);
+  if (jolt?.flash) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(230,70,50," + jolt.flash + ")";
+    ctx.lineWidth = 18;
+    ctx.strokeRect(9, 9, viewWidth() - 18, viewHeight() - 18);
+    ctx.restore();
+  }
   drawZoneArrows(ctx, camera, latest.control, viewWidth(), viewHeight());
   drawYardCues(ctx, camera, latest.control, players, local, viewWidth(), viewHeight(), now);
   events = events.filter((e) => now - e.start < 1500);

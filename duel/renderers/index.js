@@ -15,12 +15,34 @@ import { veil, drawMirageEvent, drawDecoyTag } from "./mirage.js";
 import { drawJuggernautState, drawRam } from "./juggernaut.js";
 export { drawRocks } from "./mountaineer.js";
 export { drawStuckCharges, drawSmoke } from "./projectiles.js";
+import { flashAlpha, FLASH_MS } from "./effects.js";
+export { hitJolt } from "./effects.js";
 export {
   stepEffects,
   resetEffects,
   drawLowEffects,
   drawHighEffects,
 } from "./effects.js";
+// A short white flash on each tank that just took a hit.
+export function drawHitFlashes(ctx, events, s) {
+  for (const e of events) {
+    if (e.type !== "damage") continue;
+    const alpha = flashAlpha(s.time - e.start);
+    if (!alpha) continue;
+    const p = s.players.find((p) => p.id === e.id && p.alive && !p.hidden);
+    if (!p) continue;
+    const x = p.x - s.camera.x, y = p.y - s.camera.y,
+      light = ctx.createRadialGradient(x, y, 6, x, y, 46);
+    light.addColorStop(0, e.shield ? "rgba(150,240,255," + alpha + ")" : "rgba(255,255,255," + alpha + ")");
+    light.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.fillStyle = light;
+    ctx.fillRect(x - 46, y - 46, 92, 92);
+    ctx.restore();
+  }
+}
+export { FLASH_MS };
 export function drawPlayerTank(ctx, p, s) {
   if (!s.portrait) {
     drawStream(ctx, p, s);

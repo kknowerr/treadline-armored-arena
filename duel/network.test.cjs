@@ -5196,6 +5196,21 @@ test("spark fan clears the visible muzzle and returns to the hull when it turns 
   drawSparkFan(null, { confirmed: true }, 20, {}, false, target);
 });
 
+test("hits you take jolt the view briefly, or flash its edge under reduced motion", async () => {
+  const { hitJolt, flashAlpha, JOLT_MS, FLASH_MS } = await import("./renderers/effects.js");
+  const hit = { type: "damage", id: "me", amount: 30, start: 1000 };
+  assert.equal(hitJolt([hit], "me", 1000 + JOLT_MS, false), null);
+  assert.equal(hitJolt([hit], "someone", 1050, false), null);
+  const jolt = hitJolt([hit], "me", 1050, false);
+  assert(Math.hypot(jolt.x, jolt.y) > 0 && Math.hypot(jolt.x, jolt.y) <= 7);
+  assert.equal(jolt.flash, 0);
+  const calm = hitJolt([hit], "me", 1050, true);
+  assert.deepEqual([calm.x, calm.y], [0, 0]);
+  assert(calm.flash > 0);
+  assert(flashAlpha(0) > flashAlpha(FLASH_MS / 2));
+  assert.equal(flashAlpha(FLASH_MS), 0);
+});
+
 test("ability upgrades credit either parent, refund the correct tier and never stack", () => {
   const Kit = require("./loadouts.js");
   assert.equal(Kit.store.patch[4], "Sustain");
@@ -5990,6 +6005,54 @@ test("a hidden tank's abilities aren't sent to players who can't see it", () => 
   a.cooldowns = {};
   use(a, "blink", 1000);
   assert(!seen.some((m) => m.type === "ability"));
+});
+
+test("damage on a tank goes only to players who can see it, and the attacker always hears the hit", () => {
+  const { applyDamage } = require("./combat.cjs");
+  const { r, us, them, start } = teams(["soldier"], ["soldier", "soldier"]);
+  r.mode = "ffa";
+  const [shooter] = us, [target, watcher] = them;
+  const heard = new Map();
+  for (const p of [shooter, target, watcher]) {
+    heard.set(p, []);
+    p.ws = { readyState: 1, bufferedAmount: 0, send: (msg) => heard.get(p).push(JSON.parse(msg)) };
+  }
+  Object.assign(shooter, { x: 2000, y: 2500 });
+  Object.assign(target, { x: 2200, y: 2500 });
+  // Close by, the watcher sees the hit tank and its damage.
+  Object.assign(watcher, { x: 2100, y: 2400 });
+  applyDamage(r, target, 5, target.x, target.y, false, { by: shooter, pierce: true, now: start });
+  assert(heard.get(watcher).some((m) => m.type === "damage" && m.id === target.id));
+  for (const list of heard.values()) list.length = 0;
+  // Far off screen, the watcher hears nothing, so no position leaks.
+  Object.assign(watcher, { x: 2200 + 2500, y: 2500 });
+  applyDamage(r, target, 5, target.x, target.y, false, { by: shooter, pierce: true, now: start + 10 });
+  assert(!heard.get(watcher).some((m) => m.type === "damage"));
+  assert(heard.get(shooter).some((m) => m.type === "damage" && m.confirmed));
+  assert(heard.get(target).some((m) => m.type === "damage" && m.id === target.id));
+});
+
+test("a refused buy gets a reply with the reason", () => {
+  const { r, a } = duel();
+  const sent = [];
+  a.ws = { readyState: 1, bufferedAmount: 0, send: (msg) => sent.push(JSON.parse(msg)) };
+  r.phase = "buy";
+  a.credits = 0;
+  shopAction(r, a, { type: "buy", item: "fortress", round: r.round });
+  assert.deepEqual(sent.at(-1), { type: "buyDenied", item: "fortress", reason: "Not enough credits." });
+  a.credits = 99;
+  shopAction(r, a, { type: "buy", item: "fortress", round: r.round + 1 });
+  assert.equal(sent.at(-1).type, "buyDenied");
+  assert.match(sent.at(-1).reason, /closed/);
+  shopAction(r, a, { type: "buy", item: "fortress", round: r.round });
+  assert.equal(sent.at(-1).type, "purchased");
+  shopAction(r, a, { type: "buy", item: "fortress", round: r.round });
+  assert.deepEqual(sent.at(-1), { type: "buyDenied", item: "fortress", reason: "Equipped" });
+  // Other shop messages and bad items still get no reply.
+  const count = sent.length;
+  shopAction(r, a, { type: "buy", item: "nope", round: r.round });
+  shopAction(r, a, { type: "ready", round: r.round + 1 });
+  assert.equal(sent.length, count);
 });
 
 test("a lone lobby closes after its time runs out and each network holds a few open rooms", {timeout:15000}, async t => {
