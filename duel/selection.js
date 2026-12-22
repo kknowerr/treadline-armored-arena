@@ -43,6 +43,7 @@ export function setupSelection({
     beat = -1,
     lineup = [],
     rosterStamp = "",
+    lockPending = false,
     skip = false;
   let sound = localStorage.menuSound === "on";
   const cueSound = (name) => {
@@ -59,7 +60,7 @@ export function setupSelection({
   $("sound").onclick = () => {
     sound = !sound;
     localStorage.menuSound = sound ? "on" : "off";
-    cueSound("menu");
+    // The page's click handler already plays the press sound.
     soundLabel();
   };
   soundLabel();
@@ -194,6 +195,7 @@ export function setupSelection({
       open(m, false);
       draftId = self.classId;
       $("lock").disabled = false;
+      lockPending = false;
       $("copyDraft").hidden = currentMode === 5 || !!m.ranked;
       $("copyDraft").textContent = "Room " + $("roomName").textContent + " · Copy invite";
       $("pickStatus").textContent = "";
@@ -240,7 +242,8 @@ export function setupSelection({
   $("lock").onclick = () => {
     if (lock(draftId, currentMode === 5)) {
       $("lock").disabled = true;
-      cueSound("chassis");
+      // The success sound waits for the server to confirm the lock.
+      lockPending = true;
     } else $("pickStatus").textContent = "Connection interrupted. Try again.";
   };
   // Leaving the room from here takes a second press, so a stray click or
@@ -465,5 +468,10 @@ export function setupSelection({
       $("lock").click();
     }
   });
-  return { train, draft, close, reset, countdown, modeName };
+  // The server has taken the lock: play its one success sound.
+  function locked() {
+    if (lockPending) play("chassis");
+    lockPending = false;
+  }
+  return { train, draft, close, reset, countdown, modeName, locked };
 }

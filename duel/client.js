@@ -567,7 +567,8 @@ function receipt(id, balance, paid) {
 }
 document.addEventListener("click",e => {
   const b=e.target.closest("button");
-  if(b && !b.disabled && !b.dataset.item) play(b.closest("#track, #choicesGrid, #tanks") ? "chassis" : "menu");
+  // Lock plays its own sound once the server confirms it.
+  if(b && !b.disabled && !b.dataset.item && b.id !== "lock") play(b.closest("#track, #choicesGrid, #tanks") ? "chassis" : "menu");
 });
 $("zoneShop").onclick = () => {
   stopInput();
@@ -733,8 +734,11 @@ function connect() {
     if (m.type === "purchased") { receipt(m.item,m.credits,m.paid); return; }
     if (started && m.id === seat.id && m.type === "shot") play("cannon");
     if (started && m.id === seat.id && ["ability","breakdown","shield","capacitor","grenade_launch"].includes(m.type)) play("ability");
-    if (started && m.type === "damage")
-      play(m.id === seat.id ? "hurt" : "hit");
+    // Hurt is for hits on you, hit is for hits you landed.
+    if (started && m.type === "damage") {
+      if (m.id === seat.id) play("hurt");
+      else if (m.confirmed) play("hit");
+    }
     if (started && m.type === "death")
       announceDeath(m, now);
     if (started && !(m.type === "shot" && m.id === seat.id))
@@ -756,7 +760,12 @@ function announceDeath(m, now) {
     destroyedBy = by && by.id !== seat.id
       ? by.name + (by.classId ? " · " + by.classId[0].toUpperCase() + by.classId.slice(1) : "")
       : "";
-  if (!ffa()) return play(out?.team === myTeam() ? "death" : "kill");
+  // The kill sound is for your own kills in every mode.
+  if (!ffa()) {
+    if (m.by === seat.id && m.id !== seat.id) play("kill");
+    else if (out?.team === myTeam()) play("death");
+    return;
+  }
   if (m.id === seat.id) play("death");
   else if (m.by === seat.id) play("kill");
   feed.push({ by, out, until: now + 5000 });
@@ -888,6 +897,7 @@ function updateState(m, now) {
   if (!m.started && !m.held) {
     if (self.choosing && !seat.spectator) menu.draft(m, self);
     else {
+      menu.locked();
       menu.close();
       showWaiting(m, self);
     }
