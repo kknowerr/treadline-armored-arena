@@ -37,6 +37,8 @@ import {
   drawLowEffects,
   drawHighEffects,
   drawSmoke,
+  drawHitFlashes,
+  hitJolt,
 } from "./renderers/index.js";
 import { play, purchaseSound } from "./sound.js";
 import { showMatchup, showLineup } from "./matchup.js";
@@ -2137,6 +2139,13 @@ function render(now, elapsed) {
       players.find((p) => p.alive && !p.decoy && p.team === local.team)) ||
     local;
   frameCamera(watched, elapsed, now);
+  // Hits you take jolt the view, or flash its edge under reduced motion.
+  const jolt = watched === local && !seat.spectator
+    ? hitJolt(events, local.id, now, $("motion").checked || reduceZoom.matches) : null;
+  if (jolt) {
+    camera.x += jolt.x;
+    camera.y += jolt.y;
+  }
   drawYard(ctx, camera, viewWidth(), viewHeight(), settings.prefs.theme, $("motion").checked ? 0 : now);
   drawControl(ctx,camera,latest.control,settings.prefs.theme);
   drawRocks(ctx, camera, end.rocks, serverNow(now));
@@ -2293,6 +2302,7 @@ function render(now, elapsed) {
         drawPlayerTank(ctx,p,{...scene,isLocal:p.team===local.team})
         ctx.restore()
       }else drawPlayerTank(ctx,p,{...scene,isLocal:p.team===local.team})
+  drawHitFlashes(ctx, events, scene);
   // The stored angle is the incoming round's heading. Show the entry side.
   for (const p of players) {
     if (!p.alive || p.hidden || !(p.weakUntil > scene.serverTime)) continue;
@@ -2358,6 +2368,13 @@ function render(now, elapsed) {
     ctx.restore();
   }
   drawCombatEvents(ctx, events, scene);
+  if (jolt?.flash) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(230,70,50," + jolt.flash + ")";
+    ctx.lineWidth = 18;
+    ctx.strokeRect(9, 9, viewWidth() - 18, viewHeight() - 18);
+    ctx.restore();
+  }
   drawZoneArrows(ctx, camera, latest.control, viewWidth(), viewHeight());
   drawYardCues(ctx, camera, latest.control, players, local, viewWidth(), viewHeight(), now);
   events = events.filter((e) => now - e.start < 1500);
