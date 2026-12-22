@@ -6017,6 +6017,29 @@ test("damage on a tank goes only to players who can see it, and the attacker alw
   assert(heard.get(target).some((m) => m.type === "damage" && m.id === target.id));
 });
 
+test("a refused buy gets a reply with the reason", () => {
+  const { r, a } = duel();
+  const sent = [];
+  a.ws = { readyState: 1, bufferedAmount: 0, send: (msg) => sent.push(JSON.parse(msg)) };
+  r.phase = "buy";
+  a.credits = 0;
+  shopAction(r, a, { type: "buy", item: "fortress", round: r.round });
+  assert.deepEqual(sent.at(-1), { type: "buyDenied", item: "fortress", reason: "Not enough credits." });
+  a.credits = 99;
+  shopAction(r, a, { type: "buy", item: "fortress", round: r.round + 1 });
+  assert.equal(sent.at(-1).type, "buyDenied");
+  assert.match(sent.at(-1).reason, /closed/);
+  shopAction(r, a, { type: "buy", item: "fortress", round: r.round });
+  assert.equal(sent.at(-1).type, "purchased");
+  shopAction(r, a, { type: "buy", item: "fortress", round: r.round });
+  assert.deepEqual(sent.at(-1), { type: "buyDenied", item: "fortress", reason: "Equipped" });
+  // Other shop messages and bad items still get no reply.
+  const count = sent.length;
+  shopAction(r, a, { type: "buy", item: "nope", round: r.round });
+  shopAction(r, a, { type: "ready", round: r.round + 1 });
+  assert.equal(sent.length, count);
+});
+
 test("a lone lobby closes after its time runs out and each network holds a few open rooms", {timeout:15000}, async t => {
   const {open}=await liveHost(t,{TREADLINE_LOBBY_MINUTES:"0.02",TREADLINE_LOBBIES_PER_ADDRESS:"2"});
   const a=await open(), b=await open(), c=await open();

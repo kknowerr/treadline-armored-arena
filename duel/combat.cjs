@@ -889,18 +889,24 @@ const shopping = (r, p) =>
   (r.control && r.phase === "fight" && (r.control.stage === "shop" || arena.atShop(p,r.control.ot,arena.zoneLayout(r.map)))) ||
   r.phase === "buy" || (r.mode === "ffa" && r.phase === "fight" && !p.alive);
 function shopAction(r, p, m) {
-  if (r.ranked && r.phase === "finished") return;
-  if(r.control?.stage&&!["gather","shop"].includes(r.control.stage))return;
+  // A refused buy gets a reply, so the player hears and sees that it failed.
+  const deny = (reason) => {
+    if (m.type === "buy" && typeof m.item === "string" && p.ws?.readyState === 1)
+      p.ws.send(JSON.stringify({ type: "buyDenied", item: m.item, reason }));
+  };
+  const closed = "The shop is closed right now.";
+  if (r.ranked && r.phase === "finished") return deny(closed);
+  if(r.control?.stage&&!["gather","shop"].includes(r.control.stage))return deny(closed);
   if (r.control && r.phase==="fight" &&
-      (m.type!=="buy" || m.life!==p.life || !r.control.elapsed)) return;
+      (m.type!=="buy" || m.life!==p.life || !r.control.elapsed)) return deny(closed);
   if (
     !r.started ||
     m.round !== r.round ||
     !(r.phase === "finished" || shopping(r, p))
   )
-    return;
+    return deny(closed);
   if (m.type === "edit" && shopping(r, p)) p.ready = false;
-  if (p.ready) return;
+  if (p.ready) return deny("You're marked ready. Edit your loadout to buy.");
   // Receipts live for one shop visit. Respawning clears them, even in FFA.
   if (m.type === "refund" && shopping(r, p)) {
     const id = m.item;
@@ -913,9 +919,11 @@ function shopAction(r, p, m) {
     delete p.purchases[id];
   }
   if (m.type === "buy" && shopping(r, p)) {
-    if (typeof m.item !== "string" || !Object.hasOwn(Kit.store, m.item) || Kit.restriction(p, m.item)) return;
+    if (typeof m.item !== "string" || !Object.hasOwn(Kit.store, m.item)) return;
+    const blocked = Kit.restriction(p, m.item);
+    if (blocked) return deny(blocked);
     const paid = Kit.price(p, m.item);
-    if (p.credits < paid) return;
+    if (p.credits < paid) return deny("Not enough credits.");
     p.credits -= paid;
     p.purchases[m.item] = paid;
     const parent = Kit.parentItem(p, m.item);

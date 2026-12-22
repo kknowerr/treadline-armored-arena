@@ -565,6 +565,24 @@ function receipt(id, balance, paid) {
   clearTimeout(receiptTimer);
   receiptTimer = setTimeout(()=>box.hidden=true,2200);
 }
+// A refused buy: the failure sound, the reason where the receipt shows, and a
+// short shake on the shop row (a flash instead under reduced motion).
+function buyDenied(id, reason) {
+  play("failure");
+  const box = $("receipt"), name = DuelKit.store[id]?.[0];
+  box.textContent = (name ? name + " · " : "") + (reason || "Purchase refused");
+  box.dataset.tier = "denied";
+  box.hidden = false;
+  box.getAnimations().forEach(a => a.cancel());
+  const reduced = $("motion").checked || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  for (const row of [$("purchase"), document.querySelector('#shelf [aria-pressed="true"]')].filter(Boolean))
+    row.animate(reduced
+      ? [{ filter: "brightness(1.8)" }, { filter: "none" }]
+      : [{ translate: "0 0" }, { translate: "-6px 0" }, { translate: "6px 0" }, { translate: "-4px 0" }, { translate: "0 0" }],
+      { duration: 240, easing: "ease-out" });
+  clearTimeout(receiptTimer);
+  receiptTimer = setTimeout(() => box.hidden = true, 2200);
+}
 document.addEventListener("click",e => {
   const b=e.target.closest("button");
   // Lock plays its own sound once the server confirms it.
@@ -692,7 +710,17 @@ function connect() {
       return;
     }
     if (m.type === "error") {
-      if (seat && (lifecycleBusy || m.roomClosed)) forget();
+      // Only an error that ends the seat leaves tank select. A small refusal,
+      // such as a team change Scrapyard doesn't allow, keeps the player there.
+      const ending = !seat || lifecycleBusy || m.roomClosed;
+      play("failure");
+      if (!ending) {
+        $("pickStatus").textContent = m.detail;
+        $("status").textContent = m.detail;
+        buttons();
+        return;
+      }
+      if (seat) forget();
       menu.close();
       lifecycleBusy = false;
       buttons();
@@ -732,6 +760,7 @@ function connect() {
       return;
     }
     if (m.type === "purchased") { receipt(m.item,m.credits,m.paid); return; }
+    if (m.type === "buyDenied") { buyDenied(m.item, m.reason); return; }
     if (started && m.id === seat.id && m.type === "shot") play("cannon");
     if (started && m.id === seat.id && ["ability","breakdown","shield","capacitor","grenade_launch"].includes(m.type)) play("ability");
     // Hurt is for hits on you, hit is for hits you landed.

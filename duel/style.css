@@ -1102,6 +1102,7 @@ button.primary {color:#fff8e6;background:linear-gradient(105deg,#243f35,#345747)
 #shelf button,#receipt,#itemDetail {--reward:#9fc7ad;}
 #shelf [data-tier="2"],#receipt[data-tier="2"],#itemDetail[data-tier="2"] {--reward:#72c9d6;}
 #shelf [data-tier="3"],#receipt[data-tier="3"],#itemDetail[data-tier="3"] {--reward:#efbf69;}
+#receipt[data-tier="denied"] {--reward:#e0614f;}
 #shelf button {position:relative;display:grid;align-content:start;border:1px solid #40554c;border-left:4px solid var(--reward);border-radius:4px;background:linear-gradient(135deg,#364d40,#192922);color:#fff6df;padding:12px;}
 #shelf button small,#shelf button strong {color:var(--reward);font:700 11px var(--font);}
 #shelf button b {font:bold 18px/1.13 var(--font);}
