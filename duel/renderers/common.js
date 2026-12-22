@@ -45,15 +45,7 @@ export function teamPaint(ctx, p, s) {
   const enamel = ctx.createLinearGradient(-dx, -dy, dx, dy);
   enamel.addColorStop(0, s.isLocal ? "#bef5ff" : "#ffd6b5");
   enamel.addColorStop(0.26, s.isLocal ? "#52c9ff" : "#ff8d72");
-  // A narrow highlight sweeps back over the plating during recoil.
-  const shot = !s.reducedMotion && eventFor(s.events, "shot", p.id, s.time, 170);
-  if (shot) {
-    const t = clamp((s.time - shot.start) / 170, 0, 1);
-    const at = 0.35 + 0.49 * t;
-    enamel.addColorStop(at - 0.08, paint.body);
-    enamel.addColorStop(at, t < 0.7 ? paint.light : paint.body);
-    enamel.addColorStop(at + 0.08, paint.body);
-  } else if (finish) {
+  if (finish) {
     enamel.addColorStop(0.36, finish.band);
     enamel.addColorStop(0.42, finish.shine);
     enamel.addColorStop(0.46, finish.band);
