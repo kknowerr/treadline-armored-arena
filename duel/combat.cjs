@@ -32,14 +32,17 @@ const broadcast = (r, o, confirmTo, incoming) => {
   if (r.training && o.type === "ability" && o.name === "relay" && r.training.player.cooldowns.pincer)
     r.training.signal("flankSwap");
   const msg = JSON.stringify(o);
-  // An ability shows where its tank is, so players who can't see that tank
-  // don't hear about it at all.
-  const caster = o.type === "ability" ? r.players.get(o.id) : null,
-    now = caster && (r.combatTime || Date.now());
-  if (caster) arena.use(r.map, r.walls);
+  // An ability shows where its tank is, and a damage event shows where the hit
+  // tank is, so players who can't see that tank don't hear about it at all.
+  // The attacker still gets their confirmed hit.
+  const subject = o.type === "ability" || o.type === "damage" ? r.players.get(o.id) : null,
+    now = subject && (r.combatTime || Date.now()),
+    pub = subject && new Map([[subject, playerPublic(subject)]]);
+  if (subject) arena.use(r.map, r.walls);
   for (const p of r.players.values())
     if (p.ws?.readyState === 1 && p.ws.bufferedAmount < 65536) {
-      if (caster && p !== caster && (r.mode === "ffa" || p.team !== caster.team) && seenBy(r, p, caster, now).hidden) continue;
+      if (subject && p !== subject && p !== confirmTo && (r.mode === "ffa" || p.team !== subject.team) &&
+        seenBy(r, p, subject, now, pub).hidden) continue;
       p.ws.send(p === confirmTo ? JSON.stringify({ ...o, confirmed: true, incoming }) : msg);
     }
 };

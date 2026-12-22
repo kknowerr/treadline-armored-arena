@@ -5992,6 +5992,31 @@ test("a hidden tank's abilities aren't sent to players who can't see it", () => 
   assert(!seen.some((m) => m.type === "ability"));
 });
 
+test("damage on a tank goes only to players who can see it, and the attacker always hears the hit", () => {
+  const { applyDamage } = require("./combat.cjs");
+  const { r, us, them, start } = teams(["soldier"], ["soldier", "soldier"]);
+  r.mode = "ffa";
+  const [shooter] = us, [target, watcher] = them;
+  const heard = new Map();
+  for (const p of [shooter, target, watcher]) {
+    heard.set(p, []);
+    p.ws = { readyState: 1, bufferedAmount: 0, send: (msg) => heard.get(p).push(JSON.parse(msg)) };
+  }
+  Object.assign(shooter, { x: 2000, y: 2500 });
+  Object.assign(target, { x: 2200, y: 2500 });
+  // Close by, the watcher sees the hit tank and its damage.
+  Object.assign(watcher, { x: 2100, y: 2400 });
+  applyDamage(r, target, 5, target.x, target.y, false, { by: shooter, pierce: true, now: start });
+  assert(heard.get(watcher).some((m) => m.type === "damage" && m.id === target.id));
+  for (const list of heard.values()) list.length = 0;
+  // Far off screen, the watcher hears nothing, so no position leaks.
+  Object.assign(watcher, { x: 2200 + 2500, y: 2500 });
+  applyDamage(r, target, 5, target.x, target.y, false, { by: shooter, pierce: true, now: start + 10 });
+  assert(!heard.get(watcher).some((m) => m.type === "damage"));
+  assert(heard.get(shooter).some((m) => m.type === "damage" && m.confirmed));
+  assert(heard.get(target).some((m) => m.type === "damage" && m.id === target.id));
+});
+
 test("a lone lobby closes after its time runs out and each network holds a few open rooms", {timeout:15000}, async t => {
   const {open}=await liveHost(t,{TREADLINE_LOBBY_MINUTES:"0.02",TREADLINE_LOBBIES_PER_ADDRESS:"2"});
   const a=await open(), b=await open(), c=await open();
