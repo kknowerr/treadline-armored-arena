@@ -265,18 +265,20 @@ export function stepEffects(s) {
   // Forget hidden tanks, so nothing puffs where one comes back into view.
   for (const id of tanks.keys())
     if (!s.players.some((p) => p.id === id && p.alive)) tanks.delete(id);
-  if (beat)
-    for (const m of [...s.missiles, ...s.bullets.filter((b) => b.kind === "rocket")]) {
-      const size = m.mini ? 5 : 8,
-        x = m.x - Math.cos(m.angle) * 18,
-        y = m.y - Math.sin(m.angle) * 18;
-      smoke(x, y, m.angle + Math.PI + spread(0.4), 30, size, 480);
-      flame(x, y, m.angle + Math.PI, 40, size * 0.7, 120);
-    }
-  const drag = Math.exp(-dt / 260);
+  if (beat) {
+    for (const m of s.missiles) exhaust(m);
+    for (const b of s.bullets) if (b.kind === "rocket") exhaust(b);
+  }
+  // Integrate exponential drag over the actual frame interval. Compact
+  // survivors in place, preserving the newest particles under the cap.
+  const drag = Math.exp(-dt / 260), travel = 0.26 * (1 - drag);
+  let count = 0;
   for (const q of particles) {
+    const previous = q.age;
     q.age += dt;
-    const step = q.kind === "casing" && q.age > 300 ? 0 : dt / 1000;
+    if (q.age >= q.life) continue;
+    const step = q.kind === "casing"
+      ? Math.max(0, Math.min(dt, 300 - previous)) / 1000 : travel;
     q.x += q.vx * step;
     q.y += q.vy * step;
     if (q.kind === "casing") q.turn += q.spin * step;
@@ -284,8 +286,17 @@ export function stepEffects(s) {
       q.vx *= drag;
       q.vy *= drag;
     }
+    particles[count++] = q;
   }
-  particles = particles.filter((q) => q.age < q.life).slice(-LIMIT);
+  if (count > LIMIT) particles.copyWithin(0, count - LIMIT, count);
+  particles.length = Math.min(count, LIMIT);
+}
+function exhaust(m) {
+  const size = m.mini ? 5 : 8,
+    x = m.x - Math.cos(m.angle) * 18,
+    y = m.y - Math.sin(m.angle) * 18;
+  smoke(x, y, m.angle + Math.PI + spread(0.4), 30, size, 480);
+  flame(x, y, m.angle + Math.PI, 40, size * 0.7, 120);
 }
 const draw = {
   smoke(ctx, q, t) {
@@ -356,8 +367,13 @@ const draw = {
 function paint(ctx, s, kinds) {
   ctx.save();
   ctx.translate(-s.camera.x, -s.camera.y);
-  for (const q of particles)
+  const left = s.camera.x - 96, top = s.camera.y - 96;
+  const right = s.camera.x + s.viewWidth + 96, bottom = s.camera.y + s.viewHeight + 96;
+  for (const q of particles) {
+    // Beams can cross the screen even if their origin is outside it.
+    if (q.kind !== "beam" && (q.x < left || q.y < top || q.x > right || q.y > bottom)) continue;
     if (kinds.includes(q.kind)) draw[q.kind](ctx, q, q.age / q.life);
+  }
   ctx.restore();
 }
 export const drawLowEffects = (ctx, s) => paint(ctx, s, ["smoke", "casing"]);

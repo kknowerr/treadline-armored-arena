@@ -216,7 +216,7 @@ export function setupSettings(clear) {
     "keydown",
     (e) => {
       if (e.code === "Escape") {
-        if (!dialog.open && (document.querySelector("#nightOps dialog[open]") ||
+        if (!dialog.open && (document.querySelector("#bootIntro[open], #nightOps dialog[open]") ||
             !get("flow").hidden || (!get("library").hidden && !get("menuScreens").hidden))) return;
         e.preventDefault();
         e.stopImmediatePropagation();

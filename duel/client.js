@@ -2182,6 +2182,7 @@ function render(now, elapsed) {
       : players.filter((p) => p.alive && !p.decoy && p.team === watched.team));
   drawTrail(players, now);
   const scene = {
+    viewWidth: viewWidth(), viewHeight: viewHeight(),
     rocks: end.rocks,
     touch: touch.on,
     reducedMotion: $("motion").checked,
