@@ -13,8 +13,8 @@ export function deploymentZoom(base, fit, remaining, reduced) {
   return base - Math.min(base * 0.2, Math.max(0, base - fit)) * t * t * (3 - 2 * t);
 }
 
-// Limit desktop visibility in world units while preserving the viewport aspect ratio.
+// Keep the original 1:1 desktop view across resizes.
 export function combatZoom(width, height, touch) {
   if (touch) return Math.max(0.5, Math.min(1, Math.min(width, height) / 640));
-  return Math.max(1, width / 1440, height / 900);
+  return 1;
 }
