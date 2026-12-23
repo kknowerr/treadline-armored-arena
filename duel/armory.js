@@ -4,6 +4,7 @@ import { matchReport, showBoard } from "./board.js";
 export function showArmory(state, self, send, destroyedBy) {
   const panel = document.getElementById("armory"),
     zoneShop = state.control && state.phase==="fight" && document.getElementById("zoneShop").dataset.open==="yes",
+    random = state.mode === "random",
     ffa = state.mode === "ffa",
     // Free-for-all opens the shop while your tank is out.
     out = ffa && state.phase === "fight" && !self.alive;
@@ -80,7 +81,7 @@ export function showArmory(state, self, send, destroyedBy) {
   if (panel.hidden || finished) {
     // After a free-for-all death, open slim: result, standings and Return.
     // The shop and tank pages wait behind their buttons.
-    panel.dataset.page = finished ? "tank" : out ? "none" : "shop";
+    panel.dataset.page = finished || random ? "tank" : out ? "none" : "shop";
     panel.dataset.selection = "";
     $("receipt").hidden = true;
     panel.querySelector(".card").scrollTop = 0;
@@ -104,6 +105,11 @@ export function showArmory(state, self, send, destroyedBy) {
     (finished
       ? ""
       : "  ·  next round pays " + DuelKit.roundCredits(state.round + 1));
+  if (random) {
+    $("balance").textContent = self.wins + " – " + (other?.wins || 0) + " · " +
+      (finished ? "Random Item Duel · Best of 5" :
+        "Next round · 2 new Tier " + DuelKit.randomTier(state.round + 1) + " items after ready-up");
+  }
   if (ffa) {
     const { killPay, deathPay, kills } = DuelKit.ffaRules(state);
     document.getElementById("result").textContent = finished
@@ -142,7 +148,7 @@ export function showArmory(state, self, send, destroyedBy) {
     $("showShop").setAttribute("aria-pressed", shop);
     if (!shop) $("receipt").hidden = true;
   }
-  $("loadoutPages").hidden = finished || zoneShop;
+  $("loadoutPages").hidden = finished || zoneShop || random;
   $("showTanks").textContent = "Tank · " + self.classId[0].toUpperCase() + self.classId.slice(1);
   $("showTanks").prepend(insignia(tankMarks[self.classId]));
   $("showShop").textContent = "Shop · " + self.credits + " cr";
@@ -159,7 +165,7 @@ export function showArmory(state, self, send, destroyedBy) {
   }
   $("editLoadout").hidden = finished || !self.ready;
   $("editLoadout").onclick = () => send({ type: "edit", round: state.round });
-  if (!finished) showShop(panel, state, self, send);
+  if (!finished && !random) showShop(panel, state, self, send);
   const ready = document.getElementById("ready");
   ready.hidden = !!state.ranked && finished;
   ready.disabled = self.ready;

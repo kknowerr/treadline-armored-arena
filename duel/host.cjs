@@ -652,10 +652,10 @@ sockets.on("connection", (ws, req) => {
           started: false,
           live: false,
           teamSize: largeTeam || (m.mode === "scrapyard" ? 3 : m.mode === "zones" ? ([3,4,5].includes(m.teamSize) ? m.teamSize : 3) : m.mode === "2v2" ? 2 : m.mode === "3v3" ? 3 : 1),
-          mode: m.mode === "ffa16" ? "ffa" : ["zones", "scrapyard", "relay", "training", "ffa"].includes(m.mode) ? m.mode : "duel",
+          mode: m.mode === "ffa16" ? "ffa" : ["zones", "scrapyard", "relay", "training", "ffa", "random"].includes(m.mode) ? m.mode : "duel",
           botLevel: Object.hasOwn(Bots.LEVELS, m.botLevel) ? m.botLevel : "normal",
           map: largeTeam ? "depot" : m.mode === "ffa16" ? "freight" : m.mode === "scrapyard" ? "scrapyard" : m.mode === "zones" ? "switchyard" : m.mode === "training" ? "range" : m.mode === "ffa" ? "field" : "yard",
-          winTarget: Kit.winTargets.includes(m.winTarget) ? m.winTarget : 5,
+          winTarget: m.mode === "random" ? 3 : Kit.winTargets.includes(m.winTarget) ? m.winTarget : 5,
           round: 1,
           phase: "fight",
           bullets: [],
@@ -665,7 +665,7 @@ sockets.on("connection", (ws, req) => {
           snapshotSeq: 0,
           createdAt: Date.now(),
         };
-        if (room.mode === "duel" && room.teamSize <= 2 && typeof m.map === "string") {
+        if (["duel", "random"].includes(room.mode) && room.teamSize <= 2 && typeof m.map === "string") {
           if (m.map === "random") {
             room.rotation = [];
             room.map = arena.nextArena(room);

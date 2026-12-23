@@ -108,7 +108,7 @@ function shop(r, p) {
       if (classId) shopAction(r, p, { type: "tank", classId, round: r.round });
       p.poorRun = 0;
     }
-    buy(r, p, habits);
+    if (r.mode !== "random") buy(r, p, habits);
   } else {
     p.poorRun = p.killsBefore = 0;
     if (Math.random() < 0.5)

@@ -6552,3 +6552,71 @@ test("rocket flames travel consistently across frame rates and survive offscreen
   const x = sample(60);
   assert(x < 182 && Math.abs(sample(10) - x) < 1e-9);
 });
+
+test("Random Item Duel forces 1v1 best of five and deals both seats on the selected map", async t => {
+  const { open, join } = await liveHost(t);
+  const host = await open();
+  host.send({ type: "create", mode: "random", classId: "soldier", winTarget: 100,
+    teamSize: 5, map: "badlands" });
+  await host.until(c => c.joined);
+  const guest = await join(host.joined.code);
+  for (const client of [host, guest]) {
+    await client.until(c => c.state?.started);
+    const { mode, winTarget, teamSize, map, players } = client.state;
+    assert.equal(mode, "random");
+    assert.equal(winTarget, 3);
+    assert.equal(teamSize, 1);
+    assert.equal(map, "badlands");
+    assert.equal(players.length, 2);
+    assert.equal(players.find(p => p.id === client.joined.id).items.length, 2);
+  }
+});
+
+test("Random Item Duel replaces both items, blocks shopping and resets on rematch", () => {
+  const kit = require("./loadouts.js"), { checkRound } = require("./combat.cjs");
+  for (const winners of ["AAA", "ABAA", "ABABB"]) {
+    const { a, b, r } = duel("flamer", "juggernaut");
+    Object.assign(r, { mode: "random", winTarget: 3 });
+    resetRound(r, true);
+    const submit = (p, type, extra) => shopAction(r, p, { type, round: r.round, ...extra });
+    for (const [i, winner] of [...winners].entries()) {
+      assert.equal(r.round, i + 1);
+      assert.equal(r.phase, "fight");
+      for (const p of [a, b]) {
+        assert.equal(p.items.length, 2);
+        assert.equal(new Set(p.items).size, 2);
+        assert.equal(p.hp, kit.health(p));
+        for (const id of p.items) {
+          assert.equal(kit.store[id][1], [1, 1, 2, 2, 3][i]);
+          assert(kit.fits(p.classId, id));
+        }
+      }
+      (winner === "A" ? b : a).alive = false;
+      checkRound(r);
+      assert.equal(r.phase, i === winners.length - 1 ? "finished" : "buy");
+      assert.equal(a.credits + b.credits, 0);
+      const previous = a.items;
+      const gear = [...previous];
+      a.credits = 50;
+      const item = ["treads", "drive", "fidelity"].find(id => !kit.restriction(a, id));
+      assert(item);
+      submit(a, "buy", { item });
+      submit(a, "refund", { item: gear[0] });
+      submit(a, "tank", { classId: "artillery" });
+      assert.equal(a.credits, 50);
+      a.credits = 0;
+      submit(a, "ready");
+      if (r.phase === "buy") {
+        submit(a, "edit");
+        assert(!a.ready);
+        submit(a, "ready");
+      } else assert.equal(Math.max(a.wins, b.wins), 3);
+      assert.deepEqual(a.items, gear);
+      submit(b, "ready");
+      assert.notEqual(a.items, previous);
+    }
+    assert.equal(r.round, 1);
+    assert.equal(a.wins + b.wins, 0);
+    assert(a.items.every(id => kit.store[id][1] === 1));
+  }
+});

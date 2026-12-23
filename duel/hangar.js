@@ -38,12 +38,15 @@ const svg = (n) =>
 document
   .querySelectorAll("#nightOps [data-icon]")
   .forEach((e) => e.insertAdjacentHTML("afterbegin", svg(e.dataset.icon)));
-const modes = ["1v1 Duel", "2v2 Team Duel", "3v3 Team Duel", "Free-for-all", "Relay Hunt", "Training", "Control Zones", "Scrapyard", "4v4 Team Duel", "5v5 Team Duel", "6v6 Team Duel", "FFA 16"];
+const modes = ["1v1 Duel", "2v2 Team Duel", "3v3 Team Duel", "Free-for-all", "Relay Hunt", "Training", "Control Zones", "Scrapyard", "4v4 Team Duel", "5v5 Team Duel", "6v6 Team Duel", "FFA 16", "Random Item Duel"];
 function modeBadge(n) {
   const wrap = (art) =>
     '<svg viewBox="0 0 64 52" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">' +
     art +
     "</svg>";
+  if (n === 12)
+    return wrap('<rect x="13" y="7" width="38" height="38" rx="6"/>' +
+      '<path stroke-width="5" d="M22 16h.1M42 16h.1M32 26h.1M22 36h.1M42 36h.1"/>');
   // 0: 1v1 Duel — Crossed tactical sabers inside a diamond reticle
   if (n === 0)
     return wrap(
@@ -118,7 +121,7 @@ function modeBadge(n) {
   );
 }
 
-const rules = ["duel", "2v2", "3v3", "ffa", "relay", "training", "zones", "scrapyard", "4v4", "5v5", "6v6", "ffa16"];
+const rules = ["duel", "2v2", "3v3", "ffa", "relay", "training", "zones", "scrapyard", "4v4", "5v5", "6v6", "ffa16", "random"];
 const roles = {
   soldier: "Frontline",
   tesla: "Area control",
@@ -434,13 +437,13 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
       });
     }
   });
-  const modeUsesWins = (n) => !(n === 3 || (n >= 5 && n <= 7) || n === 11);
+  const modeUsesWins = (n) => !(n === 3 || (n >= 5 && n <= 7) || n === 11 || n === 12);
   let activeModeIndex = 0;
   function renderModeButton() {
     const n = activeModeIndex;
     const b = $("mode");
     b.value = rules[n];
-    const sub = modeUsesWins(n) ? ` · First to ${$("winTarget").value || 5}` : "";
+    const sub = n === 12 ? " · Best of 5" : modeUsesWins(n) ? ` · First to ${$("winTarget").value || 5}` : "";
     b.innerHTML = modeBadge(n) + "<span><b></b></span>" + svg("down");
     const title = b.querySelector("b");
     title.textContent = modes[n];
@@ -451,7 +454,7 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
       title.after(target);
     }
     b.setAttribute("aria-label", "Game mode, " + modes[n] + sub);
-    $("action").textContent = n === 7 ? "Play Tier 1" : n === 6 ? "Choose team size" : n === 5 ? "Start training" : n < 2 ? "Choose arena" : "Create room";
+    $("action").textContent = n === 7 ? "Play Tier 1" : n === 6 ? "Choose team size" : n === 5 ? "Start training" : n < 2 || n === 12 ? "Choose arena" : "Create room";
   }
   function selectMode(n) {
     activeModeIndex = n;
@@ -461,7 +464,7 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
   // active map. The room host chooses once, before sending the create request.
   function arenaPicker() {
     const teams = $("mode").value === "2v2" ? 2 : 1;
-    modal(modes[teams - 1], "Choose arena",
+    modal(modes[activeModeIndex], "Choose arena",
       '<div class="themeLabel" id="themeLabel">Map theme <span>Your screen only</span></div>' +
       '<div id="themeOptions" role="group" aria-labelledby="themeLabel"></div>' +
       '<div id="arenaCards" role="group" aria-label="Arena"></div>' +
@@ -559,11 +562,16 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
         "</div>" +
         '<button type="button" class="major" id="confirmMode">Done</button>',
     );
+    const rulesNote = document.createElement("p");
+    rulesNote.textContent = "1v1 · First to 3 wins. Two fresh items each round. Tier I in rounds 1–2, Tier II in 3–4, Tier III in 5. No shop.";
+    rulesNote.setAttribute("role", "status");
+    $("choices").before(rulesNote);
     const syncWinVisibility = () => {
+      rulesNote.hidden = activeModeIndex !== 12;
       const sec = $("modeWinSection");
       if (sec) sec.hidden = !modeUsesWins(activeModeIndex);
     };
-    [0, 1, 2, 8, 9, 10, 3, 11, 6, 4, 7, 5].forEach((i) => {
+    [0, 12, 1, 2, 8, 9, 10, 3, 11, 6, 4, 7, 5].forEach((i) => {
       const name = modes[i];
       const b = document.createElement("button");
       b.type = "button";
@@ -928,7 +936,7 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
       $("mode").dataset.size = 3;
       enter("create", selected);
     } else if ($("mode").value === "training") selection.train(selected);
-    else if (["duel", "2v2"].includes($("mode").value)) arenaPicker();
+    else if (["duel", "2v2", "random"].includes($("mode").value)) arenaPicker();
     else enter("create", selected);
   };
   $("keys").onclick = () =>

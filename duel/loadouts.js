@@ -792,10 +792,10 @@ const DuelKit = (() => {
     (!["artillery", "flamer", "warden", "lancer"].includes(classId) ||
       !["hesh", "shrapnel", "velocity", "seeking"].includes(id)) &&
     !(shotgun(classId) && id === "hesh");
-  function restriction(p, id) {
+  function restriction(p, id, directGrant = false) {
     if (has(p, id)) return "Equipped";
     const parent = parentItem(p, id);
-    if (parent && !has(p, parent)) return "Requires " + store[parent][0];
+    if (!directGrant && parent && !has(p, parent)) return "Requires " + store[parent][0];
     if (
       Object.entries(store).some(
         ([upgrade, it]) => it[5] === id && has(p, upgrade),
@@ -1039,6 +1039,7 @@ const DuelKit = (() => {
       brass: { name: "Burnished brass", band: "#ce8c39", shine: "#ffe9ab" },
       graphite: { name: "Graphite", band: "#465260", shine: "#a5b3c7" },
     },
+    randomTier: (round) => round <= 2 ? 1 : round <= 4 ? 2 : 3,
     winTargets: [5, 10, 15, 30, 50, 100],
     classes,
     ffaRules, packPilot, expandPilot,
