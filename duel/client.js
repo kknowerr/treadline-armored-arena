@@ -38,7 +38,7 @@ import {
   drawHighEffects,
   drawSmoke,
   drawHitFlashes,
-  hitJolt,
+  hitEdge,
 } from "./renderers/index.js";
 import { play, purchaseSound, recentInput } from "./sound.js";
 import { deathPulse } from "./renderers/effects.js";
@@ -64,6 +64,7 @@ let started = false,
   latest = null,
   frames = [],
   events = [];
+const latestHits = new Map();
 let pending = [],
   outbox = [],
   seq = 0,
@@ -631,6 +632,7 @@ function showGame(active) {
     stopInput();
     frames = [];
     events = [];
+    latestHits.clear();
     feed = [];
     smoothX = smoothY = 0;
   }
@@ -667,6 +669,7 @@ function forget() {
   predicted = latest = null;
   frames = [];
   events = [];
+  latestHits.clear();
   seq = 0;
   showGame(false);
 }
@@ -795,8 +798,11 @@ function connect() {
     }
     if (started && m.type === "death")
       announceDeath(m, now);
-    if (started && !(m.type === "shot" && m.id === seat.id))
-      events.push({ ...m, start: now });
+    if (started && !(m.type === "shot" && m.id === seat.id)) {
+      const event = { ...m, start: now };
+      events.push(event);
+      if (m.type === "damage") latestHits.set(m.id, event);
+    }
   };
 }
 // In free-for-all the kill sound is for your own kills, and a feed names both.
@@ -2162,13 +2168,9 @@ function render(now, elapsed) {
       players.find((p) => p.alive && !p.decoy && p.team === local.team)) ||
     local;
   frameCamera(watched, elapsed, now);
-  // Hits you take jolt the view, or flash its edge under reduced motion.
-  const jolt = watched === local && !seat.spectator
-    ? hitJolt(events, local.id, now, $("motion").checked || reduceZoom.matches) : null;
-  if (jolt) {
-    camera.x += jolt.x;
-    camera.y += jolt.y;
-  }
+  // Camera coordinates also drive mouse aim. Keep feedback in screen space.
+  const edge = watched === local && !seat.spectator
+    ? hitEdge(latestHits.get(local.id), now) : 0;
   drawYard(ctx, camera, viewWidth(), viewHeight(), settings.prefs.theme, $("motion").checked ? 0 : now);
   drawControl(ctx,camera,latest.control,settings.prefs.theme);
   drawRocks(ctx, camera, end.rocks, serverNow(now));
@@ -2325,7 +2327,7 @@ function render(now, elapsed) {
         drawPlayerTank(ctx,p,{...scene,isLocal:p.team===local.team})
         ctx.restore()
       }else drawPlayerTank(ctx,p,{...scene,isLocal:p.team===local.team})
-  drawHitFlashes(ctx, events, scene);
+  drawHitFlashes(ctx, latestHits, scene);
   // The stored angle is the incoming round's heading. Show the entry side.
   for (const p of players) {
     if (!p.alive || p.hidden || !(p.weakUntil > scene.serverTime)) continue;
@@ -2391,9 +2393,9 @@ function render(now, elapsed) {
     ctx.restore();
   }
   drawCombatEvents(ctx, events, scene);
-  if (jolt?.flash) {
+  if (edge) {
     ctx.save();
-    ctx.strokeStyle = "rgba(230,70,50," + jolt.flash + ")";
+    ctx.strokeStyle = "rgba(230,70,50," + edge + ")";
     ctx.lineWidth = 18;
     ctx.strokeRect(9, 9, viewWidth() - 18, viewHeight() - 18);
     ctx.restore();

@@ -15,34 +15,47 @@ import { veil, drawMirageEvent, drawDecoyTag } from "./mirage.js";
 import { drawJuggernautState, drawRam } from "./juggernaut.js";
 export { drawRocks } from "./mountaineer.js";
 export { drawStuckCharges, drawSmoke } from "./projectiles.js";
-import { flashAlpha, FLASH_MS } from "./effects.js";
-export { hitJolt } from "./effects.js";
+import { flashAlpha, EDGE_MS } from "./effects.js";
+export { hitEdge, FLASH_MS } from "./effects.js";
 export {
   stepEffects,
   resetEffects,
   drawLowEffects,
   drawHighEffects,
 } from "./effects.js";
-// A short white flash on each tank that just took a hit.
-export function drawHitFlashes(ctx, events, s) {
-  for (const e of events) {
-    if (e.type !== "damage") continue;
-    const alpha = flashAlpha(s.time - e.start);
+// Cache both soft lights once. Fade the sprite instead of rebuilding gradients.
+const lights = [];
+function hitLight(shield) {
+  const slot = shield ? 1 : 0;
+  if (lights[slot]) return lights[slot];
+  const tile = document.createElement("canvas");
+  tile.width = tile.height = 92;
+  const c = tile.getContext("2d");
+  const light = c.createRadialGradient(46, 46, 6, 46, 46, 46);
+  const rgb = shield ? "150,240,255" : "255,255,255";
+  light.addColorStop(0, "rgb(" + rgb + ")");
+  light.addColorStop(1, "rgba(" + rgb + ",0)");
+  c.fillStyle = light;
+  c.fillRect(0, 0, 92, 92);
+  lights[slot] = tile;
+  return tile;
+}
+
+export function drawHitFlashes(ctx, hits, s) {
+  for (const [id, hit] of hits) {
+    const age = s.time - hit.start;
+    if (age >= EDGE_MS) hits.delete(id);
+    const alpha = flashAlpha(age);
     if (!alpha) continue;
-    const p = s.players.find((p) => p.id === e.id && p.alive && !p.hidden);
+    const p = s.players.find(p => p.id === id && p.alive && !p.hidden);
     if (!p) continue;
-    const x = p.x - s.camera.x, y = p.y - s.camera.y,
-      light = ctx.createRadialGradient(x, y, 6, x, y, 46);
-    light.addColorStop(0, e.shield ? "rgba(150,240,255," + alpha + ")" : "rgba(255,255,255," + alpha + ")");
-    light.addColorStop(1, "rgba(255,255,255,0)");
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    ctx.fillStyle = light;
-    ctx.fillRect(x - 46, y - 46, 92, 92);
+    ctx.globalAlpha *= alpha;
+    ctx.drawImage(hitLight(hit.shield), p.x - s.camera.x - 46, p.y - s.camera.y - 46);
     ctx.restore();
   }
 }
-export { FLASH_MS };
 export function drawPlayerTank(ctx, p, s) {
   if (!s.portrait) {
     drawStream(ctx, p, s);
