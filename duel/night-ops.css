@@ -1452,14 +1452,6 @@ body.inFlow {
     width: 34px;
     color: var(--accent);
   }
-  #sound {
-    justify-self: end;
-    color: var(--muted);
-    font-size: 15px;
-  }
-  #sound[aria-pressed="true"] {
-    color: var(--accent);
-  }
   .matchBottom {
     font-size: 14px;
     color: var(--muted);
@@ -2055,8 +2047,7 @@ body.inFlow {
     .matchTop {
       height: 55px;
     }
-    .matchTop button,
-    #sound {
+    .matchTop button {
       font-size: 13px;
       gap: 4px;
     }
@@ -2344,7 +2335,6 @@ body.inFlow {
   }
   @media (max-width: 370px) {
     #matchMode svg:first-child,
-    #sound svg,
     .rosterChip canvas,
     .rosterChip svg {
       display: none;
@@ -2356,8 +2346,7 @@ body.inFlow {
     #attributes svg {
       width: 12px;
     }
-    .matchTop button,
-    #sound {
+    .matchTop button {
       font-size: 12px;
     }
     .matchBottom {
@@ -3257,9 +3246,6 @@ body.inFlow {
   }
   #flow.showdown #exitFlow {
     display: none;
-  }
-  #flow.showdown #sound {
-    grid-column: 3;
   }
   #skip {
     margin-left: auto;

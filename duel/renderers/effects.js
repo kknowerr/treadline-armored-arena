@@ -641,3 +641,22 @@ export function drawWreck(c, e, age, s) {
   light(0, 0, 55, "#fff5ce", Math.max(0, 1 - 4 * t));
   c.restore();
 }
+
+// A death near the tank you watch pulses the screen's edge pale for a moment,
+// so a close kill reads with the sound off. It is drawn in screen space and
+// never moves the camera, which also drives mouse aim. Hidden deaths carry no
+// position and never pulse. Returns the edge opacity, 0 when nothing shows.
+export const DEATH_PULSE_MS = 220,
+  DEATH_PULSE_RANGE = 560;
+export function deathPulse(events, watched, now) {
+  if (!watched || !Number.isFinite(watched.x)) return 0;
+  let peak = 0;
+  for (const e of events) {
+    if (e.type !== "death" || e.id === watched.id || !Number.isFinite(e.x)) continue;
+    const age = now - e.start,
+      far = Math.hypot(e.x - watched.x, e.y - watched.y) / DEATH_PULSE_RANGE;
+    if (age < 0 || age >= DEATH_PULSE_MS || far >= 1) continue;
+    peak = Math.max(peak, 0.3 * (1 - age / DEATH_PULSE_MS) * (1 - far / 2));
+  }
+  return peak;
+}
