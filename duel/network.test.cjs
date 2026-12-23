@@ -5196,17 +5196,15 @@ test("spark fan clears the visible muzzle and returns to the hull when it turns 
   drawSparkFan(null, { confirmed: true }, 20, {}, false, target);
 });
 
-test("hits you take jolt the view briefly, or flash its edge under reduced motion", async () => {
-  const { hitJolt, flashAlpha, JOLT_MS, FLASH_MS } = await import("./renderers/effects.js");
-  const hit = { type: "damage", id: "me", amount: 30, start: 1000 };
-  assert.equal(hitJolt([hit], "me", 1000 + JOLT_MS, false), null);
-  assert.equal(hitJolt([hit], "someone", 1050, false), null);
-  const jolt = hitJolt([hit], "me", 1050, false);
-  assert(Math.hypot(jolt.x, jolt.y) > 0 && Math.hypot(jolt.x, jolt.y) <= 7);
-  assert.equal(jolt.flash, 0);
-  const calm = hitJolt([hit], "me", 1050, true);
-  assert.deepEqual([calm.x, calm.y], [0, 0]);
-  assert(calm.flash > 0);
+test("hit feedback fades in screen space without camera offsets", async () => {
+  const { hitEdge, flashAlpha, EDGE_MS, FLASH_MS } = await import("./renderers/effects.js");
+  const hit = { start: 1000 };
+  assert.equal(hitEdge(undefined, 1050), 0);
+  assert.equal(hitEdge(hit, 999), 0);
+  assert.equal(hitEdge(hit, 1000 + EDGE_MS), 0);
+  assert.equal(hitEdge(hit, 1000), 0.25);
+  assert.equal(hitEdge(hit, 1000 + EDGE_MS / 2), 0.125);
+  assert.equal(flashAlpha(0), 0.32);
   assert(flashAlpha(0) > flashAlpha(FLASH_MS / 2));
   assert.equal(flashAlpha(FLASH_MS), 0);
 });

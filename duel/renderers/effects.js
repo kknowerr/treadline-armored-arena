@@ -25,21 +25,14 @@ const tanks = new Map(),
   trails = new Map();
 const spread = (n) => (Math.random() - 0.5) * 2 * n;
 
-// Hits you take jolt the camera for a moment. Under reduced motion the jolt
-// becomes a red flash at the screen's edge. Returns null when nothing shows.
-export const JOLT_MS = 160;
-export function hitJolt(events, id, now, reduced) {
-  const e = events.findLast((e) => e.type === "damage" && e.id === id && now - e.start >= 0 && now - e.start < JOLT_MS);
-  if (!e) return null;
-  const age = now - e.start,
-    fade = 1 - age / JOLT_MS;
-  if (reduced) return { x: 0, y: 0, flash: 0.5 * fade };
-  const size = Math.min(7, 2.5 + (e.amount || 0) / 12) * fade;
-  return { x: size * Math.sin(age / 11), y: size * Math.cos(age / 13), flash: 0 };
+export const EDGE_MS = 160;
+export function hitEdge(hit, now) {
+  const age = hit ? now - hit.start : -1;
+  return age >= 0 && age < EDGE_MS ? 0.25 * (1 - age / EDGE_MS) : 0;
 }
 // A hit tank flashes white for a moment, so hits read with the sound off.
 export const FLASH_MS = 80;
-export const flashAlpha = (age) => (age >= 0 && age < FLASH_MS ? 0.6 * (1 - age / FLASH_MS) : 0);
+export const flashAlpha = (age) => (age >= 0 && age < FLASH_MS ? 0.32 * (1 - age / FLASH_MS) : 0);
 
 export function resetEffects() {
   particles = [];
