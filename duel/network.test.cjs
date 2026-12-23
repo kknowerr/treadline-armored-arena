@@ -6461,3 +6461,51 @@ test("Mountaineer mode key launches a single icicle while Ice³ is active", asyn
   assert.equal(mountaineerKey("mode", pilot, 6000), "mode");
   assert.equal(mountaineerKey("mode", { ...pilot, icicles: 0 }, 1), "mode");
 });
+
+test("UI sounds play one at a time, and a general sound yields to a specific one", async () => {
+  globalThis.addEventListener ??= () => {};
+  const { cutsLast, UI_RANK } = await import("./sound.js");
+  const at = (name, when) => ({ rank: UI_RANK[name], at: when });
+  // Nothing playing: anything starts.
+  assert(cutsLast(UI_RANK.hover, null, 0));
+  // A newer sound of the same or higher rank cuts the old one at once.
+  assert(cutsLast(UI_RANK.open, at("menu", 1000), 1001));
+  assert(cutsLast(UI_RANK.menu, at("menu", 1000), 1001));
+  assert(cutsLast(UI_RANK.failure, at("open", 1000), 1001));
+  // A press right after the open it caused stays quiet; later it cuts.
+  assert(!cutsLast(UI_RANK.menu, at("open", 1000), 1010));
+  assert(cutsLast(UI_RANK.menu, at("open", 1000), 1100));
+  // Hover never talks over a press, a success or a failure that just started.
+  assert(!cutsLast(UI_RANK.hover, at("success", 1000), 1200));
+  assert(cutsLast(UI_RANK.hover, at("success", 1000), 1300));
+  for (const name of ["hover", "menu", "open", "close", "success", "failure"]) assert(name in UI_RANK, name);
+});
+
+test("selection sounds follow the volume setting alone, and the volume preview is not a kill", () => {
+  const fs = require("node:fs"), path = require("node:path");
+  const read = (file) => fs.readFileSync(path.join(__dirname, file), "utf8");
+  assert.doesNotMatch(read("selection.js"), /cueSound|menuSound === "on"/);
+  assert.doesNotMatch(read("index.html"), /id="sound"/);
+  assert.doesNotMatch(read("settings.js"), /volume"\)\.onchange = \(\) => play\("kill"\)/);
+  const sound = read("sound.js");
+  for (const name of ["hover", "open", "close", "failure"]) assert.match(sound, new RegExp("sounds\\." + name + " ="), name);
+  // Every sound, UI or not, checks the volume before it plays.
+  assert.match(sound, /export function play\(name\) \{\n  if \(!volume/);
+  assert.match(sound, /export function purchaseSound\(price\) \{\n  if \(!volume/);
+});
+
+test("a nearby death pulses the screen edge without moving the camera", async () => {
+  const { deathPulse, DEATH_PULSE_MS, DEATH_PULSE_RANGE } = await import("./renderers/effects.js");
+  const me = { id: "me", x: 0, y: 0 },
+    near = { type: "death", id: "foe", x: 100, y: 0, start: 1000 };
+  assert(deathPulse([near], me, 1000) > 0);
+  assert(deathPulse([near], me, 1000) > deathPulse([{ ...near, x: 400 }], me, 1000));
+  assert.equal(deathPulse([near], me, 1000 + DEATH_PULSE_MS), 0);
+  assert.equal(deathPulse([near], me, 999), 0);
+  assert.equal(deathPulse([{ ...near, x: DEATH_PULSE_RANGE }], me, 1000), 0);
+  // A hidden enemy's death has no position, and your own death has its own card.
+  assert.equal(deathPulse([{ type: "death", id: "foe", start: 1000 }], me, 1000), 0);
+  assert.equal(deathPulse([{ ...near, id: "me" }], me, 1000), 0);
+  assert.equal(deathPulse([{ ...near, type: "damage" }], me, 1000), 0);
+  assert.equal(deathPulse([near], null, 1000), 0);
+});

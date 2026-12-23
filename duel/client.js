@@ -40,7 +40,8 @@ import {
   drawHitFlashes,
   hitJolt,
 } from "./renderers/index.js";
-import { play, purchaseSound } from "./sound.js";
+import { play, purchaseSound, recentInput } from "./sound.js";
+import { deathPulse } from "./renderers/effects.js";
 import { showMatchup, showLineup } from "./matchup.js";
 import { showSkills } from "./skills.js";
 import { renderModel } from "./tank-art.js";
@@ -590,6 +591,28 @@ document.addEventListener("click",e => {
   // Lock plays its own sound once the server confirms it.
   if(b && !b.disabled && !b.dataset.item && b.id !== "lock") play(b.closest("#track, #choicesGrid, #tanks") ? "chassis" : "menu");
 });
+// Hover: a faint tick when a mouse moves onto a new, live button. Touch has
+// no hover, and a locked pointer means the player is driving, not browsing.
+document.addEventListener("pointerover", e => {
+  if (e.pointerType !== "mouse" || document.pointerLockElement) return;
+  const b = e.target.closest?.("button");
+  if (b && !b.disabled && !b.contains(e.relatedTarget)) play("hover");
+});
+// Open and close: menus, dialogs and panels sound when the player opens or
+// closes them. One observer covers every way in or out (button, key, Esc).
+// Panels that change on their own, such as at round end, stay quiet.
+const panels = new Set(["settings", "panel", "joinDialog", "armory", "liveReport", "chatBox", "strike", "training"]);
+new MutationObserver(changes => {
+  for (const { target, oldValue, attributeName } of changes) {
+    if (!panels.has(target.id)) continue;
+    const dialog = target.tagName === "DIALOG";
+    if (attributeName !== (dialog ? "open" : "hidden")) continue;
+    const was = dialog ? oldValue !== null : oldValue === null,
+      now = dialog ? target.open : !target.hidden;
+    if (was !== now && recentInput()) play(now ? "open" : "close");
+  }
+}).observe(document.body, { subtree: true, attributes: true, attributeOldValue: true,
+  attributeFilter: ["hidden", "open"] });
 $("zoneShop").onclick = () => {
   stopInput();
   if(document.pointerLockElement)document.exitPointerLock();
@@ -2376,6 +2399,16 @@ function render(now, elapsed) {
     ctx.restore();
   }
   drawZoneArrows(ctx, camera, latest.control, viewWidth(), viewHeight());
+  // A nearby death pulses the screen edge. Same cue with reduced motion,
+  // since it is a flash and not movement.
+  const pulse = deathPulse(events, watched, now);
+  if (pulse) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,240,214," + pulse + ")";
+    ctx.lineWidth = 12;
+    ctx.strokeRect(6, 6, viewWidth() - 12, viewHeight() - 12);
+    ctx.restore();
+  }
   drawYardCues(ctx, camera, latest.control, players, local, viewWidth(), viewHeight(), now);
   events = events.filter((e) => now - e.start < 1500);
   drawSight(local, now);

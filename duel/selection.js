@@ -45,25 +45,9 @@ export function setupSelection({
     rosterStamp = "",
     lockPending = false,
     skip = false;
-  let sound = localStorage.menuSound === "on";
-  const cueSound = (name) => {
-    if (sound) play(name);
-  };
-  const soundIcon = () =>
-    '<svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path d="' +
-    (sound ? "M16 8q4 4 0 8M19 4q7 8 0 16" : "M16 9l6 6m-6 0 6-6") +
-    '"/></svg>';
-  function soundLabel() {
-    $("sound").setAttribute("aria-pressed", sound);
-    $("sound").innerHTML = soundIcon() + (sound ? "Sound on" : "Sound off");
-  }
-  $("sound").onclick = () => {
-    sound = !sound;
-    localStorage.menuSound = sound ? "on" : "off";
-    // The page's click handler already plays the press sound.
-    soundLabel();
-  };
-  soundLabel();
+  // Selection sounds follow the Sound effects volume like every other sound.
+  // The old menu-only switch is gone; clear what it saved.
+  localStorage.removeItem("menuSound");
 
   function close() {
     if (flow.hidden) return;
@@ -109,7 +93,6 @@ export function setupSelection({
       players.map((p) => [p.id, p.name, p.team, p.classId, p.choosing, p.bot]),
     ]);
     if (stamp === rosterStamp) return;
-    if (rosterStamp) cueSound("menu");
     rosterStamp = stamp;
     const wrap = $("squads");
     wrap.replaceChildren();
@@ -376,8 +359,8 @@ export function setupSelection({
     for (const [i, b] of [...$("timeBar").children].entries())
       b.classList.toggle("lit", step >= 3 && i < step - 2);
 
-    if (step === 1) cueSound("matchReveal");
-    if (step >= 3) cueSound("matchTick");
+    if (step === 1) play("matchReveal");
+    if (step >= 3) play("matchTick");
   }
   // The server owns the clock. Reconnects and spectators use the remaining
   // interval, never a second local countdown. Leave time to see the arena.

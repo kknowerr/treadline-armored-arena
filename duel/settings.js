@@ -311,7 +311,9 @@ export function setupSettings(clear) {
     save();
     refresh();
   };
-  get("volume").onchange = () => play("kill");
+  // Preview the new level with the neutral press tone. The kill sound stays tied
+  // to real kills.
+  get("volume").onchange = () => play("menu");
   // Reset offers an Undo for 6 s, so a stray click costs nothing.
   let undoBinds = null, undoTimer = 0;
   get("restore").onclick = () => {
