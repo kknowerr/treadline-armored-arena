@@ -97,7 +97,11 @@ export function hatch(ctx, x, dark, light) {
 export function kick(shot, time, length) {
   if (!shot) return 0;
   const t = clamp((time - shot.start) / length, 0, 1);
-  return t < 0.15 ? t / 0.15 : 1 - ease((t - 0.15) / 0.85);
+  // Fast compression, then a damped return to battery. Both slopes
+  // meet at zero at peak travel, even on slow heavy guns.
+  if (t < 0.15) return 1 - (1 - t / 0.15) ** 3;
+  const u = (t - 0.15) / 0.85;
+  return (1 - u) ** 3 * (1 + 3 * u);
 }
 export function muzzleFlash(ctx, shot, time, x, y, size, color = "#ffb443") {
   const age = shot ? Math.max(0, time - shot.start) : Infinity;
@@ -214,8 +218,9 @@ export function drawTreads(
         fadeStart = straightLength / 2 - 5;
       let edge = 1;
       if (dist > fadeStart) edge = clamp(1 - (dist - fadeStart) / 7, 0, 1);
-      ctx.save();
-      ctx.globalAlpha *= edge;
+      if (!edge) continue;
+      const opacity = ctx.globalAlpha;
+      ctx.globalAlpha = opacity * edge;
       ctx.strokeStyle = isLocal
         ? "rgba(16,103,145,.72)"
         : "rgba(115,42,40,.72)";
@@ -233,7 +238,7 @@ export function drawTreads(
       ctx.moveTo(lx + 1.4, trackY + 5);
       ctx.lineTo(lx + 1.4, trackY + trackHeight - 5);
       ctx.stroke();
-      ctx.restore();
+      ctx.globalAlpha = opacity;
     }
     ctx.restore();
   }
@@ -288,12 +293,17 @@ export function muzzleWake(ctx, shot, s, x, size) {
   const t = (s.time - shot.start) / 165;
   if (t < 0 || t >= 1) return;
   ctx.save();
-  ctx.translate(x + size * t, 0);
+  // Two pressure arcs expand quickly and coast apart as the wake fades.
+  const spread = 1 - (1 - t) ** 2;
+  ctx.translate(x + size * spread, 0);
   ctx.globalAlpha *= (1 - t) ** 2;
   ctx.strokeStyle = "#ffdf93";
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = 2.5 - 1.5 * t;
   ctx.beginPath();
-  ctx.ellipse(0, 0, size * (0.2 + t / 2), size * (0.45 + t), 0, 0, Math.PI * 2);
+  const rx = size * (0.2 + spread / 2), ry = size * (0.45 + spread);
+  ctx.ellipse(0, 0, rx, ry, 0, 0.32, Math.PI - 0.32);
+  ctx.moveTo(-rx * Math.cos(0.32), -ry * Math.sin(0.32));
+  ctx.ellipse(0, 0, rx, ry, 0, Math.PI + 0.32, 2 * Math.PI - 0.32);
   ctx.stroke();
   ctx.restore();
 }

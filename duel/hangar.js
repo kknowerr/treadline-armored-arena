@@ -333,8 +333,9 @@ export function setupHangar({ settings, enter, send, leave, modeUlt, resuming })
       const a = phase + i * PI / 2;
       ring(hCtx, hCx, hCy, hR * 1.14, "#ff9447", 2, a, a + 0.57);
     }
-    if ($("hangarTankName")) $("hangarTankName").textContent = title(selected);
-    if ($("hangarTankRole")) $("hangarTankRole").textContent = roles[selected] || "";
+    const name = $("hangarTankName"), role = $("hangarTankRole");
+    if (name && name.textContent !== title(selected)) name.textContent = title(selected);
+    if (role && role.textContent !== (roles[selected] || "")) role.textContent = roles[selected] || "";
   }
   function hangarIntro(replay = false) {
     hStart = performance.now();

@@ -6507,3 +6507,48 @@ test("a nearby death pulses the screen edge without moving the camera", async ()
   assert.equal(deathPulse([{ ...near, type: "damage" }], me, 1000), 0);
   assert.equal(deathPulse([near], null, 1000), 0);
 });
+
+test("shared barrel recoil peaks once and returns smoothly at every shot length", async () => {
+  const { kick } = await import("./renderers/common.js");
+  for (const length of [90, 120, 220, 420]) {
+    const sample = fraction => kick({ start: 0 }, fraction * length, length);
+    assert.equal(sample(0), 0);
+    assert.equal(sample(.15), 1);
+    assert.equal(sample(1), 0);
+    assert.equal(sample(1.5), 0);
+    for (let i = 1; i <= 100; i++) {
+      const delta = sample(i / 100) - sample((i - 1) / 100);
+      assert(i <= 15 ? delta >= 0 : delta <= 0);
+    }
+  }
+});
+
+test("rocket flames travel consistently across frame rates and survive offscreen culling", async () => {
+  const { stepEffects, resetEffects, drawHighEffects } = await import("./renderers/effects.js");
+  function sample(interval) {
+    resetEffects();
+    const scene = { time: 0, events: [], players: [], bullets: [], missiles: [],
+      camera: { x: 1000, y: 0 }, viewWidth: 400, viewHeight: 300 };
+    stepEffects(scene);
+    scene.time = 33;
+    scene.missiles.push({ x: 200, y: 100, angle: 0 });
+    stepEffects(scene);
+    scene.missiles.length = 0;
+    while (scene.time < 93) {
+      scene.time += interval;
+      stepEffects(scene);
+    }
+    const dots = [];
+    const ctx = { save() {}, restore() {}, translate() {}, beginPath() {}, fill() {},
+      arc(x) { dots.push(x); } };
+    drawHighEffects(ctx, scene);
+    assert.equal(dots.length, 0);
+    scene.camera.x = 0;
+    drawHighEffects(ctx, scene);
+    assert.equal(dots.length, 1);
+    resetEffects();
+    return dots[0];
+  }
+  const x = sample(60);
+  assert(x < 182 && Math.abs(sample(10) - x) < 1e-9);
+});

@@ -14,6 +14,46 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
+    <dialog id="bootIntro" aria-label="Treadline · Armored Arena">
+      <div class="bootScope" aria-hidden="true"></div>
+      <div class="bootBrand">
+        <div class="bootTicks" aria-hidden="true"></div>
+        <strong>TREADLINE</strong>
+        <span>ARMORED ARENA</span>
+      </div>
+      <button type="button" autofocus>SKIP　»</button>
+    </dialog>
+    <script>
+      (() => {
+        const intro = document.getElementById("bootIntro");
+        const desktop = matchMedia("(min-width: 961px) and (hover: hover) and (pointer: fine)");
+        try {
+          if (!desktop.matches || matchMedia("(prefers-reduced-motion: reduce)").matches ||
+              localStorage.menuMotion === "reduced" || sessionStorage.getItem("treadline-seat") ||
+              sessionStorage.getItem("treadline-intro") || new URLSearchParams(location.search).has("room")) {
+            intro.remove();
+            return;
+          }
+          const finish = () => {
+            clearTimeout(timer);
+            desktop.removeEventListener("change", finish);
+            intro.close();
+            intro.remove();
+          };
+          const timer = setTimeout(finish, 3000);
+          intro.onclick = finish;
+          intro.onkeydown = e => {
+            if (!["Escape", "Enter", " "].includes(e.key)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            finish();
+          };
+          desktop.addEventListener("change", finish);
+          intro.showModal();
+          sessionStorage.setItem("treadline-intro", "1");
+        } catch { intro.remove(); }
+      })();
+    </script>
     <canvas id="field" hidden aria-label="Duel arena"></canvas>
     <div id="nightOps">
       <div id="menuScreens">
