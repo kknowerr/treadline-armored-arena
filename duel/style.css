@@ -3120,3 +3120,13 @@ body:has(#hud:not([hidden])) :is(#hud, #field, #feed, #board) {user-select: none
 @keyframes bootSettle { from { transform: scale(.94) } }
 @keyframes bootTitle { from { opacity: 0; transform: translateY(16px) } }
 @keyframes bootExit { 0%, 84% { opacity: 1 } 100% { opacity: 0 } }
+
+#randomGear {
+  font: 700 clamp(14px, 2.4vh, 19px)/1.15 "Barlow Condensed", sans-serif;
+  letter-spacing: .04em;
+  text-align: left;
+  margin: 5px auto 10px;
+  width: fit-content;
+}
+#randomGear div { display: flex; align-items: center; gap: .6em; margin-top: .35em; }
+#randomGear svg { color: var(--signal); width: 1.5em; height: 1.5em; flex: none; }

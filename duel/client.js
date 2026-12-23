@@ -1131,7 +1131,7 @@ function showWaiting(m, self) {
   $("startMatch").hidden = !isHost || m.mode !== "ffa";
   const picking = m.players.some((p) => p.choosing);
   $("unlockTank").hidden = m.live || seat.spectator || m.mode === "training" || self.choosing;
-  $("roomMode").textContent = menu.modeName(m) + (["duel", "relay"].includes(m.mode) ? " · First to " + m.winTarget : "");
+  $("roomMode").textContent = menu.modeName(m) + (["duel", "relay", "random"].includes(m.mode) ? " · First to " + m.winTarget : "");
   $("startMatch").disabled = m.players.length < 2 || picking;
   if (m.mode === "ffa") {
     showLineup($("lineup"), m.players, seat.id, size, seats, m.botLevel);
@@ -1268,6 +1268,7 @@ function showRoundEnd(m, self, now) {
     (m.teamSize > 1 ? "Enemy team" : other?.name || "");
   $("roundPay").textContent = finished
     ? ""
+    : m.mode === "random" ? "Next draw · Tier " + DuelKit.randomTier(m.round + 1)
     : "+" + DuelKit.roundCredits(m.round, self.lossStreak) + " credits";
   if (!won && !finished && !self.alive && destroyedBy && m.mode !== "ffa")
     $("roundPay").textContent = "Destroyed by " + destroyedBy + "  ·  " + $("roundPay").textContent;
@@ -1285,12 +1286,12 @@ function showRoundEnd(m, self, now) {
   }
   if (finished && !m.control) {
     $("roundPay").textContent = m.mode === "ffa" ? "Free-for-all" :
-      m.mode === "relay" ? "Relay" : "Duel  /  " + m.teamSize + "v" + m.teamSize;
+      m.mode === "random" ? "Random Item Duel" : m.mode === "relay" ? "Relay" : "Duel  /  " + m.teamSize + "v" + m.teamSize;
   }
   $("victoryHonors").hidden = !finished;
   if (finished) matchReport($("victoryHonors"),m.players,self,true);
   if (finished && !m.training) matchCeremony(m, now);
-  $("roundSkip").textContent = finished ? "Continue" : "Open shop";
+  $("roundSkip").textContent = finished || m.mode === "random" ? "Continue" : "Open shop";
   play(won ? "win" : "lose");
 }
 function hideRoundEnd() {
@@ -1668,7 +1669,20 @@ function updateCountdown(serverTime) {
   if (call.textContent !== label || card.dataset.start !== String(latest.startsAt)) {
     card.dataset.start = latest.startsAt;
     card.classList.toggle("go", go);
-    $("deploymentMode").textContent = menu.modeName(latest);
+    const draw = latest.mode === "random" && latest.players.find(p => p.id === seat.id);
+    $("deploymentMode").textContent = draw
+      ? "Round " + latest.round + " / 5 · Tier " + DuelKit.randomTier(latest.round)
+      : menu.modeName(latest);
+    const gear = $("randomGear");
+    gear.hidden = !draw;
+    if (draw && gear.dataset.start !== String(latest.startsAt)) {
+      gear.dataset.start = latest.startsAt;
+      gear.replaceChildren(...draw.items.map(id => {
+        const row = document.createElement("div");
+        row.append(insignia(itemMarks[id]), DuelKit.store[id][0]);
+        return row;
+      }));
+    }
     call.textContent = label;
     if (latest.control && !go && wait <= 3000) play("matchTick");
     if (!$("motion").checked && !reduceZoom.matches)
@@ -2479,7 +2493,7 @@ function render(now, elapsed) {
             ffa()
               ? local.kills + (local.kills === 1 ? " kill" : " kills")
               : local.wins + "–" + (foes[0]?.wins || 0),
-            local.credits + " credits",
+            latest.mode === "random" ? local.items.map(id => DuelKit.store[id][0]).join(" · ") : local.credits + " credits",
           ]),
       ...(local.hammerReadied
         ? [local.hammerEmpowered ? "Hammer empowered" : "Hammer readied"]

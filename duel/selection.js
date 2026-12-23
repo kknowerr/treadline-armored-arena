@@ -16,7 +16,7 @@ import {
 const { max, min, PI, cos, sin } = Math;
 const $ = (id) => document.getElementById(id),
   kit = DuelKit;
-const modeIndex = (m) => m.map === "depot" ? m.teamSize+4 : m.map === "freight" ? 11 : ({ ffa: 3, relay: 4, training: 5, zones: 6, scrapyard: 7 })[m.mode] ?? m.teamSize - 1;
+const modeIndex = (m) => m.map === "depot" ? m.teamSize+4 : m.map === "freight" ? 11 : ({ random: 12, ffa: 3, relay: 4, training: 5, zones: 6, scrapyard: 7 })[m.mode] ?? m.teamSize - 1;
 export function setupSelection({
   getPaint = () => localStorage.treadlinePreviewPaint || "factory",
   ids,
@@ -67,7 +67,7 @@ export function setupSelection({
     if (m.map === "depot") return modes[modeIndex(m)] + " · Depot";
     if (m.map === "freight") return "FFA 16 · Freight";
     const name = (m.ranked ? "Ranked · " : "") + modes[modeIndex(m)];
-    return m.mode === "duel" && m.teamSize <= 2 ? name + " · " + DuelMap.arenas[m.map].title : name;
+    return ["duel", "random"].includes(m.mode) && m.teamSize <= 2 ? name + " · " + DuelMap.arenas[m.map].title : name;
   }
   function open(room, match) {
     const n = modeIndex(room);
@@ -366,7 +366,7 @@ export function setupSelection({
   // interval, never a second local countdown. Leave time to see the arena.
   let shownLineup = "";
   function countdown(m, seat, wait) {
-    if (m.phase !== "fight" || m.training || m.round !== 1 || wait <= (m.control ? 3000 : 1000)) {
+    if (m.phase !== "fight" || m.training || m.round !== 1 || wait <= (m.control || m.mode === "random" ? 3000 : 1000)) {
       if (!reveal.hidden) close();
       if (wait <= 0 || m.phase !== "fight") skip = false;
       return false;

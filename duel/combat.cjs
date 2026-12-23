@@ -803,7 +803,7 @@ function checkRound(r) {
     const won = p.team === r.winner;
     if (won && ++p.wins >= (r.winTarget || 5)) r.phase = "finished";
     p.lossStreak = won ? 0 : p.lossStreak + 1;
-    p.credits += Kit.roundCredits(r.round || 1, p.lossStreak);
+    if (r.mode !== "random") p.credits += Kit.roundCredits(r.round || 1, p.lossStreak);
     p.ready = false;
     p.queue.length = 0;
   }
@@ -820,6 +820,18 @@ function resign(r, team) {
     p.ready = false;
     p.queue.length = 0;
   }
+}
+// Roll only when the server starts a round. Tank selection, reconnects and
+// ready toggles cannot reroll gear. Upgrades are granted at their full tier.
+function randomPair(classId, round) {
+  const tier = Kit.randomTier(round), items = [];
+  const pool = Object.keys(Kit.store).filter(id => Kit.store[id][1] === tier);
+  while (items.length < 2) {
+    const choices = pool.filter(id => !Kit.restriction({ classId, items }, id, true));
+    if (!choices.length) throw new Error("Missing compatible random duel items");
+    items.push(choices[Math.floor(Math.random() * choices.length)]);
+  }
+  return items;
 }
 function resetRound(r, fresh = false) {
   if (fresh && r.rotation && r.rotationStarted) r.map = arena.nextArena(r);
@@ -865,7 +877,7 @@ function resetRound(r, fresh = false) {
       kills: fresh ? 0 : p.kills, deaths: fresh ? 0 : p.deaths,
       matchStats: fresh ? freshStats() : p.matchStats,
       lossStreak: fresh ? 0 : p.lossStreak,
-      items: fresh ? [] : p.items,
+      items: r.mode === "random" ? randomPair(p.classId, r.round) : fresh ? [] : p.items,
     }, r.map);
     if(r.mode==="scrapyard")p.spawnProtectedUntil=r.startsAt+1000;
   }
@@ -895,6 +907,7 @@ function shopAction(r, p, m) {
       p.ws.send(JSON.stringify({ type: "buyDenied", item: m.item, reason }));
   };
   const closed = "The shop is closed right now.";
+  if (r.mode === "random" && (m.type === "buy" || m.type === "refund")) return deny(closed);
   if (r.ranked && r.phase === "finished") return deny(closed);
   if(r.control?.stage&&!["gather","shop"].includes(r.control.stage))return deny(closed);
   if (r.control && r.phase==="fight" &&
@@ -941,6 +954,7 @@ function shopAction(r, p, m) {
   }
   if (m.type === "tank" && Kit.pickable(m.classId)) {
     p.classId = m.classId;
+    if (r.mode === "random") return; // Previous gear expires on respawn.
     // Refund equipment the new tank cannot use.
     for (const id of p.items.filter((id) => !Kit.fits(p.classId, id))) {
       p.items = p.items.filter((item) => item !== id);
