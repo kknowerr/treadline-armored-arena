@@ -6486,7 +6486,9 @@ test("selection sounds follow the volume setting alone, and the volume preview i
   assert.doesNotMatch(read("index.html"), /id="sound"/);
   assert.doesNotMatch(read("settings.js"), /volume"\)\.onchange = \(\) => play\("kill"\)/);
   const sound = read("sound.js");
-  for (const name of ["hover", "open", "close", "failure"]) assert.match(sound, new RegExp("sounds\\." + name + " ="), name);
+  // Every UI sound in the palette has a sound to play, success included.
+  for (const name of ["hover", "menu", "open", "close", "success", "failure", "chassis"])
+    assert.match(sound, new RegExp("sounds\\." + name + " ="), name);
   // Every sound, UI or not, checks the volume before it plays.
   assert.match(sound, /export function play\(name\) \{\n  if \(!volume/);
   assert.match(sound, /export function purchaseSound\(price\) \{\n  if \(!volume/);
@@ -6551,4 +6553,18 @@ test("rocket flames travel consistently across frame rates and survive offscreen
   }
   const x = sample(60);
   assert(x < 182 && Math.abs(sample(10) - x) < 1e-9);
+});
+
+test("sounds stay deep: no bright waves without a lowpass, and UI sounds skip the saturation stage", () => {
+  const fs = require("node:fs"), path = require("node:path");
+  const sound = fs.readFileSync(path.join(__dirname, "sound.js"), "utf8");
+  // A square or sawtooth body is only allowed with a lowpass cutoff after it.
+  for (const call of sound.match(/tone\([^)]*"(square|sawtooth)"[^)]*\)/g) || []) {
+    const args = call.slice(5, -1).split(",");
+    assert(Number(args[6]) > 0 && Number(args[6]) <= 1000, call);
+  }
+  for (const name of ["hover", "menu", "open", "close", "success", "failure", "chassis"]) {
+    const line = sound.split("\n").find((l) => l.startsWith("sounds." + name + " ="));
+    assert(line && !line.includes("heavy("), name);
+  }
 });
