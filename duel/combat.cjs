@@ -911,7 +911,7 @@ function shopAction(r, p, m) {
   if (m.type === "refund" && shopping(r, p)) {
     const id = m.item;
     if (!p.items.includes(id) || !Object.hasOwn(p.purchases, id)) return;
-    const parent = p.replacedItems[id] || Kit.store[id][5];
+    const parent = p.replacedItems[id];
     delete p.replacedItems[id];
     p.items = p.items.filter((item) => item !== id);
     if (parent) p.items.push(parent);

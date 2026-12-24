@@ -190,7 +190,8 @@ function showShop(panel, state, self, send) {
     panel.dataset.selection = id;
     for (const card of shelf.children)
       card.setAttribute("aria-pressed", card.dataset.item === id);
-    const [name, tier, , effect, , parent] = store[id];
+    const [name, tier, , effect] = store[id];
+    const parent = DuelKit.parentItem(self, id);
     const cost = DuelKit.price(self, id);
     const reason = DuelKit.restriction(self, id);
     $("itemName").textContent = name + " · Tier " + tier;
