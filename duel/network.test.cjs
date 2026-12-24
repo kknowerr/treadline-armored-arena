@@ -389,7 +389,31 @@ test("mine visibility is per seat, and rounds pass over a mine without destroyin
   assert.equal(aw.last.ping, null);
 });
 
-test("shop enforces prerequisites, prices, ammo exclusivity and active-item ownership", () => {
+test("each upgrade can be bought outright or traded up and refunded exactly", () => {
+  const kit = require("./loadouts.js");
+  for (const [item, spec] of Object.entries(kit.store)) {
+    if (!spec[5]) continue;
+    for (const owned of [[], [spec[5]]]) {
+      const { a, r } = duel();
+      r.phase = "buy";
+      a.items = [...owned];
+      const price = spec[2] - (owned.length ? kit.store[owned[0]][2] : 0);
+      const send = type => shopAction(r, a, { type, item, round: r.round });
+      a.credits = price - 1;
+      send("buy");
+      assert.deepEqual(a.items, owned);
+      a.credits = price;
+      send("buy");
+      assert.deepEqual(a.items, [item]);
+      assert.equal(a.credits, 0);
+      send("refund");
+      assert.deepEqual(a.items, owned);
+      assert.equal(a.credits, price);
+    }
+  }
+});
+
+test("shop enforces upgrade discounts, prices, ammo exclusivity and active-item ownership", () => {
   const { a, b, r, use, advance, start } = duel();
   r.phase = "buy";
   a.credits = 40;
@@ -397,6 +421,9 @@ test("shop enforces prerequisites, prices, ammo exclusivity and active-item owne
   const buy = (p, item) =>
     shopAction(r, p, { type: "buy", round: r.round, item });
   buy(a, "apt");
+  assert.equal(a.credits, 33);
+  shopAction(r, a, { type: "refund", round: r.round, item: "apt" });
+  assert.deepEqual(a.items, []);
   assert.equal(a.credits, 40);
   buy(a, "caliber");
   buy(a, "apt");
@@ -5219,7 +5246,12 @@ test("ability upgrades credit either parent, refund the correct tier and never s
     a.credits = 16;
     const send = (item, type = "buy") => shopAction(r, a, { type, item, round: r.round });
     send("domination");
+    send("logistics");
+    assert.deepEqual(a.items, ["domination"]);
+    assert.equal(a.credits, 8);
+    send("domination", "refund");
     assert.deepEqual(a.items, []);
+    assert.equal(a.credits, 16);
     send("rearm");
     assert.equal(Kit.abilityPower(a), 1.1);
     if (mid) send("logistics");

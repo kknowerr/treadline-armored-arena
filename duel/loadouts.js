@@ -579,7 +579,7 @@ const DuelKit = (() => {
     smoke: "3s cloud around you that blocks sight from outside",
     saboflage: "Invisible for 4s, until hit or within 300 units of the enemy",
   };
-  // Name, tier, price, tooltip, category, optional prerequisite.
+  // Name, tier, price, tooltip, category, optional item to replace.
   const store = {
     treads: ["Light Treads", 1, 2, "+6% movement speed", "Utility"],
     drive: ["Dash Coupler", 1, 2, "Dash recharges 10% faster", "Utility"],
@@ -776,11 +776,14 @@ const DuelKit = (() => {
   // Shop items with their own key.
   const actives = ["seeking", "gatling", "smoke", "saboflage", "emp", "fixer", "thrusters"];
   // An upgrade costs its price minus what the item it replaces cost.
-  const parentItem = (p, id) =>
-    id === "domination" && has(p, "logistics") ? "logistics" : store[id][5];
+  const parentItem = (p, id) => {
+    if (id === "domination" && has(p, "logistics")) return "logistics";
+    const base = store[id][5];
+    return base && has(p, base) ? base : undefined;
+  };
   const price = (p, id) => {
     const parent = parentItem(p, id);
-    return Math.max(0, store[id][2] - (parent && has(p, parent) ? store[parent][2] : 0));
+    return Math.max(0, store[id][2] - (parent ? store[parent][2] : 0));
   };
   // Later rounds pay more. Losing two or more rounds in a row adds a credit.
   const roundCredits = (round, lossStreak = 0) =>
@@ -794,8 +797,7 @@ const DuelKit = (() => {
     !(shotgun(classId) && id === "hesh");
   function restriction(p, id) {
     if (has(p, id)) return "Equipped";
-    const parent = parentItem(p, id);
-    if (parent && !has(p, parent)) return "Requires " + store[parent][0];
+    if (id === "logistics" && has(p, "domination")) return "Upgraded";
     if (
       Object.entries(store).some(
         ([upgrade, it]) => it[5] === id && has(p, upgrade),
