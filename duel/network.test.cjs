@@ -793,6 +793,7 @@ test("HESH ignores falloff and plate targeting pushes armor below zero", () => {
     return b.maxHp - b.hp;
   };
   assert.equal(shot(["hesh"], 900), shot(["hesh"], 150));
+  assert.equal(shot(["hesh"], 150), Math.round(18 * 1.13));
   assert(shot([], 900) < shot([], 150));
   assert.equal(shot(["apt"], 150), Math.round(18 * 1.15));
   const { a, b } = duel("soldier", "scout");
@@ -812,10 +813,10 @@ test("armor class sources multiply together and never reach immunity", () => {
   near(Kit.armor(b), 1 - left(0.15, 0.07, 0.05));
   b.classId = "tesla";
   b.items = ["bulwarkPlate", "fortress"];
-  near(Kit.armor(b), 1 - left(0.05, 0.15, 0.05));
+  near(Kit.armor(b), 1 - left(0.05, 0.12, 0.05));
   b.capacitorUntil = 10;
-  near(Kit.armor(b, 5), 1 - left(0.05, 0.15, 0.05, 0.25));
-  near(Kit.armor(b, 11), 1 - left(0.05, 0.15, 0.05));
+  near(Kit.armor(b, 5), 1 - left(0.05, 0.12, 0.05, 0.25));
+  near(Kit.armor(b, 11), 1 - left(0.05, 0.12, 0.05));
 });
 
 test("Capacitor Mode turns damage taken into stronger shots, then fades", () => {
@@ -1310,7 +1311,7 @@ test("training starts alone, repairs tanks, and swaps tanks and items freely", (
   assert.equal(target.maxHp - target.hp, 125);
 
   send({ item: "plating" });
-  assert.equal(p.hp, Kit.classes.scout.hp + 85);
+  assert.equal(p.hp, Kit.classes.scout.hp + 75);
   send({ item: "hesh" });
   send({ item: "shrapnel" });
   send({ item: "nope" });
@@ -2487,7 +2488,7 @@ test("Reckless Hammer keeps its reach and 75 degree arc after Blitzkrieg, but st
       use(a, "hammer");
       advance(20, 1);
       assert.equal(b.hp < b.maxHp, hits, [empowered, gap, degrees].join());
-      if (hits) assert.equal(b.stunnedUntil, start + 20 + (empowered ? 1400 : 800));
+      if (hits) assert.equal(b.stunnedUntil, start + 20 + (empowered ? 1400 : 700));
     }
 });
 
@@ -2719,10 +2720,10 @@ test("Tracker hits harder with distance, and the bouncing round turns corners", 
   const Kit = require("./loadouts.js"),
     { primaryDamage } = require("./ballistics.cjs");
   assert.equal(primaryDamage(62, 0, "tracker"), 62);
-  assert.equal(primaryDamage(62, 900, "tracker"), 75);
-  assert.equal(primaryDamage(62, 1040, "tracker"), 78);
-  assert.equal(primaryDamage(62, 3000, "tracker"), 78);
-  assert.equal(primaryDamage(62, 1040, "tracker", "hesh"), 78);
+  assert.equal(primaryDamage(62, 900, "tracker"), 72);
+  assert.equal(primaryDamage(62, 1040, "tracker"), 74);
+  assert.equal(primaryDamage(62, 3000, "tracker"), 74);
+  assert.equal(primaryDamage(62, 1040, "tracker", "hesh"), 74);
   assert.equal(Math.round((1000 * Kit.classes.tracker.damage) / Kit.classes.tracker.fireRate), 65);
 
   const { a, b, r, use, advance } = duel("tracker", "soldier");
@@ -2740,8 +2741,8 @@ test("Tracker hits harder with distance, and the bouncing round turns corners", 
   use(a, "shoot", 1000, up);
   assert.equal(a.bounceReady, false);
   advance(1000, 60);
-  // 52 x 1.25 x the full 25% range bonus, less Soldier's 8% armor class.
-  assert.equal(b.maxHp - b.hp, Math.round(Math.round(52 * 1.25 * 1.25) * 0.92));
+  // 52 x 1.25 x the full 20% range bonus, less Soldier's 8% armor class.
+  assert.equal(b.maxHp - b.hp, Math.round(Math.round(52 * 1.25 * 1.20) * 0.92));
   // It flies at 60% speed and is gone after two seconds.
   Object.assign(b, { x: 3300, y: 1950 });
   use(a, "ricochet", 12000);
@@ -3175,7 +3176,7 @@ test("new items: EMP, Fix Er' Up, item shields, Draining Rounds, weak spots and 
   a.hp = 300;
   use(a, "fixer");
   advance(10, 60);
-  assert(a.hp >= 314 && a.hp <= 318);
+  assert(a.hp >= 319 && a.hp <= 323);
   applyDamage(r, a, 10);
   const after = a.hp;
   advance(1100, 60);
@@ -3266,7 +3267,7 @@ test("Mountaineer: bursts, the Ice-a-Rang both ways, Rock Wall and Ice³ Cold", 
   // One trigger pull fires three rounds.
   use(a, "shoot");
   advance(0, 30);
-  assert.equal(b.maxHp - b.hp, 3 * Math.round(17.86 * 0.92));
+  assert.equal(b.maxHp - b.hp, 3 * Math.round(17.1456 * 0.92));
   b.hp = b.maxHp;
   // The pick hits on the way out and again on the way back.
   use(a, "icerang", 1000);
@@ -4414,6 +4415,8 @@ test("Pincer reaches 860, and the partner hunts for 5s after a Pincer or a switc
   const Flanker = require("./flanker.cjs");
   const Kit = require("./loadouts.js");
   assert.equal(Kit.demo.wing.range, 860);
+  assert.equal(Kit.demo.wing.damage, 0.95);
+  assert.equal(Kit.demo.wing.cadence, 250);
   const { a, r, start } = duel("flanker", "soldier");
   Object.assign(a, { x: 2000, y: 2500, angle: 0 });
   assert(Flanker.order(r, a, { type: "pincer" }, start));
@@ -4529,9 +4532,12 @@ test("arena balance keeps base shots and adjusts abilities", () => {
   assert.equal(Kit.classes.tesla.hp, 470);
   assert.equal(Kit.demo.grenade.recharge, 8000);
   assert.equal(Kit.demo.capacitor.max, 0.25);
-  assert.equal(Kit.demo.brace.gun, 2);
+  assert.equal(Kit.demo.brace.gun, 1.75);
+  assert.equal(Kit.store.double[2], 7);
+  assert.equal(Kit.store.shrapnel[2], 5);
+  assert.equal(Kit.demo.smoke.time, 2750);
   assert.equal(Kit.demo.polarity.near, Kit.demo.polarity.range);
-  assert.equal(Kit.classes.mountaineer.damage, 17.86);
+  assert.equal(Kit.classes.mountaineer.damage, 17.1456);
   const g = duel("gunner");
   g.a.hp -= 100;
   g.use(g.a, "station");
@@ -5232,9 +5238,9 @@ test("ability upgrades credit either parent, refund the correct tier and never s
     assert.equal(Kit.abilityPower(a), mid ? 1.23 : 1.1);
     assert.equal(a.credits, mid ? 11 : 14);
     send("hydro");
-    assert.equal(Kit.abilityCooldown(a, 10000), 8600);
+    assert.equal(Kit.abilityCooldown(a, 10000), 8300);
     send("immersion");
-    assert.equal(Kit.ultCooldown(a, 10000), 7600);
+    assert.equal(Kit.ultCooldown(a, 10000), 7100);
     assert(!a.items.includes("hydro"));
   }
 });
@@ -5253,15 +5259,15 @@ test("Soldier range, damage and timing apply to direct abilities only", () => {
   assert(b.goopUntil > start + 2400);
   assert(a.feedbackUntil > start + 1900);
   use(a, "shield", 700);
-  assert.equal(a.cooldowns.shield, start + 700 + 9460);
-  assert.equal(a.shieldUntil, start + 700 + 3480);
+  assert.equal(a.cooldowns.shield, start + 700 + 9130);
+  assert.equal(a.shieldUntil, start + 700 + 3630);
   assert(Kit.shieldCos(a) < 0.4);
   use(a, "slam", 1000);
   assert.equal(Math.round(a.hopX - a.x), 336);
   advance(1000, 40);
   const flag = r.fields.find(f => f.mode === "slam");
   assert.equal(flag.radius, 275 * 1.12);
-  assert.equal(flag.end - flag.born, 5800);
+  assert.equal(flag.end - flag.born, 6050);
 });
 
 test("Tesla grenade range, radius, recharge and duration scale together", () => {
@@ -5269,12 +5275,12 @@ test("Tesla grenade range, radius, recharge and duration scale together", () => 
   a.items = ["rangeBoost", "dynamic", "immersion"];
   a.grenadeMode = "electric";
   action(r, a, { type: "grenade", life: a.life, x: a.x + 900, y: a.y }, start);
-  assert.equal(a.grenadeRechargeAt, start + 6080);
+  assert.equal(a.grenadeRechargeAt, start + 5680);
   assert(Math.abs(r.grenades[0].targetX - a.x - 694.4) < 1e-6);
   tick(r, start + 700);
   const field = r.fields.find(f => f.mode === "electric");
   assert(Math.abs(field.radius - 132.16) < 1e-6);
-  assert.equal(field.end - field.born, 3480);
+  assert.equal(field.end - field.born, 3630);
 });
 
 test("Goop refreshes, Feedback locks, Nanites require over 100 and expire independently", () => {

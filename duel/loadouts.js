@@ -48,7 +48,7 @@ const DuelKit = (() => {
       second: ["Mark", "mark", 10000],
     }),
     // Fires three-round bursts: "fireRate" is the time between bursts.
-    mountaineer: chassis(465, 232, 600, 17.86, 1450, ["RUGGED", "CHILLING", "BURST"], {
+    mountaineer: chassis(465, 232, 600, 17.1456, 1450, ["RUGGED", "CHILLING", "BURST"], {
       secondary: ["Icicle", "icicle"],
       first: ["Ice-a-Rang", "icerang", 7000],
       second: ["Rock Wall", "rockwall", 11000],
@@ -141,7 +141,7 @@ const DuelKit = (() => {
       "Long-range ballistics · retain at least 60% shot damage",
     ],
     gunner: [240, "Reinforced hull · 15% armor class"],
-    tracker: [330, "Long shot · up to 30% more damage with distance"],
+    tracker: [330, "Long shot · up to 20% more damage with distance"],
     mountaineer: [330, "Climber · drives over its own Rock Wall in a short hop, 10% faster for 2s after"],
     hive: [330, "Relay · your drones see for you and your team"],
     flamer: [330, "Running Hot · Firing builds Heat, which cools after 0.4s idle. Above 60 grants +10% armor class and at 100 the stream locks for 1.5s. Scorch reduces healing by 12% per stack and fades one stack at a time. Stores two dashes"],
@@ -309,7 +309,7 @@ const DuelKit = (() => {
     lifesteal: { full: 0.15, low: 0.4 },
     // "steer" is how fast movement keys shift the landing point in the air.
     // "chase": ms the wing hunts enemies after a Pincer ends or a switch.
-    wing: { range: 860, hold: 4000, damage: 0.8, cadence: 280, rear: 0.25, chase: 5000 },
+    wing: { range: 860, hold: 4000, damage: 0.95, cadence: 250, rear: 0.25, chase: 5000 },
     hop: { range: 340, radius: 140, ticks: 48, steer: 150, damage: 85 },
     // Soldier leaps up to "range" and lands for "damage" within "radius". The
     // arena around the landing spot lasts "time". Inside it the Soldier gets
@@ -449,12 +449,12 @@ const DuelKit = (() => {
     plow: { ready: 5000, carry: 2000, stun: 800, crater: 60, steer: 0.6 },
     // Brace: rooted for "time", taking "cut" less damage.
     // Brace also heals "heal" over its time, and gun damage is "gun" times.
-    brace: { time: 2000, cut: 0.3, heal: 40, gun: 2 },
+    brace: { time: 2000, cut: 0.3, heal: 40, gun: 1.75 },
     // Stampede: "time" at top speed through walls, "ram" damage per ram.
     stampede: { time: 4000, ram: 150, carve: 56 },
     // Opponents see a mine or remote charge fully, then watch it fade.
     conceal: { shown: 1000, fade: 1000 },
-    smoke: { radius: 170, time: 3000, cooldown: 11200 },
+    smoke: { radius: 170, time: 2750, cooldown: 11200 },
     saboflage: { time: 4000, cooldown: 25000, reveal: 300 },
     hermes: { perHit: 0.01, max: 0.15, time: 3000 },
     // A Smash & Dash hit gives a "shield" that lasts "time".
@@ -476,7 +476,7 @@ const DuelKit = (() => {
     // The pulse grows to "radius" over "grow" ms.
     emp: { radius: 280, grow: 400, time: 2750, slow: 0.2, cooldown: 25000 },
     thrusters: { range: 400, cooldown: 20000 },
-    fixer: { rate: 16, time: 6000, cooldown: 20000 },
+    fixer: { rate: 21, time: 6000, cooldown: 20000 },
     // The beam charges for "windup" ms, where everyone can see it, then fires.
     // Teleporter pads near the corners. The pairs change every "cycle" ms.
     // A tank within "reach" of a pad comes out "exit" units from its partner,
@@ -527,11 +527,11 @@ const DuelKit = (() => {
     capacitor: "+25% armor class for 3s. Damage taken boosts your shots by up to 25%",
     breakdown: "5s of Capacitor Mode that builds shot damage faster, and faster movement",
     grenadeMode: "Switches fields between pulling and damaging",
-    hammer: "Press to ready, press again to swing for 70 damage and a 0.8s stun (1.4s when empowered)",
+    hammer: "Press to ready, press again to swing for 70 damage and a 0.7s stun (1.4s when empowered)",
     frenzy: "Fire faster for 4s, cooldown starts after. Hits heal 15% of damage, up to 40% at low health",
     blitz: "Charge for 125 damage. Your next hammer stuns for longer. Locks on to a tank in range and chases it until it breaks line of sight",
     relay: "Take control of your indestructible AI partner. You keep your HP and cooldowns. Only the piloted hull takes hits. Afterwards the partner hunts enemies for 5s",
-    pincer: "Send your partner to a point up to 860 units away for 4s. It aims and fires on its own, then hunts enemies for 5s",
+    pincer: "Send your partner to a point up to 860 units away for 4s. It fires at 95% damage every 0.25s, then hunts enemies for 5s",
     flashover: "Sets all your oil on fire for 4s. 2s speed boost that lays more",
     rocket: "Rocket for 74 damage with a 110-unit splash radius",
     mine: "Hidden mine for 95 damage. Shots pass over it. Up to 3 at once",
@@ -572,11 +572,11 @@ const DuelKit = (() => {
     fade: "Invisible for up to 4s, until you fire. Moving faster than half speed shows a shimmer",
     ambush: "Fully invisible for 3s, then your next 3 shots deal 60% more",
     plow: "Your next ram within 5s pins the tank and carries it until you stop. Driven into cover, it's stunned for 0.8s and the cover is smashed",
-    brace: "Stop dead for 2s: 30% less damage, heal 40, double gun damage, and nothing can push or pull you. You leave at full speed",
+    brace: "Stop dead for 2s: 30% less damage, heal 40, 1.75× gun damage, and nothing can push or pull you. You leave at full speed",
     stampede: "4s at full speed through walls, immune to slows, pulls and stuns. Every ram deals 150",
     bunker: "Dig in for 8s: you can't move, you have 40% more armor class and your rivets reach twice as far",
     gatling: "Deploys a turret for 5s",
-    smoke: "3s cloud around you that blocks sight from outside",
+    smoke: "2.75s cloud around you that blocks sight from outside",
     saboflage: "Invisible for 4s, until hit or within 300 units of the enemy",
   };
   // Name, tier, price, tooltip, category, optional prerequisite.
@@ -587,7 +587,7 @@ const DuelKit = (() => {
       "Smoke Canisters",
       2,
       5,
-      "Active · 3s smoke cloud around you. Tanks outside can't see in · 11.2s cooldown",
+      "Active · 2.75s smoke cloud around you. Tanks outside can't see in · 11.2s cooldown",
       "Utility",
     ],
     hermes: [
@@ -609,7 +609,7 @@ const DuelKit = (() => {
     double: [
       "Double Dash",
       3,
-      8,
+      7,
       "Store two dashes. Dash recharges 13% faster. Replaces Dash Coupler.",
       "Utility",
       "drive",
@@ -635,12 +635,12 @@ const DuelKit = (() => {
       "Increase armor class by 7%",
       "Sustain",
     ],
-    plating: ["Hull Plating", 2, 5, "+85 maximum health", "Sustain"],
+    plating: ["Hull Plating", 2, 5, "+75 maximum health", "Sustain"],
     bulwarkPlate: [
       "Bulwark",
       3,
       7,
-      "Increase armor class by 15%. +10% health, −5% speed, −10% dash distance. Replaces Plate Fidelity.",
+      "Increase armor class by 12%. +10% health, −5% speed, −10% dash distance. Replaces Plate Fidelity.",
       "Sustain",
       "fidelity",
     ],
@@ -684,7 +684,7 @@ const DuelKit = (() => {
     shrapnel: [
       "Shrapnel Rounds",
       2,
-      4,
+      5,
       "+10% primary damage. Hits within 400 units slow the target 15% for 1s. Cannot combine with HESH.",
       "Munitions",
     ],
@@ -722,7 +722,7 @@ const DuelKit = (() => {
       "HESH Ordnance",
       3,
       8,
-      "Shells burst on contact for +17% damage with splash, and lose no damage at range. The blast reaches just past thin cover. Cannot combine with shrapnel.",
+      "Shells burst on contact for +13% damage with splash, and lose no damage at range. The blast reaches just past thin cover. Cannot combine with shrapnel.",
       "Munitions",
     ],
     gatling: [
@@ -750,13 +750,13 @@ const DuelKit = (() => {
     rearm: ["Rearmament", 1, 2, "+10% direct ability and ultimate damage. Excludes gun enhancements.", "Ability"],
     rangeBoost: ["Range Booster", 1, 2, "+12% direct ability reach and area. Excludes gunfire.", "Ability"],
     goop: ["Goop Arsenal", 1, 2, "Ability effects slow movement 8% and shorten dashes 5% for 2s.", "Ability"],
-    hydro: ["Hydro Cooling", 2, 5, "14% shorter ability and ultimate cooldowns.", "Ability"],
-    dynamic: ["Dynamic Systems", 2, 5, "16% longer beneficial ability durations. No added windup or return time.", "Ability"],
+    hydro: ["Hydro Cooling", 2, 5, "17% shorter ability and ultimate cooldowns.", "Ability"],
+    dynamic: ["Dynamic Systems", 2, 5, "21% longer beneficial ability durations. No added windup or return time.", "Ability"],
     feedback: ["Booster Feedback", 2, 4, "Ability hits grant 20% speed for 1.5s, once every 4s.", "Ability"],
     logistics: ["Modern Logistics", 2, 5, "+23% direct ability and ultimate damage. Replaces Rearmament.", "Ability", "rearm"],
     domination: ["Mutually Assured Domination", 3, 8, "+41% direct ability and ultimate damage. Replaces Rearmament or Modern Logistics.", "Ability", "rearm"],
     nanites: ["Nanite Infestation", 3, 7, "Over 100 ability damage on a tank infests it for 3.5s. 9 DPS, 50% less healing and 10% slow. Progress resets after 5s idle. Reapply 9s after expiry.", "Ability"],
-    immersion: ["Immersion Cooling", 3, 8, "24% shorter ability and ultimate cooldowns. Replaces Hydro Cooling.", "Ability", "hydro"],
+    immersion: ["Immersion Cooling", 3, 8, "29% shorter ability and ultimate cooldowns. Replaces Hydro Cooling.", "Ability", "hydro"],
     emp: [
       "EMP",
       2,
@@ -769,7 +769,7 @@ const DuelKit = (() => {
       "Fix Er' Up",
       2,
       5,
-      "Active · repair 16 health a second for 6s. Taking damage stops it · 20s cooldown",
+      "Active · repair 21 health a second for 6s. Taking damage stops it · 20s cooldown",
       "Sustain",
     ],
   };
@@ -821,7 +821,7 @@ const DuelKit = (() => {
   const armor = (p, now = 0, rocks) =>
     combine([
       classes[p.classId].armor,
-      has(p, "bulwarkPlate") ? 0.15 : has(p, "fidelity") ? 0.07 : 0,
+      has(p, "bulwarkPlate") ? 0.12 : has(p, "fidelity") ? 0.07 : 0,
       has(p, "fortress") ? 0.05 : 0,
       p.classId === "enforcer" && p.hp < p.maxHp / 3 ? 0.15 : 0,
       p.siegeReadyAt ? demo.orbital.guard : 0,
@@ -842,10 +842,10 @@ const DuelKit = (() => {
     const { full, low } = demo.lifesteal;
     return full + ((low - full) * (p.maxHp - p.hp)) / Math.max(1, p.maxHp - 1);
   };
-  const abilityCooldown = (p, ms) => Math.round(ms * (has(p, "immersion") ? 0.76 : has(p, "hydro") ? 0.86 : 1));
+  const abilityCooldown = (p, ms) => Math.round(ms * (has(p, "immersion") ? 0.71 : has(p, "hydro") ? 0.83 : 1));
   const ultCooldown = abilityCooldown;
   const reach = p => has(p, "rangeBoost") ? 1.12 : 1;
-  const duration = p => has(p, "dynamic") ? 1.16 : 1;
+  const duration = p => has(p, "dynamic") ? 1.21 : 1;
   const abilityPower = p => has(p, "domination") ? 1.41 : has(p, "logistics") ? 1.23 : has(p, "rearm") ? 1.10 : 1;
   const shieldCos = p => Math.cos(Math.acos(0.4) * reach(p));
   const dashCooldown = (p) =>
@@ -969,7 +969,7 @@ const DuelKit = (() => {
     (has(p, "core") ? 1.28 : 1);
   const health = (p) =>
     Math.round(
-      (classes[p.classId].hp + (has(p, "plating") ? 85 : 0)) *
+      (classes[p.classId].hp + (has(p, "plating") ? 75 : 0)) *
         (has(p, "bulwarkPlate") ? 1.1 : 1) *
         (has(p, "fortress") ? 1.22 : 1),
     );

@@ -15,7 +15,7 @@ const curves = {
   scout: [300, 500, 0.4],
   gunner: [220, 520, 0.6],
   // Tracker gains damage with distance instead of losing it.
-  tracker: [200, 840, -0.25],
+  tracker: [200, 840, -0.20],
   hive: [220, 560, 0.5],
   sapper: [200, 400, 0.3],
   // Shotgun pellets lose damage quickly with distance.
@@ -404,7 +404,7 @@ function step(r, now, hit, emit) {
             ? b.damage
             : (b.damage * (58 - (40 * d) / radius)) / 74
           : amount *
-            (b.breach ? 1.3 : 1.17) *
+            (b.breach ? 1.3 : 1.13) *
             (direct ? 1 : 0.75 * (1 - d / radius)) *
             (blocked ? Kit.demo.heshBlast.through : 1);
         if (n > 0) damage(obj, n, true);

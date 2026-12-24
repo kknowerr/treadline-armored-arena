@@ -292,7 +292,7 @@ function stepPlayer(r, p, now, hit, emit) {
         continue;
       hit(r, t, 70, t.x, t.y, false, { ult: empowered });
       if (t.mule) continue;
-      t.stunnedUntil = now + (empowered ? 1400 : 800) * Kit.duration(p);
+      t.stunnedUntil = now + (empowered ? 1400 : 700) * Kit.duration(p);
       t.dashTicks = 0;
     }
     Hive.arc(r, p, p.hammerAngle, (spec.reach * Kit.reach(p)), (spec.halfAngle * Kit.reach(p)), 70, emit, now);
